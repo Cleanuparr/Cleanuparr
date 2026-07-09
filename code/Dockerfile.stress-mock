@@ -1,0 +1,15 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG PACKAGES_USERNAME
+ARG PACKAGES_PAT
+WORKDIR /src
+COPY backend/ ./backend/
+RUN dotnet nuget add source --username ${PACKAGES_USERNAME} --password ${PACKAGES_PAT} --store-password-in-clear-text --name Cleanuparr https://nuget.pkg.github.com/Cleanuparr/index.json
+RUN dotnet publish backend/Cleanuparr.StressTests/Cleanuparr.StressTests.csproj \
+    -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app ./
+ENV STRESS_MOCK_PORT=9100
+EXPOSE 9100
+ENTRYPOINT ["dotnet", "Cleanuparr.StressTests.dll", "--mode", "mock"]

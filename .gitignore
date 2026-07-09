@@ -171,3 +171,5 @@ src/.idea/
 **/Backups/
 *.fastresume
 *.bak
+
+code/stress-reports/

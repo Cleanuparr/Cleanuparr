@@ -35,6 +35,7 @@ dist/
 # Test files
 backend/**/*Tests/
 backend/**/Tests/
+!backend/Cleanuparr.StressTests/
 
 # Development files
 docker-compose*.yml

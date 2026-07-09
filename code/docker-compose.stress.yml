@@ -1,0 +1,25 @@
+services:
+  mock-arr:
+    image: cleanuparr-stress-mock
+    container_name: cleanuparr-stress-mock
+    environment:
+      STRESS_MOCK_PORT: "9100"
+      STRESS_SERIES: "${STRESS_SERIES:-1000}"
+      STRESS_MOVIES: "${STRESS_MOVIES:-1000}"
+      STRESS_EPISODES_PER_SERIES: "${STRESS_EPISODES_PER_SERIES:-20}"
+      STRESS_SEED: "${STRESS_SEED:-42}"
+
+  app:
+    image: cleanuparr-stress-app
+    container_name: cleanuparr-stress-app
+    depends_on:
+      - mock-arr
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: "5000"
+      HTTP_PORTS: "5000"
+      Logging__LogLevel__Default: "Warning"
+    mem_limit: "${STRESS_MEM_LIMIT:-512m}"
+    tmpfs:
+      - /config

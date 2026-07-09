@@ -82,3 +82,42 @@ endif
 		--build-arg VERSION=$(version) \
 		-t cleanuparr:$(tag) \
 		.
+
+STRESS_WORKTREE ?= /tmp/cleanuparr-stress-wt
+STRESS_SCENARIO ?= cfsync-sonarr
+STRESS_SERIES ?= 1000
+STRESS_MOVIES ?= 1000
+STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_SCENARIO)
+
+.PHONY: stress-build-mock stress-build-app stress-up stress-run stress-down stress
+
+stress-build-mock:
+	docker build -f Dockerfile.stress-mock -t cleanuparr-stress-mock \
+		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
+		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) .
+
+stress-build-app:
+	rm -rf $(STRESS_WORKTREE)
+	git worktree prune
+	git worktree add --detach $(STRESS_WORKTREE) HEAD
+	git -C $(STRESS_WORKTREE) apply --check code/backend/Cleanuparr.StressTests/stress-fast.patch
+	git -C $(STRESS_WORKTREE) apply code/backend/Cleanuparr.StressTests/stress-fast.patch
+	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
+		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
+		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) \
+		-t cleanuparr-stress-app $(STRESS_WORKTREE)/code
+
+stress-up:
+	STRESS_SERIES=$(STRESS_SERIES) STRESS_MOVIES=$(STRESS_MOVIES) \
+	docker compose -f docker-compose.stress.yml up -d --remove-orphans
+
+stress-run:
+	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
+		--mode driver --scenario $(STRESS_SCENARIO) \
+		--items $(STRESS_SERIES) --output $(STRESS_OUTPUT)
+
+stress-down:
+	docker compose -f docker-compose.stress.yml down -v
+	-git worktree remove --force $(STRESS_WORKTREE)
+
+stress: stress-build-mock stress-build-app stress-up stress-run stress-down
