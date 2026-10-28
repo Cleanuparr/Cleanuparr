@@ -106,6 +106,7 @@ public static class DownloadClientTypeNameExtensions
             ..SeedersCapableTorrentCapabilities,
             DownloadClientCapability.TagFiltering,
             DownloadClientCapability.ErrorRecovery,
+            DownloadClientCapability.IgnoreSeeders,
         ],
         [DownloadClientTypeName.Deluge] =
         [
