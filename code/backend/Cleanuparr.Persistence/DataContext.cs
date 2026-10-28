@@ -76,6 +76,8 @@ public class DataContext : DbContext
 
     public DbSet<WebhookConfig> WebhookConfigs { get; set; }
 
+    public DbSet<EmailConfig> EmailConfigs { get; set; }
+
     public DbSet<BlacklistSyncHistory> BlacklistSyncHistory { get; set; }
 
     public DbSet<BlacklistSyncConfig> BlacklistSyncConfigs { get; set; }
@@ -195,6 +197,11 @@ public class DataContext : DbContext
                 .HasForeignKey<WebhookConfig>(c => c.NotificationConfigId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            entity.HasOne(p => p.EmailConfiguration)
+                .WithOne(c => c.NotificationConfig)
+                .HasForeignKey<EmailConfig>(c => c.NotificationConfigId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             entity.HasIndex(p => p.Name).IsUnique();
 
         });
@@ -230,6 +237,11 @@ public class DataContext : DbContext
         modelBuilder.Entity<WebhookConfig>(entity =>
         {
             entity.Property(w => w.Headers).HasConversion(jsonListConverter);
+        });
+
+        modelBuilder.Entity<EmailConfig>(entity =>
+        {
+            entity.Property(e => e.To).HasConversion(jsonListConverter);
         });
 
         modelBuilder.Entity<QBitSeedingRule>(entity =>

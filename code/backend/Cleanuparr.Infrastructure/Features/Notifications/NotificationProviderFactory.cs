@@ -8,6 +8,7 @@ using Cleanuparr.Infrastructure.Features.Notifications.Ntfy;
 using Cleanuparr.Infrastructure.Features.Notifications.Pushover;
 using Cleanuparr.Infrastructure.Features.Notifications.Telegram;
 using Cleanuparr.Infrastructure.Features.Notifications.Gotify;
+using Cleanuparr.Infrastructure.Features.Notifications.Email;
 using Cleanuparr.Infrastructure.Features.Notifications.Webhook;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ public sealed class NotificationProviderFactory : INotificationProviderFactory
             NotificationProviderType.Discord => CreateDiscordProvider(config),
             NotificationProviderType.Gotify => CreateGotifyProvider(config),
             NotificationProviderType.Webhook => CreateWebhookProvider(config),
+            NotificationProviderType.Email => CreateEmailProvider(config),
             _ => throw new NotSupportedException($"Provider type {config.Type} is not supported")
         };
     }
@@ -104,5 +106,13 @@ public sealed class NotificationProviderFactory : INotificationProviderFactory
         TimeProvider timeProvider = _serviceProvider.GetRequiredService<TimeProvider>();
 
         return new WebhookProvider(config.Name, config.Type, webhookConfig, proxy, timeProvider);
+    }
+
+    private INotificationProvider CreateEmailProvider(NotificationProviderDto config)
+    {
+        EmailConfig emailConfig = (EmailConfig)config.Configuration;
+        IEmailProxy proxy = _serviceProvider.GetRequiredService<IEmailProxy>();
+
+        return new EmailProvider(config.Name, config.Type, emailConfig, proxy);
     }
 }

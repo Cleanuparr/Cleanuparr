@@ -42,6 +42,7 @@ public class EnumFallbackParityTests
         ["SeekerHistory.ContentKind"] = SeekerContentKind.Standard,
         ["DownloadClientConfig.HttpAuthType"] = HttpAuthType.Basic,
         ["WebhookConfig.Method"] = WebhookMethod.Post,
+        ["EmailConfig.Encryption"] = EmailEncryption.Preferred,
     };
 
     [Fact]

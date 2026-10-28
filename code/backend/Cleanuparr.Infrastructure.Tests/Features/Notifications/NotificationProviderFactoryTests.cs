@@ -3,6 +3,7 @@ using Cleanuparr.Infrastructure.Features.Notifications;
 using Cleanuparr.Infrastructure.Features.Notifications.Apprise;
 using Cleanuparr.Infrastructure.Features.Notifications.Discord;
 using Cleanuparr.Infrastructure.Features.Notifications.Gotify;
+using Cleanuparr.Infrastructure.Features.Notifications.Email;
 using Cleanuparr.Infrastructure.Features.Notifications.Webhook;
 using Cleanuparr.Infrastructure.Features.Notifications.Models;
 using Cleanuparr.Infrastructure.Features.Notifications.Notifiarr;
@@ -28,6 +29,7 @@ public class NotificationProviderFactoryTests
     private readonly IDiscordProxy _discordProxy;
     private readonly IGotifyProxy _gotifyProxy;
     private readonly IWebhookProxy _webhookProxy;
+    private readonly IEmailProxy _emailProxy;
     private readonly IServiceProvider _serviceProvider;
     private readonly NotificationProviderFactory _factory;
 
@@ -42,6 +44,7 @@ public class NotificationProviderFactoryTests
         _discordProxy = Substitute.For<IDiscordProxy>();
         _gotifyProxy = Substitute.For<IGotifyProxy>();
         _webhookProxy = Substitute.For<IWebhookProxy>();
+        _emailProxy = Substitute.For<IEmailProxy>();
 
         var services = new ServiceCollection();
         services.AddSingleton(_appriseProxy);
@@ -53,6 +56,7 @@ public class NotificationProviderFactoryTests
         services.AddSingleton(_discordProxy);
         services.AddSingleton(_gotifyProxy);
         services.AddSingleton(_webhookProxy);
+        services.AddSingleton(_emailProxy);
         services.AddSingleton(TimeProvider.System);
 
         _serviceProvider = services.BuildServiceProvider();
@@ -284,6 +288,31 @@ public class NotificationProviderFactoryTests
         provider.ShouldBeOfType<WebhookProvider>();
         provider.Name.ShouldBe("TestWebhook");
         provider.Type.ShouldBe(NotificationProviderType.Webhook);
+    }
+
+    [Fact]
+    public void CreateProvider_EmailType_CreatesEmailProvider()
+    {
+        NotificationProviderDto config = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "TestEmail",
+            Type = NotificationProviderType.Email,
+            IsEnabled = true,
+            Configuration = new EmailConfig
+            {
+                Id = Guid.NewGuid(),
+                Host = "smtp.example.com",
+                From = "cleanuparr@example.com",
+                To = ["admin@example.com"],
+            }
+        };
+
+        INotificationProvider provider = _factory.CreateProvider(config);
+
+        provider.ShouldBeOfType<EmailProvider>();
+        provider.Name.ShouldBe("TestEmail");
+        provider.Type.ShouldBe(NotificationProviderType.Email);
     }
 
     [Fact]
