@@ -27,9 +27,15 @@ public sealed record DeadTorrentConfig : IConfig
     public bool UseTag { get; set; }
 
     /// <summary>
-    /// Number of consecutive runs a torrent must report zero seeders before being moved.
+    /// Number of consecutive runs a torrent must report zero seeders or an unregistered tracker before being moved.
     /// </summary>
     public ushort MaxStrikes { get; set; }
+
+    /// <summary>
+    /// When true, only an unregistered tracker status counts as a strike and the seeder count is ignored.
+    /// Supported by qBittorrent only.
+    /// </summary>
+    public bool IgnoreSeeders { get; set; } = true;
 
     /// <summary>
     /// Source categories to scan for dead torrents. At least one must be specified.
