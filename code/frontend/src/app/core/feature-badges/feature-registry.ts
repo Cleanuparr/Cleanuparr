@@ -79,4 +79,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'webhook-notifications' },
   { id: 'email-notifications' },
   { id: 'notification-include-images' },
+  { id: 'dead-torrent-ignore-seeders' },
 ];

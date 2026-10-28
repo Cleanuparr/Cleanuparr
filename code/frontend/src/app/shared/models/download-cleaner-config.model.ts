@@ -30,6 +30,7 @@ export interface DeadTorrentConfigModel {
   enabled: boolean;
   targetCategory: string;
   useTag: boolean;
+  ignoreSeeders: boolean;
   maxStrikes: number;
   categories: string[];
 }
@@ -77,6 +78,7 @@ export function createDefaultDeadTorrentConfig(): DeadTorrentConfigModel {
     enabled: false,
     targetCategory: 'cleanuparr-dead',
     useTag: false,
+    ignoreSeeders: true,
     maxStrikes: 0,
     categories: [],
   };
