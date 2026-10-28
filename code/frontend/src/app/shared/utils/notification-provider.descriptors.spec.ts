@@ -13,6 +13,7 @@ function baseModel(overrides: Partial<NotificationProviderFormModel> = {}): Noti
   return {
     name: 'my provider',
     enabled: true,
+    includeImages: true,
     webhookUrl: '',
     username: '',
     avatarUrl: '',
@@ -100,6 +101,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         webhookUrl: 'https://discord/hook',
         username: 'bot',
         avatarUrl: 'https://a.png',
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -113,6 +115,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         webhookUrl: 'https://discord/hook',
         username: undefined,
         avatarUrl: undefined,
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -125,6 +128,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         webhookUrl: 'https://discord/hook',
         username: 'bot',
         avatarUrl: 'https://a.png',
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -136,6 +140,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         webhookUrl: 'https://discord/hook',
         username: undefined,
         avatarUrl: undefined,
+        includeImages: true,
         providerId: undefined,
       });
     });
@@ -143,7 +148,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires only webhookUrl', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['webhookUrl']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 
   describe('Telegram', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Telegram];
@@ -157,6 +174,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         chatId: 'chat1',
         topicId: 'topic1',
         sendSilently: true,
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -171,6 +189,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         chatId: 'chat1',
         topicId: undefined,
         sendSilently: false,
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -184,6 +203,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         chatId: 'chat1',
         topicId: 'topic1',
         sendSilently: false,
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -196,6 +216,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         chatId: 'chat1',
         topicId: undefined,
         sendSilently: false,
+        includeImages: true,
         providerId: undefined,
       });
     });
@@ -203,7 +224,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires botToken and chatId', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['botToken', 'chatId']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 
   describe('Notifiarr', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Notifiarr];
@@ -215,6 +248,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         name: 'my provider',
         apiKey: 'key1',
         channelId: 'chan1',
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -226,6 +260,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
       expect(descriptor.buildTestRequest(model, 'p1')).toEqual({
         apiKey: 'key1',
         channelId: 'chan1',
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -233,7 +268,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires only apiKey', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['apiKey']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 
   describe('Apprise', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Apprise];
@@ -254,6 +301,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         key: 'config-key',
         tags: 'tag1,tag2',
         serviceUrls: undefined,
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -272,6 +320,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         key: undefined,
         tags: undefined,
         serviceUrls: 'tgram://one\ndiscord://two',
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -291,6 +340,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         key: 'config-key',
         tags: 'tag1',
         serviceUrls: undefined,
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -307,6 +357,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         key: undefined,
         tags: undefined,
         serviceUrls: 'tgram://one',
+        includeImages: true,
         providerId: undefined,
       });
     });
@@ -318,7 +369,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires appriseServiceUrls in CLI mode', () => {
       expect(descriptor.requiredFields(baseModel({ appriseMode: AppriseMode.Cli }))).toEqual(['appriseServiceUrls']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 
   describe('Ntfy', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Ntfy];
@@ -456,7 +519,16 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         'ntfyAccessToken',
       ]);
     });
+
+    it('does not send includeImages and does not support images', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.supportsImages).toBe(false);
+      expect(descriptor.buildRequest(model)).not.toHaveProperty('includeImages');
+      expect(descriptor.buildTestRequest(model)).not.toHaveProperty('includeImages');
+    });
   });
+
 
   describe('Pushover', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Pushover];
@@ -610,7 +682,16 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         'pushoverUserKey',
       ]);
     });
+
+    it('does not send includeImages and does not support images', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.supportsImages).toBe(false);
+      expect(descriptor.buildRequest(model)).not.toHaveProperty('includeImages');
+      expect(descriptor.buildTestRequest(model)).not.toHaveProperty('includeImages');
+    });
   });
+
 
   describe('Gotify', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Gotify];
@@ -660,7 +741,16 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires serverUrl and applicationToken', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['gotifyServerUrl', 'gotifyApplicationToken']);
     });
+
+    it('does not send includeImages and does not support images', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.supportsImages).toBe(false);
+      expect(descriptor.buildRequest(model)).not.toHaveProperty('includeImages');
+      expect(descriptor.buildTestRequest(model)).not.toHaveProperty('includeImages');
+    });
   });
+
 
   describe('Webhook', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Webhook];
@@ -681,6 +771,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         url: 'https://example.com/hook',
         method: WebhookMethod.Put,
         headers: ['X-Api-Key: secret'],
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -696,6 +787,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         url: 'https://example.com/hook',
         method: WebhookMethod.Post,
         headers: ['X-Api-Key: secret'],
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -703,7 +795,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires only the url', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['webhookTargetUrl']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 
   describe('Email', () => {
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Email];
@@ -732,6 +836,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         password: 'secret',
         from: 'Cleanuparr <from@example.com>',
         to: ['a@example.com', 'b@example.com'],
+        includeImages: true,
         isEnabled: true,
         ...eventFlags,
       });
@@ -752,6 +857,7 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         password: '',
         from: 'from@example.com',
         to: ['a@example.com'],
+        includeImages: true,
         providerId: 'p1',
       });
     });
@@ -759,5 +865,17 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
     it('requires host, port, from and to', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['emailHost', 'emailPort', 'emailFrom', 'emailTo']);
     });
+
+    it('sends includeImages false when the toggle is off', () => {
+      const model = baseModel({ includeImages: false });
+
+      expect(descriptor.buildRequest(model).includeImages).toBe(false);
+      expect(descriptor.buildTestRequest(model).includeImages).toBe(false);
+    });
+
+    it('supports images', () => {
+      expect(descriptor.supportsImages).toBe(true);
+    });
   });
+
 });
