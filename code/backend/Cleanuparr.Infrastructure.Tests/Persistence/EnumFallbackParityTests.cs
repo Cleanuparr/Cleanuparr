@@ -41,6 +41,7 @@ public class EnumFallbackParityTests
         ["AppriseConfig.Mode"] = AppriseMode.Api,
         ["SeekerHistory.ContentKind"] = SeekerContentKind.Standard,
         ["DownloadClientConfig.HttpAuthType"] = HttpAuthType.Basic,
+        ["WebhookConfig.Method"] = WebhookMethod.Post,
     };
 
     [Fact]
