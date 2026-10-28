@@ -202,6 +202,35 @@
       </div>
     }
 
+    <!-- Email Fields -->
+    @if (modalType() === 'Email') {
+      <app-input label="Host" placeholder="smtp.example.com" [formField]="modalForm.emailHost"
+        hint="The SMTP server hostname."
+        [error]="modalForm.emailHost().errors()[0]?.message"
+        helpKey="notifications/email:host" />
+      <app-number-input label="Port" [formField]="modalForm.emailPort" [step]="1"
+        hint="The SMTP server port. Typically 587 (STARTTLS), 465 (SSL) or 25 (plain)."
+        [error]="modalForm.emailPort().errors()[0]?.message"
+        helpKey="notifications/email:port" />
+      <app-select label="Encryption" [options]="emailEncryptionOptions" [formField]="modalForm.emailEncryption"
+        hint="Preferred uses TLS when the server offers it. Always requires it. Never sends in plain text."
+        helpKey="notifications/email:encryption" />
+      <app-input label="Username" placeholder="Optional" [formField]="modalForm.emailUsername"
+        hint="The SMTP login. Leave empty if the server does not require authentication."
+        helpKey="notifications/email:username" />
+      <app-input label="Password" placeholder="Optional" type="password" [revealable]="false" [formField]="modalForm.emailPassword"
+        hint="The SMTP password or app password."
+        helpKey="notifications/email:password" />
+      <app-input label="From" placeholder="Cleanuparr &lt;cleanuparr@example.com&gt;" [formField]="modalForm.emailFrom"
+        hint="The sender address. Accepts an address or Name &lt;address&gt;."
+        [error]="modalForm.emailFrom().errors()[0]?.message"
+        helpKey="notifications/email:from" />
+      <app-chip-input label="To" placeholder="you@example.com" [formField]="modalForm.emailTo"
+        hint="One or more recipient addresses."
+        [error]="modalForm.emailTo().errors()[0]?.message"
+        helpKey="notifications/email:to" />
+    }
+
     <div class="event-flags">
       <h4 class="event-flags__title">Events</h4>
       <div class="event-flags__grid">
