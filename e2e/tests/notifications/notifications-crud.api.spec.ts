@@ -117,6 +117,38 @@ test.describe('Notifications — CRUD', () => {
     await api.notifications.delete(created.id);
   });
 
+  test('include images defaults on and round-trips', async ({ api }) => {
+    const webhook = CASES.find((c) => c.type === 'webhook')!;
+    const includeImagesOf = async (id: string): Promise<boolean> => {
+      const list = await (await api.notifications.list()).json();
+      return list.providers.find((p: { id: string }) => p.id === id).includeImages;
+    };
+
+    const defaulted = await (await api.notifications.create('webhook', { ...webhook.payload, name: 'webhook-default-images-e2e' })).json();
+    expect(await includeImagesOf(defaulted.id)).toBe(true);
+
+    const create = await api.notifications.create('webhook', {
+      ...webhook.payload,
+      name: 'webhook-no-images-e2e',
+      includeImages: false,
+    });
+    expect(create.status).toBeLessThan(300);
+    const created = await create.json();
+    expect(created.includeImages).toBe(false);
+    expect(await includeImagesOf(created.id)).toBe(false);
+
+    const update = await api.notifications.update('webhook', created.id, {
+      ...webhook.payload,
+      name: 'webhook-no-images-e2e',
+      includeImages: true,
+    });
+    expect(update.ok).toBe(true);
+    expect(await includeImagesOf(created.id)).toBe(true);
+
+    await api.notifications.delete(defaulted.id);
+    await api.notifications.delete(created.id);
+  });
+
   test('GET providers requires auth', async ({ anonymousApi }) => {
     const res = await anonymousApi.notifications.list();
     expect(res.status).toBe(401);

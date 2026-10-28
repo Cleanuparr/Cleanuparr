@@ -28,7 +28,25 @@ test.describe('Notifications: Webhook test send', () => {
     expect(body.title).toBe('Test Notification from Cleanuparr');
     expect(Object.keys(body.data).sort()).toEqual(['providerType', 'testTime']);
     expect(body.data.providerType).toBe('Webhook');
+    expect(body.image).toEqual(expect.any(String));
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+  });
+
+  test('image is null when images are off', async ({ api, mocks }) => {
+    await mocks.notify.stub(NotificationStubs.webhookStub());
+
+    const res = await api.notifications.test('webhook', {
+      name: 'webhook-test-no-image',
+      url: WEBHOOK_URL,
+      method: 'Post',
+      headers: [],
+      includeImages: false,
+    });
+    expect(res.status).toBe(200);
+
+    const request = await mocks.notify.waitForRequest({ method: 'POST', urlPath: '/hook' });
+    const body = JSON.parse(request.body ?? '');
+    expect(body).toHaveProperty('image', null);
   });
 
   test('PUT method sends a PUT request', async ({ api, mocks }) => {
