@@ -41,7 +41,7 @@ public sealed class NotificationService
                 try
                 {
                     var provider = _providerFactory.CreateProvider(providerConfig);
-                    await provider.SendNotificationAsync(context);
+                    await provider.SendNotificationAsync(ForProvider(context, providerConfig));
                     _logger.LogDebug("Notification sent successfully via {ProviderName}", provider.Name);
                 }
                 catch (Exception ex)
@@ -80,7 +80,7 @@ public sealed class NotificationService
         try
         {
             var provider = _providerFactory.CreateProvider(providerConfig);
-            await provider.SendNotificationAsync(testContext);
+            await provider.SendNotificationAsync(ForProvider(testContext, providerConfig));
             _logger.LogInformation("Test notification sent successfully via {ProviderName}", providerConfig.Name);
         }
         catch (Exception ex)
@@ -88,5 +88,10 @@ public sealed class NotificationService
             _logger.LogError(ex, "Failed to send test notification via {ProviderName}", providerConfig.Name);
             throw;
         }
+    }
+
+    private static NotificationContext ForProvider(NotificationContext context, NotificationProviderDto providerConfig)
+    {
+        return providerConfig.IncludeImages ? context : context with { Image = null };
     }
 }
