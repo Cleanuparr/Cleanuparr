@@ -57,6 +57,7 @@ export class NotificationsComponent implements HasPendingChanges {
   readonly availableProviders = [
     { type: NotificationProviderType.Apprise, name: 'Apprise', iconUrl: 'icons/ext/apprise.svg', iconLightUrl: 'icons/ext/apprise-light.svg', description: 'github.com/caronc/apprise' },
     { type: NotificationProviderType.Discord, name: 'Discord', iconUrl: 'icons/ext/discord.svg', iconLightUrl: 'icons/ext/discord-light.svg', description: 'discord.com' },
+    { type: NotificationProviderType.Email, name: 'Email', iconUrl: 'icons/ext/email.svg', iconLightUrl: 'icons/ext/email-light.svg', description: 'SMTP email' },
     { type: NotificationProviderType.Gotify, name: 'Gotify', iconUrl: 'icons/ext/gotify.svg', iconLightUrl: 'icons/ext/gotify-light.svg', description: 'gotify.net' },
     { type: NotificationProviderType.Notifiarr, name: 'Notifiarr', iconUrl: 'icons/ext/notifiarr.svg', iconLightUrl: 'icons/ext/notifiarr-light.svg', description: 'notifiarr.com' },
     { type: NotificationProviderType.Ntfy, name: 'ntfy', iconUrl: 'icons/ext/ntfy.svg', iconLightUrl: 'icons/ext/ntfy-light.svg', description: 'ntfy.sh' },
@@ -64,6 +65,11 @@ export class NotificationsComponent implements HasPendingChanges {
     { type: NotificationProviderType.Telegram, name: 'Telegram', iconUrl: 'icons/ext/telegram.svg', iconLightUrl: 'icons/ext/telegram-light.svg', description: 'core.telegram.org/bots' },
     { type: NotificationProviderType.Webhook, name: 'Webhook', iconUrl: 'icons/ext/webhook.svg', iconLightUrl: 'icons/ext/webhook-light.svg', description: 'Generic JSON webhook' },
   ];
+
+  readonly newFeatureIds: Partial<Record<NotificationProviderType, string>> = {
+    [NotificationProviderType.Webhook]: 'webhook-notifications',
+    [NotificationProviderType.Email]: 'email-notifications',
+  };
 
   constructor() {
     effect(() => {
