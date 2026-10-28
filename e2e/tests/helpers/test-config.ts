@@ -24,6 +24,8 @@ export const TEST_CONFIG = {
     notifyAdminUrl: 'http://localhost:9300/__admin',
     blocklistAdminUrl: 'http://localhost:9400/__admin',
     indexerAdminUrl: 'http://localhost:9500/__admin',
+    mailpitSmtpPort: 9325,
+    mailpitApiUrl: 'http://localhost:9326',
   },
 
   // The real Sonarr, Radarr, Whisparr v3, Whisparr v2, Lidarr, Chaptarr and Sportarr containers.
