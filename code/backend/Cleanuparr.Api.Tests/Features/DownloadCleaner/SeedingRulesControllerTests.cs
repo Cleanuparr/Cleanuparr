@@ -317,6 +317,86 @@ public class SeedingRulesControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateSeedingRule_ForAmule_PersistsInAmuleTable()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+
+        IActionResult result = await _controller.CreateSeedingRule(client.Id, CreateValidRequest());
+
+        GetCreatedRule(result).Action.ShouldBe(SeedingRuleAction.Delete);
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(1);
+        GetRulesFromOk(await _controller.GetSeedingRules(client.Id)).Single().Name.ShouldBe("Test Rule");
+    }
+
+    [Fact]
+    public async Task CreateSeedingRule_ForAmuleWithStopAction_ThrowsValidationException()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+
+        await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.CreateSeedingRule(client.Id, CreateValidRequest(action: SeedingRuleAction.Stop)));
+
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CreateSeedingRule_ForAmuleWithoutDeletingFiles_ThrowsValidationException()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+
+        await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.CreateSeedingRule(client.Id, CreateValidRequest(deleteSourceFiles: false)));
+
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CreateSeedingRule_ForAmuleWithTrackerPatterns_ThrowsValidationException()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+
+        await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.CreateSeedingRule(client.Id, CreateValidRequest(trackerPatterns: ["tracker.example.com"])));
+
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CreateSeedingRule_ForAmuleWithPrivatePrivacyType_ThrowsValidationException()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+        SeedingRuleRequest request = CreateValidRequest() with { PrivacyType = TorrentPrivacyType.Private };
+
+        await Should.ThrowAsync<CustomValidationException>(() => _controller.CreateSeedingRule(client.Id, request));
+
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task UpdateSeedingRule_AmuleChangedToStopAction_ThrowsValidationException()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+        await _controller.CreateSeedingRule(client.Id, CreateValidRequest());
+        Guid ruleId = GetRulesFromOk(await _controller.GetSeedingRules(client.Id)).Single().Id;
+
+        await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.UpdateSeedingRule(ruleId, CreateValidRequest(action: SeedingRuleAction.Stop)));
+    }
+
+    [Fact]
+    public async Task DeleteSeedingRule_AmuleRule_RemovesIt()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+        await _controller.CreateSeedingRule(client.Id, CreateValidRequest());
+        Guid ruleId = GetRulesFromOk(await _controller.GetSeedingRules(client.Id)).Single().Id;
+
+        IActionResult result = await _controller.DeleteSeedingRule(ruleId);
+
+        result.ShouldBeOfType<NoContentResult>();
+        _dataContext.AmuleSeedingRules.Count().ShouldBe(0);
+    }
+
+    [Fact]
     public async Task CreateSeedingRule_ActionOmitted_DefaultsToDelete()
     {
         DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext);

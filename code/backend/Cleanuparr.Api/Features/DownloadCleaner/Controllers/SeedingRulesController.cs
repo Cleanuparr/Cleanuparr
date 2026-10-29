@@ -322,6 +322,20 @@ public class SeedingRulesController : ControllerBase
                 DeleteSourceFiles = dto.DeleteSourceFiles,
                 Action = dto.Action,
             },
+            DownloadClientTypeName.Amule => new AmuleSeedingRule
+            {
+                DownloadClientConfigId = clientId,
+                Name = dto.Name.Trim(),
+                Categories = categories,
+                TrackerPatterns = trackerPatterns,
+                Priority = priority,
+                PrivacyType = dto.PrivacyType,
+                MaxRatio = dto.MaxRatio,
+                MinSeedTime = dto.MinSeedTime,
+                MaxSeedTime = dto.MaxSeedTime,
+                DeleteSourceFiles = dto.DeleteSourceFiles,
+                Action = dto.Action,
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(typeName), typeName, "Unsupported download client type")
         };
     }
@@ -345,6 +359,9 @@ public class SeedingRulesController : ControllerBase
             case RTorrentSeedingRule rtorrent:
                 _dataContext.RTorrentSeedingRules.Add(rtorrent);
                 break;
+            case AmuleSeedingRule amule:
+                _dataContext.AmuleSeedingRules.Add(amule);
+                break;
         }
     }
 
@@ -366,6 +383,9 @@ public class SeedingRulesController : ControllerBase
                 break;
             case RTorrentSeedingRule rtorrent:
                 _dataContext.RTorrentSeedingRules.Remove(rtorrent);
+                break;
+            case AmuleSeedingRule amule:
+                _dataContext.AmuleSeedingRules.Remove(amule);
                 break;
         }
     }
