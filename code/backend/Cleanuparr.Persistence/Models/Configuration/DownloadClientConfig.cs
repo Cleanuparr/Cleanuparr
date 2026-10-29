@@ -114,6 +114,11 @@ public sealed record DownloadClientConfig
     public string? DownloadDirectoryTarget { get; set; }
 
     /// <summary>
+    /// Whether rTorrent labels are Flood tag lists: matched tag by tag, and unlinked downloads append a tag.
+    /// </summary>
+    public bool UseFloodTags { get; set; }
+
+    /// <summary>
     /// Validates the configuration
     /// </summary>
     public void Validate()
@@ -137,6 +142,11 @@ public sealed record DownloadClientConfig
         if (!string.IsNullOrWhiteSpace(DownloadDirectorySource) != !string.IsNullOrWhiteSpace(DownloadDirectoryTarget))
         {
             throw new CustomValidationException("Both download directory source and target must be set, or both must be empty");
+        }
+
+        if (UseFloodTags && TypeName != DownloadClientTypeName.rTorrent)
+        {
+            throw new CustomValidationException("Flood tags are only supported for rTorrent");
         }
 
         if (TypeName.RequiresAuthField(DownloadClientAuthField.ApiKey) && string.IsNullOrWhiteSpace(ApiKey))

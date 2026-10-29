@@ -18,7 +18,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "ABC123DEF456", Name = "Test" };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.DownloadId.ShouldBe("ABC123DEF456");
@@ -31,7 +31,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test Torrent Name" };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Name.ShouldBe("Test Torrent Name");
@@ -44,7 +44,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", IsPrivate = 1 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsPrivate.ShouldBeTrue();
@@ -57,7 +57,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", IsPrivate = 0 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsPrivate.ShouldBeFalse();
@@ -70,7 +70,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", SizeBytes = 1024000 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Size.ShouldBe(1024000);
@@ -83,7 +83,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", DownRate = 500000 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.DownloadSpeed.ShouldBe(500000);
@@ -96,7 +96,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", CompletedBytes = 750000 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.DownloadedBytes.ShouldBe(750000);
@@ -109,7 +109,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Category.ShouldBe("movies");
@@ -120,7 +120,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             wrapper.Category = "tv";
@@ -140,7 +140,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Ratio = 1500 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Ratio.ShouldBe(1.5);
@@ -153,7 +153,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Ratio = 0 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Ratio.ShouldBe(0);
@@ -166,7 +166,7 @@ public class RTorrentItemWrapperTests
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Ratio = 10000 };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Ratio.ShouldBe(10.0);
@@ -188,7 +188,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.CompletionPercentage.ShouldBe(50.0);
@@ -207,7 +207,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.CompletionPercentage.ShouldBe(0.0);
@@ -226,7 +226,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.CompletionPercentage.ShouldBe(100.0);
@@ -249,7 +249,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsDownloading().ShouldBeTrue();
@@ -269,7 +269,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsDownloading().ShouldBeFalse();
@@ -288,7 +288,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsDownloading().ShouldBeFalse();
@@ -308,7 +308,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsDownloading().ShouldBeFalse();
@@ -334,7 +334,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsStalled().ShouldBeTrue();
@@ -357,7 +357,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsStalled().ShouldBeFalse();
@@ -380,7 +380,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsStalled().ShouldBeFalse();
@@ -400,7 +400,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.IsStalled().ShouldBeFalse();
@@ -422,7 +422,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.SeedingTimeSeconds.ShouldBe(0);
@@ -441,7 +441,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.SeedingTimeSeconds.ShouldBe(0);
@@ -462,7 +462,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            RTorrentItemWrapper wrapper = new(torrent, null, timeProvider);
+            RTorrentItemWrapper wrapper = new(torrent, null, timeProvider, false);
 
             // Assert
             wrapper.SeedingTimeSeconds.ShouldBe(7200);
@@ -480,7 +480,7 @@ public class RTorrentItemWrapperTests
                 Complete = 1,
                 TimestampFinished = timeProvider.GetUtcNow().ToUnixTimeSeconds()
             };
-            RTorrentItemWrapper wrapper = new(torrent, null, timeProvider);
+            RTorrentItemWrapper wrapper = new(torrent, null, timeProvider, false);
 
             // Act
             timeProvider.Advance(TimeSpan.FromMinutes(30));
@@ -506,7 +506,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Eta.ShouldBe(0);
@@ -526,7 +526,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Eta.ShouldBe(5);
@@ -546,7 +546,7 @@ public class RTorrentItemWrapperTests
             };
 
             // Act
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Assert
             wrapper.Eta.ShouldBe(0);
@@ -562,7 +562,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", State = state };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsErrored();
@@ -576,7 +576,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.ErrorMessage;
@@ -593,7 +593,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string>());
@@ -607,7 +607,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "ABC123", Name = "Test", Label = "movies" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string> { "ABC123" });
@@ -621,7 +621,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "ABC123", Name = "Test", Label = "movies" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string> { "abc123" });
@@ -635,7 +635,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string> { "movies" });
@@ -655,7 +655,7 @@ public class RTorrentItemWrapperTests
                 Label = "movies",
                 Trackers = new List<string> { "https://tracker.example.com/announce" }
             };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string> { "example.com" });
@@ -675,7 +675,7 @@ public class RTorrentItemWrapperTests
                 Label = "movies",
                 Trackers = new List<string> { "https://tracker.example.com/announce" }
             };
-            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+            var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
             // Act
             var result = wrapper.IsIgnored(new List<string> { "other.com", "tv", "HASH2" });
@@ -690,7 +690,7 @@ public class RTorrentItemWrapperTests
     {
         // Arrange
         var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test" };
-        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
         // Act
         var result = wrapper.SeederCount;
@@ -704,7 +704,7 @@ public class RTorrentItemWrapperTests
     {
         // Arrange
         var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test" };
-        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
         // Act
         var result = wrapper.TrackerHealth;
@@ -718,7 +718,7 @@ public class RTorrentItemWrapperTests
     {
         // Arrange
         var torrent = new RTorrentTorrent { Hash = "HASH1", Name = "Test" };
-        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System);
+        var wrapper = new RTorrentItemWrapper(torrent, null, TimeProvider.System, false);
 
         // Act
         var result = wrapper.AddedOn;
@@ -734,7 +734,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", BasePath = "/downloads/Test", Directory = "/downloads", IsMultiFile = 0 };
-            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.SavePath.ShouldBe("/downloads/Test");
@@ -745,7 +745,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", BasePath = "", Directory = "/downloads/Test", IsMultiFile = 1 };
-            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.SavePath.ShouldBe("/downloads/Test");
@@ -756,7 +756,7 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test.mkv", BasePath = "", Directory = "/downloads", IsMultiFile = 0 };
-            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.SavePath.ShouldBe(Path.Combine("/downloads", "Test.mkv"));
@@ -767,10 +767,54 @@ public class RTorrentItemWrapperTests
         {
             // Arrange
             RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", BasePath = "", Directory = "", IsMultiFile = 0 };
-            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.SavePath.ShouldBeEmpty();
+        }
+    }
+
+    public class Tags_Tests
+    {
+        [Fact]
+        public void IsEmpty_WhenFloodTagsOff()
+        {
+            // Arrange
+            RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", Label = "manual,sonarr" };
+
+            // Act
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
+
+            // Assert
+            wrapper.Tags.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void IsDecoded_WhenFloodTagsOn()
+        {
+            // Arrange
+            RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", Label = "TrackerName%20API,sonarr" };
+
+            // Act
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, true);
+
+            // Assert
+            wrapper.Tags.ShouldBe(["TrackerName API", "sonarr"]);
+            wrapper.Category.ShouldBe("TrackerName%20API,sonarr");
+        }
+
+        [Fact]
+        public void IsIgnored_MatchesFloodTag_OnlyWhenFloodTagsOn()
+        {
+            // Arrange
+            RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", Label = "example,sonarr" };
+            RTorrentItemWrapper flood = new(torrent, null, TimeProvider.System, true);
+            RTorrentItemWrapper plain = new(torrent, null, TimeProvider.System, false);
+            List<string> ignored = ["SONARR"];
+
+            // Act & Assert
+            flood.IsIgnored(ignored).ShouldBeTrue();
+            plain.IsIgnored(ignored).ShouldBeFalse();
         }
     }
 }

@@ -17,7 +17,7 @@ public partial class RTorrentService
             .Where(x => x.Complete == 1))
         {
             var trackers = await _client.GetTrackersAsync(torrent.Hash);
-            result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider));
+            result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider, _downloadClientConfig.UseFloodTags));
         }
 
         return result;
@@ -30,7 +30,7 @@ public partial class RTorrentService
 
         List<IDownloadItem> torrents = downloads
             .Where(x => !string.IsNullOrEmpty(x.Hash))
-            .Select(IDownloadItem (x) => new RTorrentItemWrapper(x, null, _timeProvider))
+            .Select(IDownloadItem (x) => new RTorrentItemWrapper(x, null, _timeProvider, _downloadClientConfig.UseFloodTags))
             .ToList();
 
         ThrowIfTorrentListCollapsed(downloads.Count, torrents.Count);

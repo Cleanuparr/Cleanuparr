@@ -15,13 +15,15 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
     private readonly Lazy<IReadOnlyList<string>> _trackerDomains;
     private string? _category;
     private readonly TimeProvider _timeProvider;
+    private readonly IReadOnlyList<string> _tags;
 
-    public RTorrentItemWrapper(RTorrentTorrent torrent, IReadOnlyList<string>? trackers, TimeProvider timeProvider)
+    public RTorrentItemWrapper(RTorrentTorrent torrent, IReadOnlyList<string>? trackers, TimeProvider timeProvider, bool useFloodTags)
     {
         Info = torrent ?? throw new ArgumentNullException(nameof(torrent));
         _timeProvider = timeProvider;
         _trackers = trackers ?? torrent.Trackers ?? [];
         _category = torrent.Label;
+        _tags = useFloodTags ? FloodTags.Parse(torrent.Label) : [];
         _trackerDomains = new Lazy<IReadOnlyList<string>>(() => _trackers
             .Select(url => UriService.GetDomain(url))
             .Where(d => d is not null)
@@ -100,7 +102,7 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
 
     public IReadOnlyList<string> TrackerDomains => _trackerDomains.Value;
 
-    public IReadOnlyList<string> Tags => Array.Empty<string>();
+    public IReadOnlyList<string> Tags => _tags;
 
     /// <summary>
     /// Stopped when state is 0, or paused (state 1, not active)
@@ -140,6 +142,11 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
             }
 
             if (Category?.Equals(pattern, StringComparison.InvariantCultureIgnoreCase) is true)
+            {
+                return true;
+            }
+
+            if (_tags.Contains(pattern, StringComparer.InvariantCultureIgnoreCase))
             {
                 return true;
             }
