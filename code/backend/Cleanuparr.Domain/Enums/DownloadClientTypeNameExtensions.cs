@@ -22,6 +22,7 @@ public static class DownloadClientTypeNameExtensions
         [DownloadClientTypeName.uTorrent] = [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
         [DownloadClientTypeName.rTorrent] = [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
         [DownloadClientTypeName.Sabnzbd] = [DownloadClientAuthField.ApiKey, ..HttpAuthFields],
+        [DownloadClientTypeName.Amule] = [DownloadClientAuthField.Password],
     };
 
     /// <summary>
@@ -41,6 +42,7 @@ public static class DownloadClientTypeNameExtensions
         DownloadClientTypeName.uTorrent => DownloadClientType.Torrent,
         DownloadClientTypeName.rTorrent => DownloadClientType.Torrent,
         DownloadClientTypeName.Sabnzbd => DownloadClientType.Usenet,
+        DownloadClientTypeName.Amule => DownloadClientType.Torrent,
         _ => throw new ArgumentOutOfRangeException(nameof(typeName), typeName, "Unknown download client type name"),
     };
 
@@ -126,6 +128,7 @@ public static class DownloadClientTypeNameExtensions
         ],
         [DownloadClientTypeName.rTorrent] = BaseTorrentCapabilities,
         [DownloadClientTypeName.Sabnzbd] = UsenetCapabilities,
+        [DownloadClientTypeName.Amule] = [..BaseTorrentCapabilities, DownloadClientCapability.ErrorRecovery],
     };
 
     /// <summary>
