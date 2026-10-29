@@ -200,6 +200,7 @@ public class DownloadClientResponseContractTests : IDisposable
         "type",
         "typeName",
         "urlBase",
+        "useFloodTags",
         "username",
     ];
 

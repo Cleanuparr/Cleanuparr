@@ -44,6 +44,8 @@ public sealed record DownloadClientConfigResponse
 
     public string? DownloadDirectoryTarget { get; init; }
 
+    public bool UseFloodTags { get; init; }
+
     public static DownloadClientConfigResponse From(DownloadClientConfig config) => new()
     {
         Id = config.Id,
@@ -62,5 +64,6 @@ public sealed record DownloadClientConfigResponse
         ExternalUrl = config.ExternalUrl,
         DownloadDirectorySource = config.DownloadDirectorySource,
         DownloadDirectoryTarget = config.DownloadDirectoryTarget,
+        UseFloodTags = config.UseFloodTags,
     };
 }
