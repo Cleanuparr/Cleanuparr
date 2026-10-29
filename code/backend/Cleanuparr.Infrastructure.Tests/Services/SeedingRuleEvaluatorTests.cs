@@ -389,15 +389,6 @@ public class SeedingRuleEvaluatorTests
     // ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void GetMatchingRule_NullCategory_MatchesEmptyStringCategory()
-    {
-        var torrent = CreateTorrent(category: null);
-        var rule = CreateDelugeRule(categories: [""]);
-
-        _sut.GetMatchingRule(torrent, [rule]).ShouldBe(rule);
-    }
-
-    [Fact]
     public void GetMatchingRule_NullCategory_DoesNotMatchNamedCategory()
     {
         var torrent = CreateTorrent(category: null);
@@ -473,6 +464,17 @@ public class SeedingRuleEvaluatorTests
     {
         ITorrentItemWrapper torrent = CreateTorrent(category: "movies", tags: ["sonarr"]);
         QBitSeedingRule rule = CreateQBitRule(categories: ["sonarr"]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void GetMatchingRule_BlankCategoryDoesNotMatchUnlabeledTorrent(string? category)
+    {
+        ITorrentItemWrapper torrent = CreateTorrent(category: category);
+        QBitSeedingRule rule = CreateQBitRule(categories: [""]);
 
         _sut.GetMatchingRule(torrent, [rule]).ShouldBeNull();
     }

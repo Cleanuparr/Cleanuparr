@@ -11,6 +11,11 @@ public static class TorrentItemWrapperExtensions
     /// </summary>
     public static bool MatchesCategory(this ITorrentItemWrapper item, string category)
     {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return false;
+        }
+
         if (category.Equals(item.Category ?? string.Empty, StringComparison.OrdinalIgnoreCase))
         {
             return true;
