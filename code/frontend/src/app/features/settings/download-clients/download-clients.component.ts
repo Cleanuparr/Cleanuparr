@@ -24,6 +24,7 @@ const TYPE_OPTIONS: SelectOption[] = [
   { label: 'Transmission', value: DownloadClientTypeName.Transmission },
   { label: 'uTorrent', value: DownloadClientTypeName.uTorrent },
   { label: 'rTorrent', value: DownloadClientTypeName.rTorrent },
+  { label: 'aMule', value: DownloadClientTypeName.Amule },
   { label: 'SABnzbd', value: DownloadClientTypeName.Sabnzbd },
 ];
 
@@ -195,15 +196,22 @@ export class DownloadClientsComponent implements HasPendingChanges {
   readonly apiKeyFeatureId = computed(() =>
     this.clientModel().typeName === DownloadClientTypeName.qBittorrent ? 'qbit-api-key' : undefined);
 
+  readonly typeFeatureId = computed(() =>
+    this.clientModel().typeName === DownloadClientTypeName.Amule ? 'amule-client' : undefined);
+
   readonly usernameHint = computed(() =>
     this.showHttpAuthCredentialFields()
       ? 'Username for authentication'
       : 'Username for the client and its reverse proxy');
 
-  readonly passwordHint = computed(() =>
-    this.showHttpAuthCredentialFields()
+  readonly passwordHint = computed(() => {
+    if (this.clientModel().typeName === DownloadClientTypeName.Amule) {
+      return 'amuleapi admin password (aMule 3.1.0+)';
+    }
+    return this.showHttpAuthCredentialFields()
       ? 'Password for authentication'
-      : 'Password for the client and its reverse proxy');
+      : 'Password for the client and its reverse proxy';
+  });
 
   readonly httpAuthTypeOptions = HTTP_AUTH_TYPE_OPTIONS;
 

@@ -76,6 +76,11 @@ const TYPES: DownloadClientTypesResponse = {
       capabilities: [],
     },
     {
+      typeName: DownloadClientTypeName.Amule,
+      authFields: [DownloadClientAuthField.Password],
+      capabilities: [DownloadClientCapability.SeedingCleanup],
+    },
+    {
       typeName: DownloadClientTypeName.Sabnzbd,
       authFields: [
         DownloadClientAuthField.ApiKey,
@@ -498,6 +503,26 @@ describe('DownloadClientsComponent', () => {
     expect(hintFor(fixture, 'Username')).toBe('Username for the client and its reverse proxy');
     expect(hintFor(fixture, 'Password')).toBe('Password for the client and its reverse proxy');
     expect(hintFor(fixture, 'URL Base')).toContain('XMLRPC endpoint');
+  });
+
+  it('offers aMule and shows only the password field with its own hint', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal();
+    fixture.detectChanges();
+    clientTypeTrigger(fixture).click();
+    fixture.detectChanges();
+    expect(text(fixture, '.select-option')).toContain('aMule');
+    clientTypeTrigger(fixture).click();
+    fixture.detectChanges();
+
+    chooseClientType(fixture, 'aMule');
+
+    expect(component.clientModel().typeName).toBe(DownloadClientTypeName.Amule);
+    expect(fieldLabels(fixture)).toContain('Password');
+    expect(fieldLabels(fixture)).not.toContain('Username');
+    expect(fieldLabels(fixture)).not.toContain('API Key');
+    expect(hintFor(fixture, 'Password')).toBe('amuleapi admin password (aMule 3.1.0+)');
   });
 
   it('shows the flood tags toggle only for rTorrent', () => {

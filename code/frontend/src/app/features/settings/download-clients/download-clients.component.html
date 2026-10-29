@@ -64,6 +64,7 @@
       [error]="clientForm.name().errors()[0]?.message"
       helpKey="download-client:name" />
     <app-select label="Client Type" [options]="typeOptions" [formField]="clientForm.typeName"
+      [featureId]="typeFeatureId()"
       (valueChange)="onClientTypeChange($event)"
       hint="The type of download client"
       helpKey="download-client:typeName" />
