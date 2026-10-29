@@ -146,8 +146,25 @@ public partial class RTorrentService
     }
 
     /// <inheritdoc/>
-    protected override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
-        ChangeLabel(torrent.DownloadId, targetCategory);
+    protected override bool AlwaysUsesTags => _downloadClientConfig.UseFloodTags;
+
+    /// <inheritdoc/>
+    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    {
+        if (!_downloadClientConfig.UseFloodTags)
+        {
+            await ChangeLabel(torrent.DownloadId, targetCategory);
+            return;
+        }
+
+        string? label = await _client.GetLabelAsync(torrent.DownloadId);
+        string? updatedLabel = FloodTags.Append(label, targetCategory);
+
+        if (updatedLabel is not null)
+        {
+            await ChangeLabel(torrent.DownloadId, updatedLabel);
+        }
+    }
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)
     {

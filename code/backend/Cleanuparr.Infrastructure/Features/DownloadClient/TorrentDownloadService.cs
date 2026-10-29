@@ -329,7 +329,7 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
 
             await ChangeTorrentCategoryAsync(torrent, unlinkedConfig.TargetCategory, unlinkedConfig.UseTag);
 
-            _logger.LogInformation(unlinkedConfig.UseTag && SupportsTags ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
+            _logger.LogInformation(ShouldUseTag(unlinkedConfig.UseTag) ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
         }
     }
 
@@ -385,7 +385,7 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
         SetDownloadClientContext();
 
         string currentCategory = torrent.Category ?? string.Empty;
-        useTag = useTag && SupportsTags;
+        useTag = ShouldUseTag(useTag);
 
         await _dryRunInterceptor.InterceptAsync(() => ChangeCategoryInClientAsync(torrent, targetCategory, useTag));
 
@@ -401,6 +401,13 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
     /// Clients without tags fall back to a category change when asked for a tag.
     /// </summary>
     protected virtual bool SupportsTags => false;
+
+    /// <summary>
+    /// Whether a category change always adds a tag, whatever the "use tag" setting says.
+    /// </summary>
+    protected virtual bool AlwaysUsesTags => false;
+
+    private bool ShouldUseTag(bool useTag) => AlwaysUsesTags || (useTag && SupportsTags);
 
     /// <summary>
     /// Applies the category, or the tag when <paramref name="useTag"/> is set, in the client.

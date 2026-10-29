@@ -773,6 +773,64 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
 
         [Fact]
+        public async Task FloodTags_AppendsTargetTag_PublishesTagEvent_KeepsCategory()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr");
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: false);
+
+            // Assert
+            await _fixture.ClientWrapper.Received(1)
+                .SetLabelAsync("HASH1", "example,sonarr,cleanuparr-unlinked");
+            _fixture.EventPublisher.Received(1)
+                .PublishCategoryChanged("example,sonarr", "cleanuparr-unlinked", true);
+            wrapper.Category.ShouldBe("example,sonarr");
+        }
+
+        [Fact]
+        public async Task FloodTags_SkipsWrite_WhenTagAlreadyPresent()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr,cleanuparr-unlinked");
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: true);
+
+            // Assert
+            await _fixture.ClientWrapper.DidNotReceive()
+                .SetLabelAsync(Arg.Any<string>(), Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task FloodTagsOff_NeverReadsLabel()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut();
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System, false);
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: false);
+
+            // Assert
+            await _fixture.ClientWrapper.Received(1)
+                .SetLabelAsync("HASH1", "target");
+            await _fixture.ClientWrapper.DidNotReceive()
+                .GetLabelAsync(Arg.Any<string>());
+        }
+
+        [Fact]
         public async Task DryRun_SkipsLabelCall_ButPublishesEventAndUpdatesCategory()
         {
             // Arrange
