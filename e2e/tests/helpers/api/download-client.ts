@@ -6,11 +6,12 @@ export type DownloadClientType =
   | 'deluge'
   | 'utorrent'
   | 'rtorrent'
-  | 'sabnzbd';
+  | 'sabnzbd'
+  | 'amule';
 
 export interface DownloadClientPayload {
   name: string;
-  /** Backend type-name enum value (qBittorrent / Deluge / Transmission / uTorrent / rTorrent). */
+  /** Backend type-name enum value (qBittorrent / Deluge / Transmission / uTorrent / rTorrent / Sabnzbd / Amule). */
   typeName?: string;
   /** Full URL including scheme + port. */
   host: string;
@@ -35,6 +36,7 @@ const TYPE_NAME_MAP: Record<DownloadClientType, string> = {
   utorrent: 'uTorrent',
   rtorrent: 'rTorrent',
   sabnzbd: 'Sabnzbd',
+  amule: 'Amule',
 };
 
 export function buildDownloadClientPayload(
