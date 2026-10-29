@@ -838,7 +838,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
         public async Task DeleteFilesFalse_OnlyRemovesTorrent()
         {
             var sut = _fixture.CreateSut();
-            var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test" }, null, TimeProvider.System, false);
+            RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test" }, null, TimeProvider.System, false);
 
             await sut.DeleteDownload(torrent, false);
 
@@ -866,7 +866,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
 
             try
             {
-                var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
+                RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
 
                 await sut.DeleteDownload(torrent, true);
 
@@ -898,7 +898,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
 
             try
             {
-                var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
+                RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
 
                 await Should.ThrowAsync<IOException>(() => sut.DeleteDownload(torrent, true));
 
