@@ -20,6 +20,7 @@ export const capabilityClients = [
   { name: 'Transmission', icon: 'transmission' },
   { name: 'uTorrent', icon: 'utorrent' },
   { name: 'rTorrent', icon: 'rtorrent' },
+  { name: 'aMule', icon: 'amule' },
   { name: 'SABnzbd', icon: 'sabnzbd' },
 ];
 
@@ -66,37 +67,37 @@ export const capabilityGroups = [
   {
     title: 'Queue Cleaner',
     rows: [
-      { feature: 'Failed imports', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
-      { feature: 'Stalled downloads', cells: [{ status: 'yes' }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'na' }] },
-      { feature: 'Failed downloads', cells: ['na', 'na', 'na', 'na', 'na', { status: 'yes', note: 2 }] },
-      { feature: 'Slow downloads', cells: ['yes', 'yes', 'yes', 'yes', 'yes', { status: 'na', note: 3 }] },
-      { feature: 'Stuck downloading metadata', cells: ['yes', 'na', 'na', 'na', 'na', 'na'] },
-      { feature: 'Errored downloads', cells: ['yes', 'yes', 'yes', 'yes', 'na', 'na'] },
-      { feature: 'Pause slow checks on alt-speed limit', cells: ['yes', 'na', 'yes', 'no', 'na', 'na'] },
-      { feature: 'Remove when all files skipped', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na'] },
-      { feature: 'Ignore private torrents', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na'] },
-      { feature: 'Ignored downloads', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'], link: '#ignored-downloads-matching' },
-      { feature: 'Change category instead of removing', cells: ['yes', 'yes', 'yes', 'yes', 'yes', { status: 'yes', note: 4 }] },
+      { feature: 'Failed imports', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
+      { feature: 'Stalled downloads', cells: [{ status: 'yes' }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'yes', note: 1 }, { status: 'yes', note: 9 }, { status: 'na' }] },
+      { feature: 'Failed downloads', cells: ['na', 'na', 'na', 'na', 'na', 'na', { status: 'yes', note: 2 }] },
+      { feature: 'Slow downloads', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', { status: 'na', note: 3 }] },
+      { feature: 'Stuck downloading metadata', cells: ['yes', 'na', 'na', 'na', 'na', 'na', 'na'] },
+      { feature: 'Errored downloads', cells: ['yes', 'yes', 'yes', 'yes', 'na', 'yes', 'na'] },
+      { feature: 'Pause slow checks on alt-speed limit', cells: ['yes', 'na', 'yes', 'no', 'na', 'na', 'na'] },
+      { feature: 'Remove when all files skipped', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na', 'na'] },
+      { feature: 'Ignore private torrents', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na', 'na'] },
+      { feature: 'Ignored downloads', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'], link: '#ignored-downloads-matching' },
+      { feature: 'Change category instead of removing', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', { status: 'yes', note: 4 }] },
     ],
   },
   {
     title: 'Malware Blocker',
     rows: [
-      { feature: 'Block unwanted files', cells: ['yes', 'yes', 'yes', 'yes', 'yes', { status: 'partial', note: 5 }] },
-      { feature: 'Remove download when files are blocked', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
-      { feature: 'Ignore private torrents', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na'] },
+      { feature: 'Block unwanted files', cells: ['yes', 'yes', 'yes', 'yes', 'yes', { status: 'partial', note: 10 }, { status: 'partial', note: 5 }] },
+      { feature: 'Remove download when files are blocked', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
+      { feature: 'Ignore private torrents', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na', 'na'] },
     ],
   },
   {
     title: 'Download Cleaner',
     rows: [
-      { feature: 'Seeding rules', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na'] },
-      { feature: 'Seeding rule: tag filter', cells: ['yes', 'na', 'yes', 'na', 'na', 'na'] },
-      { feature: 'Seeding rule: seeders filter', cells: ['yes', 'yes', 'yes', 'yes', { status: 'no', note: 6 }, 'na'] },
-      { feature: 'Dead torrents', cells: ['yes', { status: 'partial', note: 7 }, 'yes', { status: 'partial', note: 7 }, { status: 'no', note: 6 }, 'na'] },
-      { feature: 'Dead torrents: ignore seeders', cells: ['yes', 'no', 'no', 'no', 'na', 'na'] },
-      { feature: 'Unlinked downloads', cells: [{ status: 'yes' }, { status: 'yes', note: 8 }, { status: 'yes' }, { status: 'yes', note: 8 }, { status: 'yes', note: 8 }, 'na'] },
-      { feature: 'Orphaned files', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
+      { feature: 'Seeding rules', cells: ['yes', 'yes', 'yes', 'yes', 'yes', { status: 'yes', note: 11 }, 'na'] },
+      { feature: 'Seeding rule: tag filter', cells: ['yes', 'na', 'yes', 'na', 'na', 'na', 'na'] },
+      { feature: 'Seeding rule: seeders filter', cells: ['yes', 'yes', 'yes', 'yes', { status: 'no', note: 6 }, 'na', 'na'] },
+      { feature: 'Dead torrents', cells: ['yes', { status: 'partial', note: 7 }, 'yes', { status: 'partial', note: 7 }, { status: 'no', note: 6 }, 'na', 'na'] },
+      { feature: 'Dead torrents: ignore seeders', cells: ['yes', 'no', 'no', 'no', 'na', 'na', 'na'] },
+      { feature: 'Unlinked downloads', cells: [{ status: 'yes' }, { status: 'yes', note: 8 }, { status: 'yes' }, { status: 'yes', note: 8 }, { status: 'yes', note: 8 }, { status: 'yes', note: 8 }, 'na'] },
+      { feature: 'Orphaned files', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
     ],
   },
 ];
@@ -104,10 +105,10 @@ export const capabilityGroups = [
 export const ignoredDownloadsMatchingGroups = [
   {
     rows: [
-      { feature: 'Hash / job ID', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
-      { feature: 'Category', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
-      { feature: 'Tag', cells: ['yes', 'na', 'no', 'na', 'na', 'na'] },
-      { feature: 'Tracker', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na'] },
+      { feature: 'Hash / job ID', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
+      { feature: 'Category', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'] },
+      { feature: 'Tag', cells: ['yes', 'na', 'no', 'na', 'na', 'na', 'na'] },
+      { feature: 'Tracker', cells: ['yes', 'yes', 'yes', 'yes', 'yes', 'na', 'na'] },
     ],
   },
 ];
@@ -121,6 +122,9 @@ export const capabilityNotes = {
   6: 'rTorrent reports no tracker state, so no seeder count is available.',
   7: 'The client reports no tracker health, so only the seeder count matters. Unregistered torrents may remain uncaught while they have seeders.',
   8: 'The client has no tags. "Use tag" falls back to a category change. With Flood tags enabled, it always adds a tag.',
+  9: 'aMule reports no stalled state. A download counts as stalled when its speed is zero and no sources are available.',
+  10: 'aMule downloads are one file each, so a blocked file name removes the whole download.',
+  11: 'Delete only. aMule always deletes the files, and tracker and privacy filters do not apply.',
 };
 
 <div className={styles.documentationPage}>
@@ -236,6 +240,13 @@ Only the latest versions of the following applications are supported, unless exp
       iconDark: useBaseUrl('/img/icons/rtorrent-dark.svg'),
       url: 'https://rakshasa.github.io/rtorrent/',
       color: '#888888'
+    },
+    {
+      name: 'aMule',
+      iconLight: useBaseUrl('/img/icons/amule-light.svg'),
+      iconDark: useBaseUrl('/img/icons/amule-dark.svg'),
+      url: 'https://www.amule.org',
+      color: '#b62c16'
     },
     {
       name: 'SABnzbd',

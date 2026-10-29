@@ -73,6 +73,7 @@ The complete URL to access your download client's web interface.
 - `http://192.168.1.100:8112` (local network Deluge)
 - `http://transmission.lan:9091` (local Transmission)
 - `http://localhost:8000/RPC2` (rTorrent via XMLRPC)
+- `http://amule:4711` (aMule via amuleapi)
 
 </ConfigSection>
 
@@ -124,6 +125,19 @@ rTorrent only. Flood stores its tags as a comma-separated list in the torrent's 
 **Enable** when Flood manages this rTorrent.
 
 **Leave off** when you use ruTorrent or another tool that sets labels, since they treat the whole label as one value.
+
+</ConfigSection>
+
+<ConfigSection
+  title="aMule"
+>
+
+Requires aMule 3.1.0 or newer with amuleapi. In the `ngosang/amule` Docker image, amuleapi listens on port `4711`.
+
+- **Host**: the amuleapi URL. Set **URL Base Path** only if amuleapi runs with a `BasePath`.
+- **Password**: the amuleapi admin password. The guest password is rejected.
+- **Categories**: a finished file belongs to the category whose save path is the folder it sits in.
+- **Hashes**: the *arrs reach aMule through a qBittorrent-emulating bridge such as aMulerr, aMuTorrent or Mularr. Cleanuparr matches the download ids of all three.
 
 </ConfigSection>
 
