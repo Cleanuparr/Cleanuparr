@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 
@@ -17,7 +18,7 @@ public class SeedingRuleEvaluator : ISeedingRuleEvaluator
     private static bool Matches(ITorrentItemWrapper torrent, ISeedingRule rule)
     {
         // Category check
-        if (!rule.Categories.Any(c => c.Equals(torrent.Category ?? string.Empty, StringComparison.OrdinalIgnoreCase)))
+        if (!rule.Categories.Any(c => torrent.MatchesCategory(c)))
         {
             return false;
         }

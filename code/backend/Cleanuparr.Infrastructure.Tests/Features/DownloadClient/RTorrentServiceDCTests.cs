@@ -21,6 +21,18 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         _fixture.ResetMocks();
     }
 
+    protected static DownloadClientConfig CreateFloodConfig() => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = "Test rTorrent Client",
+        TypeName = Domain.Enums.DownloadClientTypeName.rTorrent,
+        Type = Domain.Enums.DownloadClientType.Torrent,
+        Enabled = true,
+        Host = new Uri("http://localhost/RPC2"),
+        UrlBase = "",
+        UseFloodTags = true
+    };
+
     public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
     {
         public GetSeedingDownloads_Tests(RTorrentServiceFixture fixture) : base(fixture)
@@ -281,6 +293,30 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
 
         [Fact]
+        public void FloodTags_IncludesMultiTagTorrent()
+        {
+            // Arrange
+            var sut = _fixture.CreateSut(CreateFloodConfig());
+
+            var downloads = new List<ITorrentItemWrapper>
+            {
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "TrackerName%20API,example,sonarr" }, null, TimeProvider.System, true)
+            };
+
+            var categories = new List<ISeedingRule>
+            {
+                new RTorrentSeedingRule { Name = "sonarr", Categories = ["sonarr"], MaxRatio = -1, MinSeedTime = 0, MaxSeedTime = -1, DeleteSourceFiles = true }
+            };
+
+            // Act
+            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.ShouldHaveSingleItem();
+        }
+
+        [Fact]
         public void ReturnsEmptyList_WhenNoMatches()
         {
             // Arrange
@@ -394,6 +430,29 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
             // Assert
             result.ShouldNotBeNull();
             result.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void FloodTags_IncludesTorrentWithMatchingTag_AndExcludesOneAlreadyTagged()
+        {
+            // Arrange
+            var sut = _fixture.CreateSut(CreateFloodConfig());
+
+            var downloads = new List<ITorrentItemWrapper>
+            {
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "example,sonarr" }, null, TimeProvider.System, true),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "example,sonarr,cleanuparr-unlinked" }, null, TimeProvider.System, true)
+            };
+
+            var unlinkedConfig = new UnlinkedConfig { Categories = ["sonarr"], TargetCategory = "cleanuparr-unlinked" };
+
+            // Act
+            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.ShouldHaveSingleItem();
+            result[0].DownloadId.ShouldBe("HASH1");
         }
     }
 
