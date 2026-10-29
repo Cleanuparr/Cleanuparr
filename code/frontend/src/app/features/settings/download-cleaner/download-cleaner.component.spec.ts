@@ -321,6 +321,40 @@ describe('DownloadCleanerComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
   });
 
+  it('shows seeding and unlinked but not dead torrent or seeders for an aMule client', async () => {
+    const types: DownloadClientTypesResponse = {
+      types: [{
+        typeName: DownloadClientTypeName.Amule,
+        authFields: [DownloadClientAuthField.Password],
+        capabilities: [
+          DownloadClientCapability.SeedingCleanup, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
+        ],
+      }],
+    };
+    const config: DownloadCleanerConfig = {
+      ...CONFIG,
+      clients: [{
+        downloadClientId: 'client-am',
+        downloadClientName: 'aMule box',
+        downloadClientEnabled: true,
+        downloadClientTypeName: DownloadClientTypeName.Amule,
+        seedingRules: [],
+        unlinkedConfig: null,
+        deadTorrentConfig: null,
+        orphanedFilesConfig: null,
+      }],
+    };
+    const { fixture, component } = await setup(config, [], createDownloadClientApi(types));
+
+    expect(component.isSeedingCleanupCapableClient()).toBe(true);
+    expect(component.isUnlinkedCapableClient()).toBe(true);
+    expect(component.isDeadTorrentCapableClient()).toBe(false);
+    expect(component.isSeedersFilterableClient()).toBe(false);
+    expect(component.isRestrictedSeedingClient()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Seeding');
+    expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
+  });
+
   it('shows the ignore seeders toggle only for clients with the capability', async () => {
     const types: DownloadClientTypesResponse = {
       types: TYPES.types.map((type) => type.typeName === DownloadClientTypeName.rTorrent

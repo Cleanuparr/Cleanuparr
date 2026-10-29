@@ -4,18 +4,22 @@
       [error]="form.name().errors()[0]?.message"
       hint="A descriptive label for this rule"
       helpKey="download-cleaner:name" />
-    <app-select label="Privacy Type" [options]="privacyTypeOptions" [formField]="form.privacyType"
-      hint="Which torrent types this rule applies to"
-      helpKey="download-cleaner:privacyType" />
+    @if (!restrictedSeedingClient()) {
+      <app-select label="Privacy Type" [options]="privacyTypeOptions" [formField]="form.privacyType"
+        hint="Which torrent types this rule applies to"
+        helpKey="download-cleaner:privacyType" />
+    }
     <app-chip-input class="full-width" label="Categories" placeholder="Add category..."
       [formField]="form.categories"
       [error]="form.categories().errors()[0]?.message"
       hint="One or more download client categories this rule applies to (e.g. tv-sonarr, radarr)"
       helpKey="download-cleaner:categories" #ruleChipInput />
-    <app-chip-input class="full-width" label="Tracker Patterns" placeholder="Add tracker domain..."
-      [formField]="form.trackerPatterns"
-      hint="Tracker domain suffixes to match (e.g. tracker.org). Empty means any tracker."
-      helpKey="download-cleaner:trackerPatterns" #ruleChipInput />
+    @if (!restrictedSeedingClient()) {
+      <app-chip-input class="full-width" label="Tracker Patterns" placeholder="Add tracker domain..."
+        [formField]="form.trackerPatterns"
+        hint="Tracker domain suffixes to match (e.g. tracker.org). Empty means any tracker."
+        helpKey="download-cleaner:trackerPatterns" #ruleChipInput />
+    }
     @if (isTagFilterableClient()) {
       <app-chip-input class="full-width" [label]="isSelectedClientTransmission() ? 'Labels (Any)' : 'Tags (Any)'" [placeholder]="isSelectedClientTransmission() ? 'Add label...' : 'Add tag...'"
         [formField]="form.tagsAny"
@@ -53,10 +57,10 @@
       <div class="category-error full-width">{{ disabledError() }}</div>
     }
     <div class="form-grid full-width">
-      <app-select label="Action" [options]="actionOptions" [formField]="form.action" featureId="seeding-rule-action"
+      <app-select label="Action" [options]="actionOptions()" [formField]="form.action" featureId="seeding-rule-action"
         hint="What to do when the rule matches. Stop only stops the torrent in the download client and leaves it and its files in place."
         helpKey="download-cleaner:action" />
-      @if (isDeleteAction()) {
+      @if (isDeleteAction() && !restrictedSeedingClient()) {
         <app-toggle label="Delete Source Files" [formField]="form.deleteSourceFiles"
           hint="When enabled, the files on the disk will be deleted when the torrent is removed"
           helpKey="download-cleaner:deleteSourceFiles" />

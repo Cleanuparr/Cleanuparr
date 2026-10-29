@@ -179,6 +179,10 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     this.selectedClient()?.downloadClientTypeName === DownloadClientTypeName.Transmission
   );
 
+  readonly isRestrictedSeedingClient = computed(() =>
+    this.selectedClient()?.downloadClientTypeName === DownloadClientTypeName.Amule
+  );
+
   readonly isTagFilterableClient = computed(() =>
     this.hasCapability(this.selectedClient()?.downloadClientTypeName as DownloadClientTypeName, DownloadClientCapability.TagFiltering));
 
