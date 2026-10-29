@@ -60,6 +60,7 @@ interface DownloadClientFormModel {
   httpAuthPassword: string;
   urlBase: string;
   externalUrl: string;
+  useFloodTags: boolean;
   downloadDirectorySource: string;
   downloadDirectoryTarget: string;
 }
@@ -116,7 +117,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
     enabled: true, name: '', typeName: DownloadClientTypeName.qBittorrent,
     host: '', username: '', password: '', apiKey: '',
     httpAuthType: HttpAuthType.Basic, httpAuthUsername: '', httpAuthPassword: '',
-    urlBase: '', externalUrl: '',
+    urlBase: '', externalUrl: '', useFloodTags: false,
     downloadDirectorySource: '', downloadDirectoryTarget: '',
   });
   readonly clientForm = form(this.clientModel, (p) => {
@@ -168,6 +169,8 @@ export class DownloadClientsComponent implements HasPendingChanges {
   private readonly openSnapshot = signal('');
   private readonly modalDirty = computed(() =>
     this.modalVisible() && JSON.stringify(this.clientModel()) !== this.openSnapshot());
+
+  readonly isRTorrent = computed(() => this.clientModel().typeName === DownloadClientTypeName.rTorrent);
 
   readonly showUsernameField = computed(() =>
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('username'));
@@ -240,6 +243,9 @@ export class DownloadClientsComponent implements HasPendingChanges {
     if (!fields.includes('httpAuthPassword') && m.httpAuthPassword !== '') {
       patch.httpAuthPassword = '';
     }
+    if (newType !== DownloadClientTypeName.rTorrent && m.useFloodTags) {
+      patch.useFloodTags = false;
+    }
     const autofill = AUTOFILL_URL_BASES[newType];
     const replaceable = m.urlBase === '' || Object.values(AUTOFILL_URL_BASES).includes(m.urlBase);
     if (replaceable && (autofill ?? '') !== m.urlBase) {
@@ -260,7 +266,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
       enabled: true, name: '', typeName: DownloadClientTypeName.qBittorrent,
       host: '', username: '', password: '', apiKey: '',
       httpAuthType: HttpAuthType.Basic, httpAuthUsername: '', httpAuthPassword: '',
-      urlBase: '', externalUrl: '',
+      urlBase: '', externalUrl: '', useFloodTags: false,
       downloadDirectorySource: '', downloadDirectoryTarget: '',
     });
     this.openSnapshot.set(JSON.stringify(this.clientModel()));
@@ -282,6 +288,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
       httpAuthPassword: client.httpAuthPassword ?? '',
       urlBase: client.urlBase,
       externalUrl: client.externalUrl ?? '',
+      useFloodTags: client.useFloodTags,
       downloadDirectorySource: client.downloadDirectorySource ?? '',
       downloadDirectoryTarget: client.downloadDirectoryTarget ?? '',
     });
@@ -338,6 +345,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
         httpAuthPassword: m.httpAuthPassword || undefined,
         urlBase: m.urlBase,
         externalUrl: m.externalUrl || undefined,
+        useFloodTags: m.useFloodTags,
         downloadDirectorySource: m.downloadDirectorySource || null,
         downloadDirectoryTarget: m.downloadDirectoryTarget || null,
       };
@@ -367,6 +375,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
         httpAuthPassword: m.httpAuthPassword,
         urlBase: m.urlBase,
         externalUrl: m.externalUrl || undefined,
+        useFloodTags: m.useFloodTags,
         downloadDirectorySource: m.downloadDirectorySource || null,
         downloadDirectoryTarget: m.downloadDirectoryTarget || null,
       };

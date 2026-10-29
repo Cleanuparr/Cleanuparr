@@ -105,6 +105,12 @@
     <app-input label="URL Base" placeholder="/api/v2" [formField]="clientForm.urlBase"
       [hint]="urlBaseHint()"
       helpKey="download-client:urlBase" />
+    @if (isRTorrent()) {
+      <app-toggle label="Flood tags" [formField]="clientForm.useFloodTags"
+        hint="Enable when Flood manages this rTorrent. Reads labels as Flood tag lists and appends tags instead of replacing them."
+        helpKey="download-client:useFloodTags"
+        featureId="rtorrent-flood-tags" />
+    }
     <app-input label="External URL" placeholder="https://qbit.example.com" type="url" [formField]="clientForm.externalUrl"
       hint="Optional URL used in notifications for clickable links (e.g., when internal Docker URLs are not reachable externally)"
       helpKey="download-client:externalUrl" />
