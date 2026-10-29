@@ -171,6 +171,45 @@ export class QBittorrentDriver implements TorrentClientDriver {
     return items.find((t) => t.hash.toLowerCase() === infoHash.toLowerCase());
   }
 
+  /** Bypasses the active-torrent queue limits so the torrent announces right away. */
+  async forceStart(infoHash: string): Promise<void> {
+    const body = new URLSearchParams({ hashes: infoHash.toLowerCase(), value: 'true' });
+    const res = await fetch(`${this.directHost}/api/v2/torrents/setForceStart`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+      },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent force start failed: ${res.status}`);
+    }
+  }
+
+  /** Tracker statuses as qBittorrent reports them: 2 is Working, 4 is Not working. */
+  async getTrackerStatuses(infoHash: string): Promise<Array<{ url: string; status: number }>> {
+    const res = await fetch(`${this.directHost}/api/v2/torrents/trackers?hash=${infoHash.toLowerCase()}`, {
+      headers: this.cookie ? { Cookie: this.cookie } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent trackers failed: ${res.status}`);
+    }
+    return (await res.json()) as Array<{ url: string; status: number }>;
+  }
+
+  /** The swarm seed count (`num_complete`, which the app reads as TotalSeeds). */
+  async getSwarmSeeds(infoHash: string): Promise<number | undefined> {
+    const res = await fetch(`${this.directHost}/api/v2/torrents/info?hashes=${infoHash.toLowerCase()}`, {
+      headers: this.cookie ? { Cookie: this.cookie } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent info failed: ${res.status}`);
+    }
+    const items = (await res.json()) as Array<{ num_complete?: number }>;
+    return items[0]?.num_complete;
+  }
+
   async isStopped(infoHash: string): Promise<boolean> {
     const t = await this.getTorrent(infoHash);
     return STOPPED_STATES.has(t?.state ?? '');
