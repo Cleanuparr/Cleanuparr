@@ -39,6 +39,23 @@ test.describe('Download Clients UI', () => {
     await expect(urlBase).toHaveValue('plugins/httprpc/action.php');
   });
 
+  test('the Flood tags toggle shows only for rTorrent', async ({ page }) => {
+    await loginAndGotoSettings(page, 'download-clients');
+    await page.getByRole('button', { name: 'Add Client' }).click();
+    const modal = page.getByRole('dialog', { name: 'Add Client' });
+    await expect(modal).toBeVisible();
+
+    const floodTags = modal.locator('app-toggle').filter({ hasText: 'Flood tags' });
+
+    await expect(floodTags).toHaveCount(0);
+
+    await selectOption(modal, 'Client Type', 'rTorrent');
+    await expect(floodTags).toBeVisible();
+
+    await selectOption(modal, 'Client Type', 'qBittorrent');
+    await expect(floodTags).toHaveCount(0);
+  });
+
   test('SABnzbd shows only the API key field', async ({ page }) => {
     await loginAndGotoSettings(page, 'download-clients');
     await page.getByRole('button', { name: 'Add Client' }).click();
