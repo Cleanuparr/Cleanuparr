@@ -14,6 +14,8 @@ public sealed record DownloadClientTypeResponse
 
     public required List<DownloadClientCapability> Capabilities { get; init; }
 
+    public required bool SupportsHttpAuth { get; init; }
+
     public static DownloadClientTypeResponse From(DownloadClientTypeName typeName) => new()
     {
         TypeName = typeName,
@@ -23,5 +25,6 @@ public sealed record DownloadClientTypeResponse
         Capabilities = Enum.GetValues<DownloadClientCapability>()
             .Where(capability => typeName.SupportsCapability(capability))
             .ToList(),
+        SupportsHttpAuth = typeName.SupportsHttpAuth(),
     };
 }

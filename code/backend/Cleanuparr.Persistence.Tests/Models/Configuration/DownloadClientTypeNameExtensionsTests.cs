@@ -122,4 +122,22 @@ public sealed class DownloadClientTypeNameExtensionsTests
     {
         DownloadClientTypeName.Amule.SupportsCapability(capability).ShouldBeFalse();
     }
+
+    [Fact]
+    public void SupportsHttpAuth_Amule_IsFalse()
+    {
+        DownloadClientTypeName.Amule.SupportsHttpAuth().ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(DownloadClientTypeName.qBittorrent)]
+    [InlineData(DownloadClientTypeName.Deluge)]
+    [InlineData(DownloadClientTypeName.Transmission)]
+    [InlineData(DownloadClientTypeName.uTorrent)]
+    [InlineData(DownloadClientTypeName.rTorrent)]
+    [InlineData(DownloadClientTypeName.Sabnzbd)]
+    public void SupportsHttpAuth_OtherClients_IsTrue(DownloadClientTypeName typeName)
+    {
+        typeName.SupportsHttpAuth().ShouldBeTrue();
+    }
 }

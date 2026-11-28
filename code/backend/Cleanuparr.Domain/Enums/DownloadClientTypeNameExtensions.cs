@@ -70,6 +70,12 @@ public static class DownloadClientTypeNameExtensions
         typeName == DownloadClientTypeName.qBittorrent;
 
     /// <summary>
+    /// False when the client puts its own token in the Authorization header on every call, leaving no room for proxy auth.
+    /// </summary>
+    public static bool SupportsHttpAuth(this DownloadClientTypeName typeName) =>
+        typeName != DownloadClientTypeName.Amule;
+
+    /// <summary>
     /// True when Username/Password log into the client itself, so HTTP auth needs separate fields.
     /// </summary>
     public static bool UsesDedicatedHttpAuthFields(this DownloadClientTypeName typeName) =>

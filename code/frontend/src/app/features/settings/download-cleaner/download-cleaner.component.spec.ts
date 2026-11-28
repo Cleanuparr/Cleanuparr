@@ -123,6 +123,7 @@ const TYPES: DownloadClientTypesResponse = {
   types: [
     {
       typeName: DownloadClientTypeName.qBittorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.TagFiltering,
@@ -132,6 +133,7 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.rTorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
@@ -139,6 +141,7 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.Sabnzbd,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.ApiKey],
       capabilities: [DownloadClientCapability.OrphanClaims],
     },
@@ -325,6 +328,7 @@ describe('DownloadCleanerComponent', () => {
     const types: DownloadClientTypesResponse = {
       types: [{
         typeName: DownloadClientTypeName.Amule,
+        supportsHttpAuth: false,
         authFields: [DownloadClientAuthField.Password],
         capabilities: [
           DownloadClientCapability.SeedingCleanup, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,

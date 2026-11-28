@@ -183,6 +183,9 @@ export class DownloadClientsComponent implements HasPendingChanges {
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('apiKey'));
 
   /** Username/Password log into these clients, so proxy auth needs separate fields. */
+  readonly showHttpAuthType = computed(() =>
+    this.typesByName()[this.clientModel().typeName]?.supportsHttpAuth ?? false);
+
   readonly showHttpAuthCredentialFields = computed(() =>
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('httpAuthUsername'));
 
@@ -250,6 +253,9 @@ export class DownloadClientsComponent implements HasPendingChanges {
     }
     if (!fields.includes('httpAuthPassword') && m.httpAuthPassword !== '') {
       patch.httpAuthPassword = '';
+    }
+    if (!this.typesByName()[newType]?.supportsHttpAuth && m.httpAuthType !== HttpAuthType.Basic) {
+      patch.httpAuthType = HttpAuthType.Basic;
     }
     if (newType !== DownloadClientTypeName.rTorrent && m.useFloodTags) {
       patch.useFloodTags = false;

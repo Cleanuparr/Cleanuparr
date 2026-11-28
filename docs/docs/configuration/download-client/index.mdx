@@ -184,6 +184,7 @@ Pick **Basic** or **Digest** to match the proxy's challenge.
 
 - **qBittorrent, Deluge, SABnzbd**: Username and Password log into the client itself, so the proxy gets its own **HTTP Auth Username** and **HTTP Auth Password** fields.
 - **rTorrent, Transmission, uTorrent**: Username and Password already go out as HTTP authentication, so you only pick Basic or Digest.
+- **aMule**: not supported. amuleapi puts its own token in the `Authorization` header on every call.
 
 qBittorrent sends its API key in the `Authorization` header, which HTTP authentication also needs. Behind an HTTP auth proxy, use qBittorrent's username and password instead.
 

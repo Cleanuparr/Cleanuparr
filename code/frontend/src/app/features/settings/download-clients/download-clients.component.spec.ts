@@ -46,6 +46,7 @@ const TYPES: DownloadClientTypesResponse = {
   types: [
     {
       typeName: DownloadClientTypeName.qBittorrent,
+      supportsHttpAuth: true,
       authFields: [
         DownloadClientAuthField.Username, DownloadClientAuthField.Password, DownloadClientAuthField.ApiKey,
         DownloadClientAuthField.HttpAuthUsername, DownloadClientAuthField.HttpAuthPassword,
@@ -54,6 +55,7 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.Deluge,
+      supportsHttpAuth: true,
       authFields: [
         DownloadClientAuthField.Password,
         DownloadClientAuthField.HttpAuthUsername, DownloadClientAuthField.HttpAuthPassword,
@@ -62,26 +64,31 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.Transmission,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [DownloadClientCapability.SeedingCleanup, DownloadClientCapability.TagFiltering],
     },
     {
       typeName: DownloadClientTypeName.uTorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [DownloadClientCapability.SeedingCleanup],
     },
     {
       typeName: DownloadClientTypeName.rTorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [],
     },
     {
       typeName: DownloadClientTypeName.Amule,
+      supportsHttpAuth: false,
       authFields: [DownloadClientAuthField.Password],
       capabilities: [DownloadClientCapability.SeedingCleanup],
     },
     {
       typeName: DownloadClientTypeName.Sabnzbd,
+      supportsHttpAuth: true,
       authFields: [
         DownloadClientAuthField.ApiKey,
         DownloadClientAuthField.HttpAuthUsername, DownloadClientAuthField.HttpAuthPassword,
@@ -901,7 +908,31 @@ describe('DownloadClientsComponent', () => {
     const typeLabels = ['qBittorrent', 'Deluge', 'Transmission', 'uTorrent', 'rTorrent', 'SABnzbd'];
     const dedicatedFieldLabels = ['qBittorrent', 'Deluge', 'SABnzbd'];
 
-    it('shows the HTTP authentication type selector for every client type', () => {
+    it('hides the HTTP authentication type selector for aMule', () => {
+      const { fixture, component } = setup();
+
+      component.openAddModal();
+      fixture.detectChanges();
+      chooseClientType(fixture, 'aMule');
+
+      const selectLabels = Array.from(fixture.nativeElement.querySelectorAll('app-select .select-label')).map((el) =>
+        (el as HTMLElement).textContent!.trim(),
+      );
+      expect(selectLabels.some((l) => l.startsWith('HTTP Authentication'))).toBe(false);
+    });
+
+    it('resets Digest to Basic when switching to aMule', () => {
+      const { fixture, component } = setup();
+
+      component.openAddModal();
+      component.clientForm.httpAuthType().value.set(HttpAuthType.Digest);
+      fixture.detectChanges();
+      chooseClientType(fixture, 'aMule');
+
+      expect(component.clientModel().httpAuthType).toBe(HttpAuthType.Basic);
+    });
+
+    it('shows the HTTP authentication type selector for every other client type', () => {
       const { fixture, component } = setup();
 
       component.openAddModal();
