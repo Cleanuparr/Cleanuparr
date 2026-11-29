@@ -289,7 +289,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
@@ -629,17 +629,11 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
             .Returns([mockTorrent]);
-        mockDownloadService
-            .CleanDownloadsAsync(
-                Arg.Any<List<ITorrentItemWrapper>>(),
-                Arg.Any<List<ISeedingRule>>()
-            )
-            .Returns(Task.CompletedTask);
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -678,7 +672,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
@@ -898,7 +892,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
@@ -937,17 +931,14 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
             .Returns([mockTorrent]);
-        mockDownloadService
-            .CleanDownloadsAsync(
-                Arg.Any<List<ITorrentItemWrapper>>(),
-                Arg.Any<List<ISeedingRule>>()
-            )
-            .ThrowsAsync(new Exception("Clean failed"));
+        _fixture.SeedingRuleEvaluator
+            .GetMatchingRule(Arg.Any<ITorrentItemWrapper>(), Arg.Any<IEnumerable<ISeedingRule>>())
+            .Throws(new Exception("Clean failed"));
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -981,7 +972,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToBeCleanedAsync(
+            .FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>()
             )
@@ -1045,12 +1036,9 @@ public class DownloadCleanerTests : IDisposable
         // Act
         await ExecuteWithTimeAdvance(sut);
 
-        // Assert - CleanDownloadsAsync should never be called
-        await mockDownloadService.DidNotReceive()
-            .CleanDownloadsAsync(
-                Arg.Any<List<ITorrentItemWrapper>>(),
-                Arg.Any<List<ISeedingRule>>()
-            );
+        // Assert - no download is evaluated against rules
+        _fixture.SeedingRuleEvaluator.DidNotReceiveWithAnyArgs()
+            .GetMatchingRule(default!, default!);
     }
 
     [Fact]

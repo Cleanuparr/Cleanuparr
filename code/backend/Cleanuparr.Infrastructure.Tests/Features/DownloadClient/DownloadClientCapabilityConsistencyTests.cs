@@ -175,6 +175,10 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         (service is IUnlinkedFilterCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.UnlinkedFilter),
             $"IUnlinkedFilterCapable mismatch for {typeName}");
+
+        (service is ISeedingFilterCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.SeedingFilter),
+            $"ISeedingFilterCapable mismatch for {typeName}");
     }
 
     /// <summary>

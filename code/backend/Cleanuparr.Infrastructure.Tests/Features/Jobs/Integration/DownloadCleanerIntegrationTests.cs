@@ -115,7 +115,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
 
         // Assert: Only the orphaned download should be passed to filter/clean
-        mockDownloadService.Received().FilterDownloadsToBeCleanedAsync(
+        mockDownloadService.Received().FilterDownloadsToBeCleaned(
             Arg.Is<List<ITorrentItemWrapper>>(list =>
                 list.Count == 1 && list[0].DownloadId == orphanedHash),
             Arg.Any<List<ISeedingRule>>());
@@ -155,7 +155,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
 
         // Assert: Only the non-ignored download should be processed
-        mockDownloadService.Received().FilterDownloadsToBeCleanedAsync(
+        mockDownloadService.Received().FilterDownloadsToBeCleaned(
             Arg.Is<List<ITorrentItemWrapper>>(list =>
                 list.Count == 1 && list[0].DownloadId == "normal_hash"),
             Arg.Any<List<ISeedingRule>>());
@@ -181,40 +181,10 @@ public class DownloadCleanerIntegrationTests : IDisposable
     public async Task CleanedDownload_PublishesDownloadCleanedEvent()
     {
         // Arrange
-        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
-        var downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
-        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
-
-        var torrent = CreateMockTorrentItem("cleaned_hash_abc", "Completed.Movie.2024");
-
-        var mockDownloadService = CreateMockDownloadServiceWithDbConfig(downloadClient);
-        mockDownloadService.GetSeedingDownloads().Returns([torrent]);
-        mockDownloadService.FilterDownloadsToBeCleanedAsync(
-            Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
-            .Returns(ci => ci.Arg<List<ITorrentItemWrapper>>());
-
-        // Configure CleanDownloadsAsync to simulate what real DownloadService does:
-        // set ContextProvider keys and call real EventPublisher
-        mockDownloadService.CleanDownloadsAsync(
-            Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
-            .Returns(async ci =>
-            {
-                ContextProvider.Set(ContextProvider.Keys.ItemName, "Completed.Movie.2024");
-                ContextProvider.Set(ContextProvider.Keys.Hash, "cleaned_hash_abc");
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, downloadClient.ExternalOrInternalUrl);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientId, downloadClient.Id);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientType, downloadClient.TypeName);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientName, downloadClient.Name);
-                await _fixture.EventPublisher.PublishDownloadCleaned(
-                    1.5, TimeSpan.FromHours(24), "completed", CleanReason.MaxRatioReached);
-            });
-
-        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
-            .Returns(mockDownloadService);
-
-        // No arr-managed downloads
-        _fixture.ArrQueueReader.ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
-            .Returns([]);
+        ITorrentItemWrapper torrent = CreateMockTorrentItem(
+            "cleaned_hash_abc", "Completed.Movie.2024", category: "completed", ratio: 1.5, seedingHours: 24);
+        RecordingDownloadService downloadService = SetupSeedingRuleRun(SeedingRuleAction.Delete, torrent);
+        DownloadClientConfig downloadClient = downloadService.ClientConfig;
 
         var sut = CreateSut();
 
@@ -420,8 +390,8 @@ public class DownloadCleanerIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// Seeds a client with one seeding rule and a real DownloadService over the given torrents.
-    /// The cleanup loop itself runs, rather than a mocked CleanDownloadsAsync.
+    /// Seeds a client with one seeding rule and a recording client over the given torrents.
+    /// The cleanup loop itself runs, rather than a mocked service.
     /// </summary>
     private RecordingDownloadService SetupSeedingRuleRun(SeedingRuleAction action, params ITorrentItemWrapper[] torrents)
     {
@@ -429,23 +399,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         TestDataContextFactory.AddSeedingRule(_fixture.DataContext, action: action);
 
-        IDynamicHttpClientProvider httpClientProvider = Substitute.For<IDynamicHttpClientProvider>();
-        httpClientProvider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient());
-
-        RecordingDownloadService downloadService = new(
-            Substitute.For<ILogger<TorrentDownloadService>>(),
-            Substitute.For<IFilenameEvaluator>(),
-            Substitute.For<IStriker>(),
-            _fixture.DryRunInterceptor,
-            _fixture.HardLinkFileService,
-            httpClientProvider,
-            _fixture.EventPublisher,
-            _fixture.BlocklistProvider,
-            downloadClient,
-            Substitute.For<IQueueRuleEvaluator>(),
-            new SeedingRuleEvaluator(),
-            System.TimeProvider.System,
-            torrents.ToList());
+        RecordingDownloadService downloadService = new(downloadClient, torrents.ToList());
 
         _fixture.DryRunInterceptor
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
@@ -461,72 +415,47 @@ public class DownloadCleanerIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// A real DownloadService, so the cleanup loop runs.
-    /// The client calls are recorded rather than sent.
+    /// Records the delete and stop calls the cleanup loop makes instead of sending them to a client.
     /// </summary>
-    private sealed class RecordingDownloadService : TorrentDownloadService
+    private sealed class RecordingDownloadService : ISeedingCleanupCapable
     {
         private readonly List<ITorrentItemWrapper> _seedingDownloads;
 
-        public RecordingDownloadService(
-            ILogger<TorrentDownloadService> logger,
-            IFilenameEvaluator filenameEvaluator,
-            IStriker striker,
-            IDryRunInterceptor dryRunInterceptor,
-            IHardLinkFileService hardLinkFileService,
-            IDynamicHttpClientProvider httpClientProvider,
-            IEventPublisher eventPublisher,
-            IBlocklistProvider blocklistProvider,
-            DownloadClientConfig downloadClientConfig,
-            IQueueRuleEvaluator queueRuleEvaluator,
-            ISeedingRuleEvaluator seedingRuleEvaluator,
-            TimeProvider timeProvider,
-            List<ITorrentItemWrapper> seedingDownloads
-        ) : base(
-            logger, filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService, httpClientProvider,
-            eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider)
+        public RecordingDownloadService(DownloadClientConfig clientConfig, List<ITorrentItemWrapper> seedingDownloads)
         {
+            ClientConfig = clientConfig;
             _seedingDownloads = seedingDownloads;
         }
+
+        public DownloadClientConfig ClientConfig { get; }
 
         public List<string> DeletedHashes { get; } = [];
 
         public List<string> StoppedHashes { get; } = [];
 
-        public override Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)
+        public Task LoginAsync() => Task.CompletedTask;
+
+        public Task<HealthCheckResult> HealthCheckAsync() => throw new NotSupportedException();
+
+        public Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)
         {
             DeletedHashes.Add(item.DownloadId);
 
             return Task.CompletedTask;
         }
 
-        public override Task StopDownload(IDownloadItem item)
+        public Task StopDownload(IDownloadItem item)
         {
             StoppedHashes.Add(item.DownloadId);
 
             return Task.CompletedTask;
         }
 
-        public override Task<List<ITorrentItemWrapper>> GetSeedingDownloads() => Task.FromResult(_seedingDownloads);
+        public Task<List<ITorrentItemWrapper>> GetSeedingDownloads() => Task.FromResult(_seedingDownloads);
 
-        public override List<ITorrentItemWrapper>? FilterDownloadsToBeCleanedAsync(
-            List<ITorrentItemWrapper>? downloads, List<ISeedingRule> seedingRules) => downloads;
-
-        public override Task<List<IDownloadItem>> GetAllDownloadsLite() =>
-            Task.FromResult(_seedingDownloads.Cast<IDownloadItem>().ToList());
-
-        public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-            Task.FromResult<IReadOnlyList<string>>([]);
-
-        public override Task LoginAsync() => Task.CompletedTask;
-
-        public override Task<HealthCheckResult> HealthCheckAsync() => throw new NotSupportedException();
-
-        public override Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(
-            string downloadId, IReadOnlyList<string> ignoredDownloads) => throw new NotSupportedException();
-
-        public override Task<BlockFilesResult> BlockUnwantedFilesAsync(
-            string downloadId, IReadOnlyList<string> ignoredDownloads) => throw new NotSupportedException();
+        public void Dispose()
+        {
+        }
     }
 
     private static ITorrentItemWrapper CreateMockTorrentItem(

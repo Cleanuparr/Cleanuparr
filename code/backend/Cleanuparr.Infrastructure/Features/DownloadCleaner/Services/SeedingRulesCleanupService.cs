@@ -1,6 +1,11 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Events.Interfaces;
+using Cleanuparr.Infrastructure.Extensions;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Interceptors;
+using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
@@ -14,11 +19,25 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 {
     private readonly ILogger<SeedingRulesCleanupService> _logger;
     private readonly DataContext _dataContext;
+    private readonly ISeedingRuleEvaluator _seedingRuleEvaluator;
+    private readonly IDryRunInterceptor _dryRunInterceptor;
+    private readonly IEventPublisher _eventPublisher;
+    private readonly TimeProvider _timeProvider;
 
-    public SeedingRulesCleanupService(ILogger<SeedingRulesCleanupService> logger, DataContext dataContext)
+    public SeedingRulesCleanupService(
+        ILogger<SeedingRulesCleanupService> logger,
+        DataContext dataContext,
+        ISeedingRuleEvaluator seedingRuleEvaluator,
+        IDryRunInterceptor dryRunInterceptor,
+        IEventPublisher eventPublisher,
+        TimeProvider timeProvider)
     {
         _logger = logger;
         _dataContext = dataContext;
+        _seedingRuleEvaluator = seedingRuleEvaluator;
+        _dryRunInterceptor = dryRunInterceptor;
+        _eventPublisher = eventPublisher;
+        _timeProvider = timeProvider;
     }
 
     public async Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads)
@@ -49,8 +68,9 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                 return;
             }
             
-            List<ITorrentItemWrapper>? downloadsToClean = downloadService
-                .FilterDownloadsToBeCleanedAsync(clientDownloads, seedingRules);
+            List<ITorrentItemWrapper>? downloadsToClean = downloadService is ISeedingFilterCapable filterCapable
+                ? filterCapable.FilterDownloadsToBeCleaned(clientDownloads, seedingRules)
+                : FilterDownloadsToBeCleaned(clientDownloads, seedingRules);
 
             if (downloadsToClean?.Count is null or 0)
             {
@@ -59,7 +79,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
             _logger.LogInformation("Evaluating {count} downloads for cleanup", downloadsToClean.Count);
 
-            await downloadService.CleanDownloadsAsync(downloadsToClean, seedingRules);
+            await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules);
         }
         catch (Exception ex)
         {
@@ -67,5 +87,238 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         }
 
         _logger.LogInformation("Finished cleanup evaluation");
+    }
+
+    private static List<ITorrentItemWrapper>? FilterDownloadsToBeCleaned(List<ITorrentItemWrapper>? downloads, List<ISeedingRule> seedingRules) =>
+        downloads
+            ?.Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
+            .ToList();
+
+    private async Task CleanDownloadsAsync(
+        ISeedingCleanupCapable downloadService,
+        List<ITorrentItemWrapper>? downloads,
+        List<ISeedingRule> seedingRules)
+    {
+        if (downloads?.Count is null or 0)
+        {
+            return;
+        }
+
+        foreach (ITorrentItemWrapper torrent in downloads)
+        {
+            if (string.IsNullOrEmpty(torrent.DownloadId))
+            {
+                continue;
+            }
+
+            ISeedingRule? seedingRule = _seedingRuleEvaluator.GetMatchingRule(torrent, seedingRules);
+
+            if (seedingRule is null)
+            {
+                _logger.LogTrace("No seeding rules matched | {Name}", torrent.Name);
+                continue;
+            }
+
+            _logger.LogTrace("Seeding rule matched | {SeedingRule} | {Name}", seedingRule.Name, torrent.Name);
+
+            if (seedingRule.Action is SeedingRuleAction.Unknown)
+            {
+                _logger.LogWarning(
+                    "Skipping seeding rule with an action this version does not know | {SeedingRule} | {Name}",
+                    seedingRule.Name,
+                    torrent.Name
+                );
+                continue;
+            }
+
+            if (seedingRule.Action is SeedingRuleAction.Stop && torrent.IsStopped)
+            {
+                continue;
+            }
+
+            ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
+            ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
+            ContextProvider.SetDownloadClient(downloadService.ClientConfig);
+
+            TimeSpan seedingTime = TimeSpan.FromSeconds(torrent.SeedingTimeSeconds);
+            SeedingCheckResult result = ShouldCleanDownload(torrent.Ratio, seedingTime, torrent.SeederCount, torrent.LastActivityTime, seedingRule);
+
+            if (!result.ShouldClean)
+            {
+                continue;
+            }
+
+            bool stopping = seedingRule.Action is SeedingRuleAction.Stop;
+
+            try
+            {
+                await _dryRunInterceptor.InterceptAsync(() => stopping
+                    ? downloadService.StopDownload(torrent)
+                    : downloadService.DeleteDownload(torrent, seedingRule.DeleteSourceFiles));
+            }
+            catch (Exception exception)
+            {
+                // The download stays in the client. The run continues with the next download.
+                _logger.LogError(exception, "failed to clean download | {Name}", torrent.Name);
+                continue;
+            }
+
+            string reason = result.Reason is CleanReason.MaxRatioReached
+                ? "MAX_RATIO & MIN_SEED_TIME"
+                : "MAX_SEED_TIME";
+
+            if (stopping)
+            {
+                _logger.LogInformation("download stopped | {Reason} reached | {Name}", reason, torrent.Name);
+
+                await _eventPublisher.PublishDownloadStopped(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+                continue;
+            }
+
+            _logger.LogInformation(
+                "download cleaned | {Reason} reached | delete files: {DeleteFiles} | {Name}",
+                reason,
+                seedingRule.DeleteSourceFiles,
+                torrent.Name
+            );
+
+            await _eventPublisher.PublishDownloadCleaned(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+        }
+    }
+
+    private SeedingCheckResult ShouldCleanDownload(double ratio, TimeSpan seedingTime, int? seederCount, DateTime? lastActivity, ISeedingRule seedingRule)
+    {
+        if (BelowMinimumSeeders(seederCount, seedingRule))
+        {
+            return new();
+        }
+
+        if (StillActiveWithinWindow(lastActivity, seedingRule))
+        {
+            return new();
+        }
+
+        // check ratio
+        if (DownloadReachedRatio(ratio, seedingTime, seedingRule))
+        {
+            return new()
+            {
+                ShouldClean = true,
+                Reason = CleanReason.MaxRatioReached
+            };
+        }
+
+        // check max seed time
+        if (DownloadReachedMaxSeedTime(seedingTime, seedingRule))
+        {
+            return new()
+            {
+                ShouldClean = true,
+                Reason = CleanReason.MaxSeedTimeReached
+            };
+        }
+
+        return new();
+    }
+
+    private bool DownloadReachedRatio(double ratio, TimeSpan seedingTime, ISeedingRule seedingRule)
+    {
+        if (seedingRule.MaxRatio < 0)
+        {
+            return false;
+        }
+
+        string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
+        TimeSpan minSeedingTime = TimeSpan.FromHours(seedingRule.MinSeedTime);
+
+        if (seedingRule.MinSeedTime > 0 && seedingTime < minSeedingTime)
+        {
+            _logger.LogDebug("skip | download has not reached MIN_SEED_TIME | {Name}", downloadName);
+            return false;
+        }
+
+        if (ratio < seedingRule.MaxRatio)
+        {
+            _logger.LogDebug("skip | download has not reached MAX_RATIO | {Name}", downloadName);
+            return false;
+        }
+
+        // max ratio is 0 or reached
+        return true;
+    }
+
+    private bool BelowMinimumSeeders(int? seederCount, ISeedingRule seedingRule)
+    {
+        if (seedingRule is not ISeedersFilterable { MinSeeders: > 0 } seedersFilterable)
+        {
+            return false;
+        }
+
+        string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
+
+        if (!seederCount.HasValue)
+        {
+            _logger.LogDebug("skip | download seeder count is unavailable | {Name}", downloadName);
+            return true;
+        }
+
+        if (seederCount.Value >= seedersFilterable.MinSeeders)
+        {
+            return false;
+        }
+
+        _logger.LogDebug(
+            "skip | download has fewer seeders than minimum | {Seeders}/{MinSeeders} | {Name}",
+            seederCount.Value,
+            seedersFilterable.MinSeeders,
+            downloadName);
+        return true;
+
+    }
+
+    private bool StillActiveWithinWindow(DateTime? lastActivity, ISeedingRule seedingRule)
+    {
+        if (seedingRule is not IInactivityFilterable { MaxInactiveDays: >= 0 } inactivityRule)
+        {
+            return false;
+        }
+
+        string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
+
+        if (lastActivity is null || lastActivity <= DateTime.UnixEpoch)
+        {
+            _logger.LogDebug("skip | download last activity is unavailable | {Name}", downloadName);
+            return true;
+        }
+
+        double inactiveDays = (_timeProvider.GetUtcNow().UtcDateTime - lastActivity.Value).TotalDays;
+
+        if (inactiveDays < inactivityRule.MaxInactiveDays)
+        {
+            _logger.LogDebug("skip | download still active within MAX_INACTIVE_DAYS | {Name}", downloadName);
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool DownloadReachedMaxSeedTime(TimeSpan seedingTime, ISeedingRule seedingRule)
+    {
+        if (seedingRule.MaxSeedTime < 0)
+        {
+            return false;
+        }
+
+        string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
+        TimeSpan maxSeedingTime = TimeSpan.FromHours(seedingRule.MaxSeedTime);
+
+        if (seedingRule.MaxSeedTime > 0 && seedingTime < maxSeedingTime)
+        {
+            _logger.LogDebug("skip | download has not reached MAX_SEED_TIME | {Name}", downloadName);
+            return false;
+        }
+
+        // max seed time is 0 or reached
+        return true;
     }
 }

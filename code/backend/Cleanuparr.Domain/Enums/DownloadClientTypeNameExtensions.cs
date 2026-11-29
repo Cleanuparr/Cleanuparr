@@ -118,6 +118,7 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.IgnoreSeeders,
             DownloadClientCapability.Tagging,
             DownloadClientCapability.UnlinkedFilter,
+            DownloadClientCapability.SeedingFilter,
         ],
         [DownloadClientTypeName.Deluge] =
         [

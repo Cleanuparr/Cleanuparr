@@ -8,6 +8,6 @@ namespace Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 /// </summary>
 public interface IMockDownloadService :
     IQueueCheckCapable, IFileBlockingCapable, IOrphanClaimsCapable, ISeedingCleanupCapable, IUnlinkedCapable,
-    IUnlinkedFilterCapable, IDeadTorrentCapable
+    IUnlinkedFilterCapable, ISeedingFilterCapable, IDeadTorrentCapable
 {
 }

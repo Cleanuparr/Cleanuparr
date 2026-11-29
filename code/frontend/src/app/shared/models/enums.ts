@@ -41,6 +41,7 @@ export enum DownloadClientCapability {
   Tagging = 'Tagging',
   FloodTags = 'FloodTags',
   UnlinkedFilter = 'UnlinkedFilter',
+  SeedingFilter = 'SeedingFilter',
 }
 
 export enum NotificationProviderType {

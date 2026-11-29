@@ -345,9 +345,9 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
         };
     }
 
-    public class FilterDownloadsToBeCleanedAsync_Tests : QBitServiceDCTests
+    public class FilterDownloadsToBeCleaned_Tests : QBitServiceDCTests
     {
-        public FilterDownloadsToBeCleanedAsync_Tests(QBitServiceFixture fixture) : base(fixture)
+        public FilterDownloadsToBeCleaned_Tests(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -370,7 +370,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+            var result = sut.FilterDownloadsToBeCleaned(downloads, categories);
 
             // Assert
             result.ShouldNotBeNull();
@@ -395,7 +395,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+            var result = sut.FilterDownloadsToBeCleaned(downloads, categories);
 
             // Assert
             result.ShouldNotBeNull();
@@ -419,7 +419,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+            var result = sut.FilterDownloadsToBeCleaned(downloads, categories);
 
             // Assert
             result.ShouldNotBeNull();
@@ -443,409 +443,11 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+            var result = sut.FilterDownloadsToBeCleaned(downloads, categories);
 
             // Assert
             result.ShouldNotBeNull();
             result.ShouldBeEmpty();
-        }
-    }
-
-    public class CleanDownloadsAsync_Tests : QBitServiceDCTests
-    {
-        public CleanDownloadsAsync_Tests(QBitServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        private static QBitItemWrapper CreateTorrent(string hash, string category, bool isPrivate, DateTime? lastActivity = null) =>
-            new(new TorrentInfo
-            {
-                Hash = hash,
-                Name = $"Test {hash}",
-                Category = category,
-                Ratio = 2.0,
-                SeedingTime = TimeSpan.FromHours(10),
-                LastActivityTime = lastActivity
-            }, Array.Empty<TorrentTracker>(), isPrivate);
-
-        private static QBitSeedingRule CreateRule(string name, TorrentPrivacyType privacyType) =>
-            new()
-            {
-                Name = name,
-                Categories = [name],
-                PrivacyType = privacyType,
-                MaxRatio = 0,
-                MinSeedTime = 0,
-                MaxSeedTime = -1,
-                DeleteSourceFiles = false
-            };
-
-        private static ITorrentItemWrapper CreateTorrentWithSeederCount(string hash, int? seederCount)
-        {
-            var torrent = Substitute.For<ITorrentItemWrapper>();
-            torrent.DownloadId.Returns(hash);
-            torrent.Name.Returns($"Test {hash}");
-            torrent.Category.Returns("movies");
-            torrent.IsPrivate.Returns(false);
-            torrent.Ratio.Returns(2.0);
-            torrent.SeedingTimeSeconds.Returns((long)TimeSpan.FromHours(10).TotalSeconds);
-            torrent.SeederCount.Returns(seederCount);
-            torrent.TrackerDomains.Returns(Array.Empty<string>());
-            torrent.Tags.Returns(Array.Empty<string>());
-            return torrent;
-        }
-
-        private void SetupDeleteMock()
-        {
-            _fixture.ClientWrapper
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>())
-                .Returns(Task.CompletedTask);
-        }
-
-        [Fact]
-        public async Task SkipsPrivateTorrent_WhenRuleIsPublicOnly()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: true)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Public) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansPublicTorrent_WhenRuleIsPublicOnly()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Public) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task SkipsTorrent_WhenMinimumSeedersNotReached()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<ITorrentItemWrapper>
-            {
-                CreateTorrentWithSeederCount("hash1", 4)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MinSeeders = 5;
-            var rules = new List<ISeedingRule> { rule };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansTorrent_WhenMinimumSeedersReached()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<ITorrentItemWrapper>
-            {
-                CreateTorrentWithSeederCount("hash1", 5)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MinSeeders = 5;
-            var rules = new List<ISeedingRule> { rule };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task SkipsTorrent_WhenMinimumSeedersConfiguredAndSeederCountUnavailable()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<ITorrentItemWrapper>
-            {
-                CreateTorrentWithSeederCount("hash1", null)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MinSeeders = 5;
-            var rules = new List<ISeedingRule> { rule };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansTorrent_WhenMinSeedersIsDisabled_AndSeederCountUnavailable()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<ITorrentItemWrapper>
-            {
-                CreateTorrentWithSeederCount("hash1", null)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            var rules = new List<ISeedingRule> { rule };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task SkipsTorrent_WhenStillActiveWithinInactiveWindow()
-        {
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false, lastActivity: DateTime.UtcNow.AddDays(-5))
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MaxInactiveDays = 30;
-            var rules = new List<ISeedingRule> { rule };
-
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansTorrent_WhenInactiveLongerThanWindow()
-        {
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false, lastActivity: DateTime.UtcNow.AddDays(-40))
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MaxInactiveDays = 30;
-            var rules = new List<ISeedingRule> { rule };
-
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task SkipsTorrent_WhenMaxInactiveDaysConfigured_AndLastActivityUnavailable()
-        {
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false, lastActivity: null)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MaxInactiveDays = 30;
-            var rules = new List<ISeedingRule> { rule };
-
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        public async Task SkipsTorrent_WhenMaxInactiveDaysConfigured_AndLastActivityIsUnixEpoch(int epochOffsetSeconds)
-        {
-            QBitService sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            List<Domain.Entities.ITorrentItemWrapper> downloads = new()
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false, lastActivity: DateTime.UnixEpoch.AddSeconds(epochOffsetSeconds))
-            };
-            QBitSeedingRule rule = CreateRule("movies", TorrentPrivacyType.Public);
-            rule.MaxInactiveDays = 30;
-            List<ISeedingRule> rules = new() { rule };
-
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansTorrent_WhenMaxInactiveDaysDisabled_RegardlessOfActivity()
-        {
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false, lastActivity: DateTime.UtcNow)
-            };
-            var rule = CreateRule("movies", TorrentPrivacyType.Public);
-            var rules = new List<ISeedingRule> { rule };
-
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task SkipsPublicTorrent_WhenRuleIsPrivateOnly()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Private) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .DeleteAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task CleansPrivateTorrent_WhenRuleIsPrivateOnly()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: true)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Private) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task CleansPublicTorrent_WhenRuleIsBoth()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: false)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Both) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task CleansPrivateTorrent_WhenRuleIsBoth()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("hash1", "movies", isPrivate: true)
-            };
-            var rules = new List<ISeedingRule> { CreateRule("movies", TorrentPrivacyType.Both) };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), false);
-        }
-
-        [Fact]
-        public async Task MatchesCorrectRule_WhenMultipleRulesForSameCategory()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-            SetupDeleteMock();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                CreateTorrent("public-hash", "movies", isPrivate: false),
-                CreateTorrent("private-hash", "movies", isPrivate: true)
-            };
-            var rules = new List<ISeedingRule>
-            {
-                CreateRule("movies", TorrentPrivacyType.Public),
-                CreateRule("movies", TorrentPrivacyType.Private)
-            };
-
-            // Act
-            await sut.CleanDownloadsAsync(downloads, rules);
-
-            // Assert - both torrents should be cleaned, each matching their respective rule
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("public-hash")), false);
-            await _fixture.ClientWrapper.Received(1)
-                .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("private-hash")), false);
         }
     }
 
