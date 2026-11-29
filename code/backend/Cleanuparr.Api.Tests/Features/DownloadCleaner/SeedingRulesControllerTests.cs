@@ -608,6 +608,23 @@ public class SeedingRulesControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task ReorderSeedingRules_AmuleClient_AssignsSequentialPriorities()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Amule, "Test aMule");
+        await _controller.CreateSeedingRule(client.Id, CreateValidRequest(name: "A"));
+        await _controller.CreateSeedingRule(client.Id, CreateValidRequest(name: "B"));
+        List<SeedingRuleResponse> created = GetRulesFromOk(await _controller.GetSeedingRules(client.Id));
+
+        IActionResult result = await _controller.ReorderSeedingRules(
+            client.Id, new ReorderSeedingRulesRequest { OrderedIds = [created[1].Id, created[0].Id] });
+
+        result.ShouldBeOfType<NoContentResult>();
+        List<SeedingRuleResponse> rules = GetRulesFromOk(await _controller.GetSeedingRules(client.Id));
+        rules[0].Name.ShouldBe("B");
+        rules[1].Name.ShouldBe("A");
+    }
+
+    [Fact]
     public async Task ReorderSeedingRules_NonExistentClient_ReturnsNotFound()
     {
         var request = new ReorderSeedingRulesRequest { OrderedIds = [Guid.NewGuid()] };
