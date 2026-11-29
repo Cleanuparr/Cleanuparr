@@ -250,6 +250,15 @@ public class AmuleItemWrapperTests
     }
 
     [Fact]
+    public void IsHeldBy_UppercaseSha1InIgnoreCaseSet_ReturnsTrue()
+    {
+        AmuleItemWrapper wrapper = Finished();
+        string sha1 = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(wrapper.Hash)));
+
+        wrapper.IsHeldBy(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { sha1.ToUpperInvariant(), "other" }).ShouldBeTrue();
+    }
+
+    [Fact]
     public void IsHeldBy_UnrelatedId_ReturnsFalse()
     {
         Finished().IsHeldBy(new HashSet<string> { "ffffffffffffffffffffffffffffffff", "other" }).ShouldBeFalse();

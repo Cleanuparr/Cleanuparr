@@ -13,6 +13,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
     private readonly AmuleDownloadStatus _status;
     private readonly string? _statusText;
     private readonly int _availableSources;
+    private readonly string[] _candidateIds;
 
     /// <summary>
     /// Wraps an active download.
@@ -26,6 +27,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
         Download = download ?? throw new ArgumentNullException(nameof(download));
         Hash = (download.Hash ?? string.Empty).ToLowerInvariant();
         DownloadId = requestedId ?? Hash;
+        _candidateIds = AmuleDownloadIdMatcher.GetCandidateIds(Hash);
         Name = download.Name ?? string.Empty;
         SavePath = savePath;
         Category = category;
@@ -50,6 +52,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
         SharedFile = sharedFile ?? throw new ArgumentNullException(nameof(sharedFile));
         Hash = (sharedFile.Hash ?? string.Empty).ToLowerInvariant();
         DownloadId = requestedId ?? Hash;
+        _candidateIds = AmuleDownloadIdMatcher.GetCandidateIds(Hash);
         Name = sharedFile.Name ?? string.Empty;
         SavePath = sharedFile.Directory ?? string.Empty;
         Category = category;
@@ -148,7 +151,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
     /// <inheritdoc/>
     /// <remarks>The *arr bridges report the hash in several forms, so an exact match on the id is not enough.</remarks>
     public bool IsHeldBy(IReadOnlySet<string> downloadIds) =>
-        downloadIds.Any(id => AmuleDownloadIdMatcher.IsMatch(id, Hash));
+        _candidateIds.Any(downloadIds.Contains);
 
     public bool IsErrored() => _status is AmuleDownloadStatus.Erroneous or AmuleDownloadStatus.InsufficientDisk;
 
@@ -163,7 +166,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
 
         foreach (string pattern in ignoredDownloads)
         {
-            if (AmuleDownloadIdMatcher.IsMatch(pattern, Hash) || DownloadId.Equals(pattern, StringComparison.InvariantCultureIgnoreCase))
+            if (_candidateIds.Any(id => id.Equals(pattern, StringComparison.OrdinalIgnoreCase)) || DownloadId.Equals(pattern, StringComparison.InvariantCultureIgnoreCase))
             {
                 return true;
             }
