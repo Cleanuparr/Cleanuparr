@@ -59,6 +59,11 @@ public sealed class ForceImportService : IForceImportService
     ];
 
     /// <summary>
+    /// The arr's rejection for a sample file, matched exactly so the safe "Unable to determine" reason is not caught.
+    /// </summary>
+    private const string SampleRejection = "Sample";
+
+    /// <summary>
     /// The commands an arr runs while it moves files.
     /// </summary>
     private static readonly HashSet<string> FileMovingCommands = new(StringComparer.InvariantCultureIgnoreCase)
@@ -425,6 +430,9 @@ public sealed class ForceImportService : IForceImportService
         !string.IsNullOrWhiteSpace(reason) &&
         SafeReasons.Any(safe => reason.Contains(safe, StringComparison.InvariantCultureIgnoreCase));
 
+    private static bool IsSampleRejection(string? reason) =>
+        string.Equals(reason?.Trim(), SampleRejection, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The arr's own importer may still pick up a transitional block.
     /// </summary>
@@ -501,7 +509,7 @@ public sealed class ForceImportService : IForceImportService
 
             List<string> blocking = candidate.Rejections
                 ?.Select(rejection => rejection.Reason)
-                .Where(reason => !IsSafeReason(reason))
+                .Where(reason => !IsSafeReason(reason) && !IsSampleRejection(reason))
                 .Select(reason => reason!)
                 .ToList() ?? [];
 
@@ -513,6 +521,12 @@ public sealed class ForceImportService : IForceImportService
                 );
 
                 return (null, ForceImportOutcome.NotApplicable);
+            }
+
+            if (candidate.Rejections?.Any(rejection => IsSampleRejection(rejection.Reason)) is true)
+            {
+                _logger.LogInformation("skip file | the arr rejected it as a sample | {Name}", name);
+                continue;
             }
 
             ManualImportFile? file = arrClient.MapCandidate(record, candidate);
@@ -528,6 +542,12 @@ public sealed class ForceImportService : IForceImportService
             }
 
             files.Add(file);
+        }
+
+        if (files.Count is 0)
+        {
+            _logger.LogInformation("skip force import | no file left after skipping samples | {Title}", record.Title);
+            return (null, ForceImportOutcome.NotApplicable);
         }
 
         return (files, null);
