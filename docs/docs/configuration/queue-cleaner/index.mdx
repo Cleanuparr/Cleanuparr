@@ -387,7 +387,8 @@ A download whose files are all samples goes back to the strike path.
 Turn this on if you want Cleanuparr to try importing a download blocked for those reasons instead of striking it.
 For a download to be imported it has to meet the following conditions:
 
-- every reason the *arr gave is one of the three above
+- every reason the *arr gave is one of the three above or `Sample`
+- the only summary line without a reason is the "One or more ... expected in this release were not imported or missing" line
 - the *arr resolved the series or movie the download was grabbed for
 - the *arr runs no import or scan right now, so files are left alone while they are being moved
 - every file the *arr found belongs to that series or movie
