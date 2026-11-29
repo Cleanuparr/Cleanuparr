@@ -72,6 +72,18 @@ public class TransmissionClientTorrentGetTests
     }
 
     [Fact]
+    public async Task TorrentGetAsync_FloatIntegerFields_ReadsAsIntegers()
+    {
+        RpcTestClient rpc = ClientReturning(RpcTestClient.Envelope("success", """{"torrents":[{"id":3.0,"downloadLimit":12.0}]}"""));
+
+        TransmissionTorrents? result = await rpc.Client.TorrentGetAsync(Fields);
+
+        TorrentInfo torrent = result!.Torrents!.Single();
+        torrent.Id.ShouldBe(3);
+        torrent.DownloadLimit.ShouldBe(12);
+    }
+
+    [Fact]
     public async Task TorrentGetAsync_AvailabilityAsInteger_WrapsInArray()
     {
         RpcTestClient rpc = ClientReturning(RpcTestClient.Envelope("success", """{"torrents":[{"id":1,"availability":-1}]}"""));

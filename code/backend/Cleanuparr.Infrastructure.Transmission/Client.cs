@@ -15,7 +15,7 @@ namespace Transmission.API.RPC
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,
-            Converters = { new NumberToBoolConverter() }
+            Converters = { new NumberToBoolConverter(), new FloatToInt64Converter(), new FloatToInt32Converter() }
         };
 
         private readonly HttpClient _httpClient;

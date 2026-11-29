@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Cleanuparr.Infrastructure.Transmission.Tests.TestHelpers;
 using Shouldly;
 using Transmission.API.RPC;
@@ -28,5 +29,40 @@ public class TransmissionClientSessionTests
         session.AlternativeSpeedEnabled.ShouldBe(false);
         session.SeedRatioLimit.ShouldBe(2);
         session.Units.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task GetSessionInformationAsync_Transmission410Beta2Payload_ReadsFloatSpeedLimits()
+    {
+        RpcTestClient rpc = new();
+        rpc.Handler.SetupResponse(_ => RpcTestClient.Json(HttpStatusCode.OK, Fixtures.Read("session-get-4.1.0-beta.2.json")));
+
+        SessionInfo? session = await rpc.Client.GetSessionInformationAsync();
+
+        session.ShouldNotBeNull();
+        session.SpeedLimitDown.ShouldBe(100);
+        session.SpeedLimitUp.ShouldBe(100);
+        session.SeedRatioLimit.ShouldBe(2);
+        session.Version.ShouldContain("4.1.0-beta.2");
+    }
+
+    [Fact]
+    public async Task GetSessionInformationAsync_SpeedLimitOutOfLongRange_Throws()
+    {
+        RpcTestClient rpc = new("""{"speed-limit-down":1e30}""");
+
+        await Should.ThrowAsync<JsonException>(() => rpc.Client.GetSessionInformationAsync());
+    }
+
+    [Fact]
+    public async Task BandwidthGroupGetAsync_FloatSpeedLimits_ReadsAsIntegers()
+    {
+        RpcTestClient rpc = new("""{"group":[{"honorsSessionLimits":true,"name":"g1","speed-limit-down":300.0,"speed-limit-down-enabled":true,"speed-limit-up":0.0,"speed-limit-up-enabled":false}]}""");
+
+        BandwidthGroup[]? groups = await rpc.Client.BandwidthGroupGetAsync();
+
+        BandwidthGroup group = groups!.Single();
+        group.SpeedLimitDown.ShouldBe(300);
+        group.SpeedLimitUp.ShouldBe(0);
     }
 }
