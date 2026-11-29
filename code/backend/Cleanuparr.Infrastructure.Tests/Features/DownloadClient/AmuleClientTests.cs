@@ -99,6 +99,19 @@ public class AmuleClientTests
     }
 
     [Fact]
+    public async Task GetPreferencesAsync_ReadsTheDirectories()
+    {
+        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
+        Route(handler, _ => Json(HttpStatusCode.OK, """{"general":{},"directories":{"incoming_path":"/downloads/incoming","temp_path":"/downloads/temp"}}"""));
+
+        AmulePreferencesResponse? preferences = await client.GetPreferencesAsync();
+
+        preferences!.Directories!.IncomingPath.ShouldBe("/downloads/incoming");
+        preferences.Directories.TempPath.ShouldBe("/downloads/temp");
+        handler.CapturedRequests[1].RequestUri!.PathAndQuery.ShouldBe("/api/v1/preferences");
+    }
+
+    [Fact]
     public async Task GetDownloadsAsync_MissingDownloadsField_ReturnsNull()
     {
         (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();

@@ -76,6 +76,9 @@ public sealed class AmuleClient
         return Deserialize<AmuleSharedFileDetail>(HttpMethod.Get, $"shared/{hash}", status, body);
     }
 
+    public async Task<AmulePreferencesResponse?> GetPreferencesAsync() =>
+        await SendAsync<AmulePreferencesResponse>(HttpMethod.Get, "preferences", null, null);
+
     public async Task<List<AmuleCategory>?> GetCategoriesAsync() =>
         (await SendAsync<AmuleCategoriesResponse>(HttpMethod.Get, "categories", WholeCollection, null))?.Categories;
 

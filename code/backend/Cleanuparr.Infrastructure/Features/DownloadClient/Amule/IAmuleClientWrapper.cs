@@ -10,6 +10,7 @@ public interface IAmuleClientWrapper
     Task<List<AmuleDownload>?> GetDownloadsAsync();
     Task<List<AmuleSharedFile>?> GetSharedAsync();
     Task<AmuleSharedFileDetail?> GetSharedFileAsync(string hash);
+    Task<AmulePreferencesResponse?> GetPreferencesAsync();
     Task<List<AmuleCategory>?> GetCategoriesAsync();
     Task CreateCategoryAsync(string name);
     Task SetActionAsync(string hash, string action);

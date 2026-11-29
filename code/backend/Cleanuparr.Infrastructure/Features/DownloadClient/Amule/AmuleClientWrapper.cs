@@ -27,6 +27,9 @@ public sealed class AmuleClientWrapper : IAmuleClientWrapper
     public Task<AmuleSharedFileDetail?> GetSharedFileAsync(string hash)
         => _client.GetSharedFileAsync(hash);
 
+    public Task<AmulePreferencesResponse?> GetPreferencesAsync()
+        => _client.GetPreferencesAsync();
+
     public Task<List<AmuleCategory>?> GetCategoriesAsync()
         => _client.GetCategoriesAsync();
 
