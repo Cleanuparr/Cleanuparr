@@ -343,7 +343,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -352,8 +352,8 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -390,7 +390,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -399,8 +399,8 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -457,7 +457,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent1]);
         mockDownloadService1
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -466,8 +466,8 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService1
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         var mockDownloadService2 = _fixture.CreateMockDownloadService("Client 2");
         mockDownloadService2.ClientConfig.Returns(clients[1]);
@@ -475,7 +475,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent2]);
         mockDownloadService2
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -484,8 +484,8 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService2
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         var callCount = 0;
         _fixture.DownloadServiceFactory
@@ -505,11 +505,11 @@ public class DownloadCleanerTests : IDisposable
         _fixture.HardLinkFileService.Received(2)
             .PopulateFileCounts(Arg.Any<IEnumerable<string>>());
 
-        // Verify both clients had their ChangeCategoryForNoHardLinksAsync called
+        // Verify both clients had their files scanned
         await mockDownloadService1.Received(1)
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>());
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>());
         await mockDownloadService2.Received(1)
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>());
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>());
     }
 
     [Fact]
@@ -532,7 +532,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -541,8 +541,8 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -577,18 +577,19 @@ public class DownloadCleanerTests : IDisposable
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
 
         // rTorrent shape: unlinked-capable, no seeder count.
-        ISeedingCleanupCapable mockDownloadService = Substitute.For<ISeedingCleanupCapable, IUnlinkedCapable>();
+        ISeedingCleanupCapable mockDownloadService = Substitute.For<ISeedingCleanupCapable, IUnlinkedCapable, IUnlinkedFilterCapable>();
         IUnlinkedCapable mockDownloadServiceAsUnlinked = (IUnlinkedCapable)mockDownloadService;
+        IUnlinkedFilterCapable mockDownloadServiceAsFilter = (IUnlinkedFilterCapable)mockDownloadService;
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService.LoginAsync().Returns(Task.CompletedTask);
         mockDownloadService.GetSeedingDownloads().Returns([mockTorrent]);
-        mockDownloadServiceAsUnlinked
-            .FilterDownloadsToChangeCategoryAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
+        mockDownloadServiceAsFilter
+            .FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns([mockTorrent]);
         mockDownloadServiceAsUnlinked.CreateCategoryAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
         mockDownloadServiceAsUnlinked
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(Task.CompletedTask);
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
@@ -771,7 +772,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -810,7 +811,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -852,7 +853,7 @@ public class DownloadCleanerTests : IDisposable
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
         mockDownloadService
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             )
@@ -861,7 +862,7 @@ public class DownloadCleanerTests : IDisposable
             .CreateCategoryAsync(Arg.Any<string>())
             .Returns(Task.CompletedTask);
         mockDownloadService
-            .ChangeCategoryForNoHardLinksAsync(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
+            .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
             .ThrowsAsync(new Exception("Change category failed"));
 
         _fixture.DownloadServiceFactory
@@ -1081,9 +1082,9 @@ public class DownloadCleanerTests : IDisposable
         // Act
         await ExecuteWithTimeAdvance(sut);
 
-        // Assert - FilterDownloadsToChangeCategoryAsync should never be called
+        // Assert - FilterDownloadsToChangeCategory should never be called
         mockDownloadService.DidNotReceive()
-            .FilterDownloadsToChangeCategoryAsync(
+            .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<UnlinkedConfig>()
             );

@@ -117,6 +117,7 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.ErrorRecovery,
             DownloadClientCapability.IgnoreSeeders,
             DownloadClientCapability.Tagging,
+            DownloadClientCapability.UnlinkedFilter,
         ],
         [DownloadClientTypeName.Deluge] =
         [
@@ -129,6 +130,7 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.TagFiltering,
             DownloadClientCapability.ErrorRecovery,
             DownloadClientCapability.Tagging,
+            DownloadClientCapability.UnlinkedFilter,
         ],
         [DownloadClientTypeName.uTorrent] =
         [

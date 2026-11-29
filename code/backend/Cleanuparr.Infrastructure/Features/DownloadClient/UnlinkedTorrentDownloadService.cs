@@ -15,10 +15,9 @@ using Microsoft.Extensions.Logging;
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
 /// <summary>
-/// Base for the torrent clients that can move a finished download to another category or tag
-/// once its files lose their hardlinks.
+/// Base for the clients that can move a finished download to another category or tag.
 /// </summary>
-public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, IUnlinkedCapable
+public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService
 {
     protected UnlinkedTorrentDownloadService(
         ILogger<UnlinkedTorrentDownloadService> logger,
@@ -39,128 +38,4 @@ public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, I
     )
     {
     }
-
-    /// <inheritdoc cref="IUnlinkedCapable.FilterDownloadsToChangeCategoryAsync"/>
-    public virtual List<ITorrentItemWrapper>? FilterDownloadsToChangeCategoryAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig) =>
-        downloads
-            ?.Where(x => !string.IsNullOrEmpty(x.DownloadId))
-            .Where(x => unlinkedConfig.Categories.Any(cat => x.MatchesCategory(cat)))
-            .Where(x => !x.MatchesCategory(unlinkedConfig.TargetCategory))
-            .ToList();
-
-    /// <inheritdoc cref="IUnlinkedCapable.ChangeCategoryForNoHardLinksAsync"/>
-    public async Task ChangeCategoryForNoHardLinksAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)
-    {
-        if (downloads?.Count is null or 0)
-        {
-            return;
-        }
-
-        foreach (ITorrentItemWrapper torrent in downloads)
-        {
-            if (string.IsNullOrEmpty(torrent.DownloadId) || string.IsNullOrEmpty(torrent.Name) || string.IsNullOrEmpty(torrent.Category))
-            {
-                continue;
-            }
-
-            ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
-            ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
-            SetDownloadClientContext();
-
-            IEnumerable<(string FilePath, HardLinkScanAction Action)>? files = await GetHardLinkScanItemsAsync(torrent);
-
-            if (files is null)
-            {
-                continue;
-            }
-
-            (bool hasHardlinks, bool hasErrors) = ScanForHardLinks(files, unlinkedConfig.IgnoredRootDirs.Count > 0);
-
-            if (hasErrors)
-            {
-                continue;
-            }
-
-            if (hasHardlinks)
-            {
-                _logger.LogDebug("skip | download has hardlinks | {Name}", torrent.Name);
-                continue;
-            }
-
-            await ChangeTorrentCategoryAsync(torrent, unlinkedConfig.TargetCategory, unlinkedConfig.UseTag);
-
-            _logger.LogInformation(ShouldUseTag(unlinkedConfig.UseTag) ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
-        }
-    }
-
-    /// <summary>
-    /// Maps a torrent's files to (path, <see cref="HardLinkScanAction"/>) pairs.
-    /// Returns null to skip the torrent, such as when its files can't be read.
-    /// </summary>
-    protected abstract Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent);
-
-    /// <summary>
-    /// Stops at the first hardlink or unreadable file.
-    /// Each client maps its files to (path, <see cref="HardLinkScanAction"/>) pairs.
-    /// </summary>
-    protected (bool HasHardlinks, bool HasErrors) ScanForHardLinks(
-        IEnumerable<(string FilePath, HardLinkScanAction Action)> files,
-        bool ignoreRootDirs)
-    {
-        foreach ((string filePath, HardLinkScanAction action) in files)
-        {
-            if (action is HardLinkScanAction.TreatAsLinked)
-            {
-                return (true, false);
-            }
-
-            if (action is HardLinkScanAction.SkipUnwanted)
-            {
-                _logger.LogDebug("skip | file is not downloaded | {File}", filePath);
-                continue;
-            }
-
-            long hardlinkCount = _hardLinkFileService.GetHardLinkCount(filePath, ignoreRootDirs);
-
-            if (hardlinkCount < 0)
-            {
-                _logger.LogError("skip | file does not exist or insufficient permissions | {File}", filePath);
-                return (false, true);
-            }
-
-            if (hardlinkCount > 0)
-            {
-                return (true, false);
-            }
-        }
-
-        return (false, false);
-    }
-
-    private async Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
-    {
-        ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
-        ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
-        SetDownloadClientContext();
-
-        string currentCategory = torrent.Category ?? string.Empty;
-        useTag = ShouldUseTag(useTag);
-
-        await _dryRunInterceptor.InterceptAsync(() => ChangeCategoryInClientAsync(torrent, targetCategory, useTag));
-
-        await _eventPublisher.PublishCategoryChanged(currentCategory, targetCategory, useTag);
-
-        if (!useTag)
-        {
-            torrent.Category = targetCategory;
-        }
-    }
-
-    private bool ShouldUseTag(bool useTag) => this is IFloodTagsCapable { UsesFloodTags: true } || (useTag && this is ITaggingCapable);
-
-    /// <inheritdoc cref="ICategoryChangeCapable.ChangeCategoryInClientAsync"/>
-    public abstract Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
-
-    /// <inheritdoc cref="ICategoryChangeCapable.CreateCategoryAsync"/>
-    public abstract Task CreateCategoryAsync(string name);
 }

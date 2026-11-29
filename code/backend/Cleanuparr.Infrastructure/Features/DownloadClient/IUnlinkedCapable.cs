@@ -1,5 +1,4 @@
 using Cleanuparr.Domain.Entities;
-using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
@@ -10,17 +9,9 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 public interface IUnlinkedCapable : ICategoryChangeCapable
 {
     /// <summary>
-    /// Filters downloads that should have their category changed.
+    /// Maps a torrent's files to (path, <see cref="HardLinkScanAction"/>) pairs.
+    /// Returns null to skip the torrent, such as when its files can't be read.
     /// </summary>
-    /// <param name="downloads">The downloads to filter.</param>
-    /// <param name="unlinkedConfig">The unlinked config for this download client.</param>
-    /// <returns>A list of downloads for the provided categories.</returns>
-    List<ITorrentItemWrapper>? FilterDownloadsToChangeCategoryAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig);
-
-    /// <summary>
-    /// Changes the category for downloads that have no hardlinks.
-    /// </summary>
-    /// <param name="downloads">The downloads to change.</param>
-    /// <param name="unlinkedConfig">The unlinked config for this download client.</param>
-    Task ChangeCategoryForNoHardLinksAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig);
+    /// <param name="torrent">The torrent to scan.</param>
+    Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent);
 }

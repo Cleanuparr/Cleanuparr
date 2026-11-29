@@ -70,4 +70,9 @@ public enum DownloadClientCapability
     /// Flood tags setting makes every category change add a tag. Backs <c>IFloodTagsCapable</c>.
     /// </summary>
     FloodTags,
+
+    /// <summary>
+    /// Picks the downloads to scan for hardlinks with its own filter. Backs <c>IUnlinkedFilterCapable</c>.
+    /// </summary>
+    UnlinkedFilter,
 }

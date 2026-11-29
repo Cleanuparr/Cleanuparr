@@ -40,6 +40,7 @@ export enum DownloadClientCapability {
   CategoryChange = 'CategoryChange',
   Tagging = 'Tagging',
   FloodTags = 'FloodTags',
+  UnlinkedFilter = 'UnlinkedFilter',
 }
 
 export enum NotificationProviderType {

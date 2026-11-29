@@ -78,13 +78,14 @@ public partial class UTorrentService
         await _client.StartTorrentsAsync([hash]);
     }
 
-    public override async Task CreateCategoryAsync(string name)
+    /// <inheritdoc/>
+    public async Task CreateCategoryAsync(string name)
     {
         await Task.CompletedTask;
     }
 
     /// <inheritdoc/>
-    protected override async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
+    public async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         UTorrentItemWrapper uTorrent = (UTorrentItemWrapper)torrent;
         List<UTorrentFile>? files = await _client.GetTorrentFilesAsync(uTorrent.DownloadId);
@@ -107,7 +108,7 @@ public partial class UTorrentService
     }
 
     /// <inheritdoc/>
-    public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+    public Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
         ChangeLabel(torrent.DownloadId, targetCategory);
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)

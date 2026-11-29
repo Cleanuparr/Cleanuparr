@@ -90,7 +90,11 @@ public class JobHandlerFixture : IDisposable
         UnlinkedLogger = Substitute.For<ILogger<UnlinkedDownloadsService>>();
         OrphanedFilesLogger = Substitute.For<ILogger<OrphanedFilesCleanupService>>();
         SeedingRulesService = new SeedingRulesCleanupService(SeedingRulesLogger, DataContext);
-        UnlinkedService = new UnlinkedDownloadsService(UnlinkedLogger, DataContext, HardLinkFileService);
+        UnlinkedService = new UnlinkedDownloadsService(
+            UnlinkedLogger,
+            DataContext,
+            HardLinkFileService,
+            new CategoryChangeService(DryRunInterceptor, EventPublisher));
         DeadTorrentService = Substitute.For<IDeadTorrentService>();
         OrphanedFilesService = new OrphanedFilesCleanupService(
             OrphanedFilesLogger,

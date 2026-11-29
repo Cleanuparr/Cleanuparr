@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using NSubstitute;
@@ -283,93 +284,6 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
 
             // Act
             var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
-
-            // Assert
-            result.ShouldNotBeNull();
-            result.ShouldBeEmpty();
-        }
-    }
-
-    public class FilterDownloadsToChangeCategoryAsync_Tests : DelugeServiceDCTests
-    {
-        public FilterDownloadsToChangeCategoryAsync_Tests(DelugeServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public void FiltersCorrectly()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" }),
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash2", Label = "tv", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, new UnlinkedConfig { Categories = ["movies"] });
-
-            // Assert
-            result.ShouldNotBeNull();
-            result.ShouldHaveSingleItem();
-            result[0].DownloadId.ShouldBe("hash1");
-        }
-
-        [Fact]
-        public void IsCaseInsensitive()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Label = "Movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, new UnlinkedConfig { Categories = ["movies"] });
-
-            // Assert
-            result.ShouldNotBeNull();
-            result.ShouldHaveSingleItem();
-        }
-
-        [Fact]
-        public void SkipsDownloadsWithEmptyHash()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" }),
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, new UnlinkedConfig { Categories = ["movies"] });
-
-            // Assert
-            result.ShouldNotBeNull();
-            result.ShouldHaveSingleItem();
-            result[0].DownloadId.ShouldBe("hash1");
-        }
-
-        [Fact]
-        public void ReturnsEmpty_WhenNoCategoriesMatch()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Label = "tv", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, new UnlinkedConfig { Categories = ["movies"] });
 
             // Assert
             result.ShouldNotBeNull();
@@ -676,357 +590,55 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
         }
     }
 
-    public class ChangeCategoryForNoHardLinksAsync_Tests : DelugeServiceDCTests
+    public class GetHardLinkScanItemsAsync_Tests : DelugeServiceDCTests
     {
-        public ChangeCategoryForNoHardLinksAsync_Tests(DelugeServiceFixture fixture) : base(fixture)
+        public GetHardLinkScanItemsAsync_Tests(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
+        private static DelugeItemWrapper CreateWrapper() =>
+            new(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" });
+
         [Fact]
-        public async Task NullDownloads_DoesNothing()
+        public async Task ExceptionGettingFiles_ReturnsNull()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(null, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task EmptyDownloads_DoesNothing()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(new List<Domain.Entities.ITorrentItemWrapper>(), unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingHash_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingName_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingCategory_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task ExceptionGettingFiles_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentFiles("hash1")
                 .Throws(new InvalidOperationException("Failed to get files"));
 
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = await sut.GetHardLinkScanItemsAsync(CreateWrapper());
 
             // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-            await _fixture.EventPublisher.DidNotReceive().PublishCategoryChanged(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+            result.ShouldBeNull();
         }
 
         [Fact]
-        public async Task NullContents_TreatedAsNoFiles_NoHardlinks_ChangesLabel()
+        public async Task NullContents_ReturnsNoFiles()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentFiles("hash1")
                 .Returns(new DelugeContents { Contents = null });
 
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = await sut.GetHardLinkScanItemsAsync(CreateWrapper());
 
             // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentLabel("hash1", "unlinked");
-            _fixture.HardLinkFileService
-                .DidNotReceive()
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>());
+            result.ShouldNotBeNull();
+            result.ShouldBeEmpty();
         }
 
         [Fact]
-        public async Task UseTagTrue_StillChangesLabel_AndPublishesEventWithIsTagFalse()
+        public async Task MapsPriorityToAction_AndCombinesDownloadLocationWithFilePath()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked",
-                UseTag = true
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles("hash1")
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "file1.mkv" } }
-                    }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentLabel("hash1", "unlinked");
-            await _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "unlinked", false);
-            downloads[0].Category.ShouldBe("unlinked");
-        }
-
-        [Fact]
-        public async Task NoHardlinks_ChangesLabel()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles("hash1")
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "file1.mkv" } }
-                    }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentLabel("hash1", "unlinked");
-        }
-
-        [Fact]
-        public async Task HasHardlinks_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles("hash1")
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "file1.mkv" } }
-                    }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(2);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task FileNotFound_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles("hash1")
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "file1.mkv" } }
-                    }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(-1);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task SkippedFiles_IgnoredInCheck()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentFiles("hash1")
@@ -1035,59 +647,19 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
                     Contents = new Dictionary<string, DelugeFileOrDirectory>
                     {
                         { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 0, Index = 0, Path = "file1.mkv" } },
-                        { "file2.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 1, Path = "file2.mkv" } }
+                        { "file2.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 1, Path = "show/file2.mkv" } }
                     }
                 });
 
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = (await sut.GetHardLinkScanItemsAsync(CreateWrapper()))?.ToList();
 
             // Assert
-            _fixture.HardLinkFileService.Received(1)
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>());
-        }
-
-        [Fact]
-        public async Task PublishesCategoryChangedEvent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new DelugeItemWrapper(new DownloadStatus { Hash = "hash1", Name = "Test", Label = "movies", Trackers = new List<Tracker>(), DownloadLocation = "/downloads" })
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles("hash1")
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "file1.mkv" } }
-                    }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert - EventPublisher is not mocked, so we just verify the method completed
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentLabel("hash1", "unlinked");
+            result.ShouldNotBeNull();
+            result.Count.ShouldBe(2);
+            result[0].Action.ShouldBe(HardLinkScanAction.SkipUnwanted);
+            result[1].Action.ShouldBe(HardLinkScanAction.CheckHardLinks);
+            result[1].FilePath.ShouldBe(string.Join(Path.DirectorySeparatorChar, Path.Combine("/downloads", "show/file2.mkv").Split('\\', '/')));
         }
     }
 
