@@ -98,9 +98,8 @@ export class AmuleDriver {
 
   /** Cancels every active download so a re-run starts clean. */
   async clearAll(): Promise<void> {
-    for (const download of await this.listDownloads()) {
-      await this.deleteDownload(download.hash).catch(() => undefined);
-    }
+    const downloads = await this.listDownloads();
+    await Promise.all(downloads.map((d) => this.deleteDownload(d.hash).catch(() => undefined)));
   }
 
   private async login(): Promise<string> {
