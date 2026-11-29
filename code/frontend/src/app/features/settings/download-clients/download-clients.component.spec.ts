@@ -78,7 +78,7 @@ const TYPES: DownloadClientTypesResponse = {
       typeName: DownloadClientTypeName.rTorrent,
       supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
-      capabilities: [],
+      capabilities: [DownloadClientCapability.FloodTags],
     },
     {
       typeName: DownloadClientTypeName.Amule,

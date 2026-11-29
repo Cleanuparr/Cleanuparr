@@ -14,7 +14,7 @@ import { ConfirmService } from '@core/services/confirm.service';
 import {
   DownloadClientTypeInfo, ClientConfig, CreateDownloadClientDto, UpdateDownloadClientDto, TestDownloadClientRequest,
 } from '@shared/models/download-client-config.model';
-import { DownloadClientAuthField, DownloadClientTypeName, HttpAuthType } from '@shared/models/enums';
+import { DownloadClientAuthField, DownloadClientCapability, DownloadClientTypeName, HttpAuthType } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { createSettingsResource } from '@shared/utils/settings-resource.util';
 
@@ -173,7 +173,8 @@ export class DownloadClientsComponent implements HasPendingChanges {
   private readonly modalDirty = computed(() =>
     this.modalVisible() && JSON.stringify(this.clientModel()) !== this.openSnapshot());
 
-  readonly isRTorrent = computed(() => this.clientModel().typeName === DownloadClientTypeName.rTorrent);
+  readonly supportsFloodTags = computed(() =>
+    (this.typesByName()[this.clientModel().typeName]?.capabilities ?? []).includes(DownloadClientCapability.FloodTags));
 
   readonly showUsernameField = computed(() =>
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('username'));
