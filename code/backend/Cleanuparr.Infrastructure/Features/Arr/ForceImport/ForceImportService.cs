@@ -59,6 +59,20 @@ public sealed class ForceImportService : IForceImportService
     ];
 
     /// <summary>
+    /// The arr's rejection for a sample file, matched exactly so the safe "Unable to determine" reason is not caught.
+    /// </summary>
+    private const string SampleRejection = "Sample";
+
+    /// <summary>
+    /// The bare titles an arr puts above the per-file reasons when some files did not import.
+    /// </summary>
+    private static readonly string[] PartialImportTitles =
+    [
+        "One or more episodes expected in this release were not imported or missing from the release",
+        "One or more movies expected in this release were not imported or missing",
+    ];
+
+    /// <summary>
     /// The commands an arr runs while it moves files.
     /// </summary>
     private static readonly HashSet<string> FileMovingCommands = new(StringComparer.InvariantCultureIgnoreCase)
@@ -396,7 +410,9 @@ public sealed class ForceImportService : IForceImportService
         }
 
         // The arr states a block on the whole download as a title with nothing under it.
-        if (statuses.Any(status => status.Messages?.Any(message => !string.IsNullOrWhiteSpace(message)) is not true))
+        // A partial import title only sums up the per-file reasons, so those decide.
+        if (!statuses.Any(HasReason) ||
+            statuses.Any(status => !HasReason(status) && !IsPartialImportTitle(status.Title)))
         {
             _logger.LogDebug("skip force import | a status message carries no reason | {Title}", record.Title);
             return false;
@@ -405,7 +421,7 @@ public sealed class ForceImportService : IForceImportService
         List<string> unsafeMessages = statuses
             .SelectMany(status => status.Messages ?? [])
             .Where(message => !string.IsNullOrWhiteSpace(message))
-            .Where(message => !IsSafeReason(message))
+            .Where(message => !IsSafeReason(message) && !IsSampleRejection(message))
             .ToList();
 
         if (unsafeMessages.Count > 0)
@@ -424,6 +440,15 @@ public sealed class ForceImportService : IForceImportService
     private static bool IsSafeReason(string? reason) =>
         !string.IsNullOrWhiteSpace(reason) &&
         SafeReasons.Any(safe => reason.Contains(safe, StringComparison.InvariantCultureIgnoreCase));
+
+    private static bool HasReason(TrackedDownloadStatusMessage status) =>
+        status.Messages?.Any(message => !string.IsNullOrWhiteSpace(message)) is true;
+
+    private static bool IsPartialImportTitle(string? title) =>
+        PartialImportTitles.Any(partial => string.Equals(title?.Trim(), partial, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsSampleRejection(string? reason) =>
+        string.Equals(reason?.Trim(), SampleRejection, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The arr's own importer may still pick up a transitional block.
@@ -501,7 +526,7 @@ public sealed class ForceImportService : IForceImportService
 
             List<string> blocking = candidate.Rejections
                 ?.Select(rejection => rejection.Reason)
-                .Where(reason => !IsSafeReason(reason))
+                .Where(reason => !IsSafeReason(reason) && !IsSampleRejection(reason))
                 .Select(reason => reason!)
                 .ToList() ?? [];
 
@@ -513,6 +538,12 @@ public sealed class ForceImportService : IForceImportService
                 );
 
                 return (null, ForceImportOutcome.NotApplicable);
+            }
+
+            if (candidate.Rejections?.Any(rejection => IsSampleRejection(rejection.Reason)) is true)
+            {
+                _logger.LogInformation("skip file | the arr rejected it as a sample | {Name}", name);
+                continue;
             }
 
             ManualImportFile? file = arrClient.MapCandidate(record, candidate);
@@ -528,6 +559,12 @@ public sealed class ForceImportService : IForceImportService
             }
 
             files.Add(file);
+        }
+
+        if (files.Count is 0)
+        {
+            _logger.LogInformation("skip force import | no file left after skipping samples | {Title}", record.Title);
+            return (null, ForceImportOutcome.NotApplicable);
         }
 
         return (files, null);

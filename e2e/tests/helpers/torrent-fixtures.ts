@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readdirSync, rmSync, truncateSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { mkdirShared, writeFileShared } from './shared-volume';
 
@@ -151,19 +151,26 @@ export function buildMultiFileTorrent(
     fileEntries.push({ length: buf.length, path: [filename] });
   }
 
-  const concatenated = Buffer.concat(fileBuffers);
-  const pieceLength = 16384;
-  const piecesConcat = computePieces(concatenated, pieceLength);
+  return encodeFolderTorrent(name, contentPath, fileEntries, fileBuffers);
+}
 
+function encodeFolderTorrent(
+  name: string,
+  contentPath: string,
+  fileEntries: Array<{ length: number; path: string[] }>,
+  fileBuffers: Buffer[],
+  announce = 'http://tracker.invalid/announce',
+): GeneratedTorrent {
+  const pieceLength = 16384;
   const info = {
     name,
     'piece length': pieceLength,
-    pieces: piecesConcat,
+    pieces: computePieces(Buffer.concat(fileBuffers), pieceLength),
     files: fileEntries,
     private: 1,
   };
   const metainfo = bencode({
-    announce: 'http://tracker.invalid/announce',
+    announce,
     'created by': 'cleanuparr-e2e',
     'creation date': 0,
     info,
@@ -171,6 +178,31 @@ export function buildMultiFileTorrent(
   const infoHash = createHash('sha1').update(bencode(info)).digest('hex');
 
   return { metainfo, infoHash, name, contentPath };
+}
+
+/**
+ * Build a multi-file torrent from existing files, keeping subfolders.
+ *
+ * Each `source` is copied byte for byte to `<savePath>/<name>/<path...>`,
+ * so real media stays readable by the arr's ffprobe.
+ */
+export function buildFolderTorrentFromFiles(
+  savePath: string,
+  name: string,
+  files: ReadonlyArray<{ path: string[]; source: string }>,
+  announce = 'http://tracker.invalid/announce',
+): GeneratedTorrent {
+  const contentPath = join(savePath, name);
+  mkdirShared(contentPath);
+
+  const buffers = files.map(({ path, source }) => {
+    const buf = readFileSync(source);
+    writeFileShared(join(contentPath, ...path), buf);
+    return buf;
+  });
+  const entries = files.map(({ path }, i) => ({ length: buffers[i].length, path }));
+
+  return encodeFolderTorrent(name, contentPath, entries, buffers, announce);
 }
 
 /**

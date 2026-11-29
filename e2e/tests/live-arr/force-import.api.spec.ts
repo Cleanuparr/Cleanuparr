@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test, expect } from '../fixtures/base';
 import { indexerMock } from '../helpers/live-arr';
 import {
@@ -10,7 +12,12 @@ import {
   teardownInstances,
 } from '../helpers/seeker-live';
 import type { SeededArr } from '../helpers/seeker-live';
-import { buildSingleFileTorrent, buildSparseSingleFileTorrent } from '../helpers/torrent-fixtures';
+import {
+  buildFolderTorrentFromFiles,
+  buildSingleFileTorrent,
+  buildSparseSingleFileTorrent,
+} from '../helpers/torrent-fixtures';
+import type { GeneratedTorrent } from '../helpers/torrent-fixtures';
 import { torznabSearchStub, torznabTorrentStub } from '../helpers/mocks/torznab-stubs';
 import type { CleanuparrApi } from '../helpers/api';
 
@@ -92,6 +99,16 @@ async function grabCompletedRelease(
   const torrent = sparseBytes
     ? buildSparseSingleFileTorrent(QBIT_DOWNLOADS, innerFileName, sparseBytes, ANNOUNCE)
     : buildSingleFileTorrent(QBIT_DOWNLOADS, innerFileName, 32_768, ANNOUNCE);
+
+  return grabTorrent(target, releaseTitle, torrent, attrs);
+}
+
+async function grabTorrent(
+  target: ForceImportTarget,
+  releaseTitle: string,
+  torrent: GeneratedTorrent,
+  attrs?: Record<string, string | number>,
+): Promise<string> {
   const file = `${releaseTitle}.torrent`;
 
   await indexerMock.stubMany([
@@ -167,27 +184,45 @@ async function forceImportedEvents(api: CleanuparrApi, downloadId: string): Prom
 /**
  * The rejections the arr itself puts on the files it offers.
  *
- * Force import refuses a candidate carrying anything outside the safe list, and these
+ * Force import imports only a candidate whose every rejection is on the safe list, and these
  * strings are not the queue's status messages, so a reworded rejection would stop every
  * rescue while the queue message this spec reads stayed the same.
  *
  * Both arrs answer with "Unable to determine if file is a sample" for these payloads.
  * Sonarr reads a 32 KB file as a definite sample now and then, and answers
- * "No audio tracks detected" and "Sample" instead, which force import refuses by design.
+ * "No audio tracks detected" and "Sample" instead, so the single file never imports.
  * Playwright's retry covers that.
  */
 async function unsafeCandidateRejections(target: ForceImportTarget, downloadId: string): Promise<string[]> {
-  const candidates = await target.arr.arr.get<Array<{ rejections?: Array<{ reason?: string }> }>>(
-    `/api/v3/manualimport?downloadId=${downloadId}&filterExistingFiles=true`,
-  );
+  const candidates = await candidatesOf(target, downloadId);
 
   expect(candidates.length, 'the arr offered no file to import').toBeGreaterThan(0);
 
-  return candidates
-    .flatMap((candidate) => candidate.rejections ?? [])
-    .map((rejection) => rejection.reason ?? '')
+  return candidates.flatMap((candidate) => unsafeReasons(candidate.reasons));
+}
+
+function unsafeReasons(reasons: string[]): string[] {
+  return reasons
     .filter((reason) => reason.length > 0)
     .filter((reason) => !SAFE_REASONS.some((safe) => reason.toLowerCase().includes(safe.toLowerCase())));
+}
+
+/** Real clips with audio: a 15 minute main file and a 5 second sample. */
+const MEDIA = resolve(__dirname, '..', 'fixtures', 'media');
+
+/** Every file the arr offers for the download, with its rejections. */
+async function candidatesOf(
+  target: ForceImportTarget,
+  downloadId: string,
+): Promise<Array<{ path: string; reasons: string[] }>> {
+  const candidates = await target.arr.arr.get<Array<{ path?: string; rejections?: Array<{ reason?: string }> }>>(
+    `/api/v3/manualimport?downloadId=${downloadId}&filterExistingFiles=true`,
+  );
+
+  return candidates.map((candidate) => ({
+    path: candidate.path ?? '',
+    reasons: (candidate.rejections ?? []).map((rejection) => rejection.reason ?? ''),
+  }));
 }
 
 /** Force import writes into the library, which the next run must not inherit. */
@@ -310,6 +345,96 @@ for (const target of TARGETS) {
       await api.jobs.trigger('QueueCleaner');
       await expect
         .poll(async () => (await importedFiles(target)).length, { timeout: 120_000, intervals: [5_000] })
+        .toBe(1);
+
+      expect((await importedFiles(target))[0].relativePath).toContain(release);
+      await expect.poll(async () => (await target.arr.arr.queue()).length, { timeout: 60_000 }).toBe(0);
+    });
+
+    test('imports the real file and leaves out a sample', async ({ api }) => {
+      test.setTimeout(600_000);
+
+      // The by-ID release title blocks the download for a safe reason.
+      const release = `${target.byId.releaseTitle}-SMP`;
+      const item = await target.arr.arr.get<Record<string, unknown>>(
+        `/api/v3/${target.arr.itemPath}/${target.arr.itemId}`,
+      );
+      const torrent = buildFolderTorrentFromFiles(QBIT_DOWNLOADS, release, [
+        { path: [`${release}.mkv`], source: resolve(MEDIA, 'main.mkv') },
+        // Radarr drops files under a Sample folder from the candidates, so the clip sits at the root.
+        { path: ['sample.mkv'], source: resolve(MEDIA, 'sample.mkv') },
+      ], ANNOUNCE);
+      const downloadId = await grabTorrent(target, release, torrent, {
+        [target.byId.attr]: item[target.byId.idField] as number,
+      });
+
+      const messages = await waitForImportBlock(target, downloadId);
+      expect(messages.some((m) => m.includes(target.byId.message))).toBe(true);
+
+      const candidates = await candidatesOf(target, downloadId);
+      const sample = candidates.find((candidate) => candidate.path.toLowerCase().includes('sample.mkv'));
+      const main = candidates.find((candidate) => candidate.path.includes(`${release}.mkv`));
+
+      expect(sample?.reasons, 'the arr offered no sample file').toContain('Sample');
+      expect(main, 'the arr offered no main file').toBeDefined();
+      expect(unsafeReasons(main!.reasons)).toEqual([]);
+
+      await arrangeForceImport(api, target);
+
+      await expect
+        .poll(
+          async () => {
+            await api.jobs.trigger('QueueCleaner');
+            return (await importedFiles(target)).length;
+          },
+          { timeout: 240_000, intervals: [5_000] },
+        )
+        .toBe(1);
+
+      expect((await importedFiles(target))[0].relativePath).toContain(release);
+      await expect.poll(async () => (await target.arr.arr.queue()).length, { timeout: 60_000 }).toBe(0);
+
+      await expect
+        .poll(
+          async () => {
+            await api.jobs.trigger('QueueCleaner');
+            return forceImportedEvents(api, downloadId);
+          },
+          { timeout: 120_000, intervals: [5_000] },
+        )
+        .toBe(1);
+    });
+
+    test('imports past a sample listed in the queue messages', async ({ api }) => {
+      test.setTimeout(600_000);
+
+      // A parsed title blocks file by file, so the queue lists the sample's own rejection.
+      const release = `${target.arr.release}-QSMP`;
+      const unreadable = join(mkdtempSync(join(tmpdir(), 'force-import-')), 'main.mkv');
+      // Text bytes never probe as media, so the arr cannot tell the file from a sample.
+      writeFileSync(unreadable, Buffer.alloc(32_768, release));
+
+      const torrent = buildFolderTorrentFromFiles(QBIT_DOWNLOADS, release, [
+        { path: [`${release}.mkv`], source: unreadable },
+        { path: ['sample.mkv'], source: resolve(MEDIA, 'sample.mkv') },
+      ], ANNOUNCE);
+      const downloadId = await grabTorrent(target, release, torrent);
+
+      const messages = await waitForImportBlock(target, downloadId);
+      expect(messages).toContain(SAMPLE_PATTERN);
+      expect(messages).toContain('Sample');
+      expect(await unsafeCandidateRejections(target, downloadId)).toEqual(['Sample']);
+
+      await arrangeForceImport(api, target);
+
+      await expect
+        .poll(
+          async () => {
+            await api.jobs.trigger('QueueCleaner');
+            return (await importedFiles(target)).length;
+          },
+          { timeout: 240_000, intervals: [5_000] },
+        )
         .toBe(1);
 
       expect((await importedFiles(target))[0].relativePath).toContain(release);

@@ -200,7 +200,45 @@ public class ForceImportServiceTests : IDisposable
         QueueRecord record = BuildRecord(state: "importBlocked");
         record.StatusMessages!.Add(new TrackedDownloadStatusMessage
         {
-            Title = "One or more episodes expected in this release were not imported or missing",
+            Title = "Download doesn't contain intermediate path, Skipping.",
+            Messages = [],
+        });
+        StubCandidates(BuildCandidate(SafeReason));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, record);
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.NotApplicable);
+        await _arrClient.DidNotReceive().ForceImportAsync(Arg.Any<ArrInstance>(), Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Theory]
+    [InlineData("One or more episodes expected in this release were not imported or missing from the release")]
+    [InlineData("One or more movies expected in this release were not imported or missing")]
+    public async Task TryImportAsync_PartialImportTitleOverSafeReasons_Imports(string title)
+    {
+        // Arrange: the arr sums up the per-file reasons under a bare title
+        QueueRecord record = BuildRecord(state: "importBlocked");
+        record.StatusMessages!.Insert(0, new TrackedDownloadStatusMessage { Title = title, Messages = [] });
+        StubCandidates(BuildCandidate(SafeReason));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, record);
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.Deferred);
+        await _arrClient.Received(1).ForceImportAsync(_instance, Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Fact]
+    public async Task TryImportAsync_OnlyAPartialImportTitle_DoesNothing()
+    {
+        // Arrange: a summary with no per-file reason under it gives nothing to judge
+        QueueRecord record = BuildRecord(state: "importBlocked", withStatusMessage: false);
+        record.StatusMessages!.Add(new TrackedDownloadStatusMessage
+        {
+            Title = "One or more movies expected in this release were not imported or missing",
             Messages = [],
         });
         StubCandidates(BuildCandidate(SafeReason));
@@ -312,6 +350,83 @@ public class ForceImportServiceTests : IDisposable
         // Assert
         outcome.ShouldBe(ForceImportOutcome.NotApplicable);
         await _arrClient.DidNotReceive().ForceImportAsync(Arg.Any<ArrInstance>(), Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Theory]
+    [InlineData("Sample")]
+    [InlineData(" sample ")]
+    public async Task TryImportAsync_OneCandidateIsASample_ImportsTheRest(string sampleReason)
+    {
+        // Arrange
+        ManualImportCandidate clean = BuildCandidate(SafeReason);
+        ManualImportCandidate sample = BuildCandidate(sampleReason);
+        StubCandidates(clean, sample);
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, BuildRecord(state: "importBlocked"));
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.Deferred);
+        await _arrClient.Received(1).ForceImportAsync(_instance, Arg.Is<List<ManualImportFile>>(files => files.Count == 1));
+        _arrClient.DidNotReceive().MapCandidate(Arg.Any<QueueRecord>(), sample);
+    }
+
+    [Fact]
+    public async Task TryImportAsync_QueueListsASampleFile_ImportsTheRest()
+    {
+        // Arrange: the queue repeats the sample file's rejection
+        QueueRecord record = BuildRecord(state: "importBlocked");
+        record.StatusMessages!.Add(new TrackedDownloadStatusMessage { Title = "sample.mkv", Messages = ["Sample"] });
+        StubCandidates(BuildCandidate(SafeReason), BuildCandidate("Sample"));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, record);
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.Deferred);
+        await _arrClient.Received(1).ForceImportAsync(_instance, Arg.Is<List<ManualImportFile>>(files => files.Count == 1));
+    }
+
+    [Fact]
+    public async Task TryImportAsync_EveryCandidateIsASample_ImportsNothing()
+    {
+        // Arrange
+        StubCandidates(BuildCandidate("Sample"), BuildCandidate("Sample"));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, BuildRecord(state: "importBlocked"));
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.NotApplicable);
+        await _arrClient.DidNotReceive().ForceImportAsync(Arg.Any<ArrInstance>(), Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Fact]
+    public async Task TryImportAsync_SampleWithAnotherUnsafeRejection_ImportsNothing()
+    {
+        // Arrange
+        StubCandidates(BuildCandidate(SafeReason), BuildCandidate("Sample", "No audio tracks detected"));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, BuildRecord(state: "importBlocked"));
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.NotApplicable);
+        await _arrClient.DidNotReceive().ForceImportAsync(Arg.Any<ArrInstance>(), Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Fact]
+    public async Task TryImportAsync_SafeSampleReason_StillImported()
+    {
+        // Arrange
+        StubCandidates(BuildCandidate("Unable to determine if file is a sample"));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, BuildRecord(state: "importBlocked"));
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.Deferred);
+        await _arrClient.Received(1).ForceImportAsync(_instance, Arg.Is<List<ManualImportFile>>(files => files.Count == 1));
     }
 
     [Fact]
