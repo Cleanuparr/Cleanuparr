@@ -211,7 +211,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
 
   readonly passwordHint = computed(() => {
     if (this.clientModel().typeName === DownloadClientTypeName.Amule) {
-      return 'amuleapi admin password (aMule 3.1.0+)';
+      return 'amuleapi admin password (aMule 3.2.0+)';
     }
     return this.showHttpAuthCredentialFields()
       ? 'Password for authentication'

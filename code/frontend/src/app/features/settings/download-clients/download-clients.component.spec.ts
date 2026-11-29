@@ -529,7 +529,7 @@ describe('DownloadClientsComponent', () => {
     expect(fieldLabels(fixture)).toContain('Password');
     expect(fieldLabels(fixture)).not.toContain('Username');
     expect(fieldLabels(fixture)).not.toContain('API Key');
-    expect(hintFor(fixture, 'Password')).toBe('amuleapi admin password (aMule 3.1.0+)');
+    expect(hintFor(fixture, 'Password')).toBe('amuleapi admin password (aMule 3.2.0+)');
   });
 
   it('shows the flood tags toggle only for rTorrent', () => {

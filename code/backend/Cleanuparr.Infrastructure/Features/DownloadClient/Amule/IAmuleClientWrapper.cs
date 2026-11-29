@@ -6,6 +6,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 public interface IAmuleClientWrapper
 {
     Task<AmuleHealthResponse?> GetHealthAsync();
+    Task<AmuleVersionResponse?> GetVersionAsync();
     Task LoginAsync();
     Task<List<AmuleDownload>?> GetDownloadsAsync();
     Task<List<AmuleSharedFile>?> GetSharedAsync();

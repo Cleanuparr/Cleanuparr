@@ -15,6 +15,9 @@ public sealed class AmuleClientWrapper : IAmuleClientWrapper
     public Task<AmuleHealthResponse?> GetHealthAsync()
         => _client.GetHealthAsync();
 
+    public Task<AmuleVersionResponse?> GetVersionAsync()
+        => _client.GetVersionAsync();
+
     public Task LoginAsync()
         => _client.LoginAsync();
 

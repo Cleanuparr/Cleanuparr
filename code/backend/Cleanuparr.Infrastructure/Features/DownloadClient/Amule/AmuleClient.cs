@@ -38,6 +38,12 @@ public sealed class AmuleClient
         await SendAsync<AmuleHealthResponse>(HttpMethod.Get, "health", null, null, authenticated: false);
 
     /// <summary>
+    /// Reads the amuleapi version. This call needs no login.
+    /// </summary>
+    public async Task<AmuleVersionResponse?> GetVersionAsync() =>
+        await SendAsync<AmuleVersionResponse>(HttpMethod.Get, "version", null, null, authenticated: false);
+
+    /// <summary>
     /// Logs in with the configured password and caches the token.
     /// </summary>
     public async Task LoginAsync()
@@ -211,7 +217,7 @@ public sealed class AmuleClient
 
         if (status is HttpStatusCode.NotFound)
         {
-            throw new AmuleClientException("aMule login failed: the amuleapi REST API was not found. aMule 3.1.0+ with amuleapi is required");
+            throw new AmuleClientException("aMule login failed: the amuleapi REST API was not found. aMule 3.2.0+ with amuleapi is required");
         }
 
         AmuleLoginResponse? login = Deserialize<AmuleLoginResponse>(HttpMethod.Post, "auth/login", status, responseBody);

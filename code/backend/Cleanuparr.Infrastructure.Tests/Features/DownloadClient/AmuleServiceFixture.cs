@@ -1,3 +1,4 @@
+using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.Files;
@@ -43,6 +44,7 @@ public class AmuleServiceFixture : IDisposable
         RuleManager = Substitute.For<IQueueRuleManager>();
         SeedingRuleEvaluator = Substitute.For<ISeedingRuleEvaluator>();
         ClientWrapper = Substitute.For<IAmuleClientWrapper>();
+        ClientWrapper.GetVersionAsync().Returns(new AmuleVersionResponse { AmuleapiVersion = "3.2.0" });
 
         DryRunInterceptor
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
@@ -101,6 +103,7 @@ public class AmuleServiceFixture : IDisposable
         RuleManager = Substitute.For<IQueueRuleManager>();
         SeedingRuleEvaluator = Substitute.For<ISeedingRuleEvaluator>();
         ClientWrapper = Substitute.For<IAmuleClientWrapper>();
+        ClientWrapper.GetVersionAsync().Returns(new AmuleVersionResponse { AmuleapiVersion = "3.2.0" });
 
         DryRunInterceptor
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())

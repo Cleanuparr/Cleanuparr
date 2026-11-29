@@ -147,6 +147,18 @@ public class AmuleClientTests
     }
 
     [Fact]
+    public async Task GetVersionAsync_SendsNoAuthorization()
+    {
+        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
+        handler.SetupResponse((_, _) => Task.FromResult(Json(HttpStatusCode.OK, """{"amuleapi_version":"3.2.0"}""")));
+
+        AmuleVersionResponse? version = await client.GetVersionAsync();
+
+        version!.AmuleapiVersion.ShouldBe("3.2.0");
+        handler.CapturedRequests.ShouldHaveSingleItem().Headers.Authorization.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Token_IsReusedUntilThirtySecondsBeforeExpiry()
     {
         (AmuleClient client, FakeHttpMessageHandler handler, FakeTimeProvider time) = CreateClient();
@@ -222,7 +234,7 @@ public class AmuleClientTests
 
         AmuleClientException exception = await Should.ThrowAsync<AmuleClientException>(() => client.LoginAsync());
 
-        exception.Message.ShouldContain("aMule 3.1.0+");
+        exception.Message.ShouldContain("aMule 3.2.0+");
         exception.Message.ShouldContain("amuleapi");
     }
 

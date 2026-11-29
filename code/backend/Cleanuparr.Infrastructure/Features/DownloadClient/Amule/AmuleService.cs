@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Exceptions;
@@ -15,6 +16,8 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 
 public partial class AmuleService : TorrentDownloadService, IErrorRecoveryCapable
 {
+    private static readonly Version MinimumVersion = new(3, 2, 0);
+
     private readonly IAmuleClientWrapper _client;
 
     public AmuleService(
@@ -134,7 +137,21 @@ public partial class AmuleService : TorrentDownloadService, IErrorRecoveryCapabl
         {
             throw new AmuleClientException("amuleapi has not loaded the aMule state yet");
         }
+
+        // 3.1.0 lacks shared-file deletion and the incomplete flag on list rows.
+        string? versionText = (await _client.GetVersionAsync())?.AmuleapiVersion;
+        Match match = LeadingVersionRegex().Match(versionText ?? string.Empty);
+
+        if (match.Success
+            && Version.TryParse(match.Value, out Version? version)
+            && new Version(version.Major, version.Minor, Math.Max(version.Build, 0)) < MinimumVersion)
+        {
+            throw new AmuleClientException($"amuleapi {versionText} is not supported, {MinimumVersion} or newer is required");
+        }
     }
+
+    [GeneratedRegex(@"^\d+\.\d+(\.\d+)?")]
+    private static partial Regex LeadingVersionRegex();
 
     private async Task<List<AmuleCategory>> GetCategoriesAsync() =>
         await _client.GetCategoriesAsync() ?? [];

@@ -90,6 +90,48 @@ public class AmuleServiceTests : IDisposable
         await _fixture.ClientWrapper.DidNotReceive().LoginAsync();
     }
 
+    [Theory]
+    [InlineData("3.1.0")]
+    [InlineData("3.1")]
+    public async Task LoginAsync_OldAmuleApi_ThrowsWithoutLoggingIn(string version)
+    {
+        _fixture.ClientWrapper.GetHealthAsync().Returns(new AmuleHealthResponse { EcConnected = true, SnapshotReady = true });
+        _fixture.ClientWrapper.GetVersionAsync().Returns(new AmuleVersionResponse { AmuleapiVersion = version });
+
+        AmuleClientException exception = await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().LoginAsync());
+
+        exception.Message.ShouldContain("3.2.0 or newer");
+        await _fixture.ClientWrapper.DidNotReceive().LoginAsync();
+    }
+
+    [Theory]
+    [InlineData("3.2.0")]
+    [InlineData("3.2")]
+    [InlineData("3.10.1")]
+    [InlineData("GIT")]
+    [InlineData("")]
+    public async Task LoginAsync_SupportedOrUnparseableVersion_LogsIn(string version)
+    {
+        _fixture.ClientWrapper.GetHealthAsync().Returns(new AmuleHealthResponse { EcConnected = true, SnapshotReady = true });
+        _fixture.ClientWrapper.GetVersionAsync().Returns(new AmuleVersionResponse { AmuleapiVersion = version });
+
+        await _fixture.CreateSut().LoginAsync();
+
+        await _fixture.ClientWrapper.Received(1).LoginAsync();
+    }
+
+    [Fact]
+    public async Task HealthCheckAsync_OldAmuleApi_IsUnhealthy()
+    {
+        _fixture.ClientWrapper.GetHealthAsync().Returns(new AmuleHealthResponse { EcConnected = true, SnapshotReady = true });
+        _fixture.ClientWrapper.GetVersionAsync().Returns(new AmuleVersionResponse { AmuleapiVersion = "3.1.0" });
+
+        HealthCheckResult result = await _fixture.CreateSut().HealthCheckAsync();
+
+        result.IsHealthy.ShouldBeFalse();
+        result.ErrorMessage.ShouldContain("3.2.0 or newer");
+    }
+
     [Fact]
     public async Task LoginAsync_NoHealthBody_Throws()
     {
