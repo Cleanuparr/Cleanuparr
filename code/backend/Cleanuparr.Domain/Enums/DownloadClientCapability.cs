@@ -80,4 +80,14 @@ public enum DownloadClientCapability
     /// Picks the downloads to clean with its own seeding filter. Backs <c>ISeedingFilterCapable</c>.
     /// </summary>
     SeedingFilter,
+
+    /// <summary>
+    /// Reports whether its alternative speed limits are active. Backs <c>IAltSpeedLimitCapable</c>.
+    /// </summary>
+    AltSpeedLimit,
+
+    /// <summary>
+    /// Can stall while fetching metadata, before any content arrives. Backs <c>IMetadataStallCapable</c>.
+    /// </summary>
+    MetadataStall,
 }

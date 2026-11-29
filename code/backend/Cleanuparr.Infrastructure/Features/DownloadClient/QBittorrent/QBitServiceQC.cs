@@ -84,13 +84,13 @@ public partial class QBitService
     }
 
     /// <inheritdoc/>
-    protected override Func<Task<bool>>? GetAltSpeedLimitProbe() => IsAltSpeedLimitActiveAsync;
-
-    /// <inheritdoc/>
     protected override Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)?> CheckIfErrored(
         ITorrentItemWrapper wrapper,
         ErroredConfig erroredConfig) =>
         StrikeErroredAsync(wrapper, erroredConfig, () => ResumeDownload(wrapper));
+
+    /// <inheritdoc/>
+    public bool IsMetadataDownloading(ITorrentItemWrapper torrent) => ((QBitItemWrapper)torrent).IsMetadataDownloading();
 
     /// <summary>
     /// qBittorrent can stall on metadata before any content arrives.
@@ -98,7 +98,7 @@ public partial class QBitService
     /// </summary>
     protected override async Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)> CheckIfStuck(ITorrentItemWrapper wrapper)
     {
-        if (!((QBitItemWrapper)wrapper).IsMetadataDownloading())
+        if (!IsMetadataDownloading(wrapper))
         {
             return await base.CheckIfStuck(wrapper);
         }

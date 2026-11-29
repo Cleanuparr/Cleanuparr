@@ -69,9 +69,6 @@ public partial class TransmissionService
     }
 
     /// <inheritdoc/>
-    protected override Func<Task<bool>>? GetAltSpeedLimitProbe() => IsAltSpeedLimitActiveAsync;
-
-    /// <inheritdoc/>
     protected override Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)?> CheckIfErrored(
         ITorrentItemWrapper wrapper,
         ErroredConfig erroredConfig) =>
