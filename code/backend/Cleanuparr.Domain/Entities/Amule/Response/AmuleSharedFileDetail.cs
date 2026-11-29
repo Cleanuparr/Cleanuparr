@@ -12,7 +12,4 @@ public sealed record AmuleSharedFileDetail : AmuleSharedFile
 
     [JsonPropertyName("directory")]
     public string? Directory { get; init; }
-
-    [JsonPropertyName("upload_ratio")]
-    public double UploadRatio { get; init; }
 }

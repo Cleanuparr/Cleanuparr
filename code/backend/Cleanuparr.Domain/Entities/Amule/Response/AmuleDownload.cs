@@ -13,17 +13,11 @@ public sealed record AmuleDownload
     [JsonPropertyName("name")]
     public string? Name { get; init; }
 
-    [JsonPropertyName("ed2k_link")]
-    public string? Ed2kLink { get; init; }
-
     [JsonPropertyName("size_bytes")]
     public long SizeBytes { get; init; }
 
     [JsonPropertyName("completed_bytes")]
     public long CompletedBytes { get; init; }
-
-    [JsonPropertyName("transferred_bytes")]
-    public long TransferredBytes { get; init; }
 
     [JsonPropertyName("speed_bytes_per_second")]
     public long SpeedBytesPerSecond { get; init; }

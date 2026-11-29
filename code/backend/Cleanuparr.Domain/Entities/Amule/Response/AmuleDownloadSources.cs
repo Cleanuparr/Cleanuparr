@@ -10,9 +10,6 @@ public sealed record AmuleDownloadSources
     [JsonPropertyName("unavailable")]
     public int Unavailable { get; init; }
 
-    [JsonPropertyName("transferring")]
-    public int Transferring { get; init; }
-
     [JsonPropertyName("a4af")]
     public int A4af { get; init; }
 }
