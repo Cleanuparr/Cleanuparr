@@ -375,9 +375,21 @@ public class AmuleClientTests
     public async Task ConcurrentRequests_LogInOnce()
     {
         (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
-        Route(handler, _ => Json(HttpStatusCode.OK, "{}"));
+        TaskCompletionSource releaseLogin = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.SetupResponse(async (request, _) =>
+        {
+            if (!IsLogin(request))
+            {
+                return Json(HttpStatusCode.OK, "{}");
+            }
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.GetCategoriesAsync()));
+            await releaseLogin.Task;
+            return Login();
+        });
+
+        List<Task> calls = Enumerable.Range(0, 8).Select(_ => client.GetCategoriesAsync()).ToList<Task>();
+        releaseLogin.SetResult();
+        await Task.WhenAll(calls);
 
         handler.CapturedRequests.Count(IsLogin).ShouldBe(1);
     }
