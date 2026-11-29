@@ -159,6 +159,7 @@ test.describe.serial('rTorrent Flood tags', () => {
     test.setTimeout(180_000);
 
     const fx = await addSeeding('manual-rule', MANUAL_LABEL);
+    const control = await addSeeding('manual-rule-control', CATEGORY);
     const id = await createClient(false);
     const ruleRes = await createSeedingRule(token, id, {
       name: 'plain label rule',
@@ -177,8 +178,15 @@ test.describe.serial('rTorrent Flood tags', () => {
     expect(ruleRes.status).toBe(201);
 
     await runCleaner(token);
-    await sleep(5_000);
 
+    // The control's removal proves the run evaluated this category.
+    await expect
+      .poll(() => stillPresent(control.infoHash), {
+        message: 'the plain label control survived the cleanup cycle',
+        timeout: 60_000,
+        intervals: [1_000],
+      })
+      .toBe(false);
     expect(await stillPresent(fx.infoHash)).toBe(true);
     expect(await rtorrent.getLabel(fx.infoHash)).toBe(MANUAL_LABEL);
   });
@@ -207,9 +215,17 @@ test.describe.serial('rTorrent Flood tags', () => {
       })
       .toBe(`example,sonarr,${TARGET}`);
 
+    const control = await addSeeding('flood-unlinked-control', CATEGORY);
     await runCleaner(token);
-    await sleep(5_000);
 
+    // The control's new tag proves the second run processed unlinked downloads.
+    await expect
+      .poll(() => rtorrent.getLabel(control.infoHash), {
+        message: 'the second run never tagged the control',
+        timeout: 60_000,
+        intervals: [1_000],
+      })
+      .toBe(`${CATEGORY},${TARGET}`);
     expect(await rtorrent.getLabel(fx.infoHash)).toBe(`example,sonarr,${TARGET}`);
   });
 });
