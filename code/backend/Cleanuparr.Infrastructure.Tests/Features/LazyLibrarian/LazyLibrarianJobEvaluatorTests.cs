@@ -3,6 +3,10 @@ using Cleanuparr.Domain.Entities.LazyLibrarian;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.ItemStriker;
+using Cleanuparr.Infrastructure.Interceptors;
+using Cleanuparr.Infrastructure.Services;
+using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -27,7 +31,10 @@ public class LazyLibrarianJobEvaluatorTests
     };
 
     private LazyLibrarianServiceQC CreateQueueCleanerEvaluator() =>
-        new(Substitute.For<ILogger<LazyLibrarianServiceQC>>(), _lazyLibrarianService);
+        new(Substitute.For<ILogger<LazyLibrarianServiceQC>>(), _lazyLibrarianService, CreateQueueCheckService());
+
+    private static QueueCheckService CreateQueueCheckService() =>
+        new(Substitute.For<ILogger<QueueCheckService>>(), Substitute.For<IStriker>(), Substitute.For<IQueueRuleEvaluator>(), Substitute.For<IDryRunInterceptor>());
 
     private LazyLibrarianServiceCB CreateMalwareBlockerEvaluator() =>
         new(Substitute.For<ILogger<LazyLibrarianServiceCB>>(), _lazyLibrarianService);
@@ -73,7 +80,7 @@ public class LazyLibrarianJobEvaluatorTests
 
         // Assert
         decisions.ShouldBeEmpty();
-        await usenet.DidNotReceive().ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>());
+        await usenet.DidNotReceive().FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>());
     }
 
     [Fact]
@@ -87,17 +94,17 @@ public class LazyLibrarianJobEvaluatorTests
         IMockDownloadService torrentClient = CreateClient(DownloadClientType.Torrent);
         IMockDownloadService usenetClient = CreateClient(DownloadClientType.Usenet);
 
-        torrentClient.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult { Found = false });
-        usenetClient.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult { Found = false });
+        torrentClient.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = false }));
+        usenetClient.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = false }));
 
         // Act
         await CreateQueueCleanerEvaluator().EvaluateAsync(_instance, [torrentClient, usenetClient], []);
 
         // Assert
-        await torrentClient.Received(1).ShouldRemoveFromArrQueueAsync("HASH2", Arg.Any<IReadOnlyList<string>>());
-        await usenetClient.Received(1).ShouldRemoveFromArrQueueAsync("HASH1", Arg.Any<IReadOnlyList<string>>());
+        await torrentClient.Received(1).FindQueueItemAsync("HASH2", Arg.Any<IReadOnlyList<string>>());
+        await usenetClient.Received(1).FindQueueItemAsync("HASH1", Arg.Any<IReadOnlyList<string>>());
     }
 
     [Fact]
@@ -113,7 +120,7 @@ public class LazyLibrarianJobEvaluatorTests
 
         // Assert
         decisions.ShouldBeEmpty();
-        await client.DidNotReceive().ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>());
+        await client.DidNotReceive().FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>());
     }
 
     [Fact]
@@ -122,8 +129,8 @@ public class LazyLibrarianJobEvaluatorTests
         // Arrange
         StubQueue(CreateItem());
         IMockDownloadService client = CreateClient();
-        client.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult { Found = false });
+        client.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = false }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
@@ -139,8 +146,8 @@ public class LazyLibrarianJobEvaluatorTests
         // Arrange
         StubQueue(CreateItem());
         IMockDownloadService client = CreateClient();
-        client.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult { Found = true, ShouldRemove = false });
+        client.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
@@ -158,18 +165,18 @@ public class LazyLibrarianJobEvaluatorTests
         ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
 
         IMockDownloadService broken = CreateClient();
-        broken.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+        broken.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
             .Throws(new Exception("client is down"));
 
         IMockDownloadService healthy = CreateClient();
-        healthy.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        healthy.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 Found = true,
                 ShouldRemove = true,
                 DeleteReason = DeleteReason.Stalled,
                 Item = torrent,
-            });
+            }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
@@ -196,15 +203,15 @@ public class LazyLibrarianJobEvaluatorTests
         // Arrange
         StubQueue(CreateItem());
         IMockDownloadService client = CreateClient();
-        client.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        client.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 Found = true,
                 ShouldRemove = true,
                 IsPrivate = isPrivate,
                 DeleteFromClient = deleteFromClient,
                 Item = Substitute.For<ITorrentItemWrapper>(),
-            });
+            }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
@@ -255,13 +262,13 @@ public class LazyLibrarianJobEvaluatorTests
         // Arrange
         StubQueue(CreateItem("HASH1"), CreateItem("HASH2"));
         IMockDownloadService client = CreateClient();
-        client.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        client.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 Found = true,
                 ShouldRemove = true,
                 Item = Substitute.For<ITorrentItemWrapper>(),
-            });
+            }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =

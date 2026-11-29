@@ -28,9 +28,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
         _fixture.ResetMocks();
     }
 
-    public class ShouldRemoveFromArrQueueAsync_BasicScenarios : QBitServiceTests
+    public class FindQueueItemAsync_BasicScenarios : QBitServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_BasicScenarios(QBitServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_BasicScenarios(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -46,7 +46,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 .Returns(Array.Empty<TorrentInfo>());
 
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeFalse();
@@ -91,7 +93,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 .Returns(properties);
 
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { ignoredCategory });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { ignoredCategory });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeTrue();
@@ -140,16 +144,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                     new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeTrue();
@@ -198,16 +195,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                     new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeTrue();
@@ -241,7 +231,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 .Returns((TorrentProperties?)null); // Properties not found
 
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeFalse();
@@ -263,7 +255,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 .Returns((IReadOnlyList<TorrentInfo>?)null);
 
             // Act
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeFalse();
@@ -293,7 +287,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 .Returns((IReadOnlyList<TorrentTracker>?)null);
 
             // Act
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeFalse();
@@ -337,12 +333,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                     }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
             // Act
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.Found.ShouldBeTrue();
@@ -350,9 +343,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios : QBitServiceTests
+    public class FindQueueItemAsync_AllFilesSkippedScenarios : QBitServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios(QBitServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_AllFilesSkippedScenarios(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -401,7 +394,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 });
 
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.ShouldRemove.ShouldBeTrue();
@@ -453,7 +448,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                 });
 
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.ShouldRemove.ShouldBeTrue();
@@ -504,1067 +501,57 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
                     new TorrentContent { Index = 1, Priority = TorrentContentPriority.Normal } // At least one wanted
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
             // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             // Assert
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_MetadataDownloadingScenarios : QBitServiceTests
+    public class AltSpeedAndMetadataScenarios : QBitServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_MetadataDownloadingScenarios(QBitServiceFixture fixture) : base(fixture)
+        public AltSpeedAndMetadataScenarios(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task DownloadingMetadata_WithStrikesEnabled_IncreasesStrikes()
+        public async Task IsAltSpeedLimitActiveAsync_ReportsTheClientStateAndCachesIt()
         {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var queueCleanerConfig = new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                DownloadingMetadataMaxStrikes = 3
-            };
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), queueCleanerConfig);
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.FetchingMetadata // Metadata downloading state
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.DownloadingMetadata, Arg.Any<long?>())
-                .Returns(false);
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.Striker.Received(1)
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.DownloadingMetadata, Arg.Any<long?>());
-        }
-
-        [Fact]
-        public async Task DownloadingMetadata_ExceedsMaxStrikes_RemovesFromQueue()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var queueCleanerConfig = new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                DownloadingMetadataMaxStrikes = 3
-            };
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), queueCleanerConfig);
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.FetchingMetadata
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.DownloadingMetadata, Arg.Any<long?>())
-                .Returns(true); // Strike limit exceeded
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.DownloadingMetadata);
-            result.DeleteFromClient.ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task DownloadingMetadata_WithStrikesDisabled_DoesNotRemove()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var queueCleanerConfig = new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                DownloadingMetadataMaxStrikes = 0 // Disabled
-            };
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), queueCleanerConfig);
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.FetchingMetadata
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.Striker.DidNotReceive()
-                .StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), Arg.Any<StrikeType>(), Arg.Any<long?>());
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_ErroredScenarios : QBitServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_ErroredScenarios(QBitServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        private void ArrangeTorrent(string hash, TorrentState state, bool isPrivate = false)
-        {
-            TorrentInfo torrentInfo = new()
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = state
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(new TorrentProperties
-                {
-                    AdditionalData = new Dictionary<string, JToken>
-                    {
-                        { "is_private", JToken.FromObject(isPrivate) }
-                    }
-                });
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-        }
-
-        [Theory]
-        [InlineData(TorrentState.Error)]
-        [InlineData(TorrentState.MissingFiles)]
-        public async Task Errored_BelowMaxStrikes_ResumesWithoutRemoving(TorrentState state)
-        {
-            const string hash = "test-hash";
             QBitService sut = _fixture.CreateSut();
+            _fixture.ClientWrapper.GetAlternativeSpeedLimitsEnabledAsync().Returns(true);
 
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3 }
-            });
+            bool first = await sut.IsAltSpeedLimitActiveAsync();
+            bool second = await sut.IsAltSpeedLimitActiveAsync();
 
-            ArrangeTorrent(hash, state);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(false);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.Striker.Received(1)
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>());
-            await _fixture.ClientWrapper.Received(1)
-                .ResumeAsync(Arg.Is<IEnumerable<string>>(hashes => hashes.Contains(hash)));
+            first.ShouldBeTrue();
+            second.ShouldBeTrue();
+            await _fixture.ClientWrapper.Received(1).GetAlternativeSpeedLimitsEnabledAsync();
         }
 
         [Fact]
-        public async Task Errored_ExceedsMaxStrikes_RemovesWithoutResuming()
+        public async Task IsAltSpeedLimitActiveAsync_ClientThrows_Rethrows()
         {
-            const string hash = "test-hash";
             QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3 }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(true);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Errored);
-            result.DeleteFromClient.ShouldBeFalse();
-            result.ChangeCategory.ShouldBeFalse();
-            await _fixture.ClientWrapper.DidNotReceive()
-                .ResumeAsync(Arg.Any<IEnumerable<string>>());
-        }
-
-        [Fact]
-        public async Task Errored_WithDeletePrivate_DeletesFromClient()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3, DeletePrivate = true }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error, isPrivate: true);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(true);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteFromClient.ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task Errored_WithChangeCategory_ChangesCategoryInsteadOfDeleting()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3, ChangeCategory = true }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(true);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeTrue();
-            result.DeleteFromClient.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task Errored_WithIgnorePrivate_SkipsPrivateDownload()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3, IgnorePrivate = true }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error, isPrivate: true);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.Striker.DidNotReceive()
-                .StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.Errored, Arg.Any<long?>());
-            await _fixture.Striker.DidNotReceive()
-                .ResetStrikeAsync(Arg.Any<string>(), Arg.Any<string>(), StrikeType.Errored);
-            await _fixture.ClientWrapper.DidNotReceive()
-                .ResumeAsync(Arg.Any<IEnumerable<string>>());
-        }
-
-        [Fact]
-        public async Task Errored_WithIgnorePrivate_StillChecksPublicDownload()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3, IgnorePrivate = true }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(false);
-
-            await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            await _fixture.Striker.Received(1)
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>());
-        }
-
-        [Fact]
-        public async Task Errored_WithStrikesDisabled_DoesNothing()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 0 }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error);
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.Striker.DidNotReceive()
-                .StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), Arg.Any<StrikeType>(), Arg.Any<long?>());
-            await _fixture.Striker.DidNotReceive()
-                .ResetStrikeAsync(Arg.Any<string>(), Arg.Any<string>(), StrikeType.Errored);
-            await _fixture.ClientWrapper.DidNotReceive()
-                .ResumeAsync(Arg.Any<IEnumerable<string>>());
-        }
-
-        [Fact]
-        public async Task Errored_ResumeFailure_DoesNotFailTheCheck()
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3 }
-            });
-
-            ArrangeTorrent(hash, TorrentState.Error);
-
-            _fixture.Striker
-                .StrikeAndCheckLimit(hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-                .Returns(false);
-
-            _fixture.ClientWrapper
-                .ResumeAsync(Arg.Any<IEnumerable<string>>())
-                .Returns(Task.FromException(new InvalidOperationException("client refused")));
-
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-        }
-
-        [Theory]
-        [InlineData(TorrentState.Downloading)]
-        [InlineData(TorrentState.Uploading)]
-        public async Task NotErrored_ResetsErroredStrikes(TorrentState state)
-        {
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-            {
-                Id = Guid.NewGuid(),
-                Errored = new ErroredConfig { MaxStrikes = 3 }
-            });
-
-            ArrangeTorrent(hash, state);
-
-            await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            await _fixture.Striker.Received(1)
-                .ResetStrikeAsync(hash, Arg.Any<string>(), StrikeType.Errored);
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_SlowDownloadScenarios : QBitServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_SlowDownloadScenarios(QBitServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task SlowDownload_NotInDownloadingState_SkipsCheck()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Uploading, // Not downloading
-                DownloadSpeed = 100
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive()
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>());
-        }
-
-        [Fact]
-        public async Task SlowDownload_ZeroSpeed_SkipsCheck()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading,
-                DownloadSpeed = 0 // Zero speed
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive()
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>());
-        }
-
-        [Fact]
-        public async Task SlowDownload_MatchesRule_RemovesFromQueue()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading,
-                DownloadSpeed = 1000 // Some speed
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((true, DeleteReason.SlowSpeed, true, false)); // Rule matched
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task SlowDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading,
-                DownloadSpeed = 1000
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((true, DeleteReason.SlowSpeed, false, true));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeFalse();
-            result.ChangeCategory.ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task SlowDownload_WhenAlternateSpeedActive_PassesAltSpeedProbeToEvaluator()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            QBitService sut = _fixture.CreateSut();
-
-            TorrentInfo torrentInfo = new()
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading,
-                DownloadSpeed = 1000
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            TorrentProperties properties = new()
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
             _fixture.ClientWrapper
                 .GetAlternativeSpeedLimitsEnabledAsync()
-                .Returns(true);
+                .ThrowsAsync(new InvalidOperationException("unreachable"));
 
-            Func<Task<bool>>? capturedProbe = null;
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Do<Func<Task<bool>>?>(probe => capturedProbe = probe))
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            // Act
-            await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            capturedProbe.ShouldNotBeNull();
-            (await capturedProbe!()).ShouldBeTrue();
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_StalledDownloadScenarios : QBitServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_StalledDownloadScenarios(QBitServiceFixture fixture) : base(fixture)
-        {
+            await Should.ThrowAsync<InvalidOperationException>(() => sut.IsAltSpeedLimitActiveAsync());
         }
 
-        [Fact]
-        public async Task StalledDownload_NotInStalledState_SkipsCheck()
+        [Theory]
+        [InlineData(TorrentState.FetchingMetadata, true)]
+        [InlineData(TorrentState.ForcedFetchingMetadata, true)]
+        [InlineData(TorrentState.Downloading, false)]
+        public void IsMetadataDownloading_ReflectsTheTorrentState(TorrentState state, bool expected)
         {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
+            QBitService sut = _fixture.CreateSut();
+            QBitItemWrapper wrapper = new(new TorrentInfo { Hash = "test-hash", Name = "Test Torrent", State = state }, [], false);
 
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading, // Not stalled
-                DownloadSpeed = 1000
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive()
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>());
-        }
-
-        [Fact]
-        public async Task StalledDownload_MatchesRule_RemovesFromQueue()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.StalledDownload // Stalled
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, false)); // Rule matched
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task StalledDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.StalledDownload
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, true));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeTrue();
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_IntegrationScenarios : QBitServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_IntegrationScenarios(QBitServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task SlowCheckPasses_ButStalledCheckFails_RemovesFromQueue()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.StalledDownload, // Stalled, not downloading
-                DownloadSpeed = 0
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            // Slow check is skipped because not in downloading state
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, false));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            await _fixture.RuleEvaluator.DidNotReceive()
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>()); // Skipped
-            await _fixture.RuleEvaluator.Received(1)
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>());
-        }
-
-        [Fact]
-        public async Task BothChecksPass_DoesNotRemove()
-        {
-            // Arrange
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = TorrentState.Downloading,
-                DownloadSpeed = 5000000 // Good speed
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-                .Returns(new[] { torrentInfo });
-
-            _fixture.ClientWrapper
-                .GetTorrentTrackersAsync(hash)
-                .Returns(Array.Empty<TorrentTracker>());
-
-            var properties = new TorrentProperties
-            {
-                AdditionalData = new Dictionary<string, JToken>
-                {
-                    { "is_private", JToken.FromObject(false) }
-                }
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(properties);
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync(hash)
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<QBitItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<QBitItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            // Act
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            // Assert
-            result.ShouldRemove.ShouldBeFalse();
-            result.DeleteReason.ShouldBe(DeleteReason.None);
+            sut.IsMetadataDownloading(wrapper).ShouldBe(expected);
         }
     }
 

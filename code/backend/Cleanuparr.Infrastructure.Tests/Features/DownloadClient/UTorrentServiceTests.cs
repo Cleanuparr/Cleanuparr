@@ -23,9 +23,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
         _fixture.ResetMocks();
     }
 
-    public class ShouldRemoveFromArrQueueAsync_BasicScenarios : UTorrentServiceTests
+    public class FindQueueItemAsync_BasicScenarios : UTorrentServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_BasicScenarios(UTorrentServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_BasicScenarios(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -39,7 +39,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentAsync(hash)
                 .Returns((UTorrentItem?)null);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -60,7 +62,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentPropertiesAsync(hash)
                 .Returns((UTorrentProperties?)null);
 
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -103,15 +107,8 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -153,24 +150,17 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios : UTorrentServiceTests
+    public class FindQueueItemAsync_AllFilesSkippedScenarios : UTorrentServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios(UTorrentServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_AllFilesSkippedScenarios(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -211,7 +201,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file2.mkv", Priority = 0, Index = 1, Size = 2000, Downloaded = 0 }
                 });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesSkipped);
@@ -255,23 +247,17 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file2.mkv", Priority = 1, Index = 1, Size = 2000, Downloaded = 1000 }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios : UTorrentServiceTests
+    public class FindQueueItemAsync_IgnoredDownloadScenarios : UTorrentServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios(UTorrentServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_IgnoredDownloadScenarios(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -304,7 +290,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentPropertiesAsync(hash)
                 .Returns(torrentProperties);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { hash });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { hash });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -341,7 +329,9 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentPropertiesAsync(hash)
                 .Returns(torrentProperties);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { category });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { category });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -377,16 +367,18 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentPropertiesAsync(hash)
                 .Returns(torrentProperties);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { trackerDomain });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { trackerDomain });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_ExceptionHandlingScenarios : UTorrentServiceTests
+    public class FindQueueItemAsync_ExceptionHandlingScenarios : UTorrentServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_ExceptionHandlingScenarios(UTorrentServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_ExceptionHandlingScenarios(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -423,29 +415,22 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentFilesAsync(hash)
                 .Throws(new InvalidOperationException("Failed to get files"));
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_StateCheckScenarios : UTorrentServiceTests
+    public class FindQueueItemAsync_StateScenarios : UTorrentServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_StateCheckScenarios(UTorrentServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_StateScenarios(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task NotDownloadingState_SkipsSlowCheck()
+        public async Task NotDownloadingState_IsNotDownloading()
         {
             const string hash = "test-hash";
             var sut = _fixture.CreateSut();
@@ -480,18 +465,12 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            ((EvaluateLookup)lookup).Torrent.IsDownloading().ShouldBeFalse();
         }
 
         [Fact]
-        public async Task PausedDownload_WithNoSpeedAndNoEta_SkipsStallCheck()
+        public async Task PausedDownload_WithNoSpeedAndNoEta_IsNotStalled()
         {
             const string hash = "test-hash";
             UTorrentService sut = _fixture.CreateSut();
@@ -520,14 +499,12 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
                 });
 
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            ((EvaluateLookup)lookup).Torrent.IsStalled().ShouldBeFalse();
         }
 
         [Fact]
-        public async Task CompletedDownload_WithNoSpeedAndNoEta_SkipsStallCheck()
+        public async Task CompletedDownload_WithNoSpeedAndNoEta_IsNotStalled()
         {
             const string hash = "test-hash";
             UTorrentService sut = _fixture.CreateSut();
@@ -557,257 +534,8 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                     new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 1000 }
                 });
 
-            DownloadCheckResult result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>());
-        }
-
-        [Fact]
-        public async Task ZeroDownloadSpeed_SkipsSlowCheck()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentItem = new UTorrentItem
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                Status = 9, // Started + Checked
-                DownloadSpeed = 0
-            };
-
-            var torrentProperties = new UTorrentProperties
-            {
-                Hash = hash,
-                Pex = 1,
-                Trackers = ""
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentAsync(hash)
-                .Returns(torrentItem);
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(torrentProperties);
-
-            _fixture.ClientWrapper
-                .GetTorrentFilesAsync(hash)
-                .Returns(new List<UTorrentFile>
-                {
-                    new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>());
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios : UTorrentServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios(UTorrentServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task SlowDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentItem = new UTorrentItem
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                Status = 9, // Started + Checked
-                DownloadSpeed = 1000
-            };
-
-            var torrentProperties = new UTorrentProperties
-            {
-                Hash = hash,
-                Pex = 1,
-                Trackers = ""
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentAsync(hash)
-                .Returns(torrentItem);
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(torrentProperties);
-
-            _fixture.ClientWrapper
-                .GetTorrentFilesAsync(hash)
-                .Returns(new List<UTorrentFile>
-                {
-                    new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((true, DeleteReason.SlowSpeed, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task StalledDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentItem = new UTorrentItem
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                Status = 9, // Started + Checked
-                DownloadSpeed = 0,
-                ETA = -1
-            };
-
-            var torrentProperties = new UTorrentProperties
-            {
-                Hash = hash,
-                Pex = 1,
-                Trackers = ""
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentAsync(hash)
-                .Returns(torrentItem);
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(torrentProperties);
-
-            _fixture.ClientWrapper
-                .GetTorrentFilesAsync(hash)
-                .Returns(new List<UTorrentFile>
-                {
-                    new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task SlowDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentItem = new UTorrentItem
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                Status = 9,
-                DownloadSpeed = 1000
-            };
-
-            var torrentProperties = new UTorrentProperties
-            {
-                Hash = hash,
-                Pex = 1,
-                Trackers = ""
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentAsync(hash)
-                .Returns(torrentItem);
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(torrentProperties);
-
-            _fixture.ClientWrapper
-                .GetTorrentFilesAsync(hash)
-                .Returns(new List<UTorrentFile>
-                {
-                    new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((true, DeleteReason.SlowSpeed, false, true));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeFalse();
-            result.ChangeCategory.ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task StalledDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentItem = new UTorrentItem
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                Status = 9,
-                DownloadSpeed = 0,
-                ETA = -1
-            };
-
-            var torrentProperties = new UTorrentProperties
-            {
-                Hash = hash,
-                Pex = 1,
-                Trackers = ""
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentAsync(hash)
-                .Returns(torrentItem);
-
-            _fixture.ClientWrapper
-                .GetTorrentPropertiesAsync(hash)
-                .Returns(torrentProperties);
-
-            _fixture.ClientWrapper
-                .GetTorrentFilesAsync(hash)
-                .Returns(new List<UTorrentFile>
-                {
-                    new UTorrentFile { Name = "file1.mkv", Priority = 1, Index = 0, Size = 1000, Downloaded = 500 }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<UTorrentItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, true));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeTrue();
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            ((EvaluateLookup)lookup).Torrent.IsStalled().ShouldBeFalse();
         }
     }
 

@@ -50,6 +50,7 @@ public class QueueCleanerIntegrationTests : IDisposable
             _fixture.DryRunInterceptor,
             connectivityChecker,
             _fixture.ForceImportService,
+            _fixture.QueueCheckService,
             _fixture.LazyLibrarianServiceQC);
     }
 
@@ -68,14 +69,14 @@ public class QueueCleanerIntegrationTests : IDisposable
         _fixture.ArrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
-        mockDownloadService.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        mockDownloadService.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 ShouldRemove = true,
                 Found = true,
                 DeleteReason = DeleteReason.Stalled,
                 IsPrivate = false
-            });
+            }));
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<Cleanuparr.Persistence.Models.Configuration.DownloadClientConfig>())
             .Returns(mockDownloadService);
 
@@ -168,13 +169,13 @@ public class QueueCleanerIntegrationTests : IDisposable
             .Returns(true);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
-        mockDownloadService.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        mockDownloadService.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 ShouldRemove = false,
                 Found = true,
                 IsPrivate = false
-            });
+            }));
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<Cleanuparr.Persistence.Models.Configuration.DownloadClientConfig>())
             .Returns(mockDownloadService);
 
@@ -257,15 +258,15 @@ public class QueueCleanerIntegrationTests : IDisposable
         _fixture.ArrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
-        mockDownloadService.ShouldRemoveFromArrQueueAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new DownloadCheckResult
+        mockDownloadService.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult
             {
                 ShouldRemove = true,
                 Found = true,
                 DeleteReason = DeleteReason.Stalled,
                 IsPrivate = true,
                 DeleteFromClient = false
-            });
+            }));
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<Cleanuparr.Persistence.Models.Configuration.DownloadClientConfig>())
             .Returns(mockDownloadService);
 

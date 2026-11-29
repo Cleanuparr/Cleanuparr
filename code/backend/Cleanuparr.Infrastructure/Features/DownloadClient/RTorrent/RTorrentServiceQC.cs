@@ -1,4 +1,3 @@
-using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -8,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 public partial class RTorrentService
 {
     /// <inheritdoc/>
-    public override async Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<QueueItemLookup> FindQueueItemAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         // rTorrent uses uppercase hashes
         downloadId = downloadId.ToUpperInvariant();
@@ -20,7 +19,7 @@ public partial class RTorrentService
         if (string.IsNullOrEmpty(download?.Hash))
         {
             _logger.LogDebug("Failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         result.IsPrivate = download.IsPrivate == 1;
@@ -35,7 +34,7 @@ public partial class RTorrentService
         if (torrent.IsIgnored(ignoredDownloads))
         {
             _logger.LogInformation("skip | download is ignored | {name}", torrent.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         List<RTorrentFile> files;
@@ -46,7 +45,7 @@ public partial class RTorrentService
         catch (Exception exception)
         {
             _logger.LogDebug(exception, "failed to find files in the download client | {name}", torrent.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         // Check if all files are skipped (priority = 0)
@@ -59,12 +58,9 @@ public partial class RTorrentService
             result.ShouldRemove = true;
             result.DeleteReason = DeleteReason.AllFilesSkipped;
             result.DeleteFromClient = true;
-            return result;
+            return new DecidedLookup(result);
         }
 
-        // remove if download is stuck
-        (result.ShouldRemove, result.DeleteReason, result.DeleteFromClient, result.ChangeCategory) = await EvaluateDownloadRemoval(torrent);
-
-        return result;
+        return new EvaluateLookup(result, torrent);
     }
 }

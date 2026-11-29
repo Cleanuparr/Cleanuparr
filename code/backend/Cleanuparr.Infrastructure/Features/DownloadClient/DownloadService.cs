@@ -19,7 +19,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 /// Base download client implementation, shared by every protocol.
 /// Torrent-only behaviour (seeding, hardlinks, slow/stall rules) lives in <see cref="TorrentDownloadService"/>.
 /// </summary>
-public abstract class DownloadService : IQueueCheckCapable, IFileBlockingCapable, IOrphanClaimsCapable
+public abstract class DownloadService : IFileBlockingCapable, IOrphanClaimsCapable
 {
     protected readonly ILogger<DownloadService> _logger;
     protected readonly IFilenameEvaluator _filenameEvaluator;
@@ -71,9 +71,6 @@ public abstract class DownloadService : IQueueCheckCapable, IFileBlockingCapable
     public abstract Task LoginAsync();
 
     public abstract Task<HealthCheckResult> HealthCheckAsync();
-
-    /// <inheritdoc cref="IQueueCheckCapable.ShouldRemoveFromArrQueueAsync"/>
-    public abstract Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(string downloadId, IReadOnlyList<string> ignoredDownloads);
 
     /// <inheritdoc cref="IOrphanClaimsCapable.GetAllDownloadsLite"/>
     public abstract Task<List<IDownloadItem>> GetAllDownloadsLite();
