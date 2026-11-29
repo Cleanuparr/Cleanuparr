@@ -7,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 /// Download clients whose files can be checked for hardlinks, so unlinked downloads can be moved to a target category.
 /// Implemented by the torrent clients only; the *arrs move (never hardlink) usenet downloads on import.
 /// </summary>
-public interface IUnlinkedCapable : IDownloadService
+public interface IUnlinkedCapable : ICategoryChangeCapable
 {
     /// <summary>
     /// Filters downloads that should have their category changed.
@@ -31,10 +31,4 @@ public interface IUnlinkedCapable : IDownloadService
     /// <param name="targetCategory">The target category/tag.</param>
     /// <param name="useTag">When true, add a tag/label instead of changing the category (qBittorrent and Transmission). rTorrent with Flood tags always adds a tag.</param>
     Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
-
-    /// <summary>
-    /// Creates a category.
-    /// </summary>
-    /// <param name="name">The category name.</param>
-    Task CreateCategoryAsync(string name);
 }

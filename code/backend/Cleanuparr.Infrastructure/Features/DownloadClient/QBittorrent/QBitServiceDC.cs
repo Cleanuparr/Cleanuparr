@@ -168,10 +168,7 @@ public partial class QBitService
     }
 
     /// <inheritdoc/>
-    protected override bool SupportsTags => true;
-
-    /// <inheritdoc/>
-    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    public override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         await ChangeCategory(torrent.DownloadId, targetCategory, useTag);
 

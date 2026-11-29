@@ -88,6 +88,7 @@ public static class DownloadClientTypeNameExtensions
         DownloadClientCapability.OrphanClaims,
         DownloadClientCapability.SeedingCleanup,
         DownloadClientCapability.Unlinked,
+        DownloadClientCapability.CategoryChange,
     ];
 
     private static readonly DownloadClientCapability[] UsenetCapabilities =
@@ -115,6 +116,7 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.TagFiltering,
             DownloadClientCapability.ErrorRecovery,
             DownloadClientCapability.IgnoreSeeders,
+            DownloadClientCapability.Tagging,
         ],
         [DownloadClientTypeName.Deluge] =
         [
@@ -126,13 +128,14 @@ public static class DownloadClientTypeNameExtensions
             ..SeedersCapableTorrentCapabilities,
             DownloadClientCapability.TagFiltering,
             DownloadClientCapability.ErrorRecovery,
+            DownloadClientCapability.Tagging,
         ],
         [DownloadClientTypeName.uTorrent] =
         [
             ..SeedersCapableTorrentCapabilities,
             DownloadClientCapability.ErrorRecovery,
         ],
-        [DownloadClientTypeName.rTorrent] = BaseTorrentCapabilities,
+        [DownloadClientTypeName.rTorrent] = [..BaseTorrentCapabilities, DownloadClientCapability.FloodTags],
         [DownloadClientTypeName.Sabnzbd] = UsenetCapabilities,
         [DownloadClientTypeName.Amule] =
         [
