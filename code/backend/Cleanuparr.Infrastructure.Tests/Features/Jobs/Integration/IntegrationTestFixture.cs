@@ -160,7 +160,8 @@ public class IntegrationTestFixture : IDisposable
             Substitute.For<ILogger<DeadTorrentService>>(),
             DataContext,
             TimeProvider,
-            Striker);
+            Striker,
+            new CategoryChangeService(DryRunInterceptor, EventPublisher));
         OrphanedFilesService = new OrphanedFilesCleanupService(
             Substitute.For<ILogger<OrphanedFilesCleanupService>>(),
             DataContext,

@@ -137,8 +137,7 @@ public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, I
         return (false, false);
     }
 
-    /// <inheritdoc cref="IUnlinkedCapable.ChangeTorrentCategoryAsync"/>
-    public async Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    private async Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
         ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);

@@ -19,17 +19,20 @@ public sealed class DeadTorrentService : IDeadTorrentService
     private readonly DataContext _dataContext;
     private readonly TimeProvider _timeProvider;
     private readonly IStriker _striker;
+    private readonly ICategoryChangeService _categoryChangeService;
 
     public DeadTorrentService(
         ILogger<DeadTorrentService> logger,
         DataContext dataContext,
         TimeProvider timeProvider,
-        IStriker striker)
+        IStriker striker,
+        ICategoryChangeService categoryChangeService)
     {
         _logger = logger;
         _dataContext = dataContext;
         _timeProvider = timeProvider;
         _striker = striker;
+        _categoryChangeService = categoryChangeService;
     }
 
     public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads)
@@ -125,7 +128,7 @@ public sealed class DeadTorrentService : IDeadTorrentService
                 continue;
             }
 
-            await downloadService.ChangeTorrentCategoryAsync(torrent, config.TargetCategory, config.UseTag);
+            await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
 
             _logger.LogInformation(
                 "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
