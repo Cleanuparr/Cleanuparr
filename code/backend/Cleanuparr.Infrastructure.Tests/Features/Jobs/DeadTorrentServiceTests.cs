@@ -20,6 +20,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
     private readonly DataContext _dataContext;
     private readonly IStriker _striker;
     private readonly IDeadTorrentCapable _downloadService;
+    private readonly ICategoryChangeService _categoryChangeService;
     private readonly DownloadClientConfig _clientConfig;
     private readonly FakeTimeProvider _timeProvider;
     private readonly DeadTorrentService _sut;
@@ -29,6 +30,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         _dataContext = TestDataContextFactory.Create(seedData: false);
         _striker = Substitute.For<IStriker>();
         _downloadService = Substitute.For<IDeadTorrentCapable>();
+        _categoryChangeService = Substitute.For<ICategoryChangeService>();
         _timeProvider = new FakeTimeProvider();
 
         _clientConfig = new DownloadClientConfig
@@ -45,7 +47,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         _dataContext.DownloadClients.Add(_clientConfig);
         _dataContext.SaveChanges();
 
-        _sut = new DeadTorrentService(Substitute.For<ILogger<DeadTorrentService>>(), _dataContext, _timeProvider, _striker);
+        _sut = new DeadTorrentService(Substitute.For<ILogger<DeadTorrentService>>(), _dataContext, _timeProvider, _striker, _categoryChangeService);
     }
 
     public void Dispose()
@@ -103,7 +105,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         await _sut.ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
-        await _downloadService.DidNotReceiveWithAnyArgs().ChangeTorrentCategoryAsync(default!, default!, default);
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -128,7 +130,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         await _sut.ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
-        await _downloadService.DidNotReceiveWithAnyArgs().ChangeTorrentCategoryAsync(default!, default!, default);
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -142,7 +144,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _sut.ProcessAsync(_downloadService, downloads);
 
-        await _downloadService.Received(1).ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", false);
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
     }
 
     [Fact]
@@ -155,7 +157,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
-        await _downloadService.DidNotReceiveWithAnyArgs().ChangeTorrentCategoryAsync(default!, default!, default);
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -217,7 +219,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         await _sut.ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
-        await _downloadService.DidNotReceiveWithAnyArgs().ChangeTorrentCategoryAsync(default!, default!, default);
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -248,7 +250,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _sut.ProcessAsync(_downloadService, downloads);
 
-        await _downloadService.Received(1).ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", false);
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
     }
 
     [Fact]
@@ -413,7 +415,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _sut.ProcessAsync(service, downloads);
 
-        await service.Received(1).ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", false);
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(service, torrent, "cleanuparr-dead", false);
     }
 
     [Fact]

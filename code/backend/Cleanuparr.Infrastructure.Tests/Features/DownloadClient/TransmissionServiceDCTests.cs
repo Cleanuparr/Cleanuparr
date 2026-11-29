@@ -628,14 +628,14 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
         }
     }
 
-    public class ChangeTorrentCategoryAsync_Tests : TransmissionServiceDCTests
+    public class ChangeCategoryInClientAsync_Tests : TransmissionServiceDCTests
     {
-        public ChangeTorrentCategoryAsync_Tests(TransmissionServiceFixture fixture) : base(fixture)
+        public ChangeCategoryInClientAsync_Tests(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task CategoryMode_ChangesLocation_PublishesEvent_AndUpdatesCategory()
+        public async Task CategoryMode_ChangesLocation()
         {
             // Arrange
             var sut = _fixture.CreateSut();
@@ -653,18 +653,15 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
             });
 
             // Act
-            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", useTag: false);
+            await sut.ChangeCategoryInClientAsync(torrent, "cleanuparr-dead", useTag: false);
 
             // Assert
             await _fixture.ClientWrapper.Received(1)
                 .TorrentSetLocationAsync(Arg.Is<long[]>(ids => ids.Contains(123)), expectedNewLocation, true);
-            await _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "cleanuparr-dead", false);
-            torrent.Category.ShouldBe("cleanuparr-dead");
         }
 
         [Fact]
-        public async Task TagMode_SetsLabels_PublishesEvent_AndKeepsCategoryUnchanged()
+        public async Task TagMode_SetsLabels_AndKeepsCategoryUnchanged()
         {
             // Arrange
             var sut = _fixture.CreateSut();
@@ -681,7 +678,7 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
             });
 
             // Act
-            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", useTag: true);
+            await sut.ChangeCategoryInClientAsync(torrent, "cleanuparr-dead", useTag: true);
 
             // Assert
             await _fixture.ClientWrapper.Received(1)
@@ -692,8 +689,6 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
                     && s.Labels!.Length == 2));
             await _fixture.ClientWrapper.DidNotReceive()
                 .TorrentSetLocationAsync(Arg.Any<long[]>(), Arg.Any<string>(), Arg.Any<bool>());
-            await _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "cleanuparr-dead", true);
             torrent.Category.ShouldBe("movies");
         }
 
@@ -712,7 +707,7 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
             });
 
             // Act
-            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true);
+            await sut.ChangeCategoryInClientAsync(torrent, "cleanuparr-unlinked", useTag: true);
 
             // Assert
             torrent.Tags.ShouldBe(["existing", "cleanuparr-unlinked"]);
@@ -737,38 +732,8 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
                 .ThrowsAsync(new HttpRequestException("write failed"));
 
             // Act & Assert
-            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true));
+            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeCategoryInClientAsync(torrent, "cleanuparr-unlinked", useTag: true));
             torrent.Tags.ShouldBe(["existing"]);
-        }
-
-        [Fact]
-        public async Task DryRun_SkipsClientCall_ButPublishesEvent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            _fixture.DryRunInterceptor
-                .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
-                .Returns(Task.CompletedTask);
-
-            var torrent = new TransmissionItemWrapper(new TorrentInfo
-            {
-                Id = 123,
-                HashString = "hash1",
-                Name = "Test",
-                DownloadDir = Path.Combine("downloads", "movies")
-            });
-
-            // Act
-            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", useTag: false);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .TorrentSetLocationAsync(Arg.Any<long[]>(), Arg.Any<string>(), Arg.Any<bool>());
-            await _fixture.ClientWrapper.DidNotReceive()
-                .TorrentSetAsync(Arg.Any<TorrentSettings>());
-            await _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "cleanuparr-dead", false);
         }
     }
 

@@ -23,12 +23,4 @@ public interface IUnlinkedCapable : ICategoryChangeCapable
     /// <param name="downloads">The downloads to change.</param>
     /// <param name="unlinkedConfig">The unlinked config for this download client.</param>
     Task ChangeCategoryForNoHardLinksAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig);
-
-    /// <summary>
-    /// Moves a single torrent to the target category, or adds it as a tag/label when <paramref name="useTag"/> is set.
-    /// </summary>
-    /// <param name="torrent">The torrent to move.</param>
-    /// <param name="targetCategory">The target category/tag.</param>
-    /// <param name="useTag">When true, add a tag/label instead of changing the category (qBittorrent and Transmission). rTorrent with Flood tags always adds a tag.</param>
-    Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
 }

@@ -652,14 +652,14 @@ public class UTorrentServiceDCTests : IClassFixture<UTorrentServiceFixture>
         }
     }
 
-    public class ChangeTorrentCategoryAsync_Tests : UTorrentServiceDCTests
+    public class ChangeCategoryInClientAsync_Tests : UTorrentServiceDCTests
     {
-        public ChangeTorrentCategoryAsync_Tests(UTorrentServiceFixture fixture) : base(fixture)
+        public ChangeCategoryInClientAsync_Tests(UTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task UseTagFalse_ChangesLabel_PublishesEvent_UpdatesCategory()
+        public async Task UseTagFalse_ChangesLabel()
         {
             // Arrange
             UTorrentService sut = _fixture.CreateSut();
@@ -668,14 +668,11 @@ public class UTorrentServiceDCTests : IClassFixture<UTorrentServiceFixture>
                 new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" }, TimeProvider.System);
 
             // Act
-            await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: false);
+            await sut.ChangeCategoryInClientAsync(wrapper, "target", useTag: false);
 
             // Assert
             await _fixture.ClientWrapper.Received(1)
                 .SetTorrentLabelAsync("hash1", "target");
-            _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "target", false);
-            wrapper.Category.ShouldBe("target");
         }
 
         [Fact]
@@ -688,38 +685,11 @@ public class UTorrentServiceDCTests : IClassFixture<UTorrentServiceFixture>
                 new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" }, TimeProvider.System);
 
             // Act
-            await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: true);
+            await sut.ChangeCategoryInClientAsync(wrapper, "target", useTag: true);
 
             // Assert
             await _fixture.ClientWrapper.Received(1)
                 .SetTorrentLabelAsync("hash1", "target");
-            _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "target", false);
-            wrapper.Category.ShouldBe("target");
-        }
-
-        [Fact]
-        public async Task DryRun_SkipsLabelCall_ButPublishesEventAndUpdatesCategory()
-        {
-            // Arrange
-            UTorrentService sut = _fixture.CreateSut();
-            UTorrentItemWrapper wrapper = new UTorrentItemWrapper(
-                new UTorrentItem { Hash = "hash1", Name = "Test", Label = "movies" },
-                new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" }, TimeProvider.System);
-
-            _fixture.DryRunInterceptor
-                .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
-                .Returns(Task.CompletedTask);
-
-            // Act
-            await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: false);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive()
-                .SetTorrentLabelAsync(Arg.Any<string>(), Arg.Any<string>());
-            _fixture.EventPublisher.Received(1)
-                .PublishCategoryChanged("movies", "target", false);
-            wrapper.Category.ShouldBe("target");
         }
     }
 
