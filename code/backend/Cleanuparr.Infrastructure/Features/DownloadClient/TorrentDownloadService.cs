@@ -49,11 +49,6 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
         _queueRuleEvaluator = queueRuleEvaluator;
     }
 
-    protected virtual Task<bool> IsAltSpeedLimitActiveAsync()
-    {
-        return Task.FromResult(false);
-    }
-
     /// <summary>
     /// Runs the slow check, then the stall check; the first removal wins.
     /// </summary>
@@ -69,12 +64,6 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
         return await CheckIfStuck(wrapper);
     }
 
-    /// <summary>
-    /// Alt-speed-limit probe for the slow rules.
-    /// Only qBittorrent and Transmission report that state.
-    /// </summary>
-    protected virtual Func<Task<bool>>? GetAltSpeedLimitProbe() => null;
-
     protected virtual async Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)> CheckIfSlow(ITorrentItemWrapper wrapper)
     {
         if (!wrapper.IsDownloading())
@@ -89,7 +78,9 @@ public abstract class TorrentDownloadService : DownloadService, ISeedingCleanupC
             return (false, DeleteReason.None, false, false);
         }
 
-        return await _queueRuleEvaluator.EvaluateSlowRulesAsync(wrapper, GetAltSpeedLimitProbe());
+        Func<Task<bool>>? altSpeedProbe = this is IAltSpeedLimitCapable altSpeedCapable ? altSpeedCapable.IsAltSpeedLimitActiveAsync : null;
+
+        return await _queueRuleEvaluator.EvaluateSlowRulesAsync(wrapper, altSpeedProbe);
     }
 
     protected virtual async Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)> CheckIfStuck(ITorrentItemWrapper wrapper)

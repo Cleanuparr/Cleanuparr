@@ -17,7 +17,7 @@ using Transmission.API.RPC.Entity;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 
-public partial class TransmissionService : TorrentDownloadService, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable
+public partial class TransmissionService : TorrentDownloadService, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable
 {
     private readonly ITransmissionClientWrapper _client;
     private bool? _altSpeedLimitActive;
@@ -187,7 +187,8 @@ public partial class TransmissionService : TorrentDownloadService, IUnlinkedCapa
         }
     }
     
-    protected override async Task<bool> IsAltSpeedLimitActiveAsync()
+    /// <inheritdoc/>
+    public async Task<bool> IsAltSpeedLimitActiveAsync()
     {
         if (_altSpeedLimitActive is not null)
         {

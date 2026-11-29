@@ -18,7 +18,7 @@ using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 
-public partial class QBitService : TorrentDownloadService, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable
+public partial class QBitService : TorrentDownloadService, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IMetadataStallCapable
 {
     protected readonly IQBittorrentClientWrapper _client;
     private bool? _altSpeedLimitActive;
@@ -182,7 +182,8 @@ public partial class QBitService : TorrentDownloadService, IUnlinkedCapable, IUn
             .ToList();
     }
     
-    protected override async Task<bool> IsAltSpeedLimitActiveAsync()
+    /// <inheritdoc/>
+    public async Task<bool> IsAltSpeedLimitActiveAsync()
     {
         if (_altSpeedLimitActive is not null)
         {
