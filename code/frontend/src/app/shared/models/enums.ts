@@ -36,6 +36,10 @@ export enum DownloadClientCapability {
   SeedersFiltering = 'SeedersFiltering',
   DeadTorrent = 'DeadTorrent',
   IgnoreSeeders = 'IgnoreSeeders',
+  ErrorRecovery = 'ErrorRecovery',
+  CategoryChange = 'CategoryChange',
+  Tagging = 'Tagging',
+  FloodTags = 'FloodTags',
 }
 
 export enum NotificationProviderType {
