@@ -70,14 +70,17 @@ async function runQueueCleaner(api: CleanuparrApi, mocks: MockServers): Promise<
     .toBeGreaterThan(before);
 }
 
-/** The strike that reaches the limit is what triggers the removal, so it is the proof the stall rule fired. */
-async function hasLimitStrike(api: CleanuparrApi, downloadId: string): Promise<boolean> {
+async function listStrikes(api: CleanuparrApi): Promise<Array<{ itemHash?: string; strikeCount?: number }>> {
   const res = await api.events.list({ eventType: 'StalledStrike', page: 1, pageSize: 500 });
   expect(res.status, 'events query failed').toBe(200);
 
   const body: { items?: Array<{ itemHash?: string; strikeCount?: number }> } = await res.json();
+  return body.items ?? [];
+}
 
-  return (body.items ?? []).some(
+/** The strike that reaches the limit is what triggers the removal, so it is the proof the stall rule fired. */
+async function hasLimitStrike(api: CleanuparrApi, downloadId: string): Promise<boolean> {
+  return (await listStrikes(api)).some(
     (e) => (e.itemHash ?? '').toLowerCase() === downloadId.toLowerCase() && e.strikeCount === MAX_STRIKES,
   );
 }
@@ -203,9 +206,8 @@ test.describe.serial('aMule live: download client + QueueCleaner', () => {
       await runQueueCleaner(api, mocks);
     }
 
-    const strikes = await (await api.events.list({ eventType: 'StalledStrike', page: 1, pageSize: 500 })).json();
     expect(
-      (strikes.items ?? []).filter((e: { itemHash?: string }) => (e.itemHash ?? '').toLowerCase() === amule.hashId(hash)),
+      (await listStrikes(api)).filter((e) => (e.itemHash ?? '').toLowerCase() === amule.hashId(hash)),
       'a paused download must not be struck',
     ).toHaveLength(0);
     expect((await queueDeletes(mocks, 8004)).length, 'a paused download must not be removed').toBe(0);
