@@ -4,6 +4,7 @@ using Transmission.API.RPC.Entity;
 using Transmission.API.RPC.Arguments;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Transmission.API.RPC
 {
@@ -15,6 +16,7 @@ namespace Transmission.API.RPC
         internal static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,
+            NumberHandling = JsonNumberHandling.AllowReadingFromString,
             Converters = { new NumberToBoolConverter(), new FloatToInt64Converter(), new FloatToInt32Converter() }
         };
 

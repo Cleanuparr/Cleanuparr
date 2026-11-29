@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Shouldly;
 using Transmission.API.RPC;
+using Transmission.API.RPC.Entity;
 
 namespace Cleanuparr.Infrastructure.Transmission.Tests;
 
@@ -55,5 +56,28 @@ public class TransmissionFloatTolerantFieldsTests
         object? instance = Deserialize(typeName, jsonName, "8.5");
 
         Convert.ToInt64(instance!.GetType().GetProperty(propertyName)!.GetValue(instance)).ShouldBe(8L);
+    }
+
+    [Theory]
+    [MemberData(nameof(IntegerFields))]
+    public void Deserialize_NumericString_ReadsAsInteger(string typeName, string propertyName, string jsonName)
+    {
+        object? instance = Deserialize(typeName, jsonName, "\"7\"");
+
+        Convert.ToInt64(instance!.GetType().GetProperty(propertyName)!.GetValue(instance)).ShouldBe(7L);
+    }
+
+    [Fact]
+    public void Deserialize_NumericStringForDouble_ReadsAsDouble()
+    {
+        SessionInfo session = JsonSerializer.Deserialize<SessionInfo>("""{"seedRatioLimit": "2.5"}""", Client.JsonOptions)!;
+
+        session.SeedRatioLimit.ShouldBe(2.5);
+    }
+
+    [Fact]
+    public void Deserialize_NonNumericString_Throws()
+    {
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<SessionInfo>("""{"speed-limit-down": "fast"}""", Client.JsonOptions));
     }
 }
