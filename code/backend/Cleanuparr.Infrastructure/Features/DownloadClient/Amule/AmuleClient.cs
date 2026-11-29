@@ -302,6 +302,4 @@ public sealed class AmuleClient
     }
 
     private static string Truncate(string text) => text.Length > 2000 ? text[..2000] : text;
-
-    private sealed record AmuleSession(string Token, DateTimeOffset ExpiresAt);
 }
