@@ -20,6 +20,7 @@ export class AmuleDriver {
   readonly password: string;
   private readonly host: string;
   private token: string | undefined;
+  private loginPromise: Promise<string> | undefined;
 
   constructor(host = 'http://localhost:4711', password = 'adminadmin') {
     this.host = host;
@@ -110,6 +111,17 @@ export class AmuleDriver {
     );
   }
 
+  /** Shares one login across concurrent callers to stay under amuleapi's per-IP rate limit. */
+  private getToken(): Promise<string> {
+    if (this.token !== undefined) {
+      return Promise.resolve(this.token);
+    }
+    this.loginPromise ??= this.login().finally(() => {
+      this.loginPromise = undefined;
+    });
+    return this.loginPromise;
+  }
+
   private async login(): Promise<string> {
     const res = await fetch(`${this.host}/api/v1/auth/login?include_token=true`, {
       method: 'POST',
@@ -125,7 +137,7 @@ export class AmuleDriver {
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const token = this.token ?? (await this.login());
+      const token = await this.getToken();
       const res = await fetch(`${this.host}/api/v1/${path}`, {
         method,
         headers: {
@@ -135,7 +147,9 @@ export class AmuleDriver {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (res.status === 401 && attempt === 0) {
-        this.token = undefined;
+        if (this.token === token) {
+          this.token = undefined;
+        }
         continue;
       }
       if (!res.ok) {
