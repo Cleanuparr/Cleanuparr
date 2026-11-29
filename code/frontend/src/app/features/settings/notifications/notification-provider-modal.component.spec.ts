@@ -741,6 +741,20 @@ describe('NotificationProviderModalComponent', () => {
     });
   });
 
+  it('falls back to Email defaults when the stored configuration omits fields', () => {
+    const { component } = setup({ editingProvider: { ...EMAIL_PROVIDER, configuration: {} } });
+
+    expect(component.modalModel()).toMatchObject({
+      emailHost: '',
+      emailPort: 587,
+      emailEncryption: EmailEncryption.Preferred,
+      emailUsername: '',
+      emailPassword: '',
+      emailFrom: '',
+      emailTo: [],
+    });
+  });
+
   it('rejects an Email port outside 1-65535', () => {
     const { fixture, component } = setup({ editingProvider: EMAIL_PROVIDER });
 
