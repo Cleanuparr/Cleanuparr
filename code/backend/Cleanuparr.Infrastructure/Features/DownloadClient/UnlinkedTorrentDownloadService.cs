@@ -21,7 +21,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, IUnlinkedCapable
 {
     protected UnlinkedTorrentDownloadService(
-        ILogger<TorrentDownloadService> logger,
+        ILogger<UnlinkedTorrentDownloadService> logger,
         IFilenameEvaluator filenameEvaluator,
         IStriker striker,
         IDryRunInterceptor dryRunInterceptor,
