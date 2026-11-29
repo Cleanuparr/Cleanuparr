@@ -44,7 +44,8 @@ public abstract class QBittorrentFixture : IAsyncLifetime
                 .WithEnvironment("PUID", "1000")
                 .WithEnvironment("PGID", "1000")
                 .WithEnvironment("WEBUI_PORT", WebUiPort.ToString())
-                .WithResourceMapping(config, "/config/qBittorrent/qBittorrent.conf")
+                .WithTmpfsMount("/downloads")
+                .WithResourceMapping(config,"/config/qBittorrent/qBittorrent.conf")
                 .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request
                     .ForPort(WebUiPort)
                     .ForPath("/")
