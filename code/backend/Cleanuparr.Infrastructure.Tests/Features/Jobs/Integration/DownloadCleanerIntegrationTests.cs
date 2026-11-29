@@ -263,23 +263,11 @@ public class DownloadCleanerIntegrationTests : IDisposable
 
         var mockDownloadService = CreateMockDownloadServiceWithDbConfig(downloadClient);
         mockDownloadService.GetSeedingDownloads().Returns([torrent]);
-        mockDownloadService.FilterDownloadsToChangeCategoryAsync(
+        mockDownloadService.FilterDownloadsToChangeCategory(
             Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns(ci => ci.Arg<List<ITorrentItemWrapper>>());
-
-        // Configure ChangeCategoryForNoHardLinksAsync to simulate what real DownloadService does
-        mockDownloadService.ChangeCategoryForNoHardLinksAsync(
-            Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
-            .Returns(async ci =>
-            {
-                ContextProvider.Set(ContextProvider.Keys.ItemName, "NoLinks.Movie.2024");
-                ContextProvider.Set(ContextProvider.Keys.Hash, "unlinked_hash_xyz");
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, downloadClient.ExternalOrInternalUrl);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientId, downloadClient.Id);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientType, downloadClient.TypeName);
-                ContextProvider.Set(ContextProvider.Keys.DownloadClientName, downloadClient.Name);
-                await _fixture.EventPublisher.PublishCategoryChanged("completed", "unlinked");
-            });
+        mockDownloadService.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>([]));
 
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(mockDownloadService);
@@ -524,12 +512,6 @@ public class DownloadCleanerIntegrationTests : IDisposable
         public override List<ITorrentItemWrapper>? FilterDownloadsToBeCleanedAsync(
             List<ITorrentItemWrapper>? downloads, List<ISeedingRule> seedingRules) => downloads;
 
-        public override List<ITorrentItemWrapper>? FilterDownloadsToChangeCategoryAsync(
-            List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig) => [];
-
-        protected override Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(
-            ITorrentItemWrapper torrent) => throw new NotSupportedException();
-
         public override Task<List<IDownloadItem>> GetAllDownloadsLite() =>
             Task.FromResult(_seedingDownloads.Cast<IDownloadItem>().ToList());
 
@@ -542,11 +524,6 @@ public class DownloadCleanerIntegrationTests : IDisposable
 
         public override Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(
             string downloadId, IReadOnlyList<string> ignoredDownloads) => throw new NotSupportedException();
-
-        public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
-            throw new NotSupportedException();
-
-        public override Task CreateCategoryAsync(string name) => throw new NotSupportedException();
 
         public override Task<BlockFilesResult> BlockUnwantedFilesAsync(
             string downloadId, IReadOnlyList<string> ignoredDownloads) => throw new NotSupportedException();

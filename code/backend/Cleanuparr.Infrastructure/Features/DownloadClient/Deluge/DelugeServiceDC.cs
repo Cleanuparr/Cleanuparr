@@ -88,7 +88,8 @@ public partial class DelugeService
         await _client.ResumeTorrents([hash]);
     }
 
-    public override async Task CreateCategoryAsync(string name)
+    /// <inheritdoc/>
+    public async Task CreateCategoryAsync(string name)
     {
         IReadOnlyList<string> existingLabels = await _client.GetLabels();
 
@@ -103,7 +104,7 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    protected override async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
+    public async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         DelugeItemWrapper delugeTorrent = (DelugeItemWrapper)torrent;
         DelugeContents? contents;
@@ -138,7 +139,7 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+    public Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
         ChangeLabel(torrent.DownloadId, targetCategory);
 
     protected async Task CreateLabel(string name)

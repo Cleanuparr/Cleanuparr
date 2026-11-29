@@ -171,6 +171,10 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         (service is IFloodTagsCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.FloodTags),
             $"IFloodTagsCapable mismatch for {typeName}");
+
+        (service is IUnlinkedFilterCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.UnlinkedFilter),
+            $"IUnlinkedFilterCapable mismatch for {typeName}");
     }
 
     /// <summary>
