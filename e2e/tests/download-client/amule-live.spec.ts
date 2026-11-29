@@ -221,6 +221,14 @@ test.describe.serial('aMule live: download client + QueueCleaner', () => {
       })
       .toBe(true);
 
+    // The control's removal proves the removal consumer drained up to it.
+    await expect
+      .poll(async () => (await queueDeletes(mocks, 8005)).length, {
+        message: 'no arr queue DELETE for the control download',
+        timeout: POLL_TIMEOUT_MS,
+      })
+      .toBeGreaterThan(0);
+
     expect(
       (await listStrikes(api)).filter((e) => (e.itemHash ?? '').toLowerCase() === amule.hashId(hash)),
       'a paused download must not be struck',
