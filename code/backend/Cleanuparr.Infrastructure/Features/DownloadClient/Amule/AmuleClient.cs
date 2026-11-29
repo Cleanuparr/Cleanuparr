@@ -22,8 +22,7 @@ public sealed class AmuleClient
     private readonly HttpClient _httpClient;
     private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _loginLock = new(1, 1);
-    private string? _token;
-    private DateTimeOffset _tokenExpiresAt;
+    private volatile AmuleSession? _session;
 
     public AmuleClient(DownloadClientConfig config, HttpClient httpClient, TimeProvider? timeProvider = null)
     {
@@ -146,18 +145,22 @@ public sealed class AmuleClient
 
     private async Task<string> GetTokenAsync()
     {
-        if (HasValidToken())
+        AmuleSession? session = GetValidSession();
+
+        if (session is not null)
         {
-            return _token!;
+            return session.Token;
         }
 
         await _loginLock.WaitAsync();
 
         try
         {
-            if (HasValidToken())
+            session = GetValidSession();
+
+            if (session is not null)
             {
-                return _token!;
+                return session.Token;
             }
 
             return await LoginCoreAsync();
@@ -175,9 +178,11 @@ public sealed class AmuleClient
         try
         {
             // Another caller may have logged in while this one waited.
-            if (HasValidToken() && _token != rejectedToken)
+            AmuleSession? session = GetValidSession();
+
+            if (session is not null && session.Token != rejectedToken)
             {
-                return _token!;
+                return session.Token;
             }
 
             return await LoginCoreAsync();
@@ -188,8 +193,12 @@ public sealed class AmuleClient
         }
     }
 
-    private bool HasValidToken() =>
-        _token is not null && _timeProvider.GetUtcNow() < _tokenExpiresAt - TokenExpiryMargin;
+    private AmuleSession? GetValidSession()
+    {
+        AmuleSession? session = _session;
+
+        return session is not null && _timeProvider.GetUtcNow() < session.ExpiresAt - TokenExpiryMargin ? session : null;
+    }
 
     private async Task<string> LoginCoreAsync()
     {
@@ -217,12 +226,14 @@ public sealed class AmuleClient
             throw new AmuleClientException("aMule login failed: the password gave the read-only guest role, the admin password is required");
         }
 
-        _token = login.Token;
-        _tokenExpiresAt = login.ExpiresAt > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(login.ExpiresAt)
-            : _timeProvider.GetUtcNow().AddHours(1);
+        // One reference, so a reader never sees a new token with the old expiry.
+        _session = new AmuleSession(
+            login.Token,
+            login.ExpiresAt > 0
+                ? DateTimeOffset.FromUnixTimeSeconds(login.ExpiresAt)
+                : _timeProvider.GetUtcNow().AddHours(1));
 
-        return _token;
+        return login.Token;
     }
 
     private async Task<(HttpStatusCode Status, string Body)> SendOnceAsync(HttpMethod method, string path, string? query, object? body, string? token)
@@ -285,4 +296,6 @@ public sealed class AmuleClient
     }
 
     private static string Truncate(string text) => text.Length > 2000 ? text[..2000] : text;
+
+    private sealed record AmuleSession(string Token, DateTimeOffset ExpiresAt);
 }
