@@ -11,9 +11,9 @@ namespace Cleanuparr.Infrastructure.Transmission.Tests.Contract;
 /// </summary>
 public abstract class TransmissionFixture : IAsyncLifetime
 {
-    private const int RpcPort = 9091;
-    private const string Username = "admin";
-    private const string Password = "adminadmin";
+    protected const int RpcPort = 9091;
+    protected const string Username = "admin";
+    protected const string Password = "adminadmin";
 
     private readonly string _image;
     private IContainer? _container;
@@ -34,12 +34,8 @@ public abstract class TransmissionFixture : IAsyncLifetime
     {
         try
         {
-            _container = new ContainerBuilder(_image)
+            _container = CreateContainerBuilder()
                 .WithPortBinding(RpcPort, true)
-                .WithEnvironment("PUID", "1000")
-                .WithEnvironment("PGID", "1000")
-                .WithEnvironment("USER", Username)
-                .WithEnvironment("PASS", Password)
                 .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request
                     .ForPort(RpcPort)
                     .ForPath("/transmission/rpc")
@@ -55,6 +51,18 @@ public abstract class TransmissionFixture : IAsyncLifetime
         {
             UnavailableReason = $"Docker is unavailable: {exception.Message}";
         }
+    }
+
+    /// <summary>
+    /// Builds the container for the image. The default is a linuxserver image configured through environment variables.
+    /// </summary>
+    protected virtual ContainerBuilder CreateContainerBuilder()
+    {
+        return new ContainerBuilder(_image)
+            .WithEnvironment("PUID", "1000")
+            .WithEnvironment("PGID", "1000")
+            .WithEnvironment("USER", Username)
+            .WithEnvironment("PASS", Password);
     }
 
     public async Task DisposeAsync()

@@ -43,7 +43,7 @@ namespace Transmission.API.RPC
         {
             var request = new TransmissionRequest("session-stats");
             var response = await SendRequestAsync(request);
-            var result = response.Arguments.Deserialize<Statistic>(_jsonOptions);
+            var result = response.Arguments.Deserialize<Statistic>(JsonOptions);
             return result;
         }
 
@@ -55,7 +55,7 @@ namespace Transmission.API.RPC
         {
             var request = new TransmissionRequest("session-get");
             var response = await SendRequestAsync(request);
-            var result = response.Arguments.Deserialize<SessionInfo>(_jsonOptions);
+            var result = response.Arguments.Deserialize<SessionInfo>(JsonOptions);
             return result;
         }
 
@@ -73,7 +73,7 @@ namespace Transmission.API.RPC
 
             var request = new TransmissionRequest("session-get", arguments);
             var response = await SendRequestAsync(request);
-            var result = response.Arguments.Deserialize<SessionInfo>(_jsonOptions);
+            var result = response.Arguments.Deserialize<SessionInfo>(JsonOptions);
             return result;
         }
         #endregion
@@ -95,12 +95,12 @@ namespace Transmission.API.RPC
 
             if (response.Arguments.TryGetProperty("torrent-duplicate", out JsonElement value))
             {
-                result = value.Deserialize<NewTorrentInfo>(_jsonOptions);
+                result = value.Deserialize<NewTorrentInfo>(JsonOptions);
                 if (result != null) result.Duplicate = true;
             }
             else if (response.Arguments.TryGetProperty("torrent-added", out value))
             {
-                result = value.Deserialize<NewTorrentInfo>(_jsonOptions);
+                result = value.Deserialize<NewTorrentInfo>(JsonOptions);
                 if (result != null) result.Duplicate = false;
             }
 
@@ -132,7 +132,7 @@ namespace Transmission.API.RPC
             var response = await SendRequestAsync(request);
 
 
-            TransmissionTorrents? torrents = response.Arguments.Deserialize<TransmissionTorrents>(_jsonOptions);
+            TransmissionTorrents? torrents = response.Arguments.Deserialize<TransmissionTorrents>(JsonOptions);
 
             return torrents;
         }
@@ -155,7 +155,7 @@ namespace Transmission.API.RPC
             var response = await SendRequestAsync(request);
 
 
-            TransmissionTorrents? torrents = response.Arguments.Deserialize<TransmissionTorrents>(_jsonOptions);
+            TransmissionTorrents? torrents = response.Arguments.Deserialize<TransmissionTorrents>(JsonOptions);
 
             return torrents;
         }
@@ -368,7 +368,7 @@ namespace Transmission.API.RPC
             var request = new TransmissionRequest("torrent-rename-path", arguments);
             var response = await SendRequestAsync(request);
 
-            var result = response.Arguments.Deserialize<RenameTorrentInfo>(_jsonOptions);
+            var result = response.Arguments.Deserialize<RenameTorrentInfo>(JsonOptions);
 
             return result;
         }
@@ -386,7 +386,7 @@ namespace Transmission.API.RPC
             var request = new TransmissionRequest("group-get");
 
             var response = await SendRequestAsync(request);
-            var result = response.Arguments.GetProperty("group").Deserialize<BandwidthGroup[]>(_jsonOptions);
+            var result = response.Arguments.GetProperty("group").Deserialize<BandwidthGroup[]>(JsonOptions);
 
             return result;
         }
@@ -404,7 +404,7 @@ namespace Transmission.API.RPC
             var request = new TransmissionRequest("group-get", arguments);
 
             var response = await SendRequestAsync(request);
-            var result = response.Arguments.GetProperty("group").Deserialize<BandwidthGroup[]>(_jsonOptions);
+            var result = response.Arguments.GetProperty("group").Deserialize<BandwidthGroup[]>(JsonOptions);
 
             return result;
         }
@@ -435,7 +435,7 @@ namespace Transmission.API.RPC
             bool? result = null;
             if (response.Arguments.TryGetProperty("port-is-open", out JsonElement isOpen))
             {
-                result = isOpen.Deserialize<bool?>(_jsonOptions);
+                result = isOpen.Deserialize<bool?>(JsonOptions);
             }
 
             PortTestProtocol protocol = PortTestProtocol.Unknown;
@@ -461,7 +461,7 @@ namespace Transmission.API.RPC
 
             if (response.Arguments.TryGetProperty("blocklist-size", out JsonElement size))
             {
-                return size.Deserialize<long?>(_jsonOptions);
+                return size.Deserialize<long?>(JsonOptions);
             }
 
             return null;
@@ -479,7 +479,7 @@ namespace Transmission.API.RPC
             var request = new TransmissionRequest("free-space", arguments);
             var response = await SendRequestAsync(request);
 
-            var data = response.Arguments.Deserialize<FreeSpace>(_jsonOptions);
+            var data = response.Arguments.Deserialize<FreeSpace>(JsonOptions);
             return data;
         }
 
@@ -516,7 +516,7 @@ namespace Transmission.API.RPC
                 httpResponse.EnsureSuccessStatusCode();
 
                 var responseString = await httpResponse.Content.ReadAsStringAsync();
-                result = JsonSerializer.Deserialize<TransmissionResponse>(responseString, _jsonOptions)
+                result = JsonSerializer.Deserialize<TransmissionResponse>(responseString, JsonOptions)
                     ?? throw new RequestFailedException("Empty response");
 
                 if (result.Result != "success")
