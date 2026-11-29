@@ -5,7 +5,7 @@ namespace Cleanuparr.Domain.Entities.Amule.Response;
 /// <summary>
 /// A file aMule shares, finished or not.
 /// </summary>
-public sealed record AmuleSharedFile
+public record AmuleSharedFile
 {
     [JsonPropertyName("hash")]
     public string? Hash { get; init; }
