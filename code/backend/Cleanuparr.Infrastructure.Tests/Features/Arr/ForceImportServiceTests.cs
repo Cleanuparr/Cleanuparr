@@ -334,6 +334,22 @@ public class ForceImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TryImportAsync_QueueListsASampleFile_ImportsTheRest()
+    {
+        // Arrange: the queue repeats the sample file's rejection
+        QueueRecord record = BuildRecord(state: "importBlocked");
+        record.StatusMessages!.Add(new TrackedDownloadStatusMessage { Title = "sample.mkv", Messages = ["Sample"] });
+        StubCandidates(BuildCandidate(SafeReason), BuildCandidate("Sample"));
+
+        // Act
+        ForceImportOutcome outcome = await _sut.TryImportAsync(_arrClient, _instance, record);
+
+        // Assert
+        outcome.ShouldBe(ForceImportOutcome.Deferred);
+        await _arrClient.Received(1).ForceImportAsync(_instance, Arg.Is<List<ManualImportFile>>(files => files.Count == 1));
+    }
+
+    [Fact]
     public async Task TryImportAsync_EveryCandidateIsASample_ImportsNothing()
     {
         // Arrange

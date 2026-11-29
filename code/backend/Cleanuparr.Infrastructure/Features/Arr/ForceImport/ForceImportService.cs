@@ -410,7 +410,7 @@ public sealed class ForceImportService : IForceImportService
         List<string> unsafeMessages = statuses
             .SelectMany(status => status.Messages ?? [])
             .Where(message => !string.IsNullOrWhiteSpace(message))
-            .Where(message => !IsSafeReason(message))
+            .Where(message => !IsSafeReason(message) && !IsSampleRejection(message))
             .ToList();
 
         if (unsafeMessages.Count > 0)
