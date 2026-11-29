@@ -162,7 +162,7 @@ public class AmuleItemWrapperTests
 
     [Theory]
     [InlineData("downloading", 0, 0, 0, true)]
-    [InlineData("waiting", 0, 0, 0, true)]
+    [InlineData("waiting", 0, 0, 0, false)]
     [InlineData("downloading", 0, 3, 3, true)]
     [InlineData("downloading", 0, 3, 2, false)]
     [InlineData("waiting", 0, 1, 0, false)]

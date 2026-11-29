@@ -141,7 +141,7 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
     /// A file waiting in a remote queue with a live source is not stalled.
     /// </summary>
     public bool IsStalled() =>
-        _status is AmuleDownloadStatus.Downloading or AmuleDownloadStatus.Waiting
+        _status is AmuleDownloadStatus.Downloading
         && DownloadSpeed == 0
         && _availableSources <= 0;
 
