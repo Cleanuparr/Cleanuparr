@@ -381,6 +381,9 @@ Cleanuparr recognises three such reasons:
 
 A reason counts when it contains one of those, whatever the casing.
 
+A file the *arr rejects as `Sample` is left out, and the rest of the download is imported.
+A download whose files are all samples goes back to the strike path.
+
 Turn this on if you want Cleanuparr to try importing a download blocked for those reasons instead of striking it.
 For a download to be imported it has to meet the following conditions:
 
@@ -389,7 +392,7 @@ For a download to be imported it has to meet the following conditions:
 - the *arr runs no import or scan right now, so files are left alone while they are being moved
 - every file the *arr found belongs to that series or movie
 - a series file maps to at least one episode
-- no file carries a rejection outside those three reasons
+- no file carries a rejection outside those three reasons, apart from `Sample`
 
 A check that can pass later, after the *arr stops being busy, makes the download wait and does not collect strikes.
 A check that cannot, such as the *arr offering no file to import, hands the download straight back to the strike path on that same run.
