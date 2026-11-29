@@ -104,6 +104,23 @@ public sealed class AmuleClient
         return Deserialize<T>(method, path, status, responseBody);
     }
 
+    /// <summary>
+    /// Sends the request. A 401 gets one fresh login and one retry; the retry's answer is returned as is.
+    /// </summary>
+    private async Task<(HttpStatusCode Status, string Body)> SendAsync(HttpMethod method, string path, string? query, object? body, bool authenticated = true)
+    {
+        string? token = authenticated ? await GetTokenAsync() : null;
+        (HttpStatusCode status, string responseBody) = await SendOnceAsync(method, path, query, body, token);
+
+        if (authenticated && status is HttpStatusCode.Unauthorized)
+        {
+            token = await RefreshTokenAsync(token);
+            return await SendOnceAsync(method, path, query, body, token);
+        }
+
+        return (status, responseBody);
+    }
+
     private static T? Deserialize<T>(HttpMethod method, string path, HttpStatusCode status, string responseBody)
     {
         if (!IsSuccess(status))
@@ -124,23 +141,6 @@ public sealed class AmuleClient
         {
             throw new AmuleClientException($"failed to deserialize aMule response for {method} {path}: {Truncate(responseBody)}", exception);
         }
-    }
-
-    /// <summary>
-    /// Sends the request. A 401 gets one fresh login and one retry; the retry's answer is returned as is.
-    /// </summary>
-    private async Task<(HttpStatusCode Status, string Body)> SendAsync(HttpMethod method, string path, string? query, object? body, bool authenticated = true)
-    {
-        string? token = authenticated ? await GetTokenAsync() : null;
-        (HttpStatusCode status, string responseBody) = await SendOnceAsync(method, path, query, body, token);
-
-        if (authenticated && status is HttpStatusCode.Unauthorized)
-        {
-            token = await RefreshTokenAsync(token);
-            return await SendOnceAsync(method, path, query, body, token);
-        }
-
-        return (status, responseBody);
     }
 
     private async Task<string> GetTokenAsync()
