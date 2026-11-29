@@ -161,7 +161,7 @@ public sealed class DownloadCleaner : GenericHandler
                         continue;
                     }
 
-                    if (_downloadsProcessedByArrs.Contains(download.DownloadId))
+                    if (download.IsHeldBy(_downloadsProcessedByArrs))
                     {
                         _logger.LogDebug("skip | download is used by an arr | {name}", download.Name);
                         continue;

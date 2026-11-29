@@ -144,6 +144,11 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
         && DownloadSpeed == 0
         && _availableSources <= 0;
 
+    /// <inheritdoc/>
+    /// <remarks>The *arr bridges report the hash in several forms, so an exact match on the id is not enough.</remarks>
+    public bool IsHeldBy(IReadOnlySet<string> downloadIds) =>
+        downloadIds.Any(id => AmuleDownloadIdMatcher.IsMatch(id, Hash));
+
     public bool IsErrored() => _status is AmuleDownloadStatus.Erroneous or AmuleDownloadStatus.InsufficientDisk;
 
     public string? ErrorMessage => IsErrored() ? _statusText : null;

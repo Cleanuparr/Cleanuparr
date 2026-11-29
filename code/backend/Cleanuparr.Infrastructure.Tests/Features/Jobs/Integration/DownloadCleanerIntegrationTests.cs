@@ -562,6 +562,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
     {
         var mock = Substitute.For<ITorrentItemWrapper>();
         mock.DownloadId.Returns(hash);
+        mock.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
         mock.Name.Returns(name);
         mock.Category.Returns(category);
         mock.Ratio.Returns(ratio);

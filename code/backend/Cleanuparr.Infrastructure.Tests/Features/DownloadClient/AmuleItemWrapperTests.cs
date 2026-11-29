@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
@@ -228,5 +230,28 @@ public class AmuleItemWrapperTests
         wrapper.Category = "moved";
 
         wrapper.Category.ShouldBe("moved");
+    }
+
+    [Fact]
+    public void IsHeldBy_PaddedId_ReturnsTrue()
+    {
+        AmuleItemWrapper wrapper = Finished();
+
+        wrapper.IsHeldBy(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { wrapper.Hash.ToUpperInvariant() + "00000000" }).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsHeldBy_Sha1Id_ReturnsTrue()
+    {
+        AmuleItemWrapper wrapper = Finished();
+        string sha1 = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(wrapper.Hash)));
+
+        wrapper.IsHeldBy(new HashSet<string> { sha1 }).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsHeldBy_UnrelatedId_ReturnsFalse()
+    {
+        Finished().IsHeldBy(new HashSet<string> { "ffffffffffffffffffffffffffffffff", "other" }).ShouldBeFalse();
     }
 }
