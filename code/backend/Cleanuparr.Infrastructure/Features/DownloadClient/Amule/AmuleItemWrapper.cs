@@ -44,11 +44,12 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
     /// <param name="sharedFile">The shared file with its detail.</param>
     /// <param name="category">The name of the category whose directory holds the file, empty when none does.</param>
     /// <param name="now">The current time, for the seeding time.</param>
-    public AmuleItemWrapper(AmuleSharedFileDetail sharedFile, string category, DateTimeOffset now)
+    /// <param name="requestedId">The id the *arr uses for the download, so strikes and events use it. Defaults to the hash.</param>
+    public AmuleItemWrapper(AmuleSharedFileDetail sharedFile, string category, DateTimeOffset now, string? requestedId = null)
     {
         SharedFile = sharedFile ?? throw new ArgumentNullException(nameof(sharedFile));
         Hash = (sharedFile.Hash ?? string.Empty).ToLowerInvariant();
-        DownloadId = Hash;
+        DownloadId = requestedId ?? Hash;
         Name = sharedFile.Name ?? string.Empty;
         SavePath = sharedFile.Directory ?? string.Empty;
         Category = category;

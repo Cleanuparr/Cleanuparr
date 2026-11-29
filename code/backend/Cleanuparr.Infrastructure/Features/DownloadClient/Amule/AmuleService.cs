@@ -143,22 +143,41 @@ public partial class AmuleService : TorrentDownloadService, IErrorRecoveryCapabl
         await _client.GetDownloadsAsync() ?? throw new AmuleClientException("aMule returned no download list");
 
     /// <summary>
-    /// Finds the active download an *arr id points at, or null when aMule has none.
+    /// Finds the download an *arr id points at, in the queue or among the finished shared files, or null when aMule has neither.
     /// </summary>
     private async Task<AmuleItemWrapper?> FindDownloadAsync(string downloadId)
     {
         List<AmuleDownload> downloads = await GetDownloadListAsync();
         AmuleDownload? match = downloads.FirstOrDefault(x => AmuleDownloadIdMatcher.IsMatch(downloadId, x.Hash ?? string.Empty));
 
-        if (match is null)
+        if (match is not null)
+        {
+            List<AmuleCategory> categories = await GetCategoriesAsync();
+            AmuleCategory? category = categories.FirstOrDefault(x => x.Index == match.CategoryIndex);
+
+            return new AmuleItemWrapper(match, category?.Name ?? string.Empty, category?.SavePath ?? string.Empty, downloadId.ToLowerInvariant());
+        }
+
+        List<AmuleSharedFile>? shared = await _client.GetSharedAsync();
+        AmuleSharedFile? finished = shared?.FirstOrDefault(x => !x.Incomplete && AmuleDownloadIdMatcher.IsMatch(downloadId, x.Hash ?? string.Empty));
+
+        if (finished is null)
         {
             return null;
         }
 
-        List<AmuleCategory> categories = await GetCategoriesAsync();
-        AmuleCategory? category = categories.FirstOrDefault(x => x.Index == match.CategoryIndex);
+        AmuleSharedFileDetail? detail = await _client.GetSharedFileAsync(finished.Hash!);
 
-        return new AmuleItemWrapper(match, category?.Name ?? string.Empty, category?.SavePath ?? string.Empty, downloadId.ToLowerInvariant());
+        if (detail is null)
+        {
+            return null;
+        }
+
+        return new AmuleItemWrapper(
+            detail,
+            ResolveCategoryName(detail.Directory, await GetCategoriesAsync()),
+            _timeProvider.GetUtcNow(),
+            downloadId.ToLowerInvariant());
     }
 
     /// <summary>

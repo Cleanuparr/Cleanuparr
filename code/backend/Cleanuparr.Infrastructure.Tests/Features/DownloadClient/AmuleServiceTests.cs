@@ -37,6 +37,12 @@ public class AmuleServiceTests : IDisposable
         _fixture.ClientWrapper.GetCategoriesAsync().Returns([AmuleTestData.Category(0, "Default", "/downloads/incoming")]);
     }
 
+    private void ArrangeFinishedShared()
+    {
+        _fixture.ClientWrapper.GetSharedAsync().Returns([AmuleTestData.SharedFile()]);
+        _fixture.ClientWrapper.GetSharedFileAsync(AmuleTestData.Hash).Returns(AmuleTestData.SharedDetail());
+    }
+
     private static void SetErroredStrikes(ushort maxStrikes) =>
         ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
         {
@@ -139,6 +145,31 @@ public class AmuleServiceTests : IDisposable
         result.Found.ShouldBeFalse();
         result.ShouldRemove.ShouldBeFalse();
         result.DeleteReason.ShouldBe(DeleteReason.None);
+    }
+
+    [Fact]
+    public async Task ShouldRemove_QueueMissAndFinishedSharedFile_FindsItWithTheArrId()
+    {
+        ArrangeDownloads();
+        ArrangeFinishedShared();
+
+        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash + "00000000", []);
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+        result.Item!.DownloadId.ShouldBe(AmuleTestData.Hash + "00000000");
+        result.Item.Category.ShouldBe("Default");
+    }
+
+    [Fact]
+    public async Task ShouldRemove_QueueMissAndIncompleteSharedFile_ReturnsNotFound()
+    {
+        ArrangeDownloads();
+        _fixture.ClientWrapper.GetSharedAsync().Returns([AmuleTestData.SharedFile(incomplete: true)]);
+
+        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+
+        result.Found.ShouldBeFalse();
     }
 
     [Fact]
@@ -288,6 +319,20 @@ public class AmuleServiceTests : IDisposable
 
         result.Found.ShouldBeFalse();
         result.ShouldRemove.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task BlockUnwantedFiles_QueueMissAndFinishedSharedFile_IsScanned()
+    {
+        ArrangeDownloads();
+        ArrangeFinishedShared();
+        SetMalwareBlockerContext();
+        ArrangeNameIsBlocked(false);
+
+        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+
+        result.Found.ShouldBeTrue();
+        result.Item!.Name.ShouldBe("Shared.Movie.2020.mkv");
     }
 
     [Fact]
