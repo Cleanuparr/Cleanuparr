@@ -375,6 +375,7 @@ public class AmuleServiceTests : IDisposable
 
         result.Found.ShouldBeTrue();
         result.Item!.Name.ShouldBe("Shared.Movie.2020.mkv");
+        _fixture.FilenameEvaluator.Received(1).IsValid("Shared.Movie.2020.mkv", Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
     }
 
     [Fact]
