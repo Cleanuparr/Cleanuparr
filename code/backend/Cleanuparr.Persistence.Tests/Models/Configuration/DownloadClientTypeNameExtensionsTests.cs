@@ -106,7 +106,6 @@ public sealed class DownloadClientTypeNameExtensionsTests
     [InlineData(DownloadClientCapability.FileBlocking)]
     [InlineData(DownloadClientCapability.OrphanClaims)]
     [InlineData(DownloadClientCapability.SeedingCleanup)]
-    [InlineData(DownloadClientCapability.Unlinked)]
     [InlineData(DownloadClientCapability.ErrorRecovery)]
     public void SupportsCapability_Amule_SupportsCapability(DownloadClientCapability capability)
     {
@@ -114,6 +113,7 @@ public sealed class DownloadClientTypeNameExtensionsTests
     }
 
     [Theory]
+    [InlineData(DownloadClientCapability.Unlinked)]
     [InlineData(DownloadClientCapability.SeedersFiltering)]
     [InlineData(DownloadClientCapability.DeadTorrent)]
     [InlineData(DownloadClientCapability.TagFiltering)]

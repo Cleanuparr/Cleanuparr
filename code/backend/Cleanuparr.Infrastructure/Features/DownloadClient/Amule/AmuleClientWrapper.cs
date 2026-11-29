@@ -33,14 +33,8 @@ public sealed class AmuleClientWrapper : IAmuleClientWrapper
     public Task<List<AmuleCategory>?> GetCategoriesAsync()
         => _client.GetCategoriesAsync();
 
-    public Task CreateCategoryAsync(string name)
-        => _client.CreateCategoryAsync(name);
-
     public Task SetActionAsync(string hash, string action)
         => _client.SetActionAsync(hash, action);
-
-    public Task SetCategoryAsync(string hash, int categoryIndex)
-        => _client.SetCategoryAsync(hash, categoryIndex);
 
     public Task DeleteDownloadAsync(string hash)
         => _client.DeleteDownloadAsync(hash);

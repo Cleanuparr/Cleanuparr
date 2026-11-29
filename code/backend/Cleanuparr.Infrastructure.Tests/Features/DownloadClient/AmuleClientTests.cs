@@ -305,30 +305,6 @@ public class AmuleClientTests
     }
 
     [Fact]
-    public async Task SetCategoryAsync_SendsOnlyTheIndex()
-    {
-        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
-        Route(handler, _ => Json(HttpStatusCode.OK, "{}"));
-
-        await client.SetCategoryAsync(AmuleTestData.Hash, 3);
-
-        handler.CapturedRequests[1].Method.ShouldBe(HttpMethod.Patch);
-        handler.CapturedRequestBodies[1].ShouldBe("""{"category_index":3}""");
-    }
-
-    [Fact]
-    public async Task CreateCategoryAsync_SendsNameWithoutPath_AndAcceptsEmpty202()
-    {
-        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
-        Route(handler, _ => new HttpResponseMessage(HttpStatusCode.Accepted));
-
-        await client.CreateCategoryAsync("cleanuparr-unlinked");
-
-        handler.CapturedRequests[1].Method.ShouldBe(HttpMethod.Post);
-        handler.CapturedRequestBodies[1].ShouldBe("""{"name":"cleanuparr-unlinked"}""");
-    }
-
-    [Fact]
     public async Task GetSharedFileAsync_NotFound_ReturnsNull()
     {
         (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();

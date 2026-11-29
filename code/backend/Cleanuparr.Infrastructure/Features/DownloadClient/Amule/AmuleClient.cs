@@ -82,18 +82,9 @@ public sealed class AmuleClient
     public async Task<List<AmuleCategory>?> GetCategoriesAsync() =>
         (await SendAsync<AmuleCategoriesResponse>(HttpMethod.Get, "categories", WholeCollection, null))?.Categories;
 
-    /// <summary>
-    /// Creates a category. Without a path aMule uses its incoming directory.
-    /// </summary>
-    public async Task CreateCategoryAsync(string name) =>
-        await SendAsync<object>(HttpMethod.Post, "categories", null, new AmuleCreateCategoryRequest { Name = name });
-
     /// <param name="action">One of <c>pause</c>, <c>stop</c> or <c>resume</c>.</param>
     public async Task SetActionAsync(string hash, string action) =>
         await SendAsync<object>(HttpMethod.Patch, $"downloads/{Uri.EscapeDataString(hash)}", null, new AmuleDownloadActionRequest { Action = action });
-
-    public async Task SetCategoryAsync(string hash, int categoryIndex) =>
-        await SendAsync<object>(HttpMethod.Patch, $"downloads/{Uri.EscapeDataString(hash)}", null, new AmuleDownloadActionRequest { CategoryIndex = categoryIndex });
 
     /// <summary>
     /// Cancels an active download and removes its partial files.

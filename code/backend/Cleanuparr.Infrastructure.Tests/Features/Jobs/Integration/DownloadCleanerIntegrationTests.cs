@@ -476,7 +476,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
     /// A real DownloadService, so the cleanup loop runs.
     /// The client calls are recorded rather than sent.
     /// </summary>
-    private sealed class RecordingDownloadService : TorrentDownloadService
+    private sealed class RecordingDownloadService : UnlinkedTorrentDownloadService
     {
         private readonly List<ITorrentItemWrapper> _seedingDownloads;
 

@@ -134,7 +134,14 @@ public static class DownloadClientTypeNameExtensions
         ],
         [DownloadClientTypeName.rTorrent] = BaseTorrentCapabilities,
         [DownloadClientTypeName.Sabnzbd] = UsenetCapabilities,
-        [DownloadClientTypeName.Amule] = [..BaseTorrentCapabilities, DownloadClientCapability.ErrorRecovery],
+        [DownloadClientTypeName.Amule] =
+        [
+            DownloadClientCapability.QueueCheck,
+            DownloadClientCapability.FileBlocking,
+            DownloadClientCapability.OrphanClaims,
+            DownloadClientCapability.SeedingCleanup,
+            DownloadClientCapability.ErrorRecovery,
+        ],
     };
 
     /// <summary>

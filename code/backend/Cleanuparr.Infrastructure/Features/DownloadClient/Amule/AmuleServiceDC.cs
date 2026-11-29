@@ -154,53 +154,6 @@ public partial class AmuleService
         await _client.SetActionAsync(GetHash(item), "resume");
     }
 
-    public override async Task CreateCategoryAsync(string name)
-    {
-        List<AmuleCategory> existingCategories = await GetCategoriesAsync();
-
-        if (existingCategories.Any(x => string.Equals(x.Name, name, StringComparison.InvariantCultureIgnoreCase)))
-        {
-            return;
-        }
-
-        _logger.LogDebug("Creating category {Name}", name);
-
-        await _dryRunInterceptor.InterceptAsync(() => _client.CreateCategoryAsync(name));
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>A finished file is one path. An active download has no files on disk to link.</remarks>
-    protected override Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
-    {
-        if (torrent is not AmuleItemWrapper { SharedFile: not null } wrapper)
-        {
-            return Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null);
-        }
-
-        string filePath = PathHelper.NormalizeAndRemap(
-            Path.Combine(wrapper.SavePath, wrapper.Name),
-            _downloadClientConfig.DownloadDirectorySource,
-            _downloadClientConfig.DownloadDirectoryTarget);
-
-        IEnumerable<(string FilePath, HardLinkScanAction Action)> scanItems = [(filePath, HardLinkScanAction.CheckHardLinks)];
-
-        return Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(scanItems);
-    }
-
-    /// <inheritdoc/>
-    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
-    {
-        List<AmuleCategory> categories = await GetCategoriesAsync();
-        AmuleCategory? category = categories.FirstOrDefault(x => string.Equals(x.Name, targetCategory, StringComparison.InvariantCultureIgnoreCase));
-
-        if (category is null)
-        {
-            throw new AmuleClientException($"aMule has no category named '{targetCategory}'");
-        }
-
-        await _client.SetCategoryAsync(GetHash(torrent), category.Index);
-    }
-
     private static string GetHash(IDownloadItem item) =>
         item is AmuleItemWrapper wrapper ? wrapper.Hash : item.DownloadId.ToLowerInvariant();
 }

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 
-public partial class RTorrentService : TorrentDownloadService
+public partial class RTorrentService : UnlinkedTorrentDownloadService
 {
     private readonly IRTorrentClientWrapper _client;
 
