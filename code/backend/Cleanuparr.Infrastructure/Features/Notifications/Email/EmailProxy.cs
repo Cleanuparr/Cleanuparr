@@ -8,6 +8,7 @@ using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MimeKit;
 
@@ -17,23 +18,28 @@ public sealed class EmailProxy : IEmailProxy
 {
     private const int SslPort = 465;
 
-    private readonly DataContext _dataContext;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly CertificateValidationService _certificateValidationService;
     private readonly ILogger<EmailProxy> _logger;
 
     public EmailProxy(
-        DataContext dataContext,
+        IServiceScopeFactory scopeFactory,
         CertificateValidationService certificateValidationService,
         ILogger<EmailProxy> logger)
     {
-        _dataContext = dataContext;
+        _scopeFactory = scopeFactory;
         _certificateValidationService = certificateValidationService;
         _logger = logger;
     }
 
     public async Task SendNotification(EmailPayload payload, EmailConfig config)
     {
-        GeneralConfig general = await _dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        GeneralConfig general;
+        await using (AsyncServiceScope scope = _scopeFactory.CreateAsyncScope())
+        {
+            DataContext dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
+            general = await dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        }
 
         using SmtpClient client = new();
         client.Timeout = general.HttpTimeout * 1000;

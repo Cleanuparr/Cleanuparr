@@ -1,7 +1,13 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Email;
+using Cleanuparr.Infrastructure.Services;
+using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
 using MailKit.Security;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 using Shouldly;
 using Xunit;
@@ -74,5 +80,42 @@ public class EmailProxyTests
     public void MapEncryption_UndefinedValue_Throws()
     {
         Should.Throw<ArgumentOutOfRangeException>(() => EmailProxy.MapEncryption((EmailEncryption)99, 587));
+    }
+
+    [Fact]
+    public async Task SendNotification_ConcurrentSends_EachResolvesItsOwnDataContext()
+    {
+        using DataContext seed = TestDataContextFactory.Create();
+        DbContextOptions<DataContext> options = new DbContextOptionsBuilder<DataContext>()
+            .UseSqlite(seed.Database.GetDbConnection())
+            .Options;
+
+        int contextsCreated = 0;
+        ServiceCollection services = new();
+        services.AddScoped(_ =>
+        {
+            Interlocked.Increment(ref contextsCreated);
+            return new DataContext(options);
+        });
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        EmailProxy proxy = new(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new CertificateValidationService(NullLogger<CertificateValidationService>.Instance),
+            NullLogger<EmailProxy>.Instance);
+        EmailConfig config = new()
+        {
+            Host = "127.0.0.1",
+            Port = 1,
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"]
+        };
+
+        Task first = proxy.SendNotification(CreatePayload(), config);
+        Task second = proxy.SendNotification(CreatePayload(), config);
+
+        await Should.ThrowAsync<EmailException>(first);
+        await Should.ThrowAsync<EmailException>(second);
+        contextsCreated.ShouldBe(2);
     }
 }
