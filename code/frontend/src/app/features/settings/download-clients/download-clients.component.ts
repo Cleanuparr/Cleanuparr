@@ -33,7 +33,9 @@ const AUTOFILL_URL_BASES: Partial<Record<DownloadClientTypeName, string>> = {
   [DownloadClientTypeName.rTorrent]: 'plugins/httprpc/action.php',
 };
 
-type AuthField = 'username' | 'password' | 'apiKey' | 'httpAuthUsername' | 'httpAuthPassword';
+const AUTH_FIELDS = ['username', 'password', 'apiKey', 'httpAuthUsername', 'httpAuthPassword'] as const;
+
+type AuthField = (typeof AUTH_FIELDS)[number];
 
 const AUTH_FIELD_BY_API_FIELD: Record<DownloadClientAuthField, AuthField> = {
   [DownloadClientAuthField.Username]: 'username',
@@ -239,20 +241,10 @@ export class DownloadClientsComponent implements HasPendingChanges {
     const m = this.clientModel();
     const patch: Partial<DownloadClientFormModel> = {};
     const fields = this.authFieldsByType()[newType] ?? [];
-    if (!fields.includes('username') && m.username !== '') {
-      patch.username = '';
-    }
-    if (!fields.includes('password') && m.password !== '') {
-      patch.password = '';
-    }
-    if (!fields.includes('apiKey') && m.apiKey !== '') {
-      patch.apiKey = '';
-    }
-    if (!fields.includes('httpAuthUsername') && m.httpAuthUsername !== '') {
-      patch.httpAuthUsername = '';
-    }
-    if (!fields.includes('httpAuthPassword') && m.httpAuthPassword !== '') {
-      patch.httpAuthPassword = '';
+    for (const field of AUTH_FIELDS) {
+      if (!fields.includes(field) && m[field] !== '') {
+        patch[field] = '';
+      }
     }
     if (!this.typesByName()[newType]?.supportsHttpAuth && m.httpAuthType !== HttpAuthType.Basic) {
       patch.httpAuthType = HttpAuthType.Basic;
