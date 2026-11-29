@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test, expect } from '../fixtures/base';
 import { indexerMock } from '../helpers/live-arr';
 import {
@@ -401,6 +403,42 @@ for (const target of TARGETS) {
           { timeout: 120_000, intervals: [5_000] },
         )
         .toBe(1);
+    });
+
+    test('imports past a sample listed in the queue messages', async ({ api }) => {
+      test.setTimeout(600_000);
+
+      // A parsed title blocks file by file, so the queue lists the sample's own rejection.
+      const release = `${target.arr.release}-QSMP`;
+      const unreadable = join(mkdtempSync(join(tmpdir(), 'force-import-')), 'main.mkv');
+      // Text bytes never probe as media, so the arr cannot tell the file from a sample.
+      writeFileSync(unreadable, Buffer.alloc(32_768, release));
+
+      const torrent = buildFolderTorrentFromFiles(QBIT_DOWNLOADS, release, [
+        { path: [`${release}.mkv`], source: unreadable },
+        { path: ['sample.mkv'], source: resolve(MEDIA, 'sample.mkv') },
+      ], ANNOUNCE);
+      const downloadId = await grabTorrent(target, release, torrent);
+
+      const messages = await waitForImportBlock(target, downloadId);
+      expect(messages).toContain(SAMPLE_PATTERN);
+      expect(messages).toContain('Sample');
+      expect(await unsafeCandidateRejections(target, downloadId)).toEqual(['Sample']);
+
+      await arrangeForceImport(api, target);
+
+      await expect
+        .poll(
+          async () => {
+            await api.jobs.trigger('QueueCleaner');
+            return (await importedFiles(target)).length;
+          },
+          { timeout: 240_000, intervals: [5_000] },
+        )
+        .toBe(1);
+
+      expect((await importedFiles(target))[0].relativePath).toContain(release);
+      await expect.poll(async () => (await target.arr.arr.queue()).length, { timeout: 60_000 }).toBe(0);
     });
 
     // A live arr repeats the same reasons on the queue item.
