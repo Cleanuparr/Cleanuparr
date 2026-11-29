@@ -200,11 +200,26 @@ test.describe.serial('aMule live: download client + QueueCleaner', () => {
     await amule.pause(hash);
     await expect.poll(async () => (await amule.findDownload(hash))?.status).toBe('paused');
 
-    await stubArrQueue(mocks, [{ id: 8004, downloadId: amule.hashId(hash), title: 'paused' }]);
+    const controlHash = amule.randomHash();
+    await amule.addEd2kLink({ hash: controlHash, name: 'Control.Show.S01E02.mkv' });
+    await amule.waitForDownload(controlHash);
 
-    for (let run = 0; run < MAX_STRIKES + 1; run++) {
+    await stubArrQueue(mocks, [
+      { id: 8004, downloadId: amule.hashId(hash), title: 'paused' },
+      { id: 8005, downloadId: amule.hashId(controlHash), title: 'control' },
+    ]);
+
+    for (let run = 0; run < MAX_STRIKES; run++) {
       await runQueueCleaner(api, mocks);
     }
+
+    // The stalled control reaching the limit proves the runs processed the whole queue.
+    await expect
+      .poll(() => hasLimitStrike(api, amule.hashId(controlHash)), {
+        message: 'the stalled control download was never struck to the limit',
+        timeout: POLL_TIMEOUT_MS,
+      })
+      .toBe(true);
 
     expect(
       (await listStrikes(api)).filter((e) => (e.itemHash ?? '').toLowerCase() === amule.hashId(hash)),
