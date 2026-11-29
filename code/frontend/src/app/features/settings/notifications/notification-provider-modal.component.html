@@ -213,7 +213,7 @@
         [error]="modalForm.emailPort().errors()[0]?.message"
         helpKey="notifications/email:port" />
       <app-select label="Encryption" [options]="emailEncryptionOptions" [formField]="modalForm.emailEncryption"
-        hint="Preferred uses TLS when the server offers it. Always requires it. Never sends in plain text."
+        hint="Preferred uses TLS when the server offers it. Always requires TLS. Never disables TLS and sends in plain text."
         helpKey="notifications/email:encryption" />
       <app-input label="Username" placeholder="Optional" [formField]="modalForm.emailUsername"
         hint="The SMTP login. Leave empty if the server does not require authentication."
