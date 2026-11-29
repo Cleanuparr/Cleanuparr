@@ -773,7 +773,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
 
         [Fact]
-        public async Task FloodTags_AppendsTargetTag_PublishesTagEvent_KeepsCategory()
+        public async Task FloodTags_AppendsTargetTag_PublishesTagEvent_RefreshesLabel()
         {
             // Arrange
             RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
@@ -791,7 +791,8 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 .SetLabelAsync("HASH1", "example,sonarr,cleanuparr-unlinked");
             _fixture.EventPublisher.Received(1)
                 .PublishCategoryChanged("example,sonarr", "cleanuparr-unlinked", true);
-            wrapper.Category.ShouldBe("example,sonarr");
+            wrapper.Category.ShouldBe("example,sonarr,cleanuparr-unlinked");
+            wrapper.Tags.ShouldBe(["example", "sonarr", "cleanuparr-unlinked"]);
         }
 
         [Fact]
@@ -811,6 +812,29 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
             // Assert
             await _fixture.ClientWrapper.DidNotReceive()
                 .SetLabelAsync(Arg.Any<string>(), Arg.Any<string>());
+            wrapper.Tags.ShouldBe(["example", "sonarr", "cleanuparr-unlinked"]);
+        }
+
+        [Fact]
+        public async Task FloodTags_WriteFails_KeepsWrapperAndPublishesNothing()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr");
+            _fixture.ClientWrapper
+                .SetLabelAsync("HASH1", Arg.Any<string>())
+                .ThrowsAsync(new HttpRequestException("write failed"));
+
+            // Act & Assert
+            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: false));
+            wrapper.Category.ShouldBe("example,sonarr");
+            wrapper.Tags.ShouldBe(["example", "sonarr"]);
+            _fixture.EventPublisher.DidNotReceive()
+                .PublishCategoryChanged(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
         }
 
         [Fact]

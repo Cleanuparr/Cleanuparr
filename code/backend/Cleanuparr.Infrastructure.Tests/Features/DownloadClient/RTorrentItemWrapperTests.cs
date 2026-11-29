@@ -816,5 +816,33 @@ public class RTorrentItemWrapperTests
             flood.IsIgnored(ignored).ShouldBeTrue();
             plain.IsIgnored(ignored).ShouldBeFalse();
         }
+
+        [Fact]
+        public void IsReparsed_WhenCategoryIsSet_AndFloodTagsOn()
+        {
+            // Arrange
+            RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", Label = "sonarr" };
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, true);
+
+            // Act
+            wrapper.Category = "sonarr,cleanuparr-unlinked";
+
+            // Assert
+            wrapper.Tags.ShouldBe(["sonarr", "cleanuparr-unlinked"]);
+        }
+
+        [Fact]
+        public void StaysEmpty_WhenCategoryIsSet_AndFloodTagsOff()
+        {
+            // Arrange
+            RTorrentTorrent torrent = new() { Hash = "HASH1", Name = "Test", Label = "sonarr" };
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
+
+            // Act
+            wrapper.Category = "sonarr,cleanuparr-unlinked";
+
+            // Assert
+            wrapper.Tags.ShouldBeEmpty();
+        }
     }
 }

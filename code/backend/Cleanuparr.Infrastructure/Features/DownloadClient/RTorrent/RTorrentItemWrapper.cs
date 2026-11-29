@@ -15,15 +15,16 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
     private readonly Lazy<IReadOnlyList<string>> _trackerDomains;
     private string? _category;
     private readonly TimeProvider _timeProvider;
-    private readonly IReadOnlyList<string> _tags;
+    private readonly bool _useFloodTags;
+    private IReadOnlyList<string> _tags = [];
 
     public RTorrentItemWrapper(RTorrentTorrent torrent, IReadOnlyList<string>? trackers, TimeProvider timeProvider, bool useFloodTags)
     {
         Info = torrent ?? throw new ArgumentNullException(nameof(torrent));
         _timeProvider = timeProvider;
         _trackers = trackers ?? torrent.Trackers ?? [];
-        _category = torrent.Label;
-        _tags = useFloodTags ? FloodTags.Parse(torrent.Label) : [];
+        _useFloodTags = useFloodTags;
+        Category = torrent.Label;
         _trackerDomains = new Lazy<IReadOnlyList<string>>(() => _trackers
             .Select(url => UriService.GetDomain(url))
             .Where(d => d is not null)
@@ -71,10 +72,17 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
 
     public DateTime? LastActivityTime => null;
 
+    /// <summary>
+    /// The raw rTorrent label. With Flood tags on, setting it also re-parses <see cref="Tags"/>.
+    /// </summary>
     public string? Category
     {
         get => _category;
-        set => _category = value;
+        set
+        {
+            _category = value;
+            _tags = _useFloodTags ? FloodTags.Parse(value) : [];
+        }
     }
 
     /// <inheritdoc/>

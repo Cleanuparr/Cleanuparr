@@ -164,6 +164,9 @@ public partial class RTorrentService
         {
             await ChangeLabel(torrent.DownloadId, updatedLabel);
         }
+
+        // Later cleanup steps in this run reuse the wrapper, so it must hold the label now in the client.
+        torrent.Category = updatedLabel ?? label;
     }
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)
