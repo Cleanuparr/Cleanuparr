@@ -146,10 +146,10 @@ public partial class RTorrentService
     }
 
     /// <inheritdoc/>
-    protected override bool AlwaysUsesTags => _downloadClientConfig.UseFloodTags;
+    public bool UsesFloodTags => _downloadClientConfig.UseFloodTags;
 
     /// <inheritdoc/>
-    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    public override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         if (!_downloadClientConfig.UseFloodTags)
         {

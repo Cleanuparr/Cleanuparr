@@ -159,6 +159,18 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         (service is IErrorRecoveryCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.ErrorRecovery),
             $"IErrorRecoveryCapable mismatch for {typeName}");
+
+        (service is ICategoryChangeCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.CategoryChange),
+            $"ICategoryChangeCapable mismatch for {typeName}");
+
+        (service is ITaggingCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.Tagging),
+            $"ITaggingCapable mismatch for {typeName}");
+
+        (service is IFloodTagsCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.FloodTags),
+            $"IFloodTagsCapable mismatch for {typeName}");
     }
 
     /// <summary>

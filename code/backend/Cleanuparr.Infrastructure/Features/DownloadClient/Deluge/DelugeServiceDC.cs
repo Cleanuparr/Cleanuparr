@@ -138,7 +138,7 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    protected override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+    public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
         ChangeLabel(torrent.DownloadId, targetCategory);
 
     protected async Task CreateLabel(string name)

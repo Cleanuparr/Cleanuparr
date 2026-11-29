@@ -107,7 +107,7 @@ public partial class UTorrentService
     }
 
     /// <inheritdoc/>
-    protected override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+    public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
         ChangeLabel(torrent.DownloadId, targetCategory);
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)

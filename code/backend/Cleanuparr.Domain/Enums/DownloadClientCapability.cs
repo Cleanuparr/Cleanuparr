@@ -55,4 +55,19 @@ public enum DownloadClientCapability
     /// Reports an error state and can resume a download. Backs <c>IErrorRecoveryCapable</c>.
     /// </summary>
     ErrorRecovery,
+
+    /// <summary>
+    /// Can move a download to another category. Backs <c>ICategoryChangeCapable</c>.
+    /// </summary>
+    CategoryChange,
+
+    /// <summary>
+    /// Can add a tag instead of changing the category. Backs <c>ITaggingCapable</c>.
+    /// </summary>
+    Tagging,
+
+    /// <summary>
+    /// Flood tags setting makes every category change add a tag. Backs <c>IFloodTagsCapable</c>.
+    /// </summary>
+    FloodTags,
 }

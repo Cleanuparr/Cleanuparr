@@ -18,7 +18,7 @@ using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 
-public partial class QBitService : UnlinkedTorrentDownloadService, IIgnoreSeedersCapable, IErrorRecoveryCapable
+public partial class QBitService : UnlinkedTorrentDownloadService, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable
 {
     protected readonly IQBittorrentClientWrapper _client;
     private bool? _altSpeedLimitActive;
