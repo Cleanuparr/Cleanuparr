@@ -99,7 +99,15 @@ export class AmuleDriver {
   /** Cancels every active download so a re-run starts clean. */
   async clearAll(): Promise<void> {
     const downloads = await this.listDownloads();
-    await Promise.all(downloads.map((d) => this.deleteDownload(d.hash).catch(() => undefined)));
+    await Promise.all(
+      downloads.map((d) =>
+        this.deleteDownload(d.hash).catch((error: Error) => {
+          if (!error.message.includes('failed: 404')) {
+            throw error;
+          }
+        }),
+      ),
+    );
   }
 
   private async login(): Promise<string> {
