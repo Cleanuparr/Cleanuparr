@@ -24,9 +24,9 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
         _fixture.ResetMocks();
     }
 
-    public class ShouldRemoveFromArrQueueAsync_BasicScenarios : TransmissionServiceTests
+    public class FindQueueItemAsync_BasicScenarios : TransmissionServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_BasicScenarios(TransmissionServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_BasicScenarios(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -40,7 +40,9 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns((TransmissionTorrents?)null);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -72,15 +74,8 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -111,24 +106,17 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios : TransmissionServiceTests
+    public class FindQueueItemAsync_AllFilesSkippedScenarios : TransmissionServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios(TransmissionServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_AllFilesSkippedScenarios(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -161,7 +149,9 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesSkipped);
@@ -198,23 +188,17 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios : TransmissionServiceTests
+    public class FindQueueItemAsync_IgnoredDownloadScenarios : TransmissionServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios(TransmissionServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_IgnoredDownloadScenarios(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -243,7 +227,9 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { hash });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { hash });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -276,7 +262,8 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { category });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { category });
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -284,9 +271,9 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
 
     }
 
-    public class ShouldRemoveFromArrQueueAsync_MissingFileStatsScenarios : TransmissionServiceTests
+    public class FindQueueItemAsync_MissingFileStatsScenarios : TransmissionServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_MissingFileStatsScenarios(TransmissionServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_MissingFileStatsScenarios(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -320,218 +307,45 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns(torrents);
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_StateCheckScenarios : TransmissionServiceTests
+    public class AltSpeedScenarios : TransmissionServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_StateCheckScenarios(TransmissionServiceFixture fixture) : base(fixture)
+        public AltSpeedScenarios(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task NotDownloadingState_SkipsSlowCheck()
+        public async Task IsAltSpeedLimitActiveAsync_ReportsTheSessionStateAndCachesIt()
         {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Id = 1,
-                HashString = hash,
-                Name = "Test Torrent",
-                Status = 6,
-                IsPrivate = false,
-                RateDownload = 0,
-                FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
-            };
-
-            var torrents = new TransmissionTorrents
-            {
-                Torrents = new[] { torrentInfo }
-            };
-
+            TransmissionService sut = _fixture.CreateSut();
             _fixture.ClientWrapper
-                .TorrentGetAsync(Arg.Any<string[]>(), hash)
-                .Returns(torrents);
+                .GetSessionInformationAsync()
+                .Returns(new SessionInfo { AlternativeSpeedEnabled = true });
 
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
+            bool first = await sut.IsAltSpeedLimitActiveAsync();
+            bool second = await sut.IsAltSpeedLimitActiveAsync();
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>());
+            first.ShouldBeTrue();
+            second.ShouldBeTrue();
+            await _fixture.ClientWrapper.Received(1).GetSessionInformationAsync();
         }
 
         [Fact]
-        public async Task ZeroDownloadSpeed_SkipsSlowCheck()
+        public async Task IsAltSpeedLimitActiveAsync_ClientThrows_Rethrows()
         {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Id = 1,
-                HashString = hash,
-                Name = "Test Torrent",
-                Status = 4,
-                IsPrivate = false,
-                RateDownload = 0,
-                FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
-            };
-
-            var torrents = new TransmissionTorrents
-            {
-                Torrents = new[] { torrentInfo }
-            };
-
+            TransmissionService sut = _fixture.CreateSut();
             _fixture.ClientWrapper
-                .TorrentGetAsync(Arg.Any<string[]>(), hash)
-                .Returns(torrents);
+                .GetSessionInformationAsync()
+                .ThrowsAsync(new InvalidOperationException("unreachable"));
 
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>());
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios : TransmissionServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios(TransmissionServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task SlowDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Id = 1,
-                HashString = hash,
-                Name = "Test Torrent",
-                Status = 4,
-                IsPrivate = false,
-                RateDownload = 1000,
-                FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
-            };
-
-            var torrents = new TransmissionTorrents
-            {
-                Torrents = new[] { torrentInfo }
-            };
-
-            _fixture.ClientWrapper
-                .TorrentGetAsync(Arg.Any<string[]>(), hash)
-                .Returns(torrents);
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((true, DeleteReason.SlowSpeed, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task StalledDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Id = 1,
-                HashString = hash,
-                Name = "Test Torrent",
-                Status = 4,
-                RateDownload = 0,
-                Eta = 0,
-                IsPrivate = false,
-                FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
-            };
-
-            var torrents = new TransmissionTorrents
-            {
-                Torrents = new[] { torrentInfo }
-            };
-
-            _fixture.ClientWrapper
-                .TorrentGetAsync(Arg.Any<string[]>(), hash)
-                .Returns(torrents);
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<TransmissionItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task SlowDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var torrentInfo = new TorrentInfo
-            {
-                Id = 1,
-                HashString = hash,
-                Name = "Test Torrent",
-                Status = 4,
-                IsPrivate = false,
-                RateDownload = 1000,
-                FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
-            };
-
-            var torrents = new TransmissionTorrents
-            {
-                Torrents = new[] { torrentInfo }
-            };
-
-            _fixture.ClientWrapper
-                .TorrentGetAsync(Arg.Any<string[]>(), hash)
-                .Returns(torrents);
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<TransmissionItemWrapper>(), Arg.Any<Func<Task<bool>>?>())
-                .Returns((true, DeleteReason.SlowSpeed, false, true));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeFalse();
-            result.ChangeCategory.ShouldBeTrue();
+            await Should.ThrowAsync<InvalidOperationException>(() => sut.IsAltSpeedLimitActiveAsync());
         }
     }
 

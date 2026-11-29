@@ -7,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 public partial class SabnzbdService
 {
     /// <inheritdoc/>
-    public override async Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<QueueItemLookup> FindQueueItemAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         DownloadCheckResult result = new();
         (SabnzbdQueueSlot? queueSlot, SabnzbdHistorySlot? historySlot) = await FindAsync(downloadId);
@@ -15,7 +15,7 @@ public partial class SabnzbdService
         if (queueSlot is null && historySlot is null)
         {
             _logger.LogDebug("Failed to find download {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         result.Found = true;
@@ -30,7 +30,7 @@ public partial class SabnzbdService
         if (torrent.IsIgnored(ignoredDownloads))
         {
             _logger.LogDebug("skip | download is ignored | {Name}", torrent.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         // SABnzbd fails a job that stops progressing on its own; trust that signal rather than guessing from live throughput.
@@ -42,7 +42,7 @@ public partial class SabnzbdService
             result.DeleteFromClient = true;
         }
 
-        return result;
+        return new DecidedLookup(result);
     }
 
     /// <summary>

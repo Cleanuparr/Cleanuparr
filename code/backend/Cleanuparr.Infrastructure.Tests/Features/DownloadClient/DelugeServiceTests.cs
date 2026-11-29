@@ -24,9 +24,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
         _fixture.ResetMocks();
     }
 
-    public class ShouldRemoveFromArrQueueAsync_BasicScenarios : DelugeServiceTests
+    public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_BasicScenarios(DelugeServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_BasicScenarios(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -40,7 +40,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentStatus(hash)
                 .Returns((DownloadStatus?)null);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -73,20 +75,13 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentFiles(hash)
                 .Returns<DelugeContents?>(_ => throw new DelugeClientException("failed to deserialize"));
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
             result.DeleteReason.ShouldBe(DeleteReason.None);
-            await _fixture.RuleEvaluator.Received(1).EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>());
         }
 
         [Fact]
@@ -120,15 +115,8 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -165,24 +153,17 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios : DelugeServiceTests
+    public class FindQueueItemAsync_AllFilesSkippedScenarios : DelugeServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_AllFilesSkippedScenarios(DelugeServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_AllFilesSkippedScenarios(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -218,7 +199,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesSkipped);
@@ -257,23 +240,17 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+            lookup.ShouldBeOfType<EvaluateLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.ShouldRemove.ShouldBeFalse();
         }
     }
 
-    public class ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios : DelugeServiceTests
+    public class FindQueueItemAsync_IgnoredDownloadScenarios : DelugeServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_IgnoredDownloadScenarios(DelugeServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_IgnoredDownloadScenarios(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -298,7 +275,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentStatus(hash)
                 .Returns(downloadStatus);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { hash });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { hash });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -327,7 +306,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentStatus(hash)
                 .Returns(downloadStatus);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { category });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { category });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -358,236 +339,12 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentStatus(hash)
                 .Returns(downloadStatus);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, new[] { trackerDomain });
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { trackerDomain });
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_StateCheckScenarios : DelugeServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_StateCheckScenarios(DelugeServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task NotDownloadingState_SkipsSlowCheck()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var downloadStatus = new DownloadStatus
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = DelugeState.Seeding,
-                Private = false,
-                DownloadSpeed = 0,
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentStatus(hash)
-                .Returns(downloadStatus);
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles(hash)
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0 } }
-                    }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>());
-        }
-
-        [Fact]
-        public async Task ZeroDownloadSpeed_SkipsSlowCheck()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var downloadStatus = new DownloadStatus
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = DelugeState.Downloading,
-                Private = false,
-                DownloadSpeed = 0,
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentStatus(hash)
-                .Returns(downloadStatus);
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles(hash)
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0 } }
-                    }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((false, DeleteReason.None, false, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeFalse();
-            await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>());
-        }
-    }
-
-    public class ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios : DelugeServiceTests
-    {
-        public ShouldRemoveFromArrQueueAsync_SlowAndStalledScenarios(DelugeServiceFixture fixture) : base(fixture)
-        {
-        }
-
-        [Fact]
-        public async Task SlowDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var downloadStatus = new DownloadStatus
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = DelugeState.Downloading,
-                Private = false,
-                DownloadSpeed = 1000,
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentStatus(hash)
-                .Returns(downloadStatus);
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles(hash)
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0 } }
-                    }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((true, DeleteReason.SlowSpeed, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task StalledDownload_MatchesRule_RemovesFromQueue()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var downloadStatus = new DownloadStatus
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = DelugeState.Downloading,
-                DownloadSpeed = 0,
-                Eta = 0,
-                Private = false,
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentStatus(hash)
-                .Returns(downloadStatus);
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles(hash)
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0 } }
-                    }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateStallRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((true, DeleteReason.Stalled, true, false));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-            result.DeleteFromClient.ShouldBeTrue();
-            result.ChangeCategory.ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task SlowDownload_RuleWithChangeCategory_PropagatesChangeCategoryFlag()
-        {
-            const string hash = "test-hash";
-            var sut = _fixture.CreateSut();
-
-            var downloadStatus = new DownloadStatus
-            {
-                Hash = hash,
-                Name = "Test Torrent",
-                State = DelugeState.Downloading,
-                Private = false,
-                DownloadSpeed = 1000,
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentStatus(hash)
-                .Returns(downloadStatus);
-
-            _fixture.ClientWrapper
-                .GetTorrentFiles(hash)
-                .Returns(new DelugeContents
-                {
-                    Contents = new Dictionary<string, DelugeFileOrDirectory>
-                    {
-                        { "file1.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0 } }
-                    }
-                });
-
-            _fixture.RuleEvaluator
-                .EvaluateSlowRulesAsync(Arg.Any<DelugeItemWrapper>())
-                .Returns((true, DeleteReason.SlowSpeed, false, true));
-
-            var result = await sut.ShouldRemoveFromArrQueueAsync(hash, Array.Empty<string>());
-
-            result.ShouldRemove.ShouldBeTrue();
-            result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
-            result.DeleteFromClient.ShouldBeFalse();
-            result.ChangeCategory.ShouldBeTrue();
         }
     }
 

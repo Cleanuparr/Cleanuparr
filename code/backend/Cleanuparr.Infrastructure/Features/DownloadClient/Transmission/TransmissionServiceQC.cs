@@ -1,6 +1,4 @@
-﻿using Cleanuparr.Domain.Entities;
-using Cleanuparr.Domain.Enums;
-using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
+﻿using Cleanuparr.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Transmission.API.RPC.Entity;
 
@@ -9,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 public partial class TransmissionService
 {
     /// <inheritdoc/>
-    public override async Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<QueueItemLookup> FindQueueItemAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         DownloadCheckResult result = new();
         TorrentInfo? download = await GetTorrentAsync(downloadId);
@@ -17,7 +15,7 @@ public partial class TransmissionService
         if (download is null)
         {
             _logger.LogDebug("Failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         bool isPrivate = download.IsPrivate ?? false;
@@ -32,7 +30,7 @@ public partial class TransmissionService
         if (torrent.IsIgnored(ignoredDownloads))
         {
             _logger.LogDebug("skip | download is ignored | {name}", torrent.Name);
-            return result;
+            return new DecidedLookup(result);
         }
 
         bool shouldRemove = download.FileStats?.Length > 0;
@@ -59,18 +57,9 @@ public partial class TransmissionService
             result.ShouldRemove = true;
             result.DeleteReason = DeleteReason.AllFilesSkipped;
             result.DeleteFromClient = true;
-            return result;
+            return new DecidedLookup(result);
         }
 
-        // remove if download is stuck
-        (result.ShouldRemove, result.DeleteReason, result.DeleteFromClient, result.ChangeCategory) = await EvaluateDownloadRemoval(torrent);
-
-        return result;
+        return new EvaluateLookup(result, torrent);
     }
-
-    /// <inheritdoc/>
-    protected override Task<(bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory)?> CheckIfErrored(
-        ITorrentItemWrapper wrapper,
-        ErroredConfig erroredConfig) =>
-        StrikeErroredAsync(wrapper, erroredConfig, () => ResumeDownload(wrapper));
 }
