@@ -75,4 +75,9 @@ public enum DownloadClientCapability
     /// Picks the downloads to scan for hardlinks with its own filter. Backs <c>IUnlinkedFilterCapable</c>.
     /// </summary>
     UnlinkedFilter,
+
+    /// <summary>
+    /// Picks the downloads to clean with its own seeding filter. Backs <c>ISeedingFilterCapable</c>.
+    /// </summary>
+    SeedingFilter,
 }
