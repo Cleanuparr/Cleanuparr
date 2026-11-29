@@ -167,13 +167,13 @@ async function forceImportedEvents(api: CleanuparrApi, downloadId: string): Prom
 /**
  * The rejections the arr itself puts on the files it offers.
  *
- * Force import refuses a candidate carrying anything outside the safe list, and these
+ * Force import imports only a candidate whose every rejection is on the safe list, and these
  * strings are not the queue's status messages, so a reworded rejection would stop every
  * rescue while the queue message this spec reads stayed the same.
  *
  * Both arrs answer with "Unable to determine if file is a sample" for these payloads.
  * Sonarr reads a 32 KB file as a definite sample now and then, and answers
- * "No audio tracks detected" and "Sample" instead, which force import refuses by design.
+ * "No audio tracks detected" and "Sample" instead, so the single file never imports.
  * Playwright's retry covers that.
  */
 async function unsafeCandidateRejections(target: ForceImportTarget, downloadId: string): Promise<string[]> {
