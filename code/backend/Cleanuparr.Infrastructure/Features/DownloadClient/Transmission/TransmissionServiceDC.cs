@@ -40,10 +40,6 @@ public partial class TransmissionService
     }
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, GetRelativeFilePathsAsync);
-
-    /// <inheritdoc/>
     public Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
     {
         IReadOnlyCollection<string> files = item is TransmissionItemWrapper { Info.Files.Length: > 0 } wrapper

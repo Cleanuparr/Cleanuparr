@@ -3,7 +3,7 @@ using Cleanuparr.Domain.Entities;
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
 /// <summary>
-/// Download clients that can report the on-disk paths their downloads claim, for orphaned-files cleanup.
+/// Download clients that can list their downloads for orphaned-files cleanup.
 /// Implemented by every current client (torrent and usenet).
 /// </summary>
 public interface IOrphanClaimsCapable : IDownloadService
@@ -14,10 +14,4 @@ public interface IOrphanClaimsCapable : IDownloadService
     /// </summary>
     /// <returns>A list of all downloads.</returns>
     Task<List<IDownloadItem>> GetAllDownloadsLite();
-
-    /// <summary>
-    /// Resolves the on-disk paths claimed by the given downloads.
-    /// </summary>
-    /// <returns>The distinct, remapped paths claimed by the downloads.</returns>
-    Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads);
 }

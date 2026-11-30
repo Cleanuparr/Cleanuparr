@@ -83,31 +83,12 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         svc.LoginAsync().Returns(Task.CompletedTask);
         svc.GetSeedingDownloads().Returns([]);
         svc.GetAllDownloadsLite().Returns(torrents);
-        svc.GetClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
-            .Returns(ci => Task.FromResult(BuildDefaultClaimedPaths(ci.Arg<IReadOnlyList<IDownloadItem>>())));
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
+            .Returns(Task.FromResult<IReadOnlyCollection<string>>([]));
+        svc.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
+            .Returns(Task.FromResult<IReadOnlyList<string>>([]));
         _fixture.DownloadServiceFactory.GetDownloadService(clientConfig).Returns(svc);
         return svc;
-    }
-
-    private static IReadOnlyList<string> BuildDefaultClaimedPaths(IReadOnlyList<IDownloadItem> torrents)
-    {
-        HashSet<string> paths = new(StringComparer.OrdinalIgnoreCase);
-        foreach (IDownloadItem torrent in torrents)
-        {
-            if (string.IsNullOrEmpty(torrent.SavePath))
-            {
-                continue;
-            }
-
-            paths.Add(torrent.SavePath.TrimEnd(Path.DirectorySeparatorChar));
-
-            if (!string.IsNullOrEmpty(torrent.Name))
-            {
-                paths.Add(Path.Combine(torrent.SavePath, torrent.Name).TrimEnd(Path.DirectorySeparatorChar));
-            }
-        }
-
-        return paths.ToList();
     }
 
     [Fact]
@@ -793,7 +774,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         svcA.LoginAsync().Returns(Task.CompletedTask);
         svcA.GetSeedingDownloads().Returns([]);
         svcA.GetAllDownloadsLite().Returns(torrentsA);
-        svcA.GetClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
+        svcA.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
             .ThrowsAsync(new InvalidOperationException("get_config failed"));
         _fixture.DownloadServiceFactory.GetDownloadService(clientA).Returns(svcA);
 
@@ -883,5 +864,138 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         File.Exists(agedOrphan).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_ClaimedPaths_AreRemappedAndTrimmed()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string claimedDir = Path.Combine(scanDir, "series", "show");
+        string orphanFile = Path.Combine(scanDir, "orphan.mkv");
+        Directory.CreateDirectory(claimedDir);
+        File.WriteAllText(orphanFile, "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        dbClient.DownloadDirectorySource = "/remote/downloads";
+        dbClient.DownloadDirectoryTarget = scanDir;
+        _fixture.DataContext.SaveChanges();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        ITorrentItemWrapper torrent = MakeTorrent("show", "/remote/downloads/series/");
+        SetupDownloadService(dbClient, [torrent]);
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        Directory.Exists(claimedDir).ShouldBeTrue();
+        File.Exists(orphanFile).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FileListingThrows_FallsBackToTheDownloadName()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string claimedDir = Path.Combine(scanDir, "series", "show");
+        Directory.CreateDirectory(claimedDir);
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        ITorrentItemWrapper torrent = MakeTorrent("show", Path.Combine(scanDir, "series"));
+        IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>()).ThrowsAsync(new HttpRequestException("files unavailable"));
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        Directory.Exists(claimedDir).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FileListingAndClientClaims_AreMerged()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string listedDir = Path.Combine(scanDir, "series", "listed");
+        string clientClaimedDir = Path.Combine(scanDir, "client-claimed");
+        string renamedDir = Path.Combine(scanDir, "series", "renamed-display");
+        string orphanFile = Path.Combine(scanDir, "orphan.mkv");
+        Directory.CreateDirectory(listedDir);
+        Directory.CreateDirectory(clientClaimedDir);
+        Directory.CreateDirectory(renamedDir);
+        File.WriteAllText(orphanFile, "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        ITorrentItemWrapper torrent = MakeTorrent("renamed-display", Path.Combine(scanDir, "series"));
+        IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
+            .Returns(Task.FromResult<IReadOnlyCollection<string>>(["listed/file1.mkv", "listed\\file2.mkv"]));
+        svc.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
+            .Returns(Task.FromResult<IReadOnlyList<string>>([clientClaimedDir]));
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        Directory.Exists(listedDir).ShouldBeTrue();
+        Directory.Exists(clientClaimedDir).ShouldBeTrue();
+        File.Exists(orphanFile).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FilesInSameTopLevelFolder_ClaimOneFolderAndKeepIt()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string claimedDir = Path.Combine(scanDir, "series", "Show");
+        string orphanDir = Path.Combine(scanDir, "Other");
+        Directory.CreateDirectory(claimedDir);
+        Directory.CreateDirectory(orphanDir);
+        File.WriteAllText(Path.Combine(claimedDir, "ep1.mkv"), "x");
+        File.WriteAllText(Path.Combine(claimedDir, "ep2.mkv"), "x");
+        File.WriteAllText(Path.Combine(orphanDir, "orphan.mkv"), "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        ITorrentItemWrapper torrent = MakeTorrent("Show", Path.Combine(scanDir, "series"));
+        IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
+            .Returns(Task.FromResult<IReadOnlyCollection<string>>(["Show/ep1.mkv", "Show/ep2.mkv"]));
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        File.Exists(Path.Combine(claimedDir, "ep1.mkv")).ShouldBeTrue();
+        File.Exists(Path.Combine(claimedDir, "ep2.mkv")).ShouldBeTrue();
+        Directory.Exists(orphanDir).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_DownloadWithoutSavePath_ClaimsNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string unclaimedFile = Path.Combine(scanDir, "show");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(unclaimedFile, "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        SetupDownloadService(dbClient, [MakeTorrent("show", "")]);
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        File.Exists(unclaimedFile).ShouldBeFalse();
     }
 }

@@ -2,13 +2,13 @@ using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
+using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence.Models.Configuration;
-using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
@@ -73,9 +73,6 @@ public abstract class DownloadService : IOrphanClaimsCapable
     /// <inheritdoc cref="IOrphanClaimsCapable.GetAllDownloadsLite"/>
     public abstract Task<List<IDownloadItem>> GetAllDownloadsLite();
 
-    /// <inheritdoc cref="IOrphanClaimsCapable.GetClaimedPathsAsync"/>
-    public abstract Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads);
-
     /// <summary>
     /// Rejects a torrent list that lost any row the client reported.
     /// </summary>
@@ -92,75 +89,7 @@ public abstract class DownloadService : IOrphanClaimsCapable
         throw new InvalidOperationException($"{_downloadClientConfig.Name} reported {reportedCount} torrents, only {usableCount} usable");
     }
 
-    protected async Task<IReadOnlyList<string>> BuildClaimedPathsAsync(
-        IReadOnlyList<IDownloadItem> downloads,
-        Func<IDownloadItem, Task<IReadOnlyCollection<string>>> resolveRelativeFilePaths)
-    {
-        HashSet<string> claimed = new(StringComparer.OrdinalIgnoreCase);
-
-        foreach (IDownloadItem torrent in downloads)
-        {
-            IReadOnlyCollection<string> relativeFilePaths;
-            try
-            {
-                relativeFilePaths = await resolveRelativeFilePaths(torrent);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "failed to resolve files, falling back to name | {name}", torrent.Name);
-                relativeFilePaths = [];
-            }
-
-            foreach (string path in BuildClaimedPaths(torrent, relativeFilePaths))
-            {
-                claimed.Add(path);
-            }
-        }
-
-        return claimed.ToList();
-    }
-
-    /// <summary>
-    /// The top-level entries a download occupies.
-    /// </summary>
-    private IReadOnlyList<string> BuildClaimedPaths(IDownloadItem torrent, IReadOnlyCollection<string> relativeFilePaths)
-    {
-        List<string> claimed = [];
-        if (string.IsNullOrEmpty(torrent.SavePath))
-        {
-            return claimed;
-        }
-
-        claimed.Add(RemapAndTrim(torrent.SavePath));
-
-        IReadOnlyCollection<string> sources = relativeFilePaths;
-        if (sources.Count == 0 && !string.IsNullOrEmpty(torrent.Name))
-        {
-            sources = [torrent.Name];
-        }
-
-        foreach (string relativePath in sources)
-        {
-            string firstSegment = FirstSegment(relativePath);
-            if (!string.IsNullOrEmpty(firstSegment))
-            {
-                claimed.Add(RemapAndTrim(Path.Combine(torrent.SavePath, firstSegment)));
-            }
-        }
-
-        return claimed;
-    }
-
-    private static string FirstSegment(string relativePath)
-    {
-        string[] parts = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length > 0 ? parts[0] : string.Empty;
-    }
-
-    protected string RemapAndTrim(string path) =>
-        PathHelper
-            .NormalizeAndRemap(path, _downloadClientConfig.DownloadDirectorySource, _downloadClientConfig.DownloadDirectoryTarget)
-            .TrimEnd(Path.DirectorySeparatorChar);
+    protected string RemapAndTrim(string path) => _downloadClientConfig.RemapAndTrim(path);
 
     /// <summary>
     /// Deletes the specified download from the download client.

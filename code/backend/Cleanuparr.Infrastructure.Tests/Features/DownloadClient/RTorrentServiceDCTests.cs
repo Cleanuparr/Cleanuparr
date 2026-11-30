@@ -645,9 +645,9 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
     }
 
-    public class GetClaimedPaths_Tests : RTorrentServiceDCTests
+    public class GetClientClaimedPaths_Tests : RTorrentServiceDCTests
     {
-        public GetClaimedPaths_Tests(RTorrentServiceFixture fixture) : base(fixture)
+        public GetClientClaimedPaths_Tests(RTorrentServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -665,7 +665,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 Directory = "/downloads"
             }, null, TimeProvider.System, false);
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
 
             claimed.ShouldContain("/downloads/show");
             claimed.ShouldContain("/downloads");

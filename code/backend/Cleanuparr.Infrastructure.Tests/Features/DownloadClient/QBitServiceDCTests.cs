@@ -1008,14 +1008,14 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
         }
     }
 
-    public class GetClaimedPaths_Tests : QBitServiceDCTests
+    public class GetRelativeFilePaths_Tests : QBitServiceDCTests
     {
-        public GetClaimedPaths_Tests(QBitServiceFixture fixture) : base(fixture)
+        public GetRelativeFilePaths_Tests(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task UsesFileList_WhenDisplayNameDivergesFromDisk()
+        public async Task ReturnsFileNamesFromTheFileList()
         {
             var sut = _fixture.CreateSut();
             var wrapper = new QBitItemWrapper(
@@ -1024,18 +1024,20 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
                 false);
             _fixture.ClientWrapper
                 .GetTorrentContentsAsync("hash1")
-                .Returns(new[] { new TorrentContent { Index = 0, Name = "actual-folder/data.bin", Priority = TorrentContentPriority.Normal } });
+                .Returns(new[]
+                {
+                    new TorrentContent { Index = 0, Name = "actual-folder/file1.bin", Priority = TorrentContentPriority.Normal },
+                    new TorrentContent { Index = 1, Name = "actual-folder/file2.bin", Priority = TorrentContentPriority.Normal }
+                });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
 
-            claimed.ShouldContain("/downloads/actual-folder");
-            claimed.ShouldNotContain("/downloads/Renamed Display Name");
+            files.ShouldBe(["actual-folder/file1.bin", "actual-folder/file2.bin"]);
         }
 
         [Fact]
-        public async Task FallsBackToSavePathAndName_WhenFileListUnavailable()
+        public async Task ReturnsEmpty_WhenFileListUnavailable()
         {
-            // no files returned (e.g. metadata not yet fetched) — claim save path + name.
             var sut = _fixture.CreateSut();
             var wrapper = new QBitItemWrapper(
                 new TorrentInfo { Hash = "hash1", Name = "some-show", SavePath = "/downloads" },
@@ -1045,33 +1047,9 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
                 .GetTorrentContentsAsync("hash1")
                 .Returns(Array.Empty<TorrentContent>());
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
 
-            claimed.ShouldContain("/downloads/some-show");
-        }
-
-        [Fact]
-        public async Task MultiFileSharingFolder_ClaimsSingleRoot()
-        {
-            // both files live under one folder → one claimed entry, not the deep file paths.
-            var sut = _fixture.CreateSut();
-            var wrapper = new QBitItemWrapper(
-                new TorrentInfo { Hash = "hash1", Name = "show", SavePath = "/downloads" },
-                Array.Empty<TorrentTracker>(),
-                false);
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "show/file1.mkv", Priority = TorrentContentPriority.Normal },
-                    new TorrentContent { Index = 1, Name = "show/file2.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
-
-            claimed.ShouldContain("/downloads/show");
-            claimed.Count(p => p == "/downloads/show").ShouldBe(1);
-            claimed.ShouldNotContain("/downloads/show/file1.mkv");
+            files.ShouldBeEmpty();
         }
     }
 }
