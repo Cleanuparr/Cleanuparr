@@ -1,5 +1,6 @@
 using System.IO.Enumeration;
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
@@ -156,7 +157,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 _logger.LogInformation("No torrents found in the download client | {Name}", downloadClient.Name);
             }
 
-            clientClaimedPaths = await downloadService.GetClaimedPathsAsync(torrents);
+            clientClaimedPaths = await BuildClaimedPathsAsync(downloadService, torrents);
         }
         catch (Exception ex)
         {
@@ -171,6 +172,80 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
         _logger.LogDebug("Loaded {Count} torrents | {Name}", torrentCount, downloadClient.Name);
         return true;
+    }
+
+    private async Task<IReadOnlyList<string>> BuildClaimedPathsAsync(IOrphanClaimsCapable downloadService, IReadOnlyList<IDownloadItem> downloads)
+    {
+        HashSet<string> claimed = new(StringComparer.OrdinalIgnoreCase);
+
+        if (downloadService is IFileListingCapable fileListingService)
+        {
+            foreach (IDownloadItem torrent in downloads)
+            {
+                IReadOnlyCollection<string> relativeFilePaths;
+                try
+                {
+                    relativeFilePaths = await fileListingService.GetRelativeFilePathsAsync(torrent);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "failed to resolve files, falling back to name | {name}", torrent.Name);
+                    relativeFilePaths = [];
+                }
+
+                foreach (string path in BuildClaimedPaths(downloadService.ClientConfig, torrent, relativeFilePaths))
+                {
+                    claimed.Add(path);
+                }
+            }
+        }
+
+        if (downloadService is IClientClaimedPathsCapable clientClaimsService)
+        {
+            foreach (string path in await clientClaimsService.GetClientClaimedPathsAsync(downloads))
+            {
+                claimed.Add(path);
+            }
+        }
+
+        return claimed.ToList();
+    }
+
+    /// <summary>
+    /// The top-level entries a download occupies.
+    /// </summary>
+    private static List<string> BuildClaimedPaths(DownloadClientConfig downloadClient, IDownloadItem torrent, IReadOnlyCollection<string> relativeFilePaths)
+    {
+        List<string> claimed = [];
+        if (string.IsNullOrEmpty(torrent.SavePath))
+        {
+            return claimed;
+        }
+
+        claimed.Add(downloadClient.RemapAndTrim(torrent.SavePath));
+
+        IReadOnlyCollection<string> sources = relativeFilePaths;
+        if (sources.Count == 0 && !string.IsNullOrEmpty(torrent.Name))
+        {
+            sources = [torrent.Name];
+        }
+
+        foreach (string relativePath in sources)
+        {
+            string firstSegment = FirstSegment(relativePath);
+            if (!string.IsNullOrEmpty(firstSegment))
+            {
+                claimed.Add(downloadClient.RemapAndTrim(Path.Combine(torrent.SavePath, firstSegment)));
+            }
+        }
+
+        return claimed;
+    }
+
+    private static string FirstSegment(string relativePath)
+    {
+        string[] parts = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 0 ? parts[0] : string.Empty;
     }
 
     private void ProcessDirectory(

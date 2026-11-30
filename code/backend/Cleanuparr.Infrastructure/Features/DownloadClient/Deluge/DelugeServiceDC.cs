@@ -45,10 +45,6 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, GetRelativeFilePathsAsync);
-
-    /// <inheritdoc/>
     public async Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
     {
         if (string.IsNullOrEmpty(item.DownloadId))

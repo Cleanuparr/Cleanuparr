@@ -39,10 +39,6 @@ public partial class RTorrentService
     }
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        GetClientClaimedPathsAsync(downloads);
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<string>> GetClientClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads)
     {
         HashSet<string> claimed = new(StringComparer.OrdinalIgnoreCase);

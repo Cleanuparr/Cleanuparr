@@ -749,17 +749,16 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
         }
     }
 
-    public class GetClaimedPaths_Tests : TransmissionServiceDCTests
+    public class GetRelativeFilePaths_Tests : TransmissionServiceDCTests
     {
-        public GetClaimedPaths_Tests(TransmissionServiceFixture fixture) : base(fixture)
+        public GetRelativeFilePaths_Tests(TransmissionServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task DerivesRootFromFileList_SharedFolderDedupes()
+        public async Task ReturnsFileNamesFromTheListResponse()
         {
-            // Transmission carries the files in the list response; the root is derived from them,
-            // not the display name.
+            // Transmission carries the files in the list response, so no extra call is made.
             var sut = _fixture.CreateSut();
             var wrapper = new TransmissionItemWrapper(new TorrentInfo
             {
@@ -773,11 +772,9 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
                 }
             });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
 
-            claimed.ShouldContain("/downloads/show");
-            claimed.Count(p => p == "/downloads/show").ShouldBe(1);
-            claimed.ShouldNotContain("/downloads/Renamed Display");
+            files.ShouldBe(["show/file1.mkv", "show/file2.mkv"]);
         }
     }
 }

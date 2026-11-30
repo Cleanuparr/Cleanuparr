@@ -579,14 +579,14 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
         }
     }
 
-    public class GetClaimedPaths_Tests : DelugeServiceDCTests
+    public class GetRelativeFilePaths_Tests : DelugeServiceDCTests
     {
-        public GetClaimedPaths_Tests(DelugeServiceFixture fixture) : base(fixture)
+        public GetRelativeFilePaths_Tests(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task DerivesRootFromFetchedFiles_SharedFolderDedupes()
+        public async Task ReturnsFilePathsFromFetchedFiles()
         {
             var sut = _fixture.CreateSut();
             var wrapper = new DelugeItemWrapper(new DownloadStatus
@@ -607,11 +607,9 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
 
-            claimed.ShouldContain("/downloads/show");
-            claimed.Count(p => p == "/downloads/show").ShouldBe(1);
-            claimed.ShouldNotContain("/downloads/Renamed Display");
+            files.ShouldBe(["show/file1.mkv", "show/file2.mkv"], ignoreOrder: true);
         }
     }
 }

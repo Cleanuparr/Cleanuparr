@@ -75,14 +75,6 @@ public partial class AmuleService
         return items;
     }
 
-    public override async Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads)
-    {
-        IReadOnlyList<string> clientClaims = await GetClientClaimedPathsAsync(downloads);
-        List<string> claimed = (await BuildClaimedPathsAsync(downloads, GetRelativeFilePathsAsync)).ToList();
-        claimed.AddRange(clientClaims);
-        return claimed;
-    }
-
     /// <inheritdoc/>
     /// <remarks>
     /// An aMule download is one file named after the download, so the name stands in for a file list.

@@ -44,10 +44,6 @@ public partial class SabnzbdService
         return items;
     }
 
-    /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        GetClientClaimedPathsAsync(downloads);
-
     /// <summary>
     /// Claims each history job's storage path, SABnzbd's own <c>download_dir</c> and <c>complete_dir</c>, plus,
     /// while the client is busy (queued or post-processing), every top-level entry under <c>download_dir</c>.
