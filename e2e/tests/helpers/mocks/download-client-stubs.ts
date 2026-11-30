@@ -234,6 +234,13 @@ export function amuleNotConnectedStub(): Mapping {
   return amuleHealthStub(false, true);
 }
 
+export function amuleVersionStub(version = '3.2.0'): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api/v1/version' },
+    response: { status: 200, jsonBody: { amuleapi_version: version } },
+  };
+}
+
 export function amuleLoginOkStub(token = 'amule-test-token'): Mapping {
   return {
     request: { method: 'POST', urlPath: '/api/v1/auth/login' },

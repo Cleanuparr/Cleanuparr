@@ -157,7 +157,11 @@ test.describe('DownloadClient — test connection', () => {
   });
 
   test('amule: success on health and login', async ({ api, mocks }) => {
-    await mocks.downloadClient.stubMany([DownloadClientStubs.amuleHealthStub(), DownloadClientStubs.amuleLoginOkStub()]);
+    await mocks.downloadClient.stubMany([
+      DownloadClientStubs.amuleHealthStub(),
+      DownloadClientStubs.amuleVersionStub(),
+      DownloadClientStubs.amuleLoginOkStub(),
+    ]);
     const res = await api.downloadClient.test(
       buildDownloadClientPayload('amule', {
         name: 'amule-conn',
