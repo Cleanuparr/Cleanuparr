@@ -61,16 +61,19 @@ public partial class QBitService
 
     /// <inheritdoc/>
     public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, async torrent =>
-        {
-            if (string.IsNullOrEmpty(torrent.DownloadId))
-            {
-                return [];
-            }
+        BuildClaimedPathsAsync(downloads, GetRelativeFilePathsAsync);
 
-            IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(torrent.DownloadId);
-            return files?.Select(f => f.Name).Where(name => !string.IsNullOrEmpty(name)).ToList() ?? [];
-        });
+    /// <inheritdoc/>
+    public async Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
+    {
+        if (string.IsNullOrEmpty(item.DownloadId))
+        {
+            return [];
+        }
+
+        IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(item.DownloadId);
+        return files?.Select(f => f.Name).Where(name => !string.IsNullOrEmpty(name)).ToList() ?? [];
+    }
 
     /// <inheritdoc/>
     public List<ITorrentItemWrapper>? FilterDownloadsToBeCleaned(List<ITorrentItemWrapper>? downloads, List<ISeedingRule> seedingRules) =>

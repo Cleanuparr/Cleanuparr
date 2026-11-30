@@ -41,16 +41,19 @@ public partial class TransmissionService
 
     /// <inheritdoc/>
     public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, torrent =>
-        {
-            IReadOnlyCollection<string> files = torrent is TransmissionItemWrapper { Info.Files.Length: > 0 } wrapper
-                ? wrapper.Info.Files
-                    .Select(f => f.Name)
-                    .Where(name => !string.IsNullOrEmpty(name))
-                    .ToList()
-                : [];
-            return Task.FromResult(files);
-        });
+        BuildClaimedPathsAsync(downloads, GetRelativeFilePathsAsync);
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
+    {
+        IReadOnlyCollection<string> files = item is TransmissionItemWrapper { Info.Files.Length: > 0 } wrapper
+            ? wrapper.Info.Files
+                .Select(f => f.Name)
+                .Where(name => !string.IsNullOrEmpty(name))
+                .ToList()
+            : [];
+        return Task.FromResult(files);
+    }
 
     /// <inheritdoc/>
     public List<ITorrentItemWrapper>? FilterDownloadsToChangeCategory(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)

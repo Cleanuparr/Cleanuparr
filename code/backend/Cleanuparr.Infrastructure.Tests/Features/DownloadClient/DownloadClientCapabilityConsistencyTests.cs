@@ -187,6 +187,14 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         (service is IMetadataStallCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.MetadataStall),
             $"IMetadataStallCapable mismatch for {typeName}");
+
+        (service is IFileListingCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.FileListing),
+            $"IFileListingCapable mismatch for {typeName}");
+
+        (service is IClientClaimedPathsCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.ClientClaimedPaths),
+            $"IClientClaimedPathsCapable mismatch for {typeName}");
     }
 
     /// <summary>

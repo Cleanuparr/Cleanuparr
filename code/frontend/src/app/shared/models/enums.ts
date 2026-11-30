@@ -44,6 +44,8 @@ export enum DownloadClientCapability {
   SeedingFilter = 'SeedingFilter',
   AltSpeedLimit = 'AltSpeedLimit',
   MetadataStall = 'MetadataStall',
+  FileListing = 'FileListing',
+  ClientClaimedPaths = 'ClientClaimedPaths',
 }
 
 export enum NotificationProviderType {
