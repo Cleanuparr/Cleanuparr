@@ -20,16 +20,16 @@ public partial class TransmissionService
             return new DecidedFileBlocking(result);
         }
 
+        result.IsPrivate = download.IsPrivate ?? false;
+        result.Found = true;
+        result.Item = new TransmissionItemWrapper(download);
+        SetDownloadClientContext();
+
         if (ignoredDownloads.Count > 0 && download.ShouldIgnore(ignoredDownloads))
         {
             _logger.LogInformation("skip | download is ignored | {Name}", download.Name);
             return new DecidedFileBlocking(result);
         }
-
-        result.IsPrivate = download.IsPrivate ?? false;
-        result.Found = true;
-        result.Item = new TransmissionItemWrapper(download);
-        SetDownloadClientContext();
 
         return new TransmissionScanFileBlocking(result, downloadId, download.Name, download);
     }

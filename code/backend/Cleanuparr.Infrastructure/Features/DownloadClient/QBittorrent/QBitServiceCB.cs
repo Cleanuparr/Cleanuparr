@@ -28,13 +28,6 @@ public partial class QBitService
             return new DecidedFileBlocking(result);
         }
 
-        if (ignoredDownloads.Count > 0 &&
-            (download.ShouldIgnore(ignoredDownloads) || trackers.Any(x => x.ShouldIgnore(ignoredDownloads)) is true))
-        {
-            _logger.LogInformation("skip | download is ignored | {Name}", download.Name);
-            return new DecidedFileBlocking(result);
-        }
-
         TorrentProperties? torrentProperties = await _client.GetTorrentPropertiesAsync(downloadId);
 
         if (torrentProperties is null)
@@ -51,6 +44,13 @@ public partial class QBitService
         result.Found = true;
         result.Item = new QBitItemWrapper(download, trackers, isPrivate);
         SetDownloadClientContext();
+
+        if (ignoredDownloads.Count > 0 &&
+            (download.ShouldIgnore(ignoredDownloads) || trackers.Any(x => x.ShouldIgnore(ignoredDownloads)) is true))
+        {
+            _logger.LogInformation("skip | download is ignored | {Name}", download.Name);
+            return new DecidedFileBlocking(result);
+        }
 
         return new ScanFileBlocking(result, downloadId, download.Name);
     }
