@@ -29,7 +29,7 @@ public partial class SabnzbdService
 
         if (torrent.IsIgnored(ignoredDownloads))
         {
-            _logger.LogDebug("skip | download is ignored | {Name}", torrent.Name);
+            _logger.LogInformation("skip | download is ignored | {Name}", torrent.Name);
             return new DecidedLookup(result);
         }
 

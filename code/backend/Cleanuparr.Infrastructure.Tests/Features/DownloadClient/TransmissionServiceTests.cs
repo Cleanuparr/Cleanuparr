@@ -4,7 +4,9 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Transmission.API.RPC.Arguments;
@@ -233,6 +235,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
+            _fixture.Logger.HasLogContainingAtLeastOnce(LogLevel.Information, "download is ignored").ShouldBeTrue();
         }
 
         [Fact]
@@ -537,6 +540,20 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
             result.DeleteReason.ShouldBe(DeleteReason.None);
+        }
+
+        [Fact]
+        public async Task IgnoredDownload_LogsSkipAtInformation()
+        {
+            const string hash = "ignored-hash";
+            TransmissionService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, [("malware.exe", true)]);
+
+            await _fixture.BlockFilesAsync(sut, hash, [hash]);
+
+            _fixture.Logger.HasLogContainingAtLeastOnce(LogLevel.Information, "download is ignored").ShouldBeTrue();
         }
 
         [Fact]
