@@ -22,7 +22,7 @@ public partial class TransmissionService
 
         if (ignoredDownloads.Count > 0 && download.ShouldIgnore(ignoredDownloads))
         {
-            _logger.LogDebug("skip | download is ignored | {Name}", download.Name);
+            _logger.LogInformation("skip | download is ignored | {Name}", download.Name);
             return new DecidedFileBlocking(result);
         }
 
