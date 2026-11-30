@@ -90,4 +90,14 @@ public enum DownloadClientCapability
     /// Can stall while fetching metadata, before any content arrives. Backs <c>IMetadataStallCapable</c>.
     /// </summary>
     MetadataStall,
+
+    /// <summary>
+    /// Can list the files of a download. Backs <c>IFileListingCapable</c>.
+    /// </summary>
+    FileListing,
+
+    /// <summary>
+    /// Claims on-disk paths of its own beyond the file listing. Backs <c>IClientClaimedPathsCapable</c>.
+    /// </summary>
+    ClientClaimedPaths,
 }

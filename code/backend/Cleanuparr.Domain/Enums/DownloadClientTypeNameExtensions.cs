@@ -121,11 +121,13 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.SeedingFilter,
             DownloadClientCapability.AltSpeedLimit,
             DownloadClientCapability.MetadataStall,
+            DownloadClientCapability.FileListing,
         ],
         [DownloadClientTypeName.Deluge] =
         [
             ..SeedersCapableTorrentCapabilities,
             DownloadClientCapability.ErrorRecovery,
+            DownloadClientCapability.FileListing,
         ],
         [DownloadClientTypeName.Transmission] =
         [
@@ -135,14 +137,16 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.Tagging,
             DownloadClientCapability.UnlinkedFilter,
             DownloadClientCapability.AltSpeedLimit,
+            DownloadClientCapability.FileListing,
         ],
         [DownloadClientTypeName.uTorrent] =
         [
             ..SeedersCapableTorrentCapabilities,
             DownloadClientCapability.ErrorRecovery,
+            DownloadClientCapability.FileListing,
         ],
-        [DownloadClientTypeName.rTorrent] = [..BaseTorrentCapabilities, DownloadClientCapability.FloodTags],
-        [DownloadClientTypeName.Sabnzbd] = UsenetCapabilities,
+        [DownloadClientTypeName.rTorrent] = [..BaseTorrentCapabilities, DownloadClientCapability.FloodTags, DownloadClientCapability.ClientClaimedPaths],
+        [DownloadClientTypeName.Sabnzbd] = [..UsenetCapabilities, DownloadClientCapability.ClientClaimedPaths],
         [DownloadClientTypeName.Amule] =
         [
             DownloadClientCapability.QueueCheck,
@@ -150,6 +154,8 @@ public static class DownloadClientTypeNameExtensions
             DownloadClientCapability.OrphanClaims,
             DownloadClientCapability.SeedingCleanup,
             DownloadClientCapability.ErrorRecovery,
+            DownloadClientCapability.FileListing,
+            DownloadClientCapability.ClientClaimedPaths,
         ],
     };
 
