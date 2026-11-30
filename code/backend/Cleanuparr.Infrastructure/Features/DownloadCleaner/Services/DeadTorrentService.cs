@@ -53,11 +53,12 @@ public sealed class DeadTorrentService : IDeadTorrentService
         }
 
         bool ignoreSeeders = config.IgnoreSeeders && downloadService is IIgnoreSeedersCapable;
+        bool useTag = config.UseTag && downloadService is ITaggingCapable;
 
         List<ITorrentItemWrapper> candidates = clientDownloads
             .Where(t => !string.IsNullOrEmpty(t.DownloadId))
             .Where(t => config.Categories.Any(cat => cat.Equals(t.Category, StringComparison.OrdinalIgnoreCase)))
-            .Where(t => config.UseTag
+            .Where(t => useTag
                 ? !t.Tags.Contains(config.TargetCategory, StringComparer.OrdinalIgnoreCase)
                 : !config.TargetCategory.Equals(t.Category, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -128,13 +129,13 @@ public sealed class DeadTorrentService : IDeadTorrentService
                 continue;
             }
 
-            await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
+            bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
 
             _logger.LogInformation(
                 "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
                 config.TargetCategory,
                 reason,
-                config.UseTag,
+                usedTag,
                 torrent.Name);
         }
     }
