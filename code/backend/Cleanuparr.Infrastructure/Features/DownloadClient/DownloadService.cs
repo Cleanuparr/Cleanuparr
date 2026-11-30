@@ -15,7 +15,6 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
 /// <summary>
 /// Base download client implementation, shared by every protocol.
-/// Torrent-only behaviour (seeding, hardlinks, slow/stall rules) lives in <see cref="TorrentDownloadService"/>.
 /// </summary>
 public abstract class DownloadService : IOrphanClaimsCapable
 {

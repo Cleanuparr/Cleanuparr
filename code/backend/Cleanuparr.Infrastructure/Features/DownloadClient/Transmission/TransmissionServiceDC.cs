@@ -10,7 +10,8 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 
 public partial class TransmissionService
 {
-    public override async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    /// <inheritdoc/>
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
     {
         var result = await _client.TorrentGetAsync(Fields);
         return result?.Torrents
@@ -78,7 +79,8 @@ public partial class TransmissionService
     }
 
     /// <inheritdoc/>
-    public override async Task StopDownload(IDownloadItem item)
+    /// <inheritdoc/>
+    public async Task StopDownload(IDownloadItem item)
     {
         TransmissionItemWrapper transmissionTorrent = (TransmissionItemWrapper)item;
         await _client.TorrentStopAsync([transmissionTorrent.Info.Id]);

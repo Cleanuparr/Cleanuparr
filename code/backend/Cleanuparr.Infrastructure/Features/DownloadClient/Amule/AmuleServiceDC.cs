@@ -13,7 +13,7 @@ public partial class AmuleService
     /// <summary>
     /// A finished download leaves amuled's queue, so the seeding files come from the shared list.
     /// </summary>
-    public override async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
     {
         List<AmuleSharedFile>? shared = await _client.GetSharedAsync();
         if (shared is null)
@@ -148,7 +148,7 @@ public partial class AmuleService
     /// aMule cannot stop sharing a finished file, so seeding rules never stop one.
     /// This only serves an active download.
     /// </summary>
-    public override async Task StopDownload(IDownloadItem item)
+    public async Task StopDownload(IDownloadItem item)
     {
         await _client.SetActionAsync(GetHash(item), "stop");
     }

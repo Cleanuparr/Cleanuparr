@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 
-public partial class RTorrentService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IFloodTagsCapable, IClientClaimedPathsCapable
+public partial class RTorrentService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, ISeedingCleanupCapable, IUnlinkedCapable, IFloodTagsCapable, IClientClaimedPathsCapable
 {
     private readonly IRTorrentClientWrapper _client;
 
@@ -29,8 +29,8 @@ public partial class RTorrentService : TorrentDownloadService, IQueueCheckCapabl
         ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
     ) : base(
-        logger, filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         var rtorrentClient = new RTorrentClient(downloadClientConfig, _httpClient);
@@ -53,8 +53,8 @@ public partial class RTorrentService : TorrentDownloadService, IQueueCheckCapabl
          TimeProvider timeProvider,
         IRTorrentClientWrapper clientWrapper
     ) : base(
-        logger, filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         _client = clientWrapper;
