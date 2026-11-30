@@ -9,7 +9,8 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 
 public partial class UTorrentService
 {
-    public override async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    /// <inheritdoc/>
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
     {
         var torrents = await _client.GetTorrentsAsync();
         var result = new List<ITorrentItemWrapper>();
@@ -64,7 +65,8 @@ public partial class UTorrentService
         await _client.RemoveTorrentsAsync([hash], deleteSourceFiles);
     }
 
-    public override async Task StopDownload(IDownloadItem item)
+    /// <inheritdoc/>
+    public async Task StopDownload(IDownloadItem item)
     {
         string hash = item.DownloadId.ToLowerInvariant();
         await _client.StopTorrentsAsync([hash]);

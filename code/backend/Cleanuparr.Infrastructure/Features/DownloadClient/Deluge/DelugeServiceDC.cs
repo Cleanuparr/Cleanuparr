@@ -10,7 +10,8 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 
 public partial class DelugeService
 {
-    public override async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    /// <inheritdoc/>
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
     {
         var downloads = await _client.GetStatusForAllTorrents();
         if (downloads is null)
@@ -72,7 +73,8 @@ public partial class DelugeService
         await _client.DeleteTorrents([hash], deleteSourceFiles);
     }
 
-    public override async Task StopDownload(IDownloadItem item)
+    /// <inheritdoc/>
+    public async Task StopDownload(IDownloadItem item)
     {
         string hash = item.DownloadId.ToLowerInvariant();
 

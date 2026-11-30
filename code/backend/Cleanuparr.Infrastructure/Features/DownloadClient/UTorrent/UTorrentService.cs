@@ -16,7 +16,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 /// µTorrent download service implementation
 /// Provides business logic layer on top of UTorrentClient
 /// </summary>
-public partial class UTorrentService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable, IFileListingCapable
+public partial class UTorrentService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable, IFileListingCapable
 {
     private readonly IUTorrentClientWrapper _client;
 
@@ -36,9 +36,8 @@ public partial class UTorrentService : TorrentDownloadService, IQueueCheckCapabl
         ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         // Create the new layered client with dependency injection
@@ -78,9 +77,8 @@ public partial class UTorrentService : TorrentDownloadService, IQueueCheckCapabl
          TimeProvider timeProvider,
         IUTorrentClientWrapper clientWrapper
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         _client = clientWrapper;

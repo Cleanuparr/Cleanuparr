@@ -17,7 +17,7 @@ using Transmission.API.RPC.Entity;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 
-public partial class TransmissionService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IFileListingCapable
+public partial class TransmissionService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IFileListingCapable
 {
     private readonly ITransmissionClientWrapper _client;
     private bool? _altSpeedLimitActive;
@@ -61,9 +61,8 @@ public partial class TransmissionService : TorrentDownloadService, IQueueCheckCa
         ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         UriBuilder uriBuilder = new(_downloadClientConfig.Url);
@@ -96,9 +95,8 @@ public partial class TransmissionService : TorrentDownloadService, IQueueCheckCa
          TimeProvider timeProvider,
         ITransmissionClientWrapper clientWrapper
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         _client = clientWrapper;

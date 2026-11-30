@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 
-public partial class AmuleService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IErrorRecoveryCapable, IFileListingCapable, IClientClaimedPathsCapable
+public partial class AmuleService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, ISeedingCleanupCapable, IErrorRecoveryCapable, IFileListingCapable, IClientClaimedPathsCapable
 {
     private static readonly Version MinimumVersion = new(3, 2, 0);
 
@@ -34,9 +34,8 @@ public partial class AmuleService : TorrentDownloadService, IQueueCheckCapable, 
         ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         AmuleClient amuleClient = new(downloadClientConfig, _httpClient, timeProvider);
@@ -58,9 +57,8 @@ public partial class AmuleService : TorrentDownloadService, IQueueCheckCapable, 
         TimeProvider timeProvider,
         IAmuleClientWrapper clientWrapper
     ) : base(
-        logger,
-        filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         _client = clientWrapper;

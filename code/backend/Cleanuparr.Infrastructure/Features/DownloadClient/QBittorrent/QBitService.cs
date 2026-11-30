@@ -18,7 +18,7 @@ using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 
-public partial class QBitService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IMetadataStallCapable, IFileListingCapable
+public partial class QBitService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IMetadataStallCapable, IFileListingCapable
 {
     protected readonly IQBittorrentClientWrapper _client;
     private bool? _altSpeedLimitActive;
@@ -37,8 +37,8 @@ public partial class QBitService : TorrentDownloadService, IQueueCheckCapable, I
         ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
     ) : base(
-        logger, filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         if (!string.IsNullOrWhiteSpace(downloadClientConfig.ApiKey))
@@ -66,8 +66,8 @@ public partial class QBitService : TorrentDownloadService, IQueueCheckCapable, I
          TimeProvider timeProvider,
         IQBittorrentClientWrapper clientWrapper
     ) : base(
-        logger, filenameEvaluator, striker, dryRunInterceptor, hardLinkFileService,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, queueRuleEvaluator, seedingRuleEvaluator, timeProvider
+        logger, filenameEvaluator, dryRunInterceptor,
+        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
     )
     {
         _client = clientWrapper;

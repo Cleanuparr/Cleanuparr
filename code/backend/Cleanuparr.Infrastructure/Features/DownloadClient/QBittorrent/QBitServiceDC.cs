@@ -11,7 +11,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 public partial class QBitService
 {
     /// <inheritdoc/>
-    public override async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
     {
         var torrentList = await _client.GetTorrentListAsync(new TorrentListQuery { Filter = TorrentListFilter.Completed });
         if (torrentList is null)
@@ -104,7 +104,7 @@ public partial class QBitService
     }
 
     /// <inheritdoc/>
-    public override async Task StopDownload(IDownloadItem item)
+    public async Task StopDownload(IDownloadItem item)
     {
         await _client.PauseAsync([item.DownloadId]);
     }
