@@ -173,7 +173,11 @@ test.describe('DownloadClient — test connection', () => {
   });
 
   test('amule: a wrong password fails test-connection', async ({ api, mocks }) => {
-    await mocks.downloadClient.stubMany([DownloadClientStubs.amuleHealthStub(), DownloadClientStubs.amuleLoginRejectedStub()]);
+    await mocks.downloadClient.stubMany([
+      DownloadClientStubs.amuleHealthStub(),
+      DownloadClientStubs.amuleVersionStub(),
+      DownloadClientStubs.amuleLoginRejectedStub(),
+    ]);
     const res = await api.downloadClient.test(
       buildDownloadClientPayload('amule', {
         name: 'amule-conn-wrong',
