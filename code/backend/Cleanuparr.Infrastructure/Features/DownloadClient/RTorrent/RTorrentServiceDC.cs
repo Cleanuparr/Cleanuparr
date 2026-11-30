@@ -25,7 +25,7 @@ public partial class RTorrentService
     }
 
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         List<RTorrentTorrent> downloads = await _client.GetAllTorrentsAsync();
 

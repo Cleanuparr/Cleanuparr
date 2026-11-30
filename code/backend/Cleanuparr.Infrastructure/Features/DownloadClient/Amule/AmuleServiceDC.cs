@@ -39,7 +39,7 @@ public partial class AmuleService
     }
 
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         List<AmuleDownload> downloads = await GetDownloadListAsync();
         List<AmuleSharedFile> shared = await _client.GetSharedAsync() ?? throw new AmuleClientException("aMule returned no shared file list");

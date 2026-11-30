@@ -1,13 +1,8 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.HealthCheck;
-using Cleanuparr.Domain.Enums;
-using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
-using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -16,36 +11,21 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 /// <summary>
 /// Base download client implementation, shared by every protocol.
 /// </summary>
-public abstract class DownloadService : IOrphanClaimsCapable
+public abstract class DownloadService : IDownloadService
 {
     protected readonly ILogger<DownloadService> _logger;
-    protected readonly IFilenameEvaluator _filenameEvaluator;
-    protected readonly IDryRunInterceptor _dryRunInterceptor;
-    protected readonly IEventPublisher _eventPublisher;
-    protected readonly IBlocklistProvider _blocklistProvider;
     protected readonly HttpClient _httpClient;
     protected readonly DownloadClientConfig _downloadClientConfig;
-    protected readonly TimeProvider _timeProvider;
 
     protected DownloadService(
         ILogger<DownloadService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IDryRunInterceptor dryRunInterceptor,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
-        DownloadClientConfig downloadClientConfig,
-        TimeProvider timeProvider
+        DownloadClientConfig downloadClientConfig
     )
     {
         _logger = logger;
-        _filenameEvaluator = filenameEvaluator;
-        _dryRunInterceptor = dryRunInterceptor;
-        _eventPublisher = eventPublisher;
-        _blocklistProvider = blocklistProvider;
         _downloadClientConfig = downloadClientConfig;
         _httpClient = httpClientProvider.CreateClient(downloadClientConfig);
-        _timeProvider = timeProvider;
     }
 
     public DownloadClientConfig ClientConfig => _downloadClientConfig;
@@ -68,9 +48,6 @@ public abstract class DownloadService : IOrphanClaimsCapable
     public abstract Task LoginAsync();
 
     public abstract Task<HealthCheckResult> HealthCheckAsync();
-
-    /// <inheritdoc cref="IOrphanClaimsCapable.GetAllDownloadsLite"/>
-    public abstract Task<List<IDownloadItem>> GetAllDownloadsLite();
 
     /// <summary>
     /// Rejects a torrent list that lost any row the client reported.

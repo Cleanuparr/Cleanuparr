@@ -51,17 +51,8 @@ public sealed class TransmissionServiceHttpAuthTests
 
         TransmissionService service = new(
             NullLogger<TransmissionService>.Instance,
-            Substitute.For<IFilenameEvaluator>(),
-            Substitute.For<IStriker>(),
-            dryRunInterceptor,
-            Substitute.For<IHardLinkFileService>(),
             httpClientProvider,
-            Substitute.For<IEventPublisher>(),
-            Substitute.For<IBlocklistProvider>(),
-            config,
-            Substitute.For<IQueueRuleEvaluator>(),
-            Substitute.For<ISeedingRuleEvaluator>(),
-            TimeProvider.System);
+            config);
 
         return (service, handler);
     }

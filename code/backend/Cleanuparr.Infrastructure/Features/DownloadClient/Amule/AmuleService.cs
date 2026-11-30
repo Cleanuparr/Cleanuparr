@@ -2,65 +2,40 @@ using System.Text.RegularExpressions;
 using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Exceptions;
-using Cleanuparr.Infrastructure.Events.Interfaces;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
-using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 
-public partial class AmuleService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, ISeedingCleanupCapable, IErrorRecoveryCapable, IFileListingCapable, IClientClaimedPathsCapable
+public partial class AmuleService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, ISeedingCleanupCapable, IErrorRecoveryCapable, IFileListingCapable, IClientClaimedPathsCapable
 {
     private static readonly Version MinimumVersion = new(3, 2, 0);
 
     private readonly IAmuleClientWrapper _client;
+    private readonly TimeProvider _timeProvider;
 
     public AmuleService(
         ILogger<AmuleService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
-        IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _timeProvider = timeProvider;
         AmuleClient amuleClient = new(downloadClientConfig, _httpClient, timeProvider);
         _client = new AmuleClientWrapper(amuleClient);
     }
 
     internal AmuleService(
         ILogger<AmuleService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
-        IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
         TimeProvider timeProvider,
         IAmuleClientWrapper clientWrapper
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _timeProvider = timeProvider;
         _client = clientWrapper;
     }
 

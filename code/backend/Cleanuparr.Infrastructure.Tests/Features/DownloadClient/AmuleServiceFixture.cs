@@ -80,16 +80,8 @@ public class AmuleServiceFixture : IDisposable
 
         return new AmuleService(
             Logger,
-            FilenameEvaluator,
-            Striker,
-            DryRunInterceptor,
-            HardLinkFileService,
             HttpClientProvider,
-            EventPublisher,
-            BlocklistProvider,
             config,
-            RuleEvaluator,
-            SeedingRuleEvaluator,
             TimeProvider.System,
             ClientWrapper
         );

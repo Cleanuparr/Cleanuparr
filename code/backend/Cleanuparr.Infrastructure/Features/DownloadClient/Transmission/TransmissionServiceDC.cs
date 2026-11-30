@@ -22,7 +22,7 @@ public partial class TransmissionService
     }
 
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         TransmissionTorrents? result = await _client.TorrentGetAsync(Fields);
         if (result?.Torrents is null)

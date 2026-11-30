@@ -27,7 +27,7 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         List<DownloadStatus>? downloads = await _client.GetStatusForAllTorrents();
         if (downloads is null)
