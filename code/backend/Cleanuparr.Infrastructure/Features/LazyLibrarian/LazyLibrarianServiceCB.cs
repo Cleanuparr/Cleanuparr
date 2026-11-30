@@ -1,6 +1,7 @@
 ﻿using Cleanuparr.Domain.Entities;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
 using Microsoft.Extensions.Logging;
 
@@ -8,9 +9,15 @@ namespace Cleanuparr.Infrastructure.Features.LazyLibrarian;
 
 public sealed class LazyLibrarianServiceCB : LazyLibrarianJobEvaluator
 {
-    public LazyLibrarianServiceCB(ILogger<LazyLibrarianServiceCB> logger, ILazyLibrarianService lazyLibrarianService)
-        : base(logger, lazyLibrarianService)
+    private readonly IFileBlockingService _fileBlockingService;
+
+    public LazyLibrarianServiceCB(
+        ILogger<LazyLibrarianServiceCB> logger,
+        ILazyLibrarianService lazyLibrarianService,
+        IFileBlockingService fileBlockingService
+    ) : base(logger, lazyLibrarianService)
     {
+        _fileBlockingService = fileBlockingService;
     }
 
     protected override async Task<ClientVerdict> CheckAsync(
@@ -24,7 +31,7 @@ public sealed class LazyLibrarianServiceCB : LazyLibrarianJobEvaluator
             return default;
         }
 
-        BlockFilesResult result = await capable.BlockUnwantedFilesAsync(downloadId, ignoredDownloads);
+        BlockFilesResult result = await _fileBlockingService.BlockUnwantedFilesAsync(capable, downloadId, ignoredDownloads);
         ContentBlockerConfig config = ContextProvider.Get<ContentBlockerConfig>();
 
         return new ClientVerdict(

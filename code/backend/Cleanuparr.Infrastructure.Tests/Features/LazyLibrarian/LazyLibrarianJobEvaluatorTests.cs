@@ -8,6 +8,7 @@ using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
+using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
@@ -37,7 +38,10 @@ public class LazyLibrarianJobEvaluatorTests
         new(Substitute.For<ILogger<QueueCheckService>>(), Substitute.For<IStriker>(), Substitute.For<IQueueRuleEvaluator>(), Substitute.For<IDryRunInterceptor>());
 
     private LazyLibrarianServiceCB CreateMalwareBlockerEvaluator() =>
-        new(Substitute.For<ILogger<LazyLibrarianServiceCB>>(), _lazyLibrarianService);
+        new(Substitute.For<ILogger<LazyLibrarianServiceCB>>(), _lazyLibrarianService, CreateFileBlockingService());
+
+    private static FileBlockingService CreateFileBlockingService() =>
+        new(Substitute.For<ILogger<FileBlockingService>>(), Substitute.For<IFilenameEvaluator>(), Substitute.For<IBlocklistProvider>(), Substitute.For<IDryRunInterceptor>());
 
     private static LazyLibrarianQueueItem CreateItem(string downloadId = "HASH1") => new()
     {
@@ -236,15 +240,15 @@ public class LazyLibrarianJobEvaluatorTests
         StubQueue(CreateItem());
 
         IMockDownloadService client = CreateClient();
-        client.BlockUnwantedFilesAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new BlockFilesResult
+        client.FindForFileBlockingAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(new DecidedFileBlocking(new BlockFilesResult
             {
                 Found = true,
                 ShouldRemove = true,
                 IsPrivate = isPrivate,
                 DeleteReason = DeleteReason.AllFilesBlocked,
                 Item = Substitute.For<ITorrentItemWrapper>(),
-            });
+            }));
 
         // Act
         IReadOnlyList<LazyLibrarianRemovalDecision> decisions =

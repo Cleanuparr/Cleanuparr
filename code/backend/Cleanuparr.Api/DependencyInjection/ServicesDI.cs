@@ -72,6 +72,7 @@ public static class ServicesDI
             .AddScoped<ICategoryChangeService, CategoryChangeService>()
             .AddScoped<IDeadTorrentService, DeadTorrentService>()
             .AddScoped<IQueueCheckService, QueueCheckService>()
+            .AddScoped<IFileBlockingService, FileBlockingService>()
             .AddScoped<IOrphanedFilesCleanupService, OrphanedFilesCleanupService>()
             .AddScoped<Seeker>()
             .AddScoped<SeekerUnitEvaluator>()

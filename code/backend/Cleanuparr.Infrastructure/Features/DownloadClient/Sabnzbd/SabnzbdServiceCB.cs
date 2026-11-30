@@ -1,6 +1,5 @@
 using Cleanuparr.Domain.Entities.Sabnzbd;
-using Cleanuparr.Infrastructure.Features.Context;
-using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
+using Cleanuparr.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
@@ -13,7 +12,7 @@ public partial class SabnzbdService
     /// deletes the ones that match the blocklist, reusing the same scanning engine every other client uses.
     /// </summary>
     /// <inheritdoc/>
-    public override async Task<BlockFilesResult> BlockUnwantedFilesAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<FileBlockingLookup> FindForFileBlockingAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         BlockFilesResult result = new();
         (SabnzbdQueueSlot? queueSlot, SabnzbdHistorySlot? historySlot) = await FindAsync(downloadId);
@@ -21,7 +20,7 @@ public partial class SabnzbdService
         if (queueSlot is null && historySlot is null)
         {
             _logger.LogDebug("Failed to find download {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
         // Still downloading, or finished but not successfully: nothing to scan yet, but it IS in this
@@ -35,7 +34,7 @@ public partial class SabnzbdService
                 : new SabnzbdItemWrapper(historySlot!);
             SetDownloadClientContext();
             _logger.LogDebug("skip | download is not a completed SABnzbd history item | {DownloadId}", downloadId);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
         SabnzbdItemWrapper torrent = new(historySlot);
@@ -47,7 +46,7 @@ public partial class SabnzbdService
         if (ignoredDownloads.Count > 0 && torrent.IsIgnored(ignoredDownloads))
         {
             _logger.LogInformation("skip | download is ignored | {Name}", torrent.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
         string storagePath = RemapAndTrim(historySlot.Storage);
@@ -64,33 +63,36 @@ public partial class SabnzbdService
         else
         {
             _logger.LogDebug("skip files check | storage not found | {Name}", torrent.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
-
-        ContentBlockerConfig malwareBlockerConfig = ContextProvider.Get<ContentBlockerConfig>();
 
         if (files.Length is 0)
         {
             _logger.LogDebug("skip files check | no files found | {Name}", torrent.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
-        await ApplyFileBlockingAsync(result, torrent.Name, BuildScanItems(files), malwareBlockerConfig.DeleteIfAnyFileBlocked, unwantedIndices => DeleteUnwantedFiles(files, unwantedIndices));
-
-        return result;
+        return new SabnzbdScanFileBlocking(result, downloadId, torrent.Name, files);
     }
 
-    private static IEnumerable<(int Index, string ValidationName, string LogName, FileBlockAction Action)> BuildScanItems(string[] files)
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<BlockableFile>?> GetBlockableFilesAsync(ScanFileBlocking scan)
     {
-        for (int i = 0; i < files.Length; i++)
-        {
-            yield return (i, Path.GetFileName(files[i]), files[i], FileBlockAction.CheckBlocklist);
-        }
+        string[] files = ((SabnzbdScanFileBlocking)scan).Files;
+
+        IReadOnlyList<BlockableFile> blockableFiles = files
+            .Select((file, index) => new BlockableFile(index, Path.GetFileName(file), file, FileBlockAction.CheckBlocklist))
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<BlockableFile>?>(blockableFiles);
     }
 
-    private Task DeleteUnwantedFiles(string[] files, List<int> unwantedIndices)
+    /// <inheritdoc/>
+    public Task MarkFilesAsSkippedAsync(ScanFileBlocking scan, IReadOnlyList<int> indices, DeleteReason reason)
     {
-        foreach (int index in unwantedIndices)
+        string[] files = ((SabnzbdScanFileBlocking)scan).Files;
+
+        foreach (int index in indices)
         {
             TryDeleteFiles(files[index], failOnNotFound: false);
         }

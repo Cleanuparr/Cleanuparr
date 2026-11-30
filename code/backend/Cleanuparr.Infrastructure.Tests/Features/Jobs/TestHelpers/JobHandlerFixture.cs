@@ -44,6 +44,7 @@ public class JobHandlerFixture : IDisposable
     public IForceImportService ForceImportService { get; private set; }
 
     public IQueueCheckService QueueCheckService { get; private set; }
+    public IFileBlockingService FileBlockingService { get; private set; }
     public ILazyLibrarianEvaluator LazyLibrarianServiceQC { get; private set; }
     public ILazyLibrarianEvaluator LazyLibrarianServiceCB { get; private set; }
     public FakeTimeProvider TimeProvider { get; private set; }
@@ -76,6 +77,11 @@ public class JobHandlerFixture : IDisposable
             Substitute.For<ILogger<QueueCheckService>>(),
             Substitute.For<IStriker>(),
             Substitute.For<IQueueRuleEvaluator>(),
+            Substitute.For<IDryRunInterceptor>());
+        FileBlockingService = new FileBlockingService(
+            Substitute.For<ILogger<FileBlockingService>>(),
+            Substitute.For<IFilenameEvaluator>(),
+            Substitute.For<IBlocklistProvider>(),
             Substitute.For<IDryRunInterceptor>());
         LazyLibrarianServiceQC = Substitute.For<ILazyLibrarianEvaluator>();
         LazyLibrarianServiceCB = Substitute.For<ILazyLibrarianEvaluator>();
