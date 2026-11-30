@@ -1,7 +1,7 @@
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
 /// <summary>
-/// What <see cref="DownloadService.ScanFilesForBlocking"/> does with one file.
+/// What <see cref="MalwareBlocker.FileBlockingService"/> does with one file.
 /// </summary>
 public enum FileBlockAction
 {

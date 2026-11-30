@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
@@ -19,7 +17,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 /// Base download client implementation, shared by every protocol.
 /// Torrent-only behaviour (seeding, hardlinks, slow/stall rules) lives in <see cref="TorrentDownloadService"/>.
 /// </summary>
-public abstract class DownloadService : IFileBlockingCapable, IOrphanClaimsCapable
+public abstract class DownloadService : IOrphanClaimsCapable
 {
     protected readonly ILogger<DownloadService> _logger;
     protected readonly IFilenameEvaluator _filenameEvaluator;
@@ -163,116 +161,6 @@ public abstract class DownloadService : IFileBlockingCapable, IOrphanClaimsCapab
         PathHelper
             .NormalizeAndRemap(path, _downloadClientConfig.DownloadDirectorySource, _downloadClientConfig.DownloadDirectoryTarget)
             .TrimEnd(Path.DirectorySeparatorChar);
-
-    /// <summary>
-    /// Counts unwanted files and collects the indices to block.
-    /// Don't yield a file the client excludes from the count, such as one with no index.
-    /// Deluge and rTorrent validate the bare filename but log the relative path.
-    /// With <paramref name="deleteIfAnyFileBlocked"/> on, the first unwanted file sets <c>DeleteImmediately</c> and ends the scan.
-    /// </summary>
-    protected (List<int> UnwantedIndices, long TotalFiles, long TotalUnwantedFiles, bool DeleteImmediately) ScanFilesForBlocking(
-        IEnumerable<(int Index, string ValidationName, string LogName, FileBlockAction Action)> files,
-        BlocklistType blocklistType,
-        ConcurrentBag<string> patterns,
-        ConcurrentBag<Regex> regexes,
-        bool deleteIfAnyFileBlocked)
-    {
-        List<int> unwantedIndices = [];
-        long totalFiles = 0;
-        long totalUnwantedFiles = 0;
-
-        foreach ((int index, string validationName, string logName, FileBlockAction action) in files)
-        {
-            totalFiles++;
-
-            if (action is FileBlockAction.AlreadySkipped)
-            {
-                _logger.LogTrace("File is already skipped | {File}", logName);
-                totalUnwantedFiles++;
-                continue;
-            }
-
-            if (_filenameEvaluator.IsValid(validationName, blocklistType, patterns, regexes))
-            {
-                _logger.LogTrace("File is valid | {File}", logName);
-                continue;
-            }
-
-            _logger.LogInformation("unwanted file found | {File}", logName);
-            totalUnwantedFiles++;
-
-            if (deleteIfAnyFileBlocked)
-            {
-                return (unwantedIndices, totalFiles, totalUnwantedFiles, true);
-            }
-
-            unwantedIndices.Add(index);
-        }
-
-        return (unwantedIndices, totalFiles, totalUnwantedFiles, false);
-    }
-
-    /// <summary>
-    /// Scans the files, sets the removal verdict on <paramref name="result"/> and marks the unwanted files as skipped.
-    /// </summary>
-    /// <param name="markFilesAsSkipped">Marks the given file indices as skipped in the client.</param>
-    protected async Task ApplyFileBlockingAsync(
-        BlockFilesResult result,
-        string name,
-        IEnumerable<(int Index, string ValidationName, string LogName, FileBlockAction Action)> files,
-        bool deleteIfAnyFileBlocked,
-        Func<List<int>, Task> markFilesAsSkipped)
-    {
-        InstanceType instanceType = (InstanceType)ContextProvider.Get<object>(nameof(InstanceType));
-        BlocklistType blocklistType = _blocklistProvider.GetBlocklistType(instanceType);
-        ConcurrentBag<string> patterns = _blocklistProvider.GetPatterns(instanceType);
-        ConcurrentBag<Regex> regexes = _blocklistProvider.GetRegexes(instanceType);
-
-        (List<int> unwantedIndices, long totalFiles, long totalUnwantedFiles, bool deleteImmediately) =
-            ScanFilesForBlocking(files, blocklistType, patterns, regexes, deleteIfAnyFileBlocked);
-
-        if (deleteImmediately)
-        {
-            _logger.LogDebug("at least one file is blocked for {Name}", name);
-            result.ShouldRemove = true;
-            result.DeleteReason = DeleteReason.AtLeastOneFileBlocked;
-            return;
-        }
-
-        if (unwantedIndices.Count is 0)
-        {
-            _logger.LogDebug("No unwanted files found for {Name}", name);
-            return;
-        }
-
-        if (totalUnwantedFiles == totalFiles)
-        {
-            _logger.LogDebug("All files are blocked for {Name}", name);
-            result.ShouldRemove = true;
-            result.DeleteReason = DeleteReason.AllFilesBlocked;
-        }
-
-        _logger.LogDebug("Marking {Count} unwanted files as skipped for {Name}", unwantedIndices.Count, name);
-        await _dryRunInterceptor.InterceptAsync(() => MarkFilesAsSkipped(name, unwantedIndices, markFilesAsSkipped));
-    }
-
-    /// <summary>
-    /// A failed priority update leaves the verdict in place.
-    /// </summary>
-    private async Task MarkFilesAsSkipped(string name, List<int> unwantedIndices, Func<List<int>, Task> markFilesAsSkipped)
-    {
-        try
-        {
-            await markFilesAsSkipped(unwantedIndices);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "Failed to mark files as skipped | {Name}", name);
-        }
-    }
-
-    /// <inheritdoc cref="IFileBlockingCapable.BlockUnwantedFilesAsync"/>
-    public abstract Task<BlockFilesResult> BlockUnwantedFilesAsync(string downloadId, IReadOnlyList<string> ignoredDownloads);
 
     /// <summary>
     /// Deletes the specified download from the download client.

@@ -1,3 +1,4 @@
+using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
@@ -50,6 +51,13 @@ public class AmuleServiceFixture : IDisposable
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
             .ReturnsForAnyArgs(callInfo => callInfo.ArgAt<Func<Task>>(0).Invoke());
     }
+
+    public Task<BlockFilesResult> BlockFilesAsync(IFileBlockingCapable sut, string downloadId, IReadOnlyList<string> ignoredDownloads) =>
+
+        new FileBlockingService(Substitute.For<ILogger<FileBlockingService>>(), FilenameEvaluator, BlocklistProvider, DryRunInterceptor)
+
+            .BlockUnwantedFilesAsync(sut, downloadId, ignoredDownloads);
+
 
     public AmuleService CreateSut(DownloadClientConfig? config = null)
     {

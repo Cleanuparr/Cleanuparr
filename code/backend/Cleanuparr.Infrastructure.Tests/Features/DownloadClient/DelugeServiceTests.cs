@@ -449,7 +449,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -485,7 +485,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -526,7 +526,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -566,7 +566,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -602,7 +602,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeFalse();
             result.DeleteReason.ShouldBe(DeleteReason.None);
@@ -638,7 +638,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
@@ -665,7 +665,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                     },
                 });
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeFalse();
             result.DeleteReason.ShouldBe(DeleteReason.None);
@@ -714,7 +714,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Is<string>(name => name != "malware.exe"), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeFalse();
 
@@ -736,7 +736,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .GetTorrentStatus(hash)
                 .Returns(downloadStatus);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.IsPrivate.ShouldBeTrue();
 
@@ -778,7 +778,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
                 .Returns(Task.CompletedTask);
 
-            var result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
@@ -822,7 +822,7 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             _fixture.FilenameEvaluator
                 .Received(1)

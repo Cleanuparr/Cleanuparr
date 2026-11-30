@@ -402,7 +402,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -430,7 +430,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentSetAsync(Arg.Any<TorrentSettings>())
                 .ThrowsAsync(new HttpRequestException("rejected"));
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -457,7 +457,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -484,7 +484,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -508,7 +508,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -532,7 +532,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -548,7 +548,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
 
             StubClient(hash, [("malware.exe", true)], isPrivate: true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -581,7 +581,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             await _fixture.ClientWrapper
                 .Received(1)
@@ -601,7 +601,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
 
             StubClient(hash, [], isPrivate: true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -623,7 +623,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .TorrentGetAsync(Arg.Any<string[]>(), hash)
                 .Returns((TransmissionTorrents?)null);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeFalse();
         }
@@ -645,7 +645,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
                 .Returns(Task.CompletedTask);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeTrue();
             result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);

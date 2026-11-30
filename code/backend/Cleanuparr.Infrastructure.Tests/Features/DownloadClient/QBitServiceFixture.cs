@@ -1,3 +1,4 @@
+using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.Files;
@@ -53,6 +54,13 @@ public class QBitServiceFixture : IDisposable
 
         SetupSeedingRuleEvaluator();
     }
+
+    public Task<BlockFilesResult> BlockFilesAsync(IFileBlockingCapable sut, string downloadId, IReadOnlyList<string> ignoredDownloads) =>
+
+        new FileBlockingService(Substitute.For<ILogger<FileBlockingService>>(), FilenameEvaluator, BlocklistProvider, DryRunInterceptor)
+
+            .BlockUnwantedFilesAsync(sut, downloadId, ignoredDownloads);
+
 
     public QBitService CreateSut(DownloadClientConfig? config = null)
     {

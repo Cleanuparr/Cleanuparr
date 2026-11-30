@@ -981,7 +981,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetQueueAsync(nzoId).Returns((SabnzbdQueueData?)null);
             _fixture.ClientWrapper.GetHistoryAsync(nzoId).Returns((SabnzbdHistoryData?)null);
 
-            var result = await sut.BlockUnwantedFilesAsync(nzoId, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, nzoId, Array.Empty<string>());
 
             result.Found.ShouldBeFalse();
         }
@@ -997,7 +997,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Downloading.Release", Status = "Downloading", Mb = 1000, MbLeft = 400 }]
             });
 
-            var result = await sut.BlockUnwantedFilesAsync(nzoId, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, nzoId, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -1017,7 +1017,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdHistorySlot { NzoId = nzoId, Name = "Test", Status = "Completed", Storage = "/does/not/exist/on/disk" }]
             });
 
-            var result = await sut.BlockUnwantedFilesAsync(nzoId, Array.Empty<string>());
+            var result = await _fixture.BlockFilesAsync(sut, nzoId, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -1045,7 +1045,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                     .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                     .Returns(false);
 
-                var result = await sut.BlockUnwantedFilesAsync(nzoId, Array.Empty<string>());
+                var result = await _fixture.BlockFilesAsync(sut, nzoId, Array.Empty<string>());
 
                 result.Found.ShouldBeTrue();
                 result.ShouldRemove.ShouldBeTrue();
@@ -1083,7 +1083,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                     .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                     .Returns(false);
 
-                BlockFilesResult result = await sut.BlockUnwantedFilesAsync(nzoId, Array.Empty<string>());
+                BlockFilesResult result = await _fixture.BlockFilesAsync(sut, nzoId, Array.Empty<string>());
 
                 result.Found.ShouldBeTrue();
                 result.ShouldRemove.ShouldBeTrue();

@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 
-public partial class AmuleService : TorrentDownloadService, IQueueCheckCapable, IErrorRecoveryCapable
+public partial class AmuleService : TorrentDownloadService, IQueueCheckCapable, IFileBlockingCapable, IErrorRecoveryCapable
 {
     private static readonly Version MinimumVersion = new(3, 2, 0);
 

@@ -1,7 +1,5 @@
 using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
-using Cleanuparr.Infrastructure.Features.Context;
-using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -9,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 public partial class RTorrentService
 {
     /// <inheritdoc/>
-    public override async Task<BlockFilesResult> BlockUnwantedFilesAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<FileBlockingLookup> FindForFileBlockingAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         // rTorrent uses uppercase hashes
         downloadId = downloadId.ToUpperInvariant();
@@ -20,7 +18,7 @@ public partial class RTorrentService
         if (download?.Hash is null)
         {
             _logger.LogDebug("failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
         result.IsPrivate = download.IsPrivate == 1;
@@ -35,52 +33,45 @@ public partial class RTorrentService
         if (ignoredDownloads.Count > 0 && torrentWrapper.IsIgnored(ignoredDownloads))
         {
             _logger.LogInformation("skip | download is ignored | {name}", download.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
-        var malwareBlockerConfig = ContextProvider.Get<ContentBlockerConfig>();
+        return new ScanFileBlocking(result, downloadId, download.Name);
+    }
 
-        if (malwareBlockerConfig.IgnorePrivate && download.IsPrivate == 1)
-        {
-            _logger.LogDebug("skip files check | download is private | {Name}", download.Name);
-            return result;
-        }
-
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<BlockableFile>?> GetBlockableFilesAsync(ScanFileBlocking scan)
+    {
         List<RTorrentFile> files;
 
         try
         {
-            files = await _client.GetTorrentFilesAsync(downloadId);
+            files = await _client.GetTorrentFilesAsync(scan.DownloadId);
         }
         catch (Exception exception)
         {
-            _logger.LogDebug(exception, "failed to find files in the download client | {Name}", download.Name);
-            return result;
+            _logger.LogDebug(exception, "failed to find files in the download client | {Name}", scan.Name);
+            return null;
         }
 
         if (files.Count == 0)
         {
-            return result;
+            return null;
         }
 
-        IEnumerable<(int Index, string ValidationName, string LogName, FileBlockAction Action)> BuildScanItems()
+        return files
+            .Select(file => new BlockableFile(file.Index, Path.GetFileName(file.Path), file.Path, file.Priority == 0
+                ? FileBlockAction.AlreadySkipped
+                : FileBlockAction.CheckBlocklist))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public async Task MarkFilesAsSkippedAsync(ScanFileBlocking scan, IReadOnlyList<int> indices, DeleteReason reason)
+    {
+        foreach (int index in indices)
         {
-            foreach (RTorrentFile file in files)
-            {
-                yield return (file.Index, Path.GetFileName(file.Path), file.Path, file.Priority == 0
-                    ? FileBlockAction.AlreadySkipped
-                    : FileBlockAction.CheckBlocklist);
-            }
+            await _client.SetFilePriorityAsync(scan.DownloadId, index, 0);
         }
-
-        await ApplyFileBlockingAsync(result, download.Name, BuildScanItems(), malwareBlockerConfig.DeleteIfAnyFileBlocked, async unwantedIndices =>
-        {
-            foreach (int index in unwantedIndices)
-            {
-                await _client.SetFilePriorityAsync(downloadId, index, 0);
-            }
-        });
-
-        return result;
     }
 }

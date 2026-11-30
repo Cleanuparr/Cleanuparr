@@ -595,7 +595,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -623,7 +623,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .SetFilesPriorityAsync(hash, Arg.Is<List<int>>(idx => idx.Count == 1 && idx[0] == 0), 0)
                 .ThrowsAsync(new HttpRequestException("rejected"));
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -654,7 +654,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -685,7 +685,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -709,7 +709,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -737,7 +737,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -759,7 +759,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentPropertiesAsync(hash)
                 .Returns((UTorrentProperties?)null);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -777,7 +777,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .GetTorrentAsync(hash)
                 .Returns((UTorrentItem?)null);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -797,7 +797,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 new UTorrentFile { Name = "installer.exe", Index = 0, Priority = 2, Size = 1024, Downloaded = 1024 },
             ]);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, [hash]);
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, [hash]);
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -817,7 +817,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 new UTorrentFile { Name = "installer.exe", Index = 0, Priority = 2, Size = 1024, Downloaded = 1024 },
             ], isPrivate: true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -834,7 +834,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
 
             StubClient(hash, []);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -855,7 +855,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 new UTorrentFile { Name = "installer.exe", Index = 0, Priority = 2, Size = 1024, Downloaded = 1024 },
             ], isPrivate: true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.IsPrivate.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -886,7 +886,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
                 .Returns(Task.CompletedTask);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -918,7 +918,7 @@ public class UTorrentServiceTests : IClassFixture<UTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.StartsWith("malware")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeFalse();
 

@@ -1,5 +1,4 @@
-using Cleanuparr.Infrastructure.Features.Context;
-using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
+using Cleanuparr.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
@@ -7,8 +6,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 public partial class AmuleService
 {
     /// <inheritdoc/>
-    /// <remarks>An aMule download is one file, so a blocked name blocks the whole download.</remarks>
-    public override async Task<BlockFilesResult> BlockUnwantedFilesAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
+    public async Task<FileBlockingLookup> FindForFileBlockingAsync(string downloadId, IReadOnlyList<string> ignoredDownloads)
     {
         BlockFilesResult result = new();
         AmuleItemWrapper? download = await FindDownloadAsync(downloadId);
@@ -16,7 +14,7 @@ public partial class AmuleService
         if (download is null)
         {
             _logger.LogDebug("failed to find download {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
         result.Found = true;
@@ -26,16 +24,18 @@ public partial class AmuleService
         if (download.IsIgnored(ignoredDownloads))
         {
             _logger.LogInformation("skip | download is ignored | {Name}", download.Name);
-            return result;
+            return new DecidedFileBlocking(result);
         }
 
-        ContentBlockerConfig malwareBlockerConfig = ContextProvider.Get<ContentBlockerConfig>();
-
-        List<(int Index, string ValidationName, string LogName, FileBlockAction Action)> scanItems =
-            [(0, download.Name, download.Name, FileBlockAction.CheckBlocklist)];
-
-        await ApplyFileBlockingAsync(result, download.Name, scanItems, malwareBlockerConfig.DeleteIfAnyFileBlocked, _ => Task.CompletedTask);
-
-        return result;
+        return new ScanFileBlocking(result, downloadId, download.Name);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>An aMule download is one file, so a blocked name blocks the whole download.</remarks>
+    public Task<IReadOnlyList<BlockableFile>?> GetBlockableFilesAsync(ScanFileBlocking scan) =>
+        Task.FromResult<IReadOnlyList<BlockableFile>?>([new BlockableFile(0, scan.Name, scan.Name, FileBlockAction.CheckBlocklist)]);
+
+    /// <inheritdoc/>
+    public Task MarkFilesAsSkippedAsync(ScanFileBlocking scan, IReadOnlyList<int> indices, DeleteReason reason) =>
+        Task.CompletedTask;
 }
