@@ -23,6 +23,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
     private readonly ICategoryChangeService _categoryChangeService;
     private readonly DownloadClientConfig _clientConfig;
     private readonly FakeTimeProvider _timeProvider;
+    private readonly ILogger<DeadTorrentService> _logger;
     private readonly DeadTorrentService _sut;
 
     public DeadTorrentServiceTests()
@@ -47,7 +48,8 @@ public sealed class DeadTorrentServiceTests : IDisposable
         _dataContext.DownloadClients.Add(_clientConfig);
         _dataContext.SaveChanges();
 
-        _sut = new DeadTorrentService(Substitute.For<ILogger<DeadTorrentService>>(), _dataContext, _timeProvider, _striker, _categoryChangeService);
+        _logger = Substitute.For<ILogger<DeadTorrentService>>();
+        _sut = new DeadTorrentService(_logger, _dataContext, _timeProvider, _striker, _categoryChangeService);
     }
 
     public void Dispose()
@@ -214,12 +216,45 @@ public sealed class DeadTorrentServiceTests : IDisposable
     public async Task SkipsTorrentsAlreadyTagged_WhenUseTag()
     {
         AddConfig(useTag: true);
-        var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", 0, tags: ["cleanuparr-dead"]) };
+        IDeadTorrentCapable taggingService = Substitute.For<IDeadTorrentCapable, ITaggingCapable>();
+        taggingService.ClientConfig.Returns(_clientConfig);
+        List<ITorrentItemWrapper> downloads = [CreateTorrent("hash1", "movies", 0, tags: ["cleanuparr-dead"])];
+
+        await _sut.ProcessAsync(taggingService, downloads);
+
+        await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task UseTag_WithoutTaggingSupport_SkipsTorrentsAlreadyInTargetCategory()
+    {
+        AddConfig(useTag: true, categories: ["movies", "cleanuparr-dead"]);
+        List<ITorrentItemWrapper> downloads = [CreateTorrent("hash1", "cleanuparr-dead", 0)];
 
         await _sut.ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task UseTag_WhenCategoryChanged_LogsTagAsFalse()
+    {
+        AddConfig(useTag: true);
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(true);
+        ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
+        _categoryChangeService.ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", true).Returns(false);
+
+        await _sut.ProcessAsync(_downloadService, [torrent]);
+
+        _logger.Received(1).Log(
+            LogLevel.Information,
+            Arg.Any<EventId>(),
+            Arg.Is<object>(state => state.ToString()!.Contains("tag: False")),
+            Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
     }
 
     [Fact]
