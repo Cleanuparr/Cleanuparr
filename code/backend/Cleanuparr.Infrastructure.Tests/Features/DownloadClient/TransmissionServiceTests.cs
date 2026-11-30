@@ -543,17 +543,22 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
         }
 
         [Fact]
-        public async Task IgnoredDownload_LogsSkipAtInformation()
+        public async Task IgnoredDownload_ReportsFoundAndNotRemoved()
         {
             const string hash = "ignored-hash";
             TransmissionService sut = _fixture.CreateSut();
             SetMalwareBlockerContext();
 
-            StubClient(hash, [("malware.exe", true)]);
+            StubClient(hash, [("malware.exe", true)], isPrivate: true);
 
-            await _fixture.BlockFilesAsync(sut, hash, [hash]);
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, [hash]);
 
+            result.Found.ShouldBeTrue();
+            result.IsPrivate.ShouldBeTrue();
+            result.Item.ShouldNotBeNull();
+            result.ShouldRemove.ShouldBeFalse();
             _fixture.Logger.HasLogContainingAtLeastOnce(LogLevel.Information, "download is ignored").ShouldBeTrue();
+            await _fixture.ClientWrapper.DidNotReceive().TorrentSetAsync(Arg.Any<TorrentSettings>());
         }
 
         [Fact]
