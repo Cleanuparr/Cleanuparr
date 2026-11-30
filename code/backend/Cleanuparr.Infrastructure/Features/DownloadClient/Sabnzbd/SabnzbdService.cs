@@ -1,7 +1,4 @@
 using Cleanuparr.Domain.Entities.HealthCheck;
-using Cleanuparr.Infrastructure.Events.Interfaces;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -9,24 +6,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 
-public partial class SabnzbdService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IClientClaimedPathsCapable
+public partial class SabnzbdService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, IClientClaimedPathsCapable
 {
     private readonly ISabnzbdClientWrapper _client;
+    private readonly IDryRunInterceptor _dryRunInterceptor;
 
     public SabnzbdService(
         ILogger<SabnzbdService> logger,
-        IFilenameEvaluator filenameEvaluator,
         IDryRunInterceptor dryRunInterceptor,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
-        DownloadClientConfig downloadClientConfig,
-        TimeProvider timeProvider
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+        DownloadClientConfig downloadClientConfig
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         var sabnzbdClient = new SabnzbdClient(downloadClientConfig, _httpClient);
         _client = new SabnzbdClientWrapper(sabnzbdClient);
     }
@@ -34,19 +26,13 @@ public partial class SabnzbdService : DownloadService, IQueueCheckCapable, IFile
     // Internal constructor for testing
     internal SabnzbdService(
         ILogger<SabnzbdService> logger,
-        IFilenameEvaluator filenameEvaluator,
         IDryRunInterceptor dryRunInterceptor,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        TimeProvider timeProvider,
         ISabnzbdClientWrapper clientWrapper
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         _client = clientWrapper;
     }
 

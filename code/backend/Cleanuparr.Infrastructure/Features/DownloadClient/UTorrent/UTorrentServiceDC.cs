@@ -32,7 +32,7 @@ public partial class UTorrentService
     }
 
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         List<UTorrentItem> reported = await _client.GetTorrentsAsync();
 

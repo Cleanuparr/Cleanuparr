@@ -79,17 +79,8 @@ public class TransmissionServiceFixture : IDisposable
 
         return new TransmissionService(
             Logger,
-            FilenameEvaluator,
-            Striker,
-            DryRunInterceptor,
-            HardLinkFileService,
             HttpClientProvider,
-            EventPublisher,
-            BlocklistProvider,
             config,
-            RuleEvaluator,
-            SeedingRuleEvaluator,
-            TimeProvider.System,
             ClientWrapper
         );
     }

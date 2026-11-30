@@ -1,6 +1,4 @@
 using Cleanuparr.Domain.Enums;
-using Cleanuparr.Infrastructure.Events;
-using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
@@ -9,14 +7,10 @@ using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 using Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Features.Notifications;
 using Cleanuparr.Infrastructure.Http;
-using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services.Interfaces;
+using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Providers;
@@ -56,47 +50,15 @@ public class DownloadServiceFactoryTests : IDisposable
         services.AddSingleton(Substitute.For<ILogger<SabnzbdService>>());
         services.AddSingleton(Substitute.For<ILogger<AmuleService>>());
 
-        services.AddSingleton(Substitute.For<IFilenameEvaluator>());
-        services.AddSingleton(Substitute.For<IStriker>());
         services.AddSingleton(Substitute.For<IDryRunInterceptor>());
-        services.AddSingleton(Substitute.For<IHardLinkFileService>());
 
         // IDynamicHttpClientProvider must return a real HttpClient for download services
         var httpClientProvider = Substitute.For<IDynamicHttpClientProvider>();
         httpClientProvider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient());
         services.AddSingleton(httpClientProvider);
 
-        services.AddSingleton(Substitute.For<IQueueRuleEvaluator>());
-        services.AddSingleton(Substitute.For<IQueueRuleManager>());
-        services.AddSingleton(Substitute.For<ISeedingRuleEvaluator>());
-
         // UTorrentService needs ILoggerFactory
         services.AddLogging();
-
-        // EventPublisher requires specific constructor arguments
-        var eventsContextOptions = new DbContextOptionsBuilder<EventsContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var eventsContext = new EventsContext(eventsContextOptions);
-        IEventNotifier eventNotifier = Substitute.For<IEventNotifier>();
-
-        services.AddSingleton<IEventPublisher>(new EventPublisher(
-            eventsContext,
-            eventNotifier,
-            Substitute.For<ILogger<EventPublisher>>(),
-            Substitute.For<INotificationPublisher>(),
-            Substitute.For<IDryRunInterceptor>(),
-            new SqliteDatabaseProvider(),
-            TimeProvider.System));
-
-        // BlocklistProvider requires specific constructor arguments
-        var scopeFactory = Substitute.For<IServiceScopeFactory>();
-
-        services.AddSingleton<IBlocklistProvider>(new BlocklistProvider(
-            Substitute.For<ILogger<BlocklistProvider>>(),
-            scopeFactory,
-            _memoryCache,
-            TimeProvider.System));
 
         services.AddSingleton(TimeProvider.System);
 

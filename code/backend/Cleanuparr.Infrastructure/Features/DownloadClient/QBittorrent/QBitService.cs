@@ -1,15 +1,8 @@
 using System.Net.Http.Headers;
 using Cleanuparr.Domain.Entities.HealthCheck;
-using Cleanuparr.Infrastructure.Events;
-using Cleanuparr.Infrastructure.Events.Interfaces;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Helpers;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services;
-using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -18,29 +11,20 @@ using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 
-public partial class QBitService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IMetadataStallCapable, IFileListingCapable
+public partial class QBitService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, ISeedingFilterCapable, IIgnoreSeedersCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IMetadataStallCapable, IFileListingCapable
 {
     protected readonly IQBittorrentClientWrapper _client;
+    private readonly IDryRunInterceptor _dryRunInterceptor;
     private bool? _altSpeedLimitActive;
 
     public QBitService(
         ILogger<QBitService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
         IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
-        DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-        TimeProvider timeProvider
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+        DownloadClientConfig downloadClientConfig
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         if (!string.IsNullOrWhiteSpace(downloadClientConfig.ApiKey))
         {
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", downloadClientConfig.ApiKey);
@@ -53,23 +37,13 @@ public partial class QBitService : DownloadService, IQueueCheckCapable, IFileBlo
     // Internal constructor for testing
     internal QBitService(
         ILogger<QBitService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
         IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-         TimeProvider timeProvider,
         IQBittorrentClientWrapper clientWrapper
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         _client = clientWrapper;
     }
     

@@ -1,43 +1,27 @@
 using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Exceptions;
-using Cleanuparr.Infrastructure.Events;
-using Cleanuparr.Infrastructure.Events.Interfaces;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services;
-using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 
-public partial class DelugeService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable, IFileListingCapable
+public partial class DelugeService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable, IFileListingCapable
 {
     private readonly IDelugeClientWrapper _client;
+    private readonly IDryRunInterceptor _dryRunInterceptor;
 
     public DelugeService(
         ILogger<DelugeService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
         IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
-        DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-        TimeProvider timeProvider
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+        DownloadClientConfig downloadClientConfig
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         var delugeClient = new DelugeClient(downloadClientConfig, _httpClient);
         _client = new DelugeClientWrapper(delugeClient);
     }
@@ -45,23 +29,13 @@ public partial class DelugeService : DownloadService, IQueueCheckCapable, IFileB
     // Internal constructor for testing
     internal DelugeService(
         ILogger<DelugeService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
         IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-         TimeProvider timeProvider,
         IDelugeClientWrapper clientWrapper
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
+        _dryRunInterceptor = dryRunInterceptor;
         _client = clientWrapper;
     }
     

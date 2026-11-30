@@ -80,16 +80,8 @@ public class RTorrentServiceFixture : IDisposable
 
         return new RTorrentService(
             Logger,
-            FilenameEvaluator,
-            Striker,
-            DryRunInterceptor,
-            HardLinkFileService,
             HttpClientProvider,
-            EventPublisher,
-            BlocklistProvider,
             config,
-            RuleEvaluator,
-            SeedingRuleEvaluator,
             TimeProvider.System,
             ClientWrapper
         );

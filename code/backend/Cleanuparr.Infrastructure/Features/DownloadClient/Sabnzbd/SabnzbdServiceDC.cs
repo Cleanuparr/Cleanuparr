@@ -7,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 public partial class SabnzbdService
 {
     /// <inheritdoc/>
-    public override async Task<List<IDownloadItem>> GetAllDownloadsLite()
+    public async Task<List<IDownloadItem>> GetAllDownloadsLite()
     {
         SabnzbdQueueData? queue = await _client.GetQueueAsync();
         SabnzbdHistoryData? history = await _client.GetHistoryAsync();

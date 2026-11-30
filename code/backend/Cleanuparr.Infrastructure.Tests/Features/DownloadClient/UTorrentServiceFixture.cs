@@ -79,16 +79,8 @@ public class UTorrentServiceFixture : IDisposable
 
         return new UTorrentService(
             Logger,
-            FilenameEvaluator,
-            Striker,
-            DryRunInterceptor,
-            HardLinkFileService,
             HttpClientProvider,
-            EventPublisher,
-            BlocklistProvider,
             config,
-            RuleEvaluator,
-            SeedingRuleEvaluator,
             TimeProvider.System,
             ClientWrapper
         );

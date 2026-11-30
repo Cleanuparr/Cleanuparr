@@ -1,14 +1,6 @@
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
-using Cleanuparr.Infrastructure.Events;
-using Cleanuparr.Infrastructure.Events.Interfaces;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
-using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services;
-using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -17,7 +9,7 @@ using Transmission.API.RPC.Entity;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 
-public partial class TransmissionService : DownloadService, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IFileListingCapable
+public partial class TransmissionService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IUnlinkedFilterCapable, IDeadTorrentCapable, IErrorRecoveryCapable, ITaggingCapable, IAltSpeedLimitCapable, IFileListingCapable
 {
     private readonly ITransmissionClientWrapper _client;
     private bool? _altSpeedLimitActive;
@@ -49,21 +41,9 @@ public partial class TransmissionService : DownloadService, IQueueCheckCapable, 
 
     public TransmissionService(
         ILogger<TransmissionService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
-        IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
-        DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-        TimeProvider timeProvider
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+        DownloadClientConfig downloadClientConfig
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
         UriBuilder uriBuilder = new(_downloadClientConfig.Url);
         uriBuilder.Path = $"{uriBuilder.Path.TrimEnd('/')}/rpc";
@@ -82,22 +62,10 @@ public partial class TransmissionService : DownloadService, IQueueCheckCapable, 
     // Internal constructor for testing
     internal TransmissionService(
         ILogger<TransmissionService> logger,
-        IFilenameEvaluator filenameEvaluator,
-        IStriker striker,
-        IDryRunInterceptor dryRunInterceptor,
-        IHardLinkFileService hardLinkFileService,
         IDynamicHttpClientProvider httpClientProvider,
-        IEventPublisher eventPublisher,
-        IBlocklistProvider blocklistProvider,
         DownloadClientConfig downloadClientConfig,
-        IQueueRuleEvaluator queueRuleEvaluator,
-        ISeedingRuleEvaluator seedingRuleEvaluator,
-         TimeProvider timeProvider,
         ITransmissionClientWrapper clientWrapper
-    ) : base(
-        logger, filenameEvaluator, dryRunInterceptor,
-        httpClientProvider, eventPublisher, blocklistProvider, downloadClientConfig, timeProvider
-    )
+    ) : base(logger, httpClientProvider, downloadClientConfig)
     {
         _client = clientWrapper;
     }
