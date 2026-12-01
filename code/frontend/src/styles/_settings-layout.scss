@@ -4,6 +4,8 @@
 // Usage: @use 'settings-layout' as *;
 // =============================================================================
 
+@use 'responsive' as *;
+
 // Apply to :host of settings page components to center the full page
 @mixin settings-page {
   display: block;
@@ -101,6 +103,29 @@
       mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
       -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
       z-index: -1;
+    }
+  }
+
+  // Phones: a solid bar the full width, so the thumb target is big and text never shows through
+  @include mobile {
+    justify-content: stretch;
+    padding: var(--space-3);
+    margin-bottom: max(0px, env(safe-area-inset-bottom));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-xl);
+    background: var(--surface-overlay, var(--glass-bg));
+    backdrop-filter: blur(var(--glass-blur-sm, 8px));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm, 8px));
+    pointer-events: auto;
+
+    > * {
+      flex: 1;
+      display: flex;
+      --btn-width: 100%;
+
+      &::before {
+        display: none;
+      }
     }
   }
 }
