@@ -56,10 +56,10 @@
   to   { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 
-// Gentle glow breathe for focused inputs — very slow, very subtle
-@keyframes glow-breathe {
-  0%, 100% { box-shadow: 0 0 0 3px var(--color-primary-subtle), 0 0 12px rgba(var(--accent-rgb), 0.12); }
-  50%      { box-shadow: 0 0 0 3px var(--color-primary-subtle), 0 0 16px rgba(var(--accent-rgb), 0.22); }
+// One bloom when an input takes focus, settling into its resting glow
+@keyframes glow-settle {
+  from { box-shadow: 0 0 0 3px var(--color-primary-subtle), 0 0 24px rgba(var(--accent-rgb), 0.35); }
+  to   { box-shadow: 0 0 0 3px var(--color-primary-subtle), 0 0 12px rgba(var(--accent-rgb), 0.15); }
 }
 
 // Delayed content materialise — used inside expanding containers
