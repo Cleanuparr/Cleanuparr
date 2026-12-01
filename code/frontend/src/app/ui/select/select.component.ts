@@ -44,6 +44,10 @@ export class SelectComponent {
   readonly hasValue = computed(() => this.value() != null);
 
   readonly isOpen = signal(false);
+  readonly activeIndex = signal(-1);
+
+  private typeahead = '';
+  private typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly el = inject(ElementRef);
   private cardEl: HTMLElement | null = null;
@@ -60,13 +64,62 @@ export class SelectComponent {
     return option?.label ?? '';
   }
 
+  protected optionId(index: number): string {
+    return `${this.listboxId}-option-${index}`;
+  }
+
   toggleDropdown(): void {
-    if (!this.effectiveDisabled()) {
-      if (this.isOpen()) {
-        this.close();
-      } else {
-        this.isOpen.set(true);
-        this.elevateCard();
+    if (this.isOpen()) {
+      this.close();
+    } else {
+      this.open();
+    }
+  }
+
+  private open(): void {
+    if (this.effectiveDisabled() || this.isOpen()) {
+      return;
+    }
+    this.isOpen.set(true);
+    this.elevateCard();
+    const selected = this.options().findIndex((o) => o.value === this.value() && !o.disabled);
+    this.setActive(selected >= 0 ? selected : this.step(-1, 1));
+  }
+
+  /** Index of the next enabled option from `from` in direction `dir`, or -1 when there is none. */
+  private step(from: number, dir: 1 | -1): number {
+    const options = this.options();
+    for (let i = from + dir; i >= 0 && i < options.length; i += dir) {
+      if (!options[i].disabled) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private setActive(index: number): void {
+    if (index < 0) {
+      return;
+    }
+    this.activeIndex.set(index);
+    queueMicrotask(() => {
+      document.getElementById(this.optionId(index))?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
+
+  private matchTypeahead(key: string): void {
+    this.typeahead += key.toLowerCase();
+    clearTimeout(this.typeaheadTimer);
+    this.typeaheadTimer = setTimeout(() => (this.typeahead = ''), 500);
+
+    const options = this.options();
+    const start = this.typeahead.length === 1 ? this.activeIndex() + 1 : Math.max(this.activeIndex(), 0);
+    for (let n = 0; n < options.length; n++) {
+      const i = (start + n) % options.length;
+      if (!options[i].disabled && options[i].label.toLowerCase().startsWith(this.typeahead)) {
+        this.open();
+        this.setActive(i);
+        return;
       }
     }
   }
@@ -79,11 +132,50 @@ export class SelectComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.close();
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      this.toggleDropdown();
+    const open = this.isOpen();
+    switch (event.key) {
+      case 'Escape':
+        if (open) {
+          event.preventDefault();
+          this.close();
+        }
+        break;
+      case 'Tab':
+        this.close();
+        break;
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        event.preventDefault();
+        if (!open) {
+          this.open();
+          break;
+        }
+        const dir = event.key === 'ArrowDown' ? 1 : -1;
+        this.setActive(this.step(this.activeIndex(), dir));
+        break;
+      }
+      case 'Home':
+      case 'End':
+        if (open) {
+          event.preventDefault();
+          this.setActive(event.key === 'Home' ? this.step(-1, 1) : this.step(this.options().length, -1));
+        }
+        break;
+      case 'Enter':
+      case ' ': {
+        event.preventDefault();
+        const option = this.options()[this.activeIndex()];
+        if (open && option) {
+          this.selectOption(option);
+        } else {
+          this.toggleDropdown();
+        }
+        break;
+      }
+      default:
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          this.matchTypeahead(event.key);
+        }
     }
   }
 
@@ -99,6 +191,7 @@ export class SelectComponent {
 
   private close(): void {
     this.isOpen.set(false);
+    this.activeIndex.set(-1);
     this.restoreCard();
   }
 

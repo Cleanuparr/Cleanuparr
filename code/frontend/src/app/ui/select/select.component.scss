@@ -108,6 +108,11 @@
     background: var(--glass-bg-hover);
   }
 
+  &--active {
+    background: var(--glass-bg-hover);
+    box-shadow: inset 0 0 0 1px var(--focus-ring);
+  }
+
   &--selected {
     background: var(--color-primary-subtle);
     color: var(--color-primary);
