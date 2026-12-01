@@ -244,14 +244,14 @@ describe('ArrAppsComponent', () => {
     expect(fixture.nativeElement.querySelector('.list-header__title')).toBeNull();
   });
 
-  it('shows empty state when no apps are configured', () => {
+  it('invites connecting the first app when none are configured', () => {
     const api = createApi([
       EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG,
     ]);
     const { fixture: f } = setup(api);
 
-    expect(f.nativeElement.textContent).toContain('No media managers yet');
-    expect(f.nativeElement.textContent).toContain('Pick an app below to connect it.');
+    expect(f.nativeElement.querySelector('.list-header__title').textContent).toContain('Connect your first app');
+    expect(f.nativeElement.textContent).toContain('No media managers yet. Pick an app to connect it.');
   });
 
   it('opens add modal for selected unconfigured app type', () => {
