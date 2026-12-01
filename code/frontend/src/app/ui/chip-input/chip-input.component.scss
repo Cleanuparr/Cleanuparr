@@ -19,7 +19,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1-5);
-  min-height: 38px;
+  min-height: var(--input-height);
   padding: var(--space-1) var(--space-2);
 
   &:focus-within {
@@ -68,6 +68,16 @@
     &:hover {
       color: var(--color-error);
     }
+
+    @include touch {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -10px;
+      }
+    }
   }
 }
 
@@ -94,6 +104,16 @@
 
   @include mobile {
     display: flex;
+  }
+
+  @include touch {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px;
+    }
   }
 }
 

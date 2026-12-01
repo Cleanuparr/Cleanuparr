@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 @keyframes fire-glow {
   0%, 100% {
@@ -64,6 +65,18 @@
     height: 38px;
     width: 38px;
     padding: 0;
+  }
+
+  @include touch {
+    &--sm,
+    &--md {
+      height: 44px;
+    }
+
+    &--icon {
+      height: 44px;
+      width: 44px;
+    }
   }
 
   // Variants

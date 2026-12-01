@@ -8,3 +8,6 @@
 
 @mixin tablet { @media (max-width: $breakpoint-tablet) { @content; } }
 @mixin mobile { @media (max-width: $breakpoint-mobile) { @content; } }
+
+// Touch screens need 44px hit areas regardless of viewport width
+@mixin touch { @media (pointer: coarse) { @content; } }

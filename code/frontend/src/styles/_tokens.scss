@@ -131,3 +131,10 @@
   --z-tooltip:  #{$z-tooltip};
   --z-toast:    #{$z-toast};
 }
+
+// Touch screens get 44px form controls and button heights
+@media (pointer: coarse) {
+  :root {
+    --input-height: 44px;
+  }
+}

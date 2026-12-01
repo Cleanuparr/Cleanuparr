@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .stats {
   display: flex;
   flex-direction: column;
@@ -19,7 +21,16 @@
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   cursor: pointer;
+  position: relative;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+
+  @include touch {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -8px -2px;
+    }
+  }
 
   &:hover {
     color: var(--text-secondary);

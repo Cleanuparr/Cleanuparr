@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 :host {
   display: flex;
@@ -16,7 +17,7 @@
   display: flex;
   align-items: center;
   @include glass-input;
-  height: 38px;
+  height: var(--input-height);
   padding: 0;
   overflow: hidden;
 
@@ -50,6 +51,10 @@
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+
+  @include touch {
+    width: 44px;
   }
 }
 

@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -64,6 +66,11 @@
 
     ng-icon {
       font-size: 20px;
+    }
+
+    @include touch {
+      width: 44px;
+      height: 44px;
     }
   }
 }

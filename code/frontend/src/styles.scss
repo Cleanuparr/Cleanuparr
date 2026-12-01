@@ -31,6 +31,16 @@
     border-color var(--duration-fast) var(--ease-default),
     background var(--duration-fast) var(--ease-default);
   vertical-align: middle;
+  position: relative;
+
+  // Keeps the 18px glyph but gives fingers a 44px target
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -13px;
+    }
+  }
 
   &:hover {
     color: var(--color-primary);

@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .sidebar {
   position: fixed;
   top: 0;
@@ -331,5 +333,21 @@
     .sidebar__nav { align-items: stretch; }
     .sidebar__section-toggle { display: flex; }
     .sidebar__divider { margin: var(--space-2) var(--space-3); }
+  }
+}
+
+@include touch {
+  .sidebar__item,
+  .sidebar__section-toggle,
+  .sidebar__logout,
+  .sidebar__sponsor {
+    min-height: 44px;
+  }
+
+  .sidebar__version,
+  .sidebar__update {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

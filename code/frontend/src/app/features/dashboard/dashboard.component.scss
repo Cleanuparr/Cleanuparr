@@ -480,6 +480,11 @@ app-stats-card {
     text-decoration: none;
     font-weight: 500;
 
+    @include touch {
+      padding: var(--space-3) var(--space-2);
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+    }
+
     &:hover {
       text-decoration: underline;
     }
