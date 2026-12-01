@@ -61,14 +61,14 @@
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  background: var(--glass-bg);
+  background: var(--surface-inset);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: var(--glass-bg-hover);
+    background: var(--surface-inset-hover);
     transform: translateY(-1px);
   }
 

@@ -56,9 +56,13 @@
   --toolbar-bg:     color-mix(in srgb, var(--brand-500) 6%, rgba(0, 0, 0, 0.80));
   --toolbar-border: rgba(255, 255, 255, 0.06);
 
+  // Recessed: fields and nested tiles sit darker than the card that holds them
+  --surface-inset:     rgba(0, 0, 0, 0.26);
+  --surface-inset-hover: rgba(0, 0, 0, 0.18);
+
   // Input
-  --input-bg:          rgba(255, 255, 255, 0.04);
-  --input-bg-hover:    rgba(255, 255, 255, 0.06);
+  --input-bg:          var(--surface-inset);
+  --input-bg-hover:    var(--surface-inset-hover);
   --input-border:      rgba(255, 255, 255, 0.10);
   --input-border-hover: rgba(255, 255, 255, 0.18);
   --input-border-focus: var(--brand-500);
@@ -205,6 +209,10 @@
   // Toolbar
   --toolbar-bg:     rgba(255, 255, 255, 0.65);
   --toolbar-border: rgba(var(--accent-rgb), 0.10);
+
+  // Recessed: nested tiles sit as a tint under the card that holds them
+  --surface-inset:      rgba(var(--accent-rgb), 0.05);
+  --surface-inset-hover: rgba(var(--accent-rgb), 0.09);
 
   // Input
   --input-bg:           rgba(255, 255, 255, 0.60);
