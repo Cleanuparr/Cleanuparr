@@ -715,6 +715,10 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("TEXT")
                         .HasColumnName("url_base");
 
+                    b.Property<bool>("UseFloodTags")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("use_flood_tags");
+
                     b.Property<string>("Username")
                         .HasColumnType("TEXT")
                         .HasColumnName("username");

@@ -113,6 +113,20 @@ If not set, the internal host URL will be used in notifications.
 
 </ConfigSection>
 
+<ConfigSection
+  title="Flood Tags"
+>
+
+rTorrent only. Flood stores its tags as a comma-separated list in the torrent's label, for example `example,sonarr`. When enabled, Cleanuparr reads the label as that list:
+- Seeding rule, unlinked download and ignored download categories match any single tag.
+- Unlinked downloads add the target tag to the existing tags instead of replacing the label. The **Use Tag** setting is ignored.
+
+**Enable** when Flood manages this rTorrent.
+
+**Leave off** when you use ruTorrent or another tool that sets labels, since they treat the whole label as one value.
+
+</ConfigSection>
+
 </div>
 
 <div className={styles.section}>

@@ -23,6 +23,7 @@ export interface DownloadClientPayload {
   httpAuthType?: 'Basic' | 'Digest';
   httpAuthUsername?: string;
   httpAuthPassword?: string;
+  useFloodTags?: boolean;
   /** Existing client id, for test-connection requests that resolve a masked secret. */
   clientId?: string;
 }

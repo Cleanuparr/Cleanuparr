@@ -15,6 +15,7 @@ export interface ClientConfig {
   httpAuthPassword?: string;
   urlBase: string;
   externalUrl?: string;
+  useFloodTags: boolean;
   downloadDirectorySource?: string | null;
   downloadDirectoryTarget?: string | null;
 }
@@ -36,6 +37,7 @@ export interface CreateDownloadClientDto {
   httpAuthPassword?: string;
   urlBase?: string;
   externalUrl?: string;
+  useFloodTags?: boolean;
   downloadDirectorySource?: string | null;
   downloadDirectoryTarget?: string | null;
 }
@@ -53,6 +55,7 @@ export interface UpdateDownloadClientDto {
   httpAuthPassword?: string;
   urlBase?: string;
   externalUrl?: string;
+  useFloodTags?: boolean;
   downloadDirectorySource?: string | null;
   downloadDirectoryTarget?: string | null;
 }

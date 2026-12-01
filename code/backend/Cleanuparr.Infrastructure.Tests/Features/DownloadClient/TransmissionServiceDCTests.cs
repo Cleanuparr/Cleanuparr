@@ -1,6 +1,7 @@
 using Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Transmission.API.RPC.Arguments;
 using Transmission.API.RPC.Entity;
 using Shouldly;
@@ -694,6 +695,50 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
             await _fixture.EventPublisher.Received(1)
                 .PublishCategoryChanged("movies", "cleanuparr-dead", true);
             torrent.Category.ShouldBe("movies");
+        }
+
+        [Fact]
+        public async Task TagMode_AddsLabelToWrapperTags()
+        {
+            // Arrange
+            TransmissionService sut = _fixture.CreateSut();
+            TransmissionItemWrapper torrent = new TransmissionItemWrapper(new TorrentInfo
+            {
+                Id = 123,
+                HashString = "hash1",
+                Name = "Test",
+                DownloadDir = Path.Combine("downloads", "movies"),
+                Labels = ["existing"]
+            });
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true);
+
+            // Assert
+            torrent.Tags.ShouldBe(["existing", "cleanuparr-unlinked"]);
+        }
+
+        [Fact]
+        public async Task TagMode_WriteFails_KeepsWrapperTags()
+        {
+            // Arrange
+            TransmissionService sut = _fixture.CreateSut();
+            TransmissionItemWrapper torrent = new TransmissionItemWrapper(new TorrentInfo
+            {
+                Id = 123,
+                HashString = "hash1",
+                Name = "Test",
+                DownloadDir = Path.Combine("downloads", "movies"),
+                Labels = ["existing"]
+            });
+
+            _fixture.ClientWrapper
+                .TorrentSetAsync(Arg.Any<TorrentSettings>())
+                .ThrowsAsync(new HttpRequestException("write failed"));
+
+            // Act & Assert
+            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true));
+            torrent.Tags.ShouldBe(["existing"]);
         }
 
         [Fact]

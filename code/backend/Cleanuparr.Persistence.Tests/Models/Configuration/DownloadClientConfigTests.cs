@@ -40,6 +40,41 @@ public sealed class DownloadClientConfigTests
 
     #endregion
 
+    #region Validate - Flood Tags
+
+    [Fact]
+    public void Validate_WithFloodTagsOnRTorrent_DoesNotThrow()
+    {
+        DownloadClientConfig config = new()
+        {
+            Name = "My rTorrent",
+            TypeName = DownloadClientTypeName.rTorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8080"),
+            UseFloodTags = true
+        };
+
+        Should.NotThrow(() => config.Validate());
+    }
+
+    [Fact]
+    public void Validate_WithFloodTagsOnQBittorrent_ThrowsValidationException()
+    {
+        DownloadClientConfig config = new()
+        {
+            Name = "My qBittorrent",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8080"),
+            UseFloodTags = true
+        };
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(() => config.Validate());
+        exception.Message.ShouldBe("Flood tags are only supported for rTorrent");
+    }
+
+    #endregion
+
     #region Validate - Name Validation
 
     [Fact]

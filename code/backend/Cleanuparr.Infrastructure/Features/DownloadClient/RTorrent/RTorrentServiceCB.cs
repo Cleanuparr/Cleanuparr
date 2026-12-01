@@ -29,7 +29,7 @@ public partial class RTorrentService
 
         // Get trackers for ignore check
         var trackers = await _client.GetTrackersAsync(downloadId);
-        var torrentWrapper = new RTorrentItemWrapper(download, trackers, _timeProvider);
+        var torrentWrapper = new RTorrentItemWrapper(download, trackers, _timeProvider, _downloadClientConfig.UseFloodTags);
         result.Item = torrentWrapper;
 
         if (ignoredDownloads.Count > 0 && torrentWrapper.IsIgnored(ignoredDownloads))

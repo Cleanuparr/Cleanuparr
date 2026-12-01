@@ -59,6 +59,11 @@ public interface ISeedingRule : IConfig
             throw new CustomValidationException("At least one category must be specified");
         }
 
+        if (Categories.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new CustomValidationException("Categories can not be empty");
+        }
+
         if (MaxRatio < 0 && MaxSeedTime < 0)
         {
             throw new CustomValidationException("Either max ratio or max seed time must be set to a non-negative value");

@@ -838,7 +838,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
         public async Task DeleteFilesFalse_OnlyRemovesTorrent()
         {
             var sut = _fixture.CreateSut();
-            var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test" }, null, TimeProvider.System);
+            RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test" }, null, TimeProvider.System, false);
 
             await sut.DeleteDownload(torrent, false);
 
@@ -851,7 +851,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
         {
             RTorrentService sut = _fixture.CreateSut();
             string missingPath = Path.Combine(Path.GetTempPath(), $"rtorrent-missing-{Guid.NewGuid()}");
-            RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = missingPath }, null, TimeProvider.System);
+            RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = missingPath }, null, TimeProvider.System, false);
 
             await sut.DeleteDownload(torrent, true);
 
@@ -866,7 +866,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
 
             try
             {
-                var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System);
+                RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
 
                 await sut.DeleteDownload(torrent, true);
 
@@ -898,7 +898,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
 
             try
             {
-                var torrent = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System);
+                RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = tempDir }, null, TimeProvider.System, false);
 
                 await Should.ThrowAsync<IOException>(() => sut.DeleteDownload(torrent, true));
 
