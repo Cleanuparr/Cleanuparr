@@ -54,15 +54,38 @@ describe('ToastService', () => {
     const toasts = setup();
 
     toasts.success('Saved');
-    toasts.error('Failed');
+    toasts.warning('Careful');
 
     vi.advanceTimersByTime(4000);
 
-    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Failed']);
+    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Careful']);
 
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
 
     expect(toasts.toasts()).toEqual([]);
     expect(toasts.hasToasts()).toBe(false);
+  });
+
+  it('keeps an error until the user dismisses it', () => {
+    const toasts = setup();
+
+    toasts.error('Failed');
+    vi.advanceTimersByTime(60_000);
+
+    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Failed']);
+
+    toasts.dismiss(toasts.toasts()[0].id);
+
+    expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('does not stack a sticky error that is already on screen', () => {
+    const toasts = setup();
+
+    toasts.error('Failed');
+    vi.advanceTimersByTime(1000);
+    toasts.error('Failed');
+
+    expect(toasts.toasts()).toHaveLength(1);
   });
 });

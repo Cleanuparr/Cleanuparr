@@ -6,6 +6,7 @@ export interface Toast {
   id: number;
   severity: ToastSeverity;
   message: string;
+  /** Milliseconds on screen; 0 keeps the toast until the user dismisses it. */
   duration: number;
 }
 
@@ -31,13 +32,19 @@ export class ToastService {
     this.lastMessage = message;
     this.lastMessageTime = now;
 
+    // A sticky toast never expires, so an identical repeat would only pile up
+    if (duration === 0 && this._toasts().some((t) => t.severity === severity && t.message === message)) {
+      return;
+    }
+
     const id = this.nextId++;
     const toast: Toast = { id, severity, message, duration };
 
     this._toasts.update((toasts) => [...toasts, toast]);
 
-    // Auto-dismiss
-    setTimeout(() => this.dismiss(id), duration);
+    if (duration > 0) {
+      setTimeout(() => this.dismiss(id), duration);
+    }
   }
 
   success(message: string): void {
@@ -45,7 +52,7 @@ export class ToastService {
   }
 
   error(message: string): void {
-    this.show('error', message, 6000);
+    this.show('error', message, 0);
   }
 
   warning(message: string): void {
