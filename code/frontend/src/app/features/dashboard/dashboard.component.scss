@@ -694,11 +694,6 @@ app-stats-card {
   }
 }
 
-// Live badge pulse animation
-.badge--live {
-  animation: badge-pulse 2s ease-in-out infinite;
-}
-
 // Mobile compact dashboard
 @include mobile {
   .card-inner {

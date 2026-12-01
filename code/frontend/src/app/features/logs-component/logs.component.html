@@ -29,7 +29,7 @@
       />
     </div>
     <div class="toolbar__actions">
-      <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true">
+      <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
         {{ connected() ? 'Connected' : 'Disconnected' }}
       </app-badge>
       <app-button variant="ghost" size="sm" (clicked)="refreshLogs()">

@@ -109,9 +109,9 @@
       flex-shrink: 0;
     }
   }
+}
 
-  // Pulse the dot on rounded (live) badges
-  &--rounded::before {
-    animation: badge-pulse 2s ease-in-out infinite;
-  }
+// Only a badge marked live (class badge--live on the host) pulses its dot
+:host(.badge--live) .badge::before {
+  animation: badge-pulse 2s ease-in-out infinite;
 }
