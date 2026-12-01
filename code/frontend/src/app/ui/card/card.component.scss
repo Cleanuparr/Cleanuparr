@@ -12,27 +12,19 @@
   transition: transform var(--duration-fast) var(--ease-default),
               box-shadow var(--duration-fast) var(--ease-default);
 
-  // Hover lift effect with inner glow
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--glass-shadow), 0 8px 24px rgba(var(--accent-rgb), 0.08),
-                inset 0 0 30px rgba(var(--accent-rgb), 0.03);
-
-    &::before {
-      opacity: 0.7;
-    }
-
-    &::after {
-      background-position: 80% 0;
-    }
-  }
-
   &--elevated {
     @include glass('elevated');
   }
 
+  // Only a card that acts like a control lifts on hover
   &--interactive {
     @include glass-interactive;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--glass-shadow), 0 8px 24px rgba(var(--accent-rgb), 0.08),
+                  inset 0 0 30px rgba(var(--accent-rgb), 0.03);
+    }
   }
 
   &--no-padding {
