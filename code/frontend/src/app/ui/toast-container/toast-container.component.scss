@@ -81,18 +81,7 @@
   }
 
   &__close {
-    background: none;
-    border: none;
-    color: var(--text-tertiary);
-    font-size: var(--font-size-lg);
-    cursor: pointer;
-    padding: 0;
-    line-height: 1;
-    flex-shrink: 0;
-
-    &:hover {
-      color: var(--text-primary);
-    }
+    @include close-button;
   }
 
   &__progress {

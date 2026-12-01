@@ -127,3 +127,34 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
     cursor: not-allowed;
   }
 }
+
+// Square icon-only close button for modals, drawers and toasts
+@mixin close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-default),
+              background var(--duration-fast) var(--ease-default);
+
+  &:hover {
+    color: var(--text-primary);
+    background: var(--glass-bg-hover);
+  }
+
+  @include glass-focus;
+
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
+  }
+}
