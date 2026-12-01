@@ -292,9 +292,9 @@ app-events-stats-card {
 @include mobile {
   .toolbar__filters {
     app-input {
+      flex: 1 1 100%;
       min-width: 0;
       max-width: none;
-      width: 100%;
     }
   }
 
