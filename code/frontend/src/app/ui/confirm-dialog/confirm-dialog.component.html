@@ -6,14 +6,15 @@
       class="confirm"
       role="alertdialog"
       aria-modal="true"
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-message"
+      [attr.aria-labelledby]="titleId"
+      [attr.aria-describedby]="messageId"
+      appDialogFocus=".confirm__footer"
     >
       <div class="confirm__header">
-        <h2 id="confirm-title" class="confirm__title">{{ state.title ?? 'Confirm' }}</h2>
+        <h2 [id]="titleId" class="confirm__title">{{ state.title ?? 'Confirm' }}</h2>
       </div>
       <div class="confirm__body">
-        <p id="confirm-message" class="confirm__message">{{ state.message }}</p>
+        <p [id]="messageId" class="confirm__message">{{ state.message }}</p>
       </div>
       <div class="confirm__footer">
         <app-button variant="ghost" size="sm" (clicked)="confirm.cancel()">

@@ -15,6 +15,7 @@ export { NumberInputComponent } from './number-input/number-input.component';
 export { ChipInputComponent } from './chip-input/chip-input.component';
 export { AccordionComponent } from './accordion/accordion.component';
 export { ModalComponent } from './modal/modal.component';
+export { DialogFocusDirective } from './dialog-focus.directive';
 export { DrawerComponent } from './drawer/drawer.component';
 export { PaginatorComponent } from './paginator/paginator.component';
 export { TabsComponent } from './tabs/tabs.component';
