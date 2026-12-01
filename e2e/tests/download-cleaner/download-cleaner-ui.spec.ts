@@ -21,6 +21,7 @@ const CLIENT_A = 'E2E DC One';
 const CLIENT_B = 'E2E DC Two';
 const CLIENT_TRANSMISSION = 'E2E DC Transmission';
 const CLIENT_SABNZBD = 'E2E DC SABnzbd';
+const CLIENT_AMULE = 'E2E DC aMule';
 
 function clientPayload(name: string) {
   return {
@@ -59,6 +60,19 @@ function sabnzbdClientPayload(name: string) {
   };
 }
 
+function amuleClientPayload(name: string) {
+  return {
+    enabled: true,
+    name,
+    typeName: 'Amule',
+    host: 'http://localhost:4711',
+    password: 'e2e-ui-password',
+    urlBase: '',
+    downloadDirectorySource: null,
+    downloadDirectoryTarget: null,
+  };
+}
+
 // Behavior-parity spec for the Download Cleaner form: global config, seeding-rule modal,
 // and the per-client sub-configs (the linkedSignal-backed part with the highest migration risk).
 test.describe.serial('Download Cleaner UI', () => {
@@ -70,9 +84,10 @@ test.describe.serial('Download Cleaner UI', () => {
     await createDownloadClient(token, clientPayload(CLIENT_B));
     await createDownloadClient(token, transmissionClientPayload(CLIENT_TRANSMISSION));
     await createDownloadClient(token, sabnzbdClientPayload(CLIENT_SABNZBD));
+    await createDownloadClient(token, amuleClientPayload(CLIENT_AMULE));
     const clients = await listDownloadClients(token);
     for (const c of clients) {
-      if ([CLIENT_A, CLIENT_B, CLIENT_TRANSMISSION, CLIENT_SABNZBD].includes(c.name)) createdIds.push(c.id);
+      if ([CLIENT_A, CLIENT_B, CLIENT_TRANSMISSION, CLIENT_SABNZBD, CLIENT_AMULE].includes(c.name)) createdIds.push(c.id);
     }
   });
 
@@ -226,6 +241,24 @@ test.describe.serial('Download Cleaner UI', () => {
     await expect(page.locator('app-accordion').filter({ hasText: 'Unlinked Downloads' })).toHaveCount(0);
     await expect(page.locator('app-accordion').filter({ hasText: 'Dead Torrents' })).toHaveCount(0);
     await expect(page.locator('app-accordion').filter({ hasText: 'Orphaned Files' })).toBeVisible();
+  });
+
+  test('the aMule seeding-rule modal offers only Delete and hides the privacy, tracker and source-file fields', async ({ page }) => {
+    await enableAndSelect(page, CLIENT_AMULE);
+    await ensureAccordionExpanded(page, 'Seeding Rules', page.getByRole('button', { name: 'Add Seeding Rule' }));
+    await page.getByRole('button', { name: 'Add Seeding Rule' }).click();
+
+    const modal = page.getByRole('dialog', { name: 'Add Seeding Rule' });
+    await expect(modal).toBeVisible();
+
+    await expect(modal.locator('app-select').filter({ hasText: 'Privacy Type' })).toHaveCount(0);
+    await expect(modal.locator('app-chip-input').filter({ hasText: 'Tracker Patterns' })).toHaveCount(0);
+    await expect(toggle(modal, 'Delete Source Files')).toHaveCount(0);
+
+    const action = modal.locator('app-select').filter({ hasText: 'Action' });
+    await action.getByRole('combobox').click();
+    await expect(action.getByRole('option')).toHaveCount(1);
+    await expect(action.getByRole('option', { name: 'Delete', exact: true })).toBeVisible();
   });
 
   test('a failed types load shows the error state and recovers on retry', async ({ page }) => {

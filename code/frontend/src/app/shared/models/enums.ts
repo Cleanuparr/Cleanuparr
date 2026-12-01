@@ -10,6 +10,7 @@ export enum DownloadClientTypeName {
   uTorrent = 'uTorrent',
   rTorrent = 'rTorrent',
   Sabnzbd = 'Sabnzbd',
+  Amule = 'Amule',
 }
 
 export enum DownloadClientAuthField {

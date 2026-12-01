@@ -438,6 +438,39 @@ public sealed class DownloadClientConfigTests
     }
 
     [Fact]
+    public void Validate_AmuleWithDigest_ThrowsValidationException()
+    {
+        DownloadClientConfig config = new()
+        {
+            Name = "My aMule",
+            TypeName = DownloadClientTypeName.Amule,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:4711"),
+            Password = "adminadmin",
+            HttpAuthType = HttpAuthType.Digest,
+        };
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(() => config.Validate());
+        exception.Message.ShouldBe("Amule does not support HTTP authentication");
+    }
+
+    [Fact]
+    public void Validate_AmuleWithBasic_DoesNotThrow()
+    {
+        DownloadClientConfig config = new()
+        {
+            Name = "My aMule",
+            TypeName = DownloadClientTypeName.Amule,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:4711"),
+            Password = "adminadmin",
+            HttpAuthType = HttpAuthType.Basic,
+        };
+
+        Should.NotThrow(() => config.Validate());
+    }
+
+    [Fact]
     public void Validate_DigestWithUsername_DoesNotThrow()
     {
         var config = new DownloadClientConfig

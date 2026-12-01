@@ -123,6 +123,7 @@ const TYPES: DownloadClientTypesResponse = {
   types: [
     {
       typeName: DownloadClientTypeName.qBittorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.TagFiltering,
@@ -132,6 +133,7 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.rTorrent,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
       capabilities: [
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
@@ -139,6 +141,7 @@ const TYPES: DownloadClientTypesResponse = {
     },
     {
       typeName: DownloadClientTypeName.Sabnzbd,
+      supportsHttpAuth: true,
       authFields: [DownloadClientAuthField.ApiKey],
       capabilities: [DownloadClientCapability.OrphanClaims],
     },
@@ -318,6 +321,41 @@ describe('DownloadCleanerComponent', () => {
     expect(component.isTagFilterableClient()).toBe(false);
     expect(component.isSeedersFilterableClient()).toBe(false);
     expect(component.isDeadTorrentCapableClient()).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
+  });
+
+  it('shows seeding and unlinked but not dead torrent or seeders for an aMule client', async () => {
+    const types: DownloadClientTypesResponse = {
+      types: [{
+        typeName: DownloadClientTypeName.Amule,
+        supportsHttpAuth: false,
+        authFields: [DownloadClientAuthField.Password],
+        capabilities: [
+          DownloadClientCapability.SeedingCleanup, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
+        ],
+      }],
+    };
+    const config: DownloadCleanerConfig = {
+      ...CONFIG,
+      clients: [{
+        downloadClientId: 'client-am',
+        downloadClientName: 'aMule box',
+        downloadClientEnabled: true,
+        downloadClientTypeName: DownloadClientTypeName.Amule,
+        seedingRules: [],
+        unlinkedConfig: null,
+        deadTorrentConfig: null,
+        orphanedFilesConfig: null,
+      }],
+    };
+    const { fixture, component } = await setup(config, [], createDownloadClientApi(types));
+
+    expect(component.isSeedingCleanupCapableClient()).toBe(true);
+    expect(component.isUnlinkedCapableClient()).toBe(true);
+    expect(component.isDeadTorrentCapableClient()).toBe(false);
+    expect(component.isSeedersFilterableClient()).toBe(false);
+    expect(component.isRestrictedSeedingClient()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Seeding');
     expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
   });
 

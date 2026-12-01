@@ -45,6 +45,7 @@ public sealed class DynamicHttpClientProviderTests : IDisposable
     [InlineData(DownloadClientTypeName.qBittorrent, HttpClientType.WithRetry)]
     [InlineData(DownloadClientTypeName.Transmission, HttpClientType.WithRetry)]
     [InlineData(DownloadClientTypeName.rTorrent, HttpClientType.WithRetry)]
+    [InlineData(DownloadClientTypeName.Amule, HttpClientType.WithRetry)]
     public void CreateClient_ShouldMapTheDownloadClientType(DownloadClientTypeName typeName, HttpClientType expected)
     {
         Seed(sendUserAgent: true);

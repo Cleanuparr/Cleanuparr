@@ -1,7 +1,7 @@
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
 
 /// <summary>
-/// What <see cref="DownloadService.ScanForHardLinks"/> does with one file.
+/// What the hardlink scan in <see cref="UnlinkedTorrentDownloadService"/> does with one file.
 /// </summary>
 public enum HardLinkScanAction
 {

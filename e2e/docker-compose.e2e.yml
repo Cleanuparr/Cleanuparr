@@ -456,3 +456,23 @@ services:
       timeout: 3s
       retries: 12
       start_period: 60s
+
+  # The entrypoint runs sed -i on amule.conf, which fails on a single-file bind mount.
+  amule:
+    image: ngosang/amule:3.2.0-1
+    network_mode: host
+    environment:
+      PUID: "${E2E_PUID:-1000}"
+      PGID: "${E2E_PGID:-1000}"
+      TZ: "UTC"
+      WEBUI_PWD: "adminadmin"
+      GUI_PWD: "adminadmin"
+    volumes:
+      - ./test-data/amule-config:/home/amule/.aMule
+      - ./test-data/downloads/amule:/downloads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:4711/api/v1/health | grep -q '\"snapshot_ready\":true' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s

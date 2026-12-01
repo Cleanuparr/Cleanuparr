@@ -161,7 +161,7 @@ public sealed class DownloadCleaner : GenericHandler
                         continue;
                     }
 
-                    if (_downloadsProcessedByArrs.Contains(download.DownloadId))
+                    if (download.IsHeldBy(_downloadsProcessedByArrs))
                     {
                         _logger.LogDebug("skip | download is used by an arr | {name}", download.Name);
                         continue;
@@ -178,7 +178,7 @@ public sealed class DownloadCleaner : GenericHandler
                 using IDisposable _ = LogContext.PushProperty(LogProperties.DownloadClientType, downloadService.ClientConfig.Type.ToString());
                 using IDisposable _2 = LogContext.PushProperty(LogProperties.DownloadClientName, downloadService.ClientConfig.Name);
 
-                // Every current implementor of ISeedingCleanupCapable (the torrent clients) is also IUnlinkedCapable.
+                // aMule cannot move a finished file between categories, so it is not IUnlinkedCapable.
                 if (downloadService is IUnlinkedCapable unlinkedCapableService)
                 {
                     await _unlinkedService.ProcessAsync(unlinkedCapableService, clientDownloads);

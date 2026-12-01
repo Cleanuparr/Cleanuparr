@@ -1,7 +1,7 @@
 import type { Mapping } from './wiremock-client';
 
 /**
- * Convenience stub bundles for qBittorrent / Transmission / Deluge / uTorrent / rTorrent.
+ * Convenience stub bundles for qBittorrent / Transmission / Deluge / uTorrent / rTorrent / SABnzbd / aMule.
  * The stubs simulate authentication handshakes and torrent listings.
  */
 
@@ -221,3 +221,42 @@ export function rtorrentXmlRpcStub(): Mapping {
   };
 }
 
+
+export function amuleHealthStub(ecConnected = true, snapshotReady = true): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api/v1/health' },
+    response: { status: 200, jsonBody: { status: 'ok', ec_connected: ecConnected, snapshot_ready: snapshotReady } },
+  };
+}
+
+/** amuleapi answers while amuled is unreachable, so only the health call tells the two apart. */
+export function amuleNotConnectedStub(): Mapping {
+  return amuleHealthStub(false, true);
+}
+
+export function amuleVersionStub(version = '3.2.0'): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api/v1/version' },
+    response: { status: 200, jsonBody: { amuleapi_version: version } },
+  };
+}
+
+export function amuleLoginOkStub(token = 'amule-test-token'): Mapping {
+  return {
+    request: { method: 'POST', urlPath: '/api/v1/auth/login' },
+    response: {
+      status: 200,
+      jsonBody: { token, role: 'admin', expires_at: Math.floor(Date.now() / 1000) + 86_400, session_id: 'e2e' },
+    },
+  };
+}
+
+export function amuleLoginRejectedStub(): Mapping {
+  return {
+    request: { method: 'POST', urlPath: '/api/v1/auth/login' },
+    response: {
+      status: 401,
+      jsonBody: { error: { code: 'invalid_credentials', message: 'password does not match any configured role' } },
+    },
+  };
+}

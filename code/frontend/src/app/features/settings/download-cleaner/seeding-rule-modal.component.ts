@@ -58,12 +58,16 @@ export class SeedingRuleModalComponent {
   readonly clientId = input<string | null>(null);
   readonly isTagFilterableClient = input(false);
   readonly isSelectedClientTransmission = input(false);
+  /** Client can only delete: no Stop action, always deletes files, no tracker or privacy filters. */
+  readonly restrictedSeedingClient = input(false);
   readonly isSeedersFilterableClient = input(false);
   readonly isInactivityFilterableClient = input(false);
   readonly saved = output<void>();
 
   readonly privacyTypeOptions = PRIVACY_TYPE_OPTIONS;
-  readonly actionOptions = ACTION_OPTIONS;
+  readonly actionOptions = computed(() => this.restrictedSeedingClient()
+    ? ACTION_OPTIONS.filter(o => o.value === SeedingRuleAction.Delete)
+    : ACTION_OPTIONS);
 
   readonly isDeleteAction = computed(() => this.model().action === SeedingRuleAction.Delete);
 
@@ -148,22 +152,23 @@ export class SeedingRuleModalComponent {
     }
 
     const m = this.model();
+    const restricted = this.restrictedSeedingClient();
     const sanitize = (list: string[]) => list.map(s => s.trim()).filter(s => s.length > 0);
 
     const dto: Partial<SeedingRule> = {
       name: m.name.trim(),
       categories: sanitize(m.categories),
-      trackerPatterns: sanitize(m.trackerPatterns),
+      trackerPatterns: restricted ? [] : sanitize(m.trackerPatterns),
       tagsAny: sanitize(m.tagsAny),
       tagsAll: sanitize(m.tagsAll),
-      privacyType: m.privacyType,
+      privacyType: restricted ? TorrentPrivacyType.Public : m.privacyType,
       maxRatio: m.maxRatio ?? -1,
       minSeedTime: m.minSeedTime ?? 0,
       maxSeedTime: m.maxSeedTime ?? -1,
       minSeeders: m.minSeeders ?? 0,
       maxInactiveDays: m.maxInactiveDays ?? -1,
-      action: m.action,
-      deleteSourceFiles: m.deleteSourceFiles,
+      action: restricted ? SeedingRuleAction.Delete : m.action,
+      deleteSourceFiles: restricted ? true : m.deleteSourceFiles,
     };
 
     const editing = this.rule();

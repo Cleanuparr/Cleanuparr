@@ -33,6 +33,8 @@ mkdir -p \
   "$TEST_DATA/downloads/deluge" \
   "$TEST_DATA/downloads/utorrent" \
   "$TEST_DATA/downloads/rtorrent" \
+  "$TEST_DATA/downloads/amule/incoming" \
+  "$TEST_DATA/downloads/amule/temp" \
   "$TEST_DATA/downloads/sabnzbd/incomplete" \
   "$TEST_DATA/downloads/sabnzbd/complete" \
   "$TEST_DATA/sabnews-articles" \
@@ -104,6 +106,30 @@ pp = 3
 script = Default
 priority = 0
 EOF
+
+# Offline aMule: no ED2K or Kad.
+# The entrypoint fills in ECPassword from GUI_PWD.
+rm -rf "$TEST_DATA/amule-config"
+mkdir -p "$TEST_DATA/amule-config"
+cat > "$TEST_DATA/amule-config/amule.conf" <<'EOF'
+[eMule]
+Autoconnect=0
+Reconnect=0
+ConnectToKad=0
+ConnectToED2K=0
+UPnPEnabled=0
+TempDir=/downloads/temp
+IncomingDir=/downloads/incoming
+[ExternalConnect]
+AcceptExternalConnections=1
+ECPort=4712
+ECPassword=
+[WebServer]
+Enabled=0
+[AmuleApi]
+Enabled=0
+EOF
+chmod -R a+rwX "$TEST_DATA/amule-config"
 
 # Restore Sonarr, Radarr, Whisparr, Whisparr v2, Lidarr, Chaptarr and Sportarr from the committed seed.
 # The arrs write to /config on every start, so the run gets a throwaway copy.

@@ -83,6 +83,7 @@ export interface DownloadClientTypeInfo {
   typeName: DownloadClientTypeName;
   authFields: DownloadClientAuthField[];
   capabilities: DownloadClientCapability[];
+  supportsHttpAuth: boolean;
 }
 
 export interface DownloadClientTypesResponse {

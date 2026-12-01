@@ -35,6 +35,10 @@ internal static class SeedingRuleHelper
                 .Where(r => r.DownloadClientConfigId == client.Id)
                 .OrderBy(r => r.Priority).ThenBy(r => r.Id)
                 .AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
+            DownloadClientTypeName.Amule => (await ctx.AmuleSeedingRules
+                .Where(r => r.DownloadClientConfigId == client.Id)
+                .OrderBy(r => r.Priority).ThenBy(r => r.Id)
+                .AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
             _ => [],
         };
     }
@@ -67,6 +71,10 @@ internal static class SeedingRuleHelper
                 .Where(r => r.DownloadClientConfigId == client.Id)
                 .OrderBy(r => r.Priority).ThenBy(r => r.Id)
                 .ToListAsync()).Cast<ISeedingRule>().ToList(),
+            DownloadClientTypeName.Amule => (await ctx.AmuleSeedingRules
+                .Where(r => r.DownloadClientConfigId == client.Id)
+                .OrderBy(r => r.Priority).ThenBy(r => r.Id)
+                .ToListAsync()).Cast<ISeedingRule>().ToList(),
             _ => [],
         };
     }
@@ -81,7 +89,8 @@ internal static class SeedingRuleHelper
         List<DelugeSeedingRule> delugeRules,
         List<TransmissionSeedingRule> transmissionRules,
         List<UTorrentSeedingRule> utorrentRules,
-        List<RTorrentSeedingRule> rtorrentRules)
+        List<RTorrentSeedingRule> rtorrentRules,
+        List<AmuleSeedingRule> amuleRules)
     {
         return client.TypeName switch
         {
@@ -105,12 +114,16 @@ internal static class SeedingRuleHelper
                 .Where(r => r.DownloadClientConfigId == client.Id)
                 .OrderBy(r => r.Priority).ThenBy(r => r.Id)
                 .Cast<ISeedingRule>().ToList(),
+            DownloadClientTypeName.Amule => amuleRules
+                .Where(r => r.DownloadClientConfigId == client.Id)
+                .OrderBy(r => r.Priority).ThenBy(r => r.Id)
+                .Cast<ISeedingRule>().ToList(),
             _ => [],
         };
     }
 
     /// <summary>
-    /// Searches all five per-type seeding rule tables for a rule with the given ID.
+    /// Searches all per-type seeding rule tables for a rule with the given ID.
     /// Returns the rule and a sentinel string identifying its type, or (null, null) if not found.
     /// </summary>
     public static async Task<(ISeedingRule? rule, object? dbSet)> FindByIdAsync(DataContext ctx, Guid id)
@@ -129,6 +142,9 @@ internal static class SeedingRuleHelper
 
         var rtorrent = await ctx.RTorrentSeedingRules.FirstOrDefaultAsync(r => r.Id == id);
         if (rtorrent is not null) return (rtorrent, ctx.RTorrentSeedingRules);
+
+        AmuleSeedingRule? amule = await ctx.AmuleSeedingRules.FirstOrDefaultAsync(r => r.Id == id);
+        if (amule is not null) return (amule, ctx.AmuleSeedingRules);
 
         return (null, null);
     }

@@ -17,7 +17,7 @@ using Transmission.API.RPC.Entity;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 
-public partial class TransmissionService : TorrentDownloadService, IDeadTorrentCapable, IErrorRecoveryCapable
+public partial class TransmissionService : UnlinkedTorrentDownloadService, IDeadTorrentCapable, IErrorRecoveryCapable
 {
     private readonly ITransmissionClientWrapper _client;
     private bool? _altSpeedLimitActive;
