@@ -15,6 +15,7 @@ const DISCORD_PROVIDER: NotificationProviderDto = {
   name: 'Discord alerts',
   type: NotificationProviderType.Discord,
   isEnabled: true,
+  includeImages: true,
   events: {
     onFailedImportStrike: true,
     onStalledStrike: false,
@@ -37,6 +38,7 @@ const TELEGRAM_PROVIDER: NotificationProviderDto = {
   name: 'Telegram alerts',
   type: NotificationProviderType.Telegram,
   isEnabled: false,
+  includeImages: true,
   events: {
     onFailedImportStrike: false,
     onStalledStrike: false,

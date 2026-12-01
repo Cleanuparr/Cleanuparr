@@ -162,6 +162,7 @@ export class DocumentationService {
       'onForceImported': 'event-configuration',
       'onErroredStrike': 'event-configuration',
       'onSeekerCycleCompleted': 'event-configuration',
+      'includeImages': 'include-images',
     },
     'notifications/notifiarr': {
       'apiKey': 'api-key',

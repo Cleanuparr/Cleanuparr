@@ -27,6 +27,22 @@ test.describe('Notifications: Email test send', () => {
     expect(message.To.map((a) => a.Address).sort()).toEqual(['alice@example.com', 'bob@example.com']);
     expect(message.Text).toContain('Provider type: Email');
     expect(message.HTML).toContain('Provider type');
+    expect(message.HTML).toContain('<img');
+  });
+
+  test('sends no image when images are off', async ({ api, mocks }) => {
+    const res = await api.notifications.test('email', {
+      name: 'email-test-no-image',
+      ...smtp,
+      from: 'cleanuparr@example.com',
+      to: ['alice@example.com'],
+      includeImages: false,
+    });
+    expect(res.status).toBe(200);
+
+    const summary = await mocks.mail.waitForMessage();
+    const message = await mocks.mail.getMessage(summary.ID);
+    expect(message.HTML).not.toContain('<img');
   });
 
   test('sends without authentication when no username is set', async ({ api, mocks }) => {

@@ -94,6 +94,19 @@ test.describe('Notifications UI', () => {
     await expect(save).toBeEnabled();
   });
 
+  test('Apprise modal shows the Include Images toggle', async ({ page }) => {
+    await loginAndGotoSettings(page, 'notifications');
+    const modal = await openProvider(page, 'Apprise');
+    await expect(modal.locator('app-toggle').filter({ hasText: 'Include Images' })).toBeVisible();
+  });
+
+  test('Gotify modal hides the Include Images toggle', async ({ page }) => {
+    await loginAndGotoSettings(page, 'notifications');
+    const modal = await openProvider(page, 'Gotify');
+    await expect(modal.locator('app-toggle').filter({ hasText: 'Enabled' })).toBeVisible();
+    await expect(modal.locator('app-toggle').filter({ hasText: 'Include Images' })).toHaveCount(0);
+  });
+
   test('Email modal shows SMTP fields and gates Save on Host, From and To', async ({ page }) => {
     await loginAndGotoSettings(page, 'notifications');
     const modal = await openProvider(page, 'Email');

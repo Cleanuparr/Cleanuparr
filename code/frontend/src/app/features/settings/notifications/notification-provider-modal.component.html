@@ -9,6 +9,11 @@
     <app-input label="Name" placeholder="My Provider" [formField]="modalForm.name"
       hint="A unique name to identify this provider"
       [error]="modalForm.name().errors()[0]?.message" />
+    @if (supportsImages()) {
+      <app-toggle label="Include Images" [formField]="modalForm.includeImages"
+        hint="Attach the movie or series poster when available"
+        helpKey="notifications:includeImages" featureId="notification-include-images" />
+    }
 
     <!-- Discord Fields -->
     @if (modalType() === 'Discord') {

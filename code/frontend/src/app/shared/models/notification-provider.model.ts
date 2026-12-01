@@ -28,6 +28,7 @@ export interface NotificationProviderDto {
   name: string;
   type: NotificationProviderType;
   isEnabled: boolean;
+  includeImages: boolean;
   events: NotificationEventFlags;
   configuration: unknown;
 }
@@ -46,6 +47,7 @@ export interface AppriseCliStatus {
 interface CreateProviderRequestBase extends NotificationEventFlags {
   name: string;
   isEnabled: boolean;
+  includeImages?: boolean;
 }
 
 export interface CreateNotifiarrProviderRequest extends CreateProviderRequestBase {
@@ -123,6 +125,7 @@ export interface CreateEmailProviderRequest extends CreateProviderRequestBase {
 export interface TestNotifiarrRequest {
   apiKey: string;
   channelId: string;
+  includeImages?: boolean;
   providerId?: string;
 }
 
@@ -132,6 +135,7 @@ export interface TestAppriseRequest {
   key?: string;
   tags?: string;
   serviceUrls?: string;
+  includeImages?: boolean;
   providerId?: string;
 }
 
@@ -152,6 +156,7 @@ export interface TestTelegramRequest {
   chatId: string;
   topicId?: string;
   sendSilently: boolean;
+  includeImages?: boolean;
   providerId?: string;
 }
 
@@ -159,6 +164,7 @@ export interface TestDiscordRequest {
   webhookUrl: string;
   username?: string;
   avatarUrl?: string;
+  includeImages?: boolean;
   providerId?: string;
 }
 
@@ -185,6 +191,7 @@ export interface TestWebhookRequest {
   url: string;
   method: WebhookMethod;
   headers: string[];
+  includeImages?: boolean;
   providerId?: string;
 }
 
@@ -196,6 +203,7 @@ export interface TestEmailRequest {
   password: string;
   from: string;
   to: string[];
+  includeImages?: boolean;
   providerId?: string;
 }
 

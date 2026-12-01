@@ -36,6 +36,7 @@ const NTFY_PROVIDER: NotificationProviderDto = {
   name: 'My ntfy',
   type: NotificationProviderType.Ntfy,
   isEnabled: false,
+  includeImages: true,
   events: {
     onFailedImportStrike: false,
     onStalledStrike: true,
@@ -66,6 +67,7 @@ const DISCORD_PROVIDER: NotificationProviderDto = {
   name: 'My discord',
   type: NotificationProviderType.Discord,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     webhookUrl: 'https://discord.com/api/webhooks/abc',
@@ -78,6 +80,7 @@ const GOTIFY_PROVIDER: NotificationProviderDto = {
   name: 'My gotify',
   type: NotificationProviderType.Gotify,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     serverUrl: 'https://gotify.example.com',
@@ -91,6 +94,7 @@ const WEBHOOK_PROVIDER: NotificationProviderDto = {
   name: 'My webhook',
   type: NotificationProviderType.Webhook,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     url: 'https://example.com/hook',
@@ -104,6 +108,7 @@ const EMAIL_PROVIDER: NotificationProviderDto = {
   name: 'My email',
   type: NotificationProviderType.Email,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     host: 'smtp.example.com',
@@ -121,6 +126,7 @@ const NOTIFIARR_PROVIDER: NotificationProviderDto = {
   name: 'My notifiarr',
   type: NotificationProviderType.Notifiarr,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     apiKey: 'key123',
@@ -133,6 +139,7 @@ const TELEGRAM_PROVIDER: NotificationProviderDto = {
   name: 'My telegram',
   type: NotificationProviderType.Telegram,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     botToken: 'bot-token',
@@ -147,6 +154,7 @@ const APPRISE_PROVIDER: NotificationProviderDto = {
   name: 'My apprise',
   type: NotificationProviderType.Apprise,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     mode: AppriseMode.Api,
@@ -162,6 +170,7 @@ const PUSHOVER_PROVIDER: NotificationProviderDto = {
   name: 'My pushover',
   type: NotificationProviderType.Pushover,
   isEnabled: true,
+  includeImages: true,
   events: DEFAULT_EVENTS,
   configuration: {
     apiToken: 'api-token',
@@ -247,7 +256,7 @@ describe('NotificationProviderModalComponent', () => {
     return Array.from(fixture.nativeElement.querySelectorAll(ALL_LABEL_SELECTORS))
       .filter((label) => !(label as HTMLElement).closest('.event-flags'))
       .map((label) => (label as HTMLElement).textContent!.trim())
-      .filter((label) => label !== 'Enabled' && label !== 'Name');
+      .filter((label) => label !== 'Enabled' && label !== 'Name' && label !== 'Include Images');
   }
 
   function errorMessages(fixture: ComponentFixture<NotificationProviderModalComponent>): string[] {
@@ -686,6 +695,7 @@ describe('NotificationProviderModalComponent', () => {
       url: 'https://example.com/hook',
       method: WebhookMethod.Put,
       headers: ['X-Api-Key: ********'],
+      includeImages: true,
       isEnabled: true,
       ...DEFAULT_EVENTS,
     });
@@ -736,6 +746,7 @@ describe('NotificationProviderModalComponent', () => {
       password: '********',
       from: 'Cleanuparr <from@example.com>',
       to: ['a@example.com', 'b@example.com'],
+      includeImages: true,
       isEnabled: true,
       ...DEFAULT_EVENTS,
     });
@@ -792,6 +803,34 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.modalForm().invalid()).toBe(false);
   });
 
+  it('shows the Include Images toggle only for providers that send images', () => {
+    const { fixture, component } = setup({ initialType: NotificationProviderType.Apprise });
+
+    const labels = (): string[] => Array.from(fixture.nativeElement.querySelectorAll(ALL_LABEL_SELECTORS))
+      .map((label) => (label as HTMLElement).textContent!.trim());
+    expect(labels()).toContain('Include Images');
+
+    component.modalType.set(NotificationProviderType.Gotify);
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Include Images');
+  });
+
+  it('hydrates includeImages false and sends it on save', () => {
+    const { fixture, component, api } = setup({ editingProvider: { ...DISCORD_PROVIDER, includeImages: false } });
+
+    expect(component.modalModel().includeImages).toBe(false);
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.saveProvider();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(
+      NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Discord],
+      'discord-1',
+      expect.objectContaining({ includeImages: false }),
+    );
+  });
+
   it('shows the sample payload only for Webhook', () => {
     const { fixture, component } = setup({ initialType: NotificationProviderType.Webhook });
 
@@ -813,6 +852,7 @@ describe('NotificationProviderModalComponent', () => {
       webhookUrl: 'https://discord.com/api/webhooks/abc',
       username: 'Cleanuparr',
       avatarUrl: undefined,
+      includeImages: true,
       providerId: 'discord-1',
     });
     expect(toast.success).toHaveBeenCalledWith('Discord test sent');
@@ -870,6 +910,7 @@ describe('NotificationProviderModalComponent', () => {
       webhookUrl: 'https://discord.com/hook',
       username: undefined,
       avatarUrl: 'https://example.com/a.png',
+      includeImages: true,
       isEnabled: true,
       ...DEFAULT_EVENTS,
       onCategoryChanged: true,

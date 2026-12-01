@@ -12,6 +12,8 @@ public sealed record NotificationProviderDto
     
     public bool IsEnabled { get; init; }
     
+    public bool IncludeImages { get; init; } = true;
+    
     public NotificationEventFlags Events { get; init; } = new();
     
     public object Configuration { get; init; } = new();
