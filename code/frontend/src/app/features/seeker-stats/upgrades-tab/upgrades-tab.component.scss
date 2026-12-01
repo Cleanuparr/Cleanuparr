@@ -29,7 +29,7 @@
     font-weight: 600;
     color: var(--text-primary);
 
-    &--success { color: var(--color-success); }
+    &--success { color: var(--color-success-text); }
   }
 
   &__label {
@@ -62,7 +62,7 @@
   }
 
   &__icon {
-    color: var(--color-success);
+    color: var(--color-success-text);
     font-size: 18px;
     flex-shrink: 0;
   }
@@ -91,7 +91,7 @@
     }
 
     &--new {
-      color: var(--color-success);
+      color: var(--color-success-text);
     }
   }
 

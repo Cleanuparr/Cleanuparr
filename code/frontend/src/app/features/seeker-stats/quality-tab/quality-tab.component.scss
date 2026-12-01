@@ -37,8 +37,8 @@
     font-weight: 600;
     color: var(--text-primary);
 
-    &--warning { color: var(--color-warning); }
-    &--success { color: var(--color-success); }
+    &--warning { color: var(--color-warning-text); }
+    &--success { color: var(--color-success-text); }
   }
 
   &__label {

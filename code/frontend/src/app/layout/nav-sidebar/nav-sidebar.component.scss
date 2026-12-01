@@ -211,13 +211,13 @@
 
     &:hover {
       background: rgba(var(--color-error-rgb), 0.08);
-      color: var(--color-error);
+      color: var(--color-error-text);
     }
   }
 
   &__sponsor-icon {
     font-size: 16px;
-    color: var(--color-error);
+    color: var(--color-error-text);
     flex-shrink: 0;
     transition: transform var(--duration-fast) var(--ease-default);
 

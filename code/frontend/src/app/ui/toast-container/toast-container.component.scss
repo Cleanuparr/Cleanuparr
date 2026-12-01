@@ -68,10 +68,10 @@
     flex-shrink: 0;
   }
 
-  &--success .toast__icon { color: var(--color-success); }
-  &--error .toast__icon { color: var(--color-error); }
-  &--warning .toast__icon { color: var(--color-warning); }
-  &--info .toast__icon { color: var(--color-info); }
+  &--success .toast__icon { color: var(--color-success-text); }
+  &--error .toast__icon { color: var(--color-error-text); }
+  &--warning .toast__icon { color: var(--color-warning-text); }
+  &--info .toast__icon { color: var(--color-info-text); }
 
   &__message {
     flex: 1;

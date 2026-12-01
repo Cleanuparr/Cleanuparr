@@ -34,6 +34,12 @@
   --text-disabled:  rgba(255, 255, 255, 0.25);
   --text-inverse:   rgba(0, 0, 0, 0.90);
 
+  // Status colors as text: lighter where the base hue is too dark to read on glass
+  --color-success-text: var(--color-success);
+  --color-warning-text: var(--color-warning);
+  --color-error-text:   #f87171;
+  --color-info-text:    #60a5fa;
+
   // Primary (brand purple)
   --color-primary:        var(--brand-500);
   --color-primary-hover:  var(--brand-400);
@@ -188,6 +194,12 @@
   --text-tertiary:  rgba(12, 6, 20, 0.60);
   --text-disabled:  rgba(12, 6, 20, 0.35);
   --text-inverse:   rgba(255, 255, 255, 0.95);
+
+  // Status colors as text: darker shades that hold 4.5:1 on light glass
+  --color-success-text: #166534;
+  --color-warning-text: #92400e;
+  --color-error-text:   #b91c1c;
+  --color-info-text:    #1d4ed8;
 
   // Primary
   --color-primary:        var(--brand-600);

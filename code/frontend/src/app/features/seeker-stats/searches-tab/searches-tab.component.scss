@@ -37,8 +37,8 @@
     font-weight: 600;
     color: var(--text-primary);
 
-    &--warning { color: var(--color-warning); }
-    &--success { color: var(--color-success); }
+    &--warning { color: var(--color-warning-text); }
+    &--success { color: var(--color-success-text); }
     &--info { color: var(--color-primary); }
   }
 
@@ -90,7 +90,7 @@
   }
 
   &__warning-icon {
-    color: var(--color-warning);
+    color: var(--color-warning-text);
     font-size: 16px;
     flex-shrink: 0;
   }
@@ -154,7 +154,7 @@
     display: inline-block;
     margin-top: var(--space-1-5);
     font-size: var(--font-size-xs);
-    color: var(--color-success);
+    color: var(--color-success-text);
   }
 
   &__funnel {
@@ -382,7 +382,7 @@
 
   &__detail-icon {
     font-size: 14px;
-    color: var(--color-success);
+    color: var(--color-success-text);
     flex-shrink: 0;
   }
 

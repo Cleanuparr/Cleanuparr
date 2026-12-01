@@ -115,7 +115,7 @@
 }
 
 .success-text {
-  color: var(--color-success);
+  color: var(--color-success-text);
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -123,7 +123,7 @@
 
 .error-message {
   background: rgba(var(--color-error-rgb), 0.1);
-  color: var(--color-error);
+  color: var(--color-error-text);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -139,7 +139,7 @@
 
 .field-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
   margin-top: calc(-1 * var(--space-2));
 }
 
@@ -198,15 +198,15 @@
     min-width: 52px;
 
     &--weak {
-      color: var(--color-error);
+      color: var(--color-error-text);
     }
 
     &--medium {
-      color: var(--color-warning);
+      color: var(--color-warning-text);
     }
 
     &--strong {
-      color: var(--color-success);
+      color: var(--color-success-text);
     }
   }
 }
@@ -362,7 +362,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-success);
+  color: var(--color-success-text);
   font-size: var(--font-size-sm);
   margin-bottom: var(--space-4);
 }

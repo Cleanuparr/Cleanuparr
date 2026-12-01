@@ -58,7 +58,7 @@
   }
 
   &__icon {
-    color: var(--color-warning);
+    color: var(--color-warning-text);
     font-size: 18px;
     flex-shrink: 0;
   }
@@ -113,7 +113,7 @@
     transition: color var(--duration-fast) var(--ease-default);
 
     &:hover {
-      color: var(--color-error);
+      color: var(--color-error-text);
     }
   }
 
