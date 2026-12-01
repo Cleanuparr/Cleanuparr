@@ -43,11 +43,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
     margin-bottom: var(--space-4);
   }
 
+  // Actions drop below the title when the title would shrink under ~14rem
   &__header-text {
+    flex: 1 1 14rem;
     min-width: 0;
   }
 
