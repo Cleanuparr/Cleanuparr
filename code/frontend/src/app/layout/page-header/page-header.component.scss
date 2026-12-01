@@ -16,9 +16,10 @@
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.2;
+    width: fit-content;
 
     @supports (-webkit-background-clip: text) or (background-clip: text) {
-      background: linear-gradient(135deg, var(--text-primary) 10%, var(--color-primary) 50%);
+      background: linear-gradient(90deg, var(--text-primary), var(--color-primary));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
