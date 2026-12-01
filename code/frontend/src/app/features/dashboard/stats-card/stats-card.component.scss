@@ -118,7 +118,9 @@
 }
 
 .stats__spark {
-  min-height: 140px;
+  &:not(:has(.stats__spark-empty)) {
+    min-height: 140px;
+  }
 
   --vis-axis-tick-label-color: var(--text-tertiary);
   --vis-axis-tick-label-font-size: var(--font-size-xs);
