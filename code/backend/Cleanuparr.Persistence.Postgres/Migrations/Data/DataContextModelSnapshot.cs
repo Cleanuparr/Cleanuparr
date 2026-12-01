@@ -139,6 +139,10 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
 
+                    b.Property<bool>("IgnoreSeeders")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ignore_seeders");
+
                     b.Property<int>("MaxStrikes")
                         .HasColumnType("integer")
                         .HasColumnName("max_strikes");

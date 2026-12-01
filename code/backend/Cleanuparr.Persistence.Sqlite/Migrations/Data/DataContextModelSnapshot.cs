@@ -133,6 +133,10 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("INTEGER")
                         .HasColumnName("enabled");
 
+                    b.Property<bool>("IgnoreSeeders")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ignore_seeders");
+
                     b.Property<ushort>("MaxStrikes")
                         .HasColumnType("INTEGER")
                         .HasColumnName("max_strikes");

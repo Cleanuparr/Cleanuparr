@@ -108,6 +108,7 @@ export class DocumentationService {
       'deadTorrentEnabled': 'enable-dead-torrent-handling',
       'deadTorrentTargetCategory': 'dead-torrent-target-category',
       'deadTorrentUseTag': 'dead-torrent-use-tag',
+      'deadTorrentIgnoreSeeders': 'dead-torrent-ignore-seeders',
       'deadTorrentStrikes': 'dead-torrent-strikes',
       'deadTorrentCategories': 'dead-torrent-categories',
       'orphanedFilesEnabled': 'enabled-per-client',

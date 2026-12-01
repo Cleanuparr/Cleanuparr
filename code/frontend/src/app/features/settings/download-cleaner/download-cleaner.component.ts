@@ -57,6 +57,7 @@ interface DeadTorrentFormModel {
   enabled: boolean;
   targetCategory: string;
   useTag: boolean;
+  ignoreSeeders: boolean;
   maxStrikes: number | null;
   categories: string[];
 }
@@ -188,6 +189,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   readonly isDeadTorrentCapableClient = computed(() =>
     this.hasCapability(this.selectedClient()?.downloadClientTypeName as DownloadClientTypeName, DownloadClientCapability.DeadTorrent));
 
+  readonly isIgnoreSeedersCapableClient = computed(() =>
+    this.hasCapability(this.selectedClient()?.downloadClientTypeName as DownloadClientTypeName, DownloadClientCapability.IgnoreSeeders));
+
   /** Seeding rules need seeding support (SABnzbd has none). */
   readonly isSeedingCleanupCapableClient = computed(() =>
     this.hasCapability(this.selectedClient()?.downloadClientTypeName as DownloadClientTypeName, DownloadClientCapability.SeedingCleanup));
@@ -295,6 +299,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       enabled: d.enabled,
       targetCategory: d.targetCategory,
       useTag: d.useTag,
+      ignoreSeeders: d.ignoreSeeders,
       maxStrikes: d.maxStrikes,
       categories: [...(d.categories ?? [])],
     };
@@ -555,6 +560,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       enabled: m.enabled,
       targetCategory: m.targetCategory,
       useTag: m.useTag,
+      ignoreSeeders: m.ignoreSeeders,
       maxStrikes: m.maxStrikes ?? 0,
       categories: m.categories,
     };

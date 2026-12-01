@@ -47,6 +47,11 @@ public enum DownloadClientCapability
     DeadTorrent,
 
     /// <summary>
+    /// Dead-torrent detection can ignore the seeder count and rely on tracker status alone. Backs <c>IIgnoreSeedersCapable</c>.
+    /// </summary>
+    IgnoreSeeders,
+
+    /// <summary>
     /// Reports an error state and can resume a download. Backs <c>IErrorRecoveryCapable</c>.
     /// </summary>
     ErrorRecovery,

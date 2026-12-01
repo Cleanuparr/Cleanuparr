@@ -89,6 +89,7 @@ public class DeadTorrentConfigController : ControllerBase
             existing.Enabled = dto.Enabled;
             existing.TargetCategory = dto.TargetCategory;
             existing.UseTag = dto.UseTag;
+            existing.IgnoreSeeders = dto.IgnoreSeeders;
             existing.MaxStrikes = dto.MaxStrikes;
             existing.Categories = dto.Categories;
 
