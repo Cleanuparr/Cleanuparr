@@ -29,6 +29,8 @@ public class CertificateValidationService
         {
             HttpRequestMessage request => request.RequestUri?.Host ?? string.Empty,
             SslStream stream => stream.TargetHostName,
+            // MailKit passes the SMTP host as the sender
+            string host => host,
             _ => string.Empty
         };
 

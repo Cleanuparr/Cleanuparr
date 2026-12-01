@@ -11,6 +11,7 @@ import {
   NtfyPriority,
   PushoverPriority,
   WebhookMethod,
+  EmailEncryption,
 } from '@shared/models/enums';
 import { NOTIFICATION_PROVIDER_DESCRIPTORS } from '@shared/utils/notification-provider.descriptors';
 import { NotificationProviderModalComponent } from './notification-provider-modal.component';
@@ -98,6 +99,23 @@ const WEBHOOK_PROVIDER: NotificationProviderDto = {
   },
 };
 
+const EMAIL_PROVIDER: NotificationProviderDto = {
+  id: 'email-1',
+  name: 'My email',
+  type: NotificationProviderType.Email,
+  isEnabled: true,
+  events: DEFAULT_EVENTS,
+  configuration: {
+    host: 'smtp.example.com',
+    port: 465,
+    encryption: EmailEncryption.Always,
+    username: 'user',
+    password: '********',
+    from: 'Cleanuparr <from@example.com>',
+    to: ['a@example.com', 'b@example.com'],
+  },
+};
+
 const NOTIFIARR_PROVIDER: NotificationProviderDto = {
   id: 'notifiarr-1',
   name: 'My notifiarr',
@@ -163,6 +181,7 @@ const TEST_MESSAGES: Record<string, string> = {
   telegram: 'Telegram test sent',
   gotify: 'Gotify test sent',
   webhook: 'Webhook test sent',
+  email: 'Email test sent',
 };
 
 function createApi(cliStatus: Observable<AppriseCliStatus> = of({ available: true, version: '1.9.0' })) {
@@ -261,6 +280,13 @@ describe('NotificationProviderModalComponent', () => {
       gotifyPriority: '5',
       webhookMethod: WebhookMethod.Post,
       webhookHeaders: [],
+      emailHost: '',
+      emailPort: 587,
+      emailEncryption: EmailEncryption.Preferred,
+      emailUsername: '',
+      emailPassword: '',
+      emailFrom: '',
+      emailTo: [],
       pushoverPriority: PushoverPriority.Normal,
       pushoverRetry: 30,
       pushoverExpire: 3600,
@@ -395,6 +421,7 @@ describe('NotificationProviderModalComponent', () => {
       labels: ['Server URL', 'Application Token', 'Priority'],
     },
     { type: NotificationProviderType.Webhook, labels: ['URL', 'Method', 'Headers'] },
+    { type: NotificationProviderType.Email, labels: ['Host', 'Port', 'Encryption', 'Username', 'Password', 'From', 'To'] },
   ];
 
   it.each(FIELD_SETS)('renders only the $type field set', ({ type, labels }) => {
@@ -447,6 +474,11 @@ describe('NotificationProviderModalComponent', () => {
       type: NotificationProviderType.Webhook,
       errors: ['URL is required'],
       fill: (c) => c.modalModel.update((m) => ({ ...m, webhookTargetUrl: 'https://example.com/hook' })),
+    },
+    {
+      type: NotificationProviderType.Email,
+      errors: ['Host is required', 'From is required', 'At least one recipient is required'],
+      fill: (c) => c.modalModel.update((m) => ({ ...m, emailHost: 'smtp.example.com', emailFrom: 'from@example.com', emailTo: ['a@example.com'] })),
     },
   ];
 
@@ -673,6 +705,88 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.modalForm().invalid()).toBe(true);
 
     component.modalModel.update((m) => ({ ...m, webhookHeaders: ['X-Token: abc', 'Authorization: Bearer x:y'] }));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual([]);
+    expect(component.modalForm().invalid()).toBe(false);
+  });
+
+  it('hydrates an Email provider and sends its settings unchanged', () => {
+    const { fixture, component, api } = setup({ editingProvider: EMAIL_PROVIDER });
+
+    expect(component.modalModel()).toMatchObject({
+      emailHost: 'smtp.example.com',
+      emailPort: 465,
+      emailEncryption: EmailEncryption.Always,
+      emailUsername: 'user',
+      emailPassword: '********',
+      emailFrom: 'Cleanuparr <from@example.com>',
+      emailTo: ['a@example.com', 'b@example.com'],
+    });
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.saveProvider();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Email], 'email-1', {
+      name: 'My email',
+      host: 'smtp.example.com',
+      port: 465,
+      encryption: EmailEncryption.Always,
+      username: 'user',
+      password: '********',
+      from: 'Cleanuparr <from@example.com>',
+      to: ['a@example.com', 'b@example.com'],
+      isEnabled: true,
+      ...DEFAULT_EVENTS,
+    });
+  });
+
+  it('falls back to Email defaults when the stored configuration omits fields', () => {
+    const { component } = setup({ editingProvider: { ...EMAIL_PROVIDER, configuration: {} } });
+
+    expect(component.modalModel()).toMatchObject({
+      emailHost: '',
+      emailPort: 587,
+      emailEncryption: EmailEncryption.Preferred,
+      emailUsername: '',
+      emailPassword: '',
+      emailFrom: '',
+      emailTo: [],
+    });
+  });
+
+  it('rejects an Email port outside 1-65535', () => {
+    const { fixture, component } = setup({ editingProvider: EMAIL_PROVIDER });
+
+    component.modalModel.update((m) => ({ ...m, emailPort: 0 }));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual(['Minimum port is 1']);
+    expect(component.modalForm().invalid()).toBe(true);
+
+    component.modalModel.update((m) => ({ ...m, emailPort: 65536 }));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual(['Maximum port is 65535']);
+    expect(component.modalForm().invalid()).toBe(true);
+
+    component.modalModel.update((m) => ({ ...m, emailPort: 25 }));
+    fixture.detectChanges();
+    expect(component.modalForm().invalid()).toBe(false);
+  });
+
+  it('rejects invalid Email From and To addresses', () => {
+    const { fixture, component } = setup({ editingProvider: EMAIL_PROVIDER });
+
+    component.modalModel.update((m) => ({ ...m, emailFrom: 'not-an-address' }));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual(['Enter a valid email address']);
+    expect(component.modalForm().invalid()).toBe(true);
+
+    component.modalModel.update((m) => ({ ...m, emailFrom: 'from@example.com', emailTo: ['a@example.com', 'nope'] }));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual(['Each recipient must be a valid email address']);
+    expect(component.modalForm().invalid()).toBe(true);
+
+    component.modalModel.update((m) => ({ ...m, emailTo: ['a@example.com'] }));
     fixture.detectChanges();
     expect(errorMessages(fixture)).toEqual([]);
     expect(component.modalForm().invalid()).toBe(false);

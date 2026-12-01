@@ -10,6 +10,7 @@ public enum NotificationProviderType
     Discord,
     Gotify,
     Webhook,
+    Email,
 
     /// <summary>
     /// Text this build does not know.

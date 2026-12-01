@@ -8,7 +8,8 @@ export type NotificationProviderType =
   | 'discord'
   | 'pushover'
   | 'gotify'
-  | 'webhook';
+  | 'webhook'
+  | 'email';
 
 export class NotificationsApi {
   constructor(private readonly client: ApiClient) {}

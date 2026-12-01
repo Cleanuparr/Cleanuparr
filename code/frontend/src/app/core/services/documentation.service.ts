@@ -237,6 +237,15 @@ export class DocumentationService {
       'method': 'method',
       'headers': 'headers',
     },
+    'notifications/email': {
+      'host': 'host',
+      'port': 'port',
+      'encryption': 'encryption',
+      'username': 'username',
+      'password': 'password',
+      'from': 'from',
+      'to': 'to',
+    },
     'seeker': {
       'searchEnabled': 'search-enabled',
       'searchInterval': 'search-interval',

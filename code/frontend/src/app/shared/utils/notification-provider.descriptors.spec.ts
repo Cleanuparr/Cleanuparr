@@ -6,6 +6,7 @@ import {
   NtfyPriority,
   PushoverPriority,
   WebhookMethod,
+  EmailEncryption,
 } from '@shared/models/enums';
 
 function baseModel(overrides: Partial<NotificationProviderFormModel> = {}): NotificationProviderFormModel {
@@ -40,6 +41,13 @@ function baseModel(overrides: Partial<NotificationProviderFormModel> = {}): Noti
     webhookTargetUrl: '',
     webhookMethod: WebhookMethod.Post,
     webhookHeaders: [],
+    emailHost: '',
+    emailPort: 587,
+    emailEncryption: EmailEncryption.Preferred,
+    emailUsername: '',
+    emailPassword: '',
+    emailFrom: '',
+    emailTo: [],
     pushoverApiToken: '',
     pushoverUserKey: '',
     pushoverDevices: [],
@@ -694,6 +702,62 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
 
     it('requires only the url', () => {
       expect(descriptor.requiredFields(baseModel())).toEqual(['webhookTargetUrl']);
+    });
+  });
+
+  describe('Email', () => {
+    const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Email];
+
+    it('uses the email url segment', () => {
+      expect(descriptor.urlSegment).toBe('email');
+    });
+
+    it('builds a request', () => {
+      const model = baseModel({
+        emailHost: 'smtp.example.com',
+        emailPort: 465,
+        emailEncryption: EmailEncryption.Always,
+        emailUsername: 'user',
+        emailPassword: 'secret',
+        emailFrom: 'Cleanuparr <from@example.com>',
+        emailTo: ['a@example.com', 'b@example.com'],
+      });
+
+      expect(descriptor.buildRequest(model)).toEqual({
+        name: 'my provider',
+        host: 'smtp.example.com',
+        port: 465,
+        encryption: EmailEncryption.Always,
+        username: 'user',
+        password: 'secret',
+        from: 'Cleanuparr <from@example.com>',
+        to: ['a@example.com', 'b@example.com'],
+        isEnabled: true,
+        ...eventFlags,
+      });
+    });
+
+    it('builds a test request', () => {
+      const model = baseModel({
+        emailHost: 'smtp.example.com',
+        emailFrom: 'from@example.com',
+        emailTo: ['a@example.com'],
+      });
+
+      expect(descriptor.buildTestRequest(model, 'p1')).toEqual({
+        host: 'smtp.example.com',
+        port: 587,
+        encryption: EmailEncryption.Preferred,
+        username: '',
+        password: '',
+        from: 'from@example.com',
+        to: ['a@example.com'],
+        providerId: 'p1',
+      });
+    });
+
+    it('requires host, port, from and to', () => {
+      expect(descriptor.requiredFields(baseModel())).toEqual(['emailHost', 'emailPort', 'emailFrom', 'emailTo']);
     });
   });
 });

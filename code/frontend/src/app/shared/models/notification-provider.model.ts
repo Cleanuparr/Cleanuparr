@@ -5,6 +5,7 @@ import {
   NtfyPriority,
   PushoverPriority,
   WebhookMethod,
+  EmailEncryption,
 } from './enums';
 
 export interface NotificationEventFlags {
@@ -107,6 +108,16 @@ export interface CreateWebhookProviderRequest extends CreateProviderRequestBase 
   headers: string[];
 }
 
+export interface CreateEmailProviderRequest extends CreateProviderRequestBase {
+  host: string;
+  port: number;
+  encryption: EmailEncryption;
+  username: string;
+  password: string;
+  from: string;
+  to: string[];
+}
+
 // Test request types (minimal, no event flags needed)
 
 export interface TestNotifiarrRequest {
@@ -174,6 +185,17 @@ export interface TestWebhookRequest {
   url: string;
   method: WebhookMethod;
   headers: string[];
+  providerId?: string;
+}
+
+export interface TestEmailRequest {
+  host: string;
+  port: number;
+  encryption: EmailEncryption;
+  username: string;
+  password: string;
+  from: string;
+  to: string[];
   providerId?: string;
 }
 

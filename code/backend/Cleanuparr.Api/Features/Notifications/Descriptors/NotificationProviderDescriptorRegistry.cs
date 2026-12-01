@@ -24,6 +24,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             NotificationProviderType.Discord => DiscordDescriptor,
             NotificationProviderType.Gotify => GotifyDescriptor,
             NotificationProviderType.Webhook => WebhookDescriptor,
+            NotificationProviderType.Email => EmailDescriptor,
             _ => throw new NotSupportedException($"Provider type {type} is not supported")
         };
 
@@ -527,6 +528,74 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             {
                 Name = nameof(WebhookConfig.Headers),
                 PlaceholderErrorMessage = "Webhook header values cannot be placeholder values"
+            }
+        ]
+    };
+
+    private static readonly NotificationProviderDescriptor EmailDescriptor = new()
+    {
+        Type = NotificationProviderType.Email,
+        ConfigType = typeof(EmailConfig),
+        CreateRequestType = typeof(CreateEmailProviderRequest),
+        UpdateRequestType = typeof(UpdateEmailProviderRequest),
+        TestRequestType = typeof(TestEmailProviderRequest),
+        BuildConfig = request =>
+        {
+            CreateEmailProviderRequest typedRequest = (CreateEmailProviderRequest)request;
+            return new EmailConfig
+            {
+                Host = typedRequest.Host,
+                Port = typedRequest.Port,
+                Encryption = typedRequest.Encryption,
+                Username = typedRequest.Username,
+                Password = typedRequest.Password,
+                From = typedRequest.From,
+                To = typedRequest.To
+            };
+        },
+        BuildUpdateConfig = (request, existing) =>
+        {
+            UpdateEmailProviderRequest typedRequest = (UpdateEmailProviderRequest)request;
+            EmailConfig? existingConfig = (EmailConfig?)existing;
+            EmailConfig config = new()
+            {
+                Host = typedRequest.Host,
+                Port = typedRequest.Port,
+                Encryption = typedRequest.Encryption,
+                Username = typedRequest.Username,
+                Password = typedRequest.Password.IsPlaceholder() ? existingConfig!.Password : typedRequest.Password,
+                From = typedRequest.From,
+                To = typedRequest.To
+            };
+            if (existingConfig != null)
+            {
+                config = config with { Id = existingConfig.Id };
+            }
+            return config;
+        },
+        BuildTestConfig = (request, existing) =>
+        {
+            TestEmailProviderRequest typedRequest = (TestEmailProviderRequest)request;
+            EmailConfig? existingConfig = (EmailConfig?)existing;
+            return new EmailConfig
+            {
+                Host = typedRequest.Host,
+                Port = typedRequest.Port,
+                Encryption = typedRequest.Encryption,
+                Username = typedRequest.Username,
+                Password = typedRequest.Password.IsPlaceholder() ? existingConfig!.Password : typedRequest.Password,
+                From = typedRequest.From,
+                To = typedRequest.To
+            };
+        },
+        GetConfig = provider => provider.EmailConfiguration,
+        WithConfig = (provider, config) => provider with { EmailConfiguration = (EmailConfig)config },
+        SensitiveFields =
+        [
+            new NotificationProviderSensitiveField
+            {
+                Name = nameof(EmailConfig.Password),
+                PlaceholderErrorMessage = "Email password cannot be a placeholder value"
             }
         ]
     };

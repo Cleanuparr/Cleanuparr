@@ -8,6 +8,7 @@ import {
   CreatePushoverProviderRequest,
   CreateGotifyProviderRequest,
   CreateWebhookProviderRequest,
+  CreateEmailProviderRequest,
   TestDiscordRequest,
   TestTelegramRequest,
   TestNotifiarrRequest,
@@ -16,6 +17,7 @@ import {
   TestPushoverRequest,
   TestGotifyRequest,
   TestWebhookRequest,
+  TestEmailRequest,
 } from '@shared/models/notification-provider.model';
 import {
   NotificationProviderType,
@@ -24,6 +26,7 @@ import {
   NtfyPriority,
   PushoverPriority,
   WebhookMethod,
+  EmailEncryption,
 } from '@shared/models/enums';
 
 /** Flat form model covering every provider's fields, mirroring the notification provider modal's model. */
@@ -65,6 +68,14 @@ export interface NotificationProviderFormModel extends NotificationEventFlags {
   webhookTargetUrl: string;
   webhookMethod: WebhookMethod;
   webhookHeaders: string[];
+  // Email
+  emailHost: string;
+  emailPort: number;
+  emailEncryption: EmailEncryption;
+  emailUsername: string;
+  emailPassword: string;
+  emailFrom: string;
+  emailTo: string[];
   // Pushover
   pushoverApiToken: string;
   pushoverUserKey: string;
@@ -120,6 +131,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
   [NotificationProviderType.Pushover]: NotificationProviderDescriptor<CreatePushoverProviderRequest, TestPushoverRequest>;
   [NotificationProviderType.Gotify]: NotificationProviderDescriptor<CreateGotifyProviderRequest, TestGotifyRequest>;
   [NotificationProviderType.Webhook]: NotificationProviderDescriptor<CreateWebhookProviderRequest, TestWebhookRequest>;
+  [NotificationProviderType.Email]: NotificationProviderDescriptor<CreateEmailProviderRequest, TestEmailRequest>;
 } = {
   [NotificationProviderType.Discord]: {
     urlSegment: 'discord',
@@ -303,5 +315,31 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       providerId,
     }),
     requiredFields: () => ['webhookTargetUrl'],
+  },
+  [NotificationProviderType.Email]: {
+    urlSegment: 'email',
+    buildRequest: (m) => ({
+      name: m.name,
+      host: m.emailHost,
+      port: m.emailPort,
+      encryption: m.emailEncryption,
+      username: m.emailUsername,
+      password: m.emailPassword,
+      from: m.emailFrom,
+      to: m.emailTo,
+      isEnabled: m.enabled,
+      ...eventFlags(m),
+    }),
+    buildTestRequest: (m, providerId) => ({
+      host: m.emailHost,
+      port: m.emailPort,
+      encryption: m.emailEncryption,
+      username: m.emailUsername,
+      password: m.emailPassword,
+      from: m.emailFrom,
+      to: m.emailTo,
+      providerId,
+    }),
+    requiredFields: () => ['emailHost', 'emailPort', 'emailFrom', 'emailTo'],
   },
 };

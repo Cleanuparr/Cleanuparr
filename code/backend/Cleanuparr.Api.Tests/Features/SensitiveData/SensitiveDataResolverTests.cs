@@ -370,6 +370,41 @@ public class SensitiveDataResolverTests
 
     #endregion
 
+    #region EmailConfig
+
+    [Fact]
+    public void EmailConfig_Password_IsMasked()
+    {
+        EmailConfig config = new EmailConfig
+        {
+            Host = "smtp.example.com",
+            Username = "user",
+            Password = "smtp-secret",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"]
+        };
+
+        string json = JsonSerializer.Serialize(config, _options);
+        JsonDocument doc = JsonDocument.Parse(json);
+
+        doc.RootElement.GetProperty("password").GetString().ShouldBe(Placeholder);
+        doc.RootElement.GetProperty("host").GetString().ShouldBe("smtp.example.com");
+        json.ShouldNotContain("smtp-secret");
+    }
+
+    [Fact]
+    public void EmailConfig_NoPassword_StaysNull()
+    {
+        EmailConfig config = new EmailConfig { Host = "smtp.example.com" };
+
+        string json = JsonSerializer.Serialize(config, _options);
+        JsonDocument doc = JsonDocument.Parse(json);
+
+        doc.RootElement.GetProperty("password").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    #endregion
+
     #region AppriseConfig
 
     [Fact]

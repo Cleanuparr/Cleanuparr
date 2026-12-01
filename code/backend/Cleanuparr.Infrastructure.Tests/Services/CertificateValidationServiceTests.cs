@@ -90,6 +90,30 @@ public class CertificateValidationServiceTests
     }
 
     [Fact]
+    public void ShouldByPassValidationError_DisabledForLocalAddressesOnLocalHostString_ReturnsTrue()
+    {
+        bool result = Validate(CertificateValidationType.DisabledForLocalAddresses, "192.168.1.10", SslPolicyErrors.RemoteCertificateChainErrors);
+
+        result.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ShouldByPassValidationError_DisabledForLocalAddressesOnPublicHostString_ReturnsFalse()
+    {
+        bool result = Validate(CertificateValidationType.DisabledForLocalAddresses, "8.8.8.8", SslPolicyErrors.RemoteCertificateChainErrors);
+
+        result.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShouldByPassValidationError_EnabledOnLoopbackHostString_ReturnsTrue()
+    {
+        bool result = Validate(CertificateValidationType.Enabled, "localhost", SslPolicyErrors.RemoteCertificateChainErrors);
+
+        result.ShouldBeTrue();
+    }
+
+    [Fact]
     public void ShouldByPassValidationError_UnknownSenderType_ReturnsFalse()
     {
         bool result = Validate(CertificateValidationType.Enabled, new object(), SslPolicyErrors.RemoteCertificateChainErrors);

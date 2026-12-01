@@ -161,6 +161,7 @@ describe('NotificationsComponent', () => {
     expect(texts(root(fixture), '.provider-card__name')).toEqual([
       'Apprise',
       'Discord',
+      'Email',
       'Gotify',
       'Notifiarr',
       'ntfy',
