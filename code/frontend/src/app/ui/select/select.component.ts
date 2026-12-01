@@ -25,6 +25,7 @@ export class SelectComponent {
 
   protected readonly controlId = generateControlId('app-select');
   protected readonly listboxId = `${this.controlId}-listbox`;
+  protected readonly messageId = `${this.controlId}-message`;
 
   label = input<string>();
   featureId = input<string>();

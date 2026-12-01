@@ -21,6 +21,7 @@ export class SizeInputComponent {
   private readonly docs = inject(DocumentationService);
 
   protected readonly controlId = generateControlId('app-size');
+  protected readonly messageId = `${this.controlId}-message`;
 
   label = input<string>();
   featureId = input<string>();

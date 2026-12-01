@@ -17,6 +17,7 @@ export class NumberInputComponent {
   private readonly docs = inject(DocumentationService);
 
   protected readonly controlId = generateControlId('app-number');
+  protected readonly messageId = `${this.controlId}-message`;
 
   label = input<string>();
   featureId = input<string>();

@@ -23,6 +23,8 @@
     role="combobox"
     [attr.aria-expanded]="isOpen()"
     [attr.aria-controls]="listboxId"
+    [attr.aria-invalid]="error() ? true : null"
+    [attr.aria-describedby]="(error() || hint()) ? messageId : null"
     (click)="toggleDropdown()"
     (keydown)="onKeydown($event)"
   >
@@ -57,7 +59,7 @@
   }
 </div>
 @if (error()) {
-  <span class="select-error">{{ error() }}</span>
+  <span class="select-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="select-hint">{{ hint() }}</span>
+  <span class="select-hint" [id]="messageId">{{ hint() }}</span>
 }

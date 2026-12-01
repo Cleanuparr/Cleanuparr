@@ -27,6 +27,8 @@
     [placeholder]="value().length === 0 ? placeholder() : ''"
     [disabled]="effectiveDisabled()"
     [(ngModel)]="inputValue"
+    [attr.aria-invalid]="(error() || uncommittedError()) ? true : null"
+    [attr.aria-describedby]="((error() || uncommittedError()) || hint()) ? messageId : null"
     (keydown)="onKeydown($event)"
     (blur)="onBlur()"
   />
@@ -35,9 +37,9 @@
   }
 </div>
 @if (uncommittedError()) {
-  <span class="chip-error">{{ uncommittedError() }}</span>
+  <span class="chip-error" [id]="messageId">{{ uncommittedError() }}</span>
 } @else if (error()) {
-  <span class="chip-error">{{ error() }}</span>
+  <span class="chip-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="chip-hint">{{ hint() }}</span>
+  <span class="chip-hint" [id]="messageId">{{ hint() }}</span>
 }

@@ -23,6 +23,8 @@
     [disabled]="disabled()"
     [readOnly]="readonly()"
     [(ngModel)]="value"
+    [attr.aria-invalid]="error() ? true : null"
+    [attr.aria-describedby]="(error() || hint()) ? messageId : null"
     (blur)="onBlur($event)"
     (keydown.enter)="entered.emit()"
     (search)="onSearchCleared($event)"
@@ -34,7 +36,7 @@
   }
 </div>
 @if (error()) {
-  <span class="input-error">{{ error() }}</span>
+  <span class="input-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="input-hint">{{ hint() }}</span>
+  <span class="input-hint" [id]="messageId">{{ hint() }}</span>
 }
