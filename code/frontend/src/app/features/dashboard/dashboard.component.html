@@ -56,48 +56,6 @@
   </div>
 }
 
-<!-- Support Section -->
-@if (showSupportSection()) {
-  <div class="support-section">
-    <a
-      class="support-section__link"
-      href="https://github.com/Cleanuparr/Cleanuparr"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerBrandGithub" class="support-section__icon" />
-      <div class="support-section__text">
-        <span class="support-section__title">Star on GitHub</span>
-        <span class="support-section__desc">Support development &amp; features</span>
-      </div>
-    </a>
-    <a
-      class="support-section__link"
-      href="https://discord.gg/SCtMCgtsc4"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerBrandDiscord" class="support-section__icon" />
-      <div class="support-section__text">
-        <span class="support-section__title">Join Discord</span>
-        <span class="support-section__desc">Get help and share feedback</span>
-      </div>
-    </a>
-    <a
-      class="support-section__link"
-      href="https://cleanuparr.github.io/Cleanuparr/support"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerHeart" class="support-section__icon support-section__icon--heart" />
-      <div class="support-section__text">
-        <span class="support-section__title">Donate</span>
-        <span class="support-section__desc">Thank you for your support!</span>
-      </div>
-    </a>
-  </div>
-}
-
 <!-- Statistics -->
 <app-stats-card />
 
@@ -396,3 +354,45 @@
     </div>
   }
 </div>
+
+<!-- Support Section -->
+@if (showSupportSection()) {
+  <div class="support-section">
+    <a
+      class="support-section__link"
+      href="https://github.com/Cleanuparr/Cleanuparr"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerBrandGithub" class="support-section__icon" />
+      <div class="support-section__text">
+        <span class="support-section__title">Star on GitHub</span>
+        <span class="support-section__desc">Support development &amp; features</span>
+      </div>
+    </a>
+    <a
+      class="support-section__link"
+      href="https://discord.gg/SCtMCgtsc4"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerBrandDiscord" class="support-section__icon" />
+      <div class="support-section__text">
+        <span class="support-section__title">Join Discord</span>
+        <span class="support-section__desc">Get help and share feedback</span>
+      </div>
+    </a>
+    <a
+      class="support-section__link"
+      href="https://cleanuparr.github.io/Cleanuparr/support"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerHeart" class="support-section__icon support-section__icon--heart" />
+      <div class="support-section__text">
+        <span class="support-section__title">Donate</span>
+        <span class="support-section__desc">Thank you for your support!</span>
+      </div>
+    </a>
+  </div>
+}
