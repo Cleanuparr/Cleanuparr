@@ -36,6 +36,9 @@
   --color-error:       #{$color-error};
   --color-error-dim:   #{$color-error-dim};
   --color-error-rgb:   239, 68, 68;
+  // Solid fill behind white text (4.5:1+); --color-error alone is 3.8:1
+  --color-error-solid:       #dc2626;
+  --color-error-solid-hover: #b91c1c;
   --color-info:        #{$color-info};
   --color-info-dim:    #{$color-info-dim};
   --color-info-rgb:    59, 130, 246;
