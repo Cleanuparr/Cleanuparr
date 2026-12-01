@@ -66,19 +66,6 @@
     flex-direction: column;
     gap: var(--space-0-5);
     position: relative;
-
-    // Bottom gradient fade for depth
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 60px;
-      background: linear-gradient(to bottom, transparent, var(--sidebar-fade));
-      pointer-events: none;
-      z-index: 1;
-    }
   }
 
   &__item {

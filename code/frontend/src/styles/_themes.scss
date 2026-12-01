@@ -107,8 +107,6 @@
   --logo-accent: var(--color-primary);
 
   // Sidebar fade gradient (bottom of nav scroll area)
-  --sidebar-fade: rgba(12, 6, 20, 0.90);
-  --sidebar-fade: color-mix(in srgb, var(--surface-ground) 90%, transparent);
 
   // Ambient orbs
   --orb-opacity: 0.15;
@@ -270,8 +268,6 @@
   --logo-accent: var(--color-primary);
 
   // Sidebar fade gradient (bottom of nav scroll area)
-  --sidebar-fade: rgba(237, 233, 254, 0.90);
-  --sidebar-fade: color-mix(in srgb, var(--brand-100) 90%, transparent);
 
   // Ambient orbs (stronger for light backgrounds; retint with accent)
   --orb-opacity: 0.35;
