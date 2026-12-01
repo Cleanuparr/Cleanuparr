@@ -78,7 +78,9 @@
     font-size: var(--font-size-sm);
     font-weight: 400;
     text-decoration: none;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
     cursor: pointer;
 
@@ -169,7 +171,9 @@
     background: none;
     border: none;
     cursor: pointer;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
     width: 100%;
 
@@ -193,7 +197,9 @@
     color: var(--sidebar-item-text);
     font-size: var(--font-size-xs);
     text-decoration: none;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
 
     &:hover {

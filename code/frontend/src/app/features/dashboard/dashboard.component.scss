@@ -21,7 +21,9 @@
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     text-decoration: none;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-normal);
+    transition-timing-function: var(--ease-default);
     animation: support-card-in var(--duration-normal) var(--ease-default) both;
 
     &:nth-child(1) { animation-delay: 0ms; }

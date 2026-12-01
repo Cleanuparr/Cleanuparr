@@ -24,7 +24,9 @@
   font-family: var(--font-family);
   font-weight: 500;
   border-radius: var(--radius-lg);
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
   position: relative;
   width: var(--btn-width, auto);
   white-space: nowrap;

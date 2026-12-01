@@ -56,7 +56,9 @@
     height: 36px;
     border-radius: var(--radius-lg);
     color: var(--text-secondary);
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     background: none;
     border: none;
     cursor: pointer;

@@ -92,7 +92,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
 
   &:hover:not(:disabled) {
     background: var(--plex-brand-hover);
@@ -131,7 +133,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
 
   &:hover:not(:disabled) {
     background: var(--color-primary-hover);

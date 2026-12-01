@@ -44,7 +44,9 @@
   font-weight: var(--font-weight-semibold);
   background: rgba(148, 163, 184, 0.15);
   color: var(--text-tertiary);
-  transition: all var(--duration-normal) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-normal);
+  transition-timing-function: var(--ease-default);
 
   .step-group.active & {
     background: rgba(var(--accent-rgb), 0.15);
@@ -335,7 +337,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
   margin-bottom: var(--space-4);
 
   &:hover:not(:disabled) {
