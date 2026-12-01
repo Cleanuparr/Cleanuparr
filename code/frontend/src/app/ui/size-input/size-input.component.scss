@@ -20,6 +20,12 @@
   padding: 0;
   overflow: hidden;
 
+  &:has(.size-field--error),
+  &:has(.size-field--error):hover:not(:focus-within),
+  &:has(.size-field--error):focus-within {
+    border-color: var(--color-error);
+  }
+
   &:focus-within {
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
@@ -49,9 +55,6 @@
     color: var(--input-placeholder);
   }
 
-  &--error {
-    border-color: var(--color-error) !important;
-  }
 }
 
 .size-units {

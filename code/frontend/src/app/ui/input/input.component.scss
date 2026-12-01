@@ -28,7 +28,11 @@
   }
 
   &--error {
-    border-color: var(--color-error) !important;
+    &,
+    &:hover:not(:focus):not(:disabled),
+    &:focus {
+      border-color: var(--color-error);
+    }
 
     &:focus {
       box-shadow: 0 0 0 3px rgba(var(--color-error-rgb), 0.15);

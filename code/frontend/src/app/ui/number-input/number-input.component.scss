@@ -21,6 +21,12 @@
   padding: 0;
   overflow: hidden;
 
+  &:has(.number-field--error),
+  &:has(.number-field--error):hover:not(:focus-within),
+  &:has(.number-field--error):focus-within {
+    border-color: var(--color-error);
+  }
+
   &:focus-within {
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
@@ -80,9 +86,6 @@
     color: var(--input-placeholder);
   }
 
-  &--error {
-    border-color: var(--color-error) !important;
-  }
 }
 
 .number-suffix {
