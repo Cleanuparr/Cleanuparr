@@ -29,8 +29,8 @@
 
   // Text
   --text-primary:   rgba(255, 255, 255, 0.92);
-  --text-secondary: rgba(255, 255, 255, 0.60);
-  --text-tertiary:  rgba(255, 255, 255, 0.40);
+  --text-secondary: rgba(255, 255, 255, 0.68);
+  --text-tertiary:  rgba(255, 255, 255, 0.52);
   --text-disabled:  rgba(255, 255, 255, 0.25);
   --text-inverse:   rgba(0, 0, 0, 0.90);
 
@@ -66,7 +66,7 @@
   --input-border:      rgba(255, 255, 255, 0.10);
   --input-border-hover: rgba(255, 255, 255, 0.18);
   --input-border-focus: var(--brand-500);
-  --input-placeholder: rgba(255, 255, 255, 0.30);
+  --input-placeholder: rgba(255, 255, 255, 0.52);
   --input-text:        var(--text-primary);
 
   // Scrollbar
@@ -184,8 +184,8 @@
 
   // Text
   --text-primary:   rgba(12, 6, 20, 0.90);
-  --text-secondary: rgba(12, 6, 20, 0.60);
-  --text-tertiary:  rgba(12, 6, 20, 0.50);
+  --text-secondary: rgba(12, 6, 20, 0.72);
+  --text-tertiary:  rgba(12, 6, 20, 0.60);
   --text-disabled:  rgba(12, 6, 20, 0.35);
   --text-inverse:   rgba(255, 255, 255, 0.95);
 
@@ -220,7 +220,7 @@
   --input-border:       rgba(var(--accent-rgb), 0.15);
   --input-border-hover: rgba(var(--accent-rgb), 0.25);
   --input-border-focus: var(--brand-600);
-  --input-placeholder:  rgba(12, 6, 20, 0.45);
+  --input-placeholder:  rgba(12, 6, 20, 0.58);
   --input-text:         var(--text-primary);
 
   // Scrollbar
