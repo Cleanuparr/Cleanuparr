@@ -50,7 +50,6 @@ export class SelectComponent {
   private typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly el = inject(ElementRef);
-  private cardEl: HTMLElement | null = null;
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
@@ -81,7 +80,6 @@ export class SelectComponent {
       return;
     }
     this.isOpen.set(true);
-    this.elevateCard();
     const selected = this.options().findIndex((o) => o.value === this.value() && !o.disabled);
     this.setActive(selected >= 0 ? selected : this.step(-1, 1));
   }
@@ -192,20 +190,5 @@ export class SelectComponent {
   private close(): void {
     this.isOpen.set(false);
     this.activeIndex.set(-1);
-    this.restoreCard();
-  }
-
-  private elevateCard(): void {
-    this.cardEl = this.el.nativeElement.closest('app-card, app-accordion');
-    if (this.cardEl) {
-      this.cardEl.style.zIndex = '10';
-    }
-  }
-
-  private restoreCard(): void {
-    if (this.cardEl) {
-      this.cardEl.style.zIndex = '';
-      this.cardEl = null;
-    }
   }
 }

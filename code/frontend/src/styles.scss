@@ -49,6 +49,13 @@
   }
 }
 
+// A card or accordion holding an open select rises above its siblings so the dropdown is not clipped by the next card
+app-card:has(.select-dropdown),
+app-accordion:has(.select-dropdown) {
+  position: relative;
+  z-index: 10;
+}
+
 // CDK overlay: pin the overlay container to the app's modal layer so toasts and
 // tooltips keep their prior stacking above open drawers (prebuilt CSS defaults to 1000).
 .cdk-overlay-container {
