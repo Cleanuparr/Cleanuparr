@@ -37,6 +37,14 @@
     display: flex;
     align-items: center;
     gap: var(--space-4);
+    white-space: nowrap;
+  }
+
+  // Content already fills the screen on phones, so the toggle does nothing there
+  @include mobile {
+    &__full-width {
+      display: none;
+    }
   }
 
   &__menu-btn,
