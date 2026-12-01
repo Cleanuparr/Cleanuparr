@@ -1,8 +1,9 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 .toast-container {
   position: fixed;
-  top: var(--space-4);
+  top: calc(var(--toolbar-height) + var(--space-3));
   right: var(--space-4);
   left: auto;
   z-index: var(--z-toast);
@@ -12,6 +13,16 @@
   max-width: var(--toast-max-width);
   width: calc(100% - var(--space-4) * 2);
   pointer-events: none;
+
+  @include mobile {
+    top: auto;
+    right: var(--space-3);
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+    left: var(--space-3);
+    width: auto;
+    max-width: none;
+    flex-direction: column-reverse;
+  }
 }
 
 .toast {
