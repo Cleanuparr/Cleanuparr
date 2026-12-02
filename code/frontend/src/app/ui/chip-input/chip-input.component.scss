@@ -70,13 +70,16 @@
       color: var(--color-error-text);
     }
 
+    // 20px glyph box plus 12px of reach on each side makes a 44px target
     @include touch {
       position: relative;
+      width: 20px;
+      height: 20px;
 
       &::after {
         content: '';
         position: absolute;
-        inset: -10px;
+        inset: -12px;
       }
     }
   }
