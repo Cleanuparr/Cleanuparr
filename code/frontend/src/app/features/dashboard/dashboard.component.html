@@ -3,6 +3,12 @@
   subtitle="Overview of your Cleanuparr instance"
 />
 
+<!-- Status line -->
+<div class="status-line" [attr.data-tone]="statusLine().tone" role="status">
+  <ng-icon [name]="statusLine().icon" class="status-line__icon" aria-hidden="true" />
+  <span>{{ statusLine().text }}</span>
+</div>
+
 <!-- Action Required Banner -->
 @if (currentManualEvent(); as event) {
   <div class="manual-event" [class]="manualEventSeverityClass(event.severity)">

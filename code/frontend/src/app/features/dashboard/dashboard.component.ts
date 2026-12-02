@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
+import { OUTCOMES } from '@shared/utils/outcome.util';
 import { CdkDragDrop, CdkDropList, CdkDrag, CdkDragHandle, moveItemInArray } from '@angular/cdk/drag-drop';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import { CardComponent, ButtonComponent, BadgeComponent, SpinnerComponent } from '@ui';
@@ -124,6 +125,22 @@ export class DashboardComponent {
   readonly manualEventCount = computed(() =>
     Math.max(this.totalUnresolvedManualEvents(), this.unresolvedManualEvents().length)
   );
+
+  /** One sentence answering "is it protecting me?"; names the attention state instead of hiding it. */
+  readonly statusLine = computed(() => {
+    if (!this.connected()) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Connecting to Cleanuparr...' };
+    }
+    const count = this.manualEventCount();
+    if (count > 0) {
+      return {
+        tone: 'attention',
+        icon: 'tablerAlertTriangle',
+        text: count === 1 ? '1 action needs you.' : `${count} actions need you.`,
+      };
+    }
+    return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.' };
+  });
 
   readonly currentManualEvent = computed(() => {
     const events = this.unresolvedManualEvents();

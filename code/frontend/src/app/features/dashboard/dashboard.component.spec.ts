@@ -231,6 +231,22 @@ describe('DashboardComponent', () => {
     expect(component.manualEventCount()).toBe(10);
   });
 
+  it('tells a healthy instance that nothing needs the user', () => {
+    const { fixture } = setup({ pages: [{ items: [], totalCount: 0 }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('good');
+    expect(line.textContent).toContain('Nothing needs you');
+  });
+
+  it('names how many actions need the user when events are waiting', () => {
+    const { fixture } = setup({ pages: [{ items: manualEventPage('backlog', 2, 10), totalCount: 7 }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('7 actions need you.');
+  });
+
   it('walks the loaded events with prev and next and clamps at both ends', () => {
     const { fixture } = setup({
       pages: [{ items: manualEventPage('backlog', 3), totalCount: 3 }],

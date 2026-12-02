@@ -1,6 +1,31 @@
 @use 'responsive' as *;
 @use 'page-animations' as *;
 
+// Status line: the one-sentence answer to "is it protecting me?"
+.status-line {
+  --status-color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--status-color) 30%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--status-color) 8%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+
+  &[data-tone='good'] { --status-color: var(--outcome-kept); }
+  &[data-tone='attention'] { --status-color: var(--outcome-struck); }
+
+  &__icon {
+    flex-shrink: 0;
+    font-size: 20px;
+    color: var(--status-color);
+  }
+}
+
 // Support section
 .support-section {
   display: grid;
