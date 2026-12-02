@@ -63,8 +63,8 @@
 
     overflow-y: auto;
     scroll-behavior: smooth;
+    // No z-index here: a stacking context would trap modals beneath the sidebar
     position: relative;
-    z-index: 1;
   }
 
   &__content-inner {
