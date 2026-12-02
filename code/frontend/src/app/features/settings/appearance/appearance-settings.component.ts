@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
-import { CardComponent } from '@ui';
+import { CardComponent, ToggleComponent } from '@ui';
 import { NewBadgeComponent } from '@ui/new-badge/new-badge.component';
 import {
   ACCENT_PRESETS,
@@ -19,7 +19,7 @@ interface AccentSwatch {
 @Component({
   selector: 'app-appearance-settings',
   standalone: true,
-  imports: [PageHeaderComponent, CardComponent, NewBadgeComponent],
+  imports: [PageHeaderComponent, CardComponent, NewBadgeComponent, ToggleComponent],
   templateUrl: './appearance-settings.component.html',
   styleUrl: './appearance-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +30,8 @@ export class AppearanceSettingsComponent {
   readonly preference = this.themeService.preference;
   readonly accent = this.themeService.accent;
   readonly customAccent = this.themeService.customAccent;
+  readonly fullWidth = this.themeService.fullWidth;
+  readonly performanceMode = this.themeService.performanceMode;
 
   readonly presetSwatches: AccentSwatch[] = ACCENT_PRESETS.map((value) => ({
     value,
@@ -43,6 +45,14 @@ export class AppearanceSettingsComponent {
 
   selectAccent(accent: Accent): void {
     this.themeService.setAccent(accent);
+  }
+
+  toggleFullWidth(): void {
+    this.themeService.toggleFullWidth();
+  }
+
+  togglePerformanceMode(): void {
+    this.themeService.togglePerformanceMode();
   }
 
   onCustomColorChange(event: Event): void {
