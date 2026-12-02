@@ -6,11 +6,11 @@
 
 @use 'responsive' as *;
 
-// Apply to :host of settings page components to center the full page
+// Apply to :host of settings page components. Capped for readable forms, but left-aligned
+// so the page title keeps the same edge as the dashboard, logs and events.
 @mixin settings-page {
   display: block;
   max-width: 1000px;
-  margin: 0 auto;
 }
 
 @mixin settings-form {
