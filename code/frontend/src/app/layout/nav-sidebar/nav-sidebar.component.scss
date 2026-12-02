@@ -93,21 +93,8 @@
       background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.08));
       color: var(--sidebar-item-active-text);
       font-weight: 500;
-      box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.15);
+      box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 0 20px rgba(var(--accent-rgb), 0.15);
       position: relative;
-
-      // Active indicator bar
-      &::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 4px;
-        bottom: 4px;
-        width: 3px;
-        background: var(--color-primary);
-        border-radius: var(--radius-full);
-        animation: scale-in var(--duration-fast) var(--ease-default);
-      }
     }
 
     &--nested {
