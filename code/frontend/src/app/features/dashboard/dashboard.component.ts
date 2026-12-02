@@ -13,6 +13,7 @@ import { EventsApi } from '@core/api/events.api';
 import { JobsApi } from '@core/api/jobs.api';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { CfScoreApi, CfScoreStats, CfScoreUpgradesResponse } from '@core/api/cf-score.api';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ManualEvent } from '@core/models/event.models';
@@ -69,6 +70,7 @@ export class DashboardComponent {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
+  private readonly systemStatus = inject(SystemStatusService);
 
   private static readonly MANUAL_PAGE_SIZE = 20;
   private static readonly MANUAL_REFILL_THRESHOLD = 3;
@@ -138,6 +140,12 @@ export class DashboardComponent {
         icon: 'tablerAlertTriangle',
         text: count === 1 ? '1 action needs you.' : `${count} actions need you.`,
       };
+    }
+    if (this.systemStatus.cleaningEnabled() === false) {
+      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'No cleaning jobs are enabled. Nothing is being checked.' };
+    }
+    if (this.systemStatus.dryRun()) {
+      return { tone: 'neutral', icon: 'tablerFlask', text: 'Dry run is on. Cleanuparr is watching but deleting nothing.' };
     }
     return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.' };
   });

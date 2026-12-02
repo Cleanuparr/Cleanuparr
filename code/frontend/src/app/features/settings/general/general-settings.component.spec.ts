@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { ConfirmService } from '@core/services/confirm.service';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ToastService } from '@core/services/toast.service';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
@@ -71,13 +72,19 @@ describe('GeneralSettingsComponent', () => {
     TestBed.inject(ConfirmService).state.set(null);
   });
 
+  const systemStatus = { refresh: vi.fn() };
+
   function setup(config: GeneralConfig = CONFIG, api?: ReturnType<typeof createApi>): Setup {
     if (!api) {
       api = createApi(config);
     }
 
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), { provide: GeneralConfigApi, useValue: api }],
+      providers: [
+        provideHttpClient(),
+        { provide: GeneralConfigApi, useValue: api },
+        { provide: SystemStatusService, useValue: systemStatus },
+      ],
     });
 
     const fixture = TestBed.createComponent(GeneralSettingsComponent);
@@ -159,6 +166,7 @@ describe('GeneralSettingsComponent', () => {
     component.save();
     fixture.detectChanges();
 
+    expect(systemStatus.refresh).toHaveBeenCalled();
     expect(api.update).toHaveBeenCalledWith({
       displaySupportBanner: false,
       dryRun: true,

@@ -33,6 +33,33 @@
     gap: var(--space-3);
   }
 
+  &__dry-run {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5, 6px);
+    height: 28px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-full);
+    background: rgba(var(--color-warning-rgb), 0.12);
+    border: 1px solid rgba(var(--color-warning-rgb), 0.3);
+    color: var(--color-warning-text);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    transition-property: background, border-color;
+    transition-duration: var(--duration-fast);
+
+    &:hover {
+      background: rgba(var(--color-warning-rgb), 0.2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-warning-text);
+      outline-offset: 2px;
+    }
+  }
+
   &__right {
     display: flex;
     align-items: center;

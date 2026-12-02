@@ -92,6 +92,8 @@ describe('DashboardComponent', () => {
     triggerJobError?: ApiError;
     cfScoreStatsError?: ApiError;
     cfScoreUpgradesError?: ApiError;
+    dryRun?: boolean;
+    jobs?: { jobType: string; status: string }[];
   } = {}): Harness {
     localStorage.clear();
     if (options.storedOrder !== undefined) {
@@ -115,7 +117,7 @@ describe('DashboardComponent', () => {
           provide: AppHubService,
           useValue: {
             isConnected: signal(true),
-            jobs: signal([]),
+            jobs: signal(options.jobs ?? []),
             logs: signal([]),
             events: signal([]),
             strikes: signal([]),
@@ -174,7 +176,7 @@ describe('DashboardComponent', () => {
         },
         {
           provide: GeneralConfigApi,
-          useValue: { get: () => of({ displaySupportBanner: false } as GeneralConfig) },
+          useValue: { get: () => of({ displaySupportBanner: false, dryRun: options.dryRun ?? false } as GeneralConfig) },
         },
         {
           provide: CfScoreApi,
@@ -237,6 +239,43 @@ describe('DashboardComponent', () => {
     const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
     expect(line.getAttribute('data-tone')).toBe('good');
     expect(line.textContent).toContain('Nothing needs you');
+  });
+
+  it('says nothing is deleted while dry run is on', () => {
+    const { fixture } = setup({ dryRun: true });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Dry run is on');
+    expect(line.textContent).not.toContain('protecting');
+  });
+
+  it('warns when no cleaning job is enabled', () => {
+    const { fixture } = setup({
+      dryRun: true,
+      jobs: [
+        { jobType: 'QueueCleaner', status: 'Not Scheduled' },
+        { jobType: 'MalwareBlocker', status: 'Not Scheduled' },
+        { jobType: 'DownloadCleaner', status: 'Not Scheduled' },
+        { jobType: 'Seeker', status: 'Scheduled' },
+      ],
+    });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('No cleaning jobs are enabled');
+  });
+
+  it('keeps the healthy line once a cleaning job is scheduled', () => {
+    const { fixture } = setup({
+      jobs: [
+        { jobType: 'QueueCleaner', status: 'Scheduled' },
+        { jobType: 'MalwareBlocker', status: 'Not Scheduled' },
+      ],
+    });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('good');
   });
 
   it('names how many actions need the user when events are waiting', () => {

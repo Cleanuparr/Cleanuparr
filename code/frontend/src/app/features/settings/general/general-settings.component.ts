@@ -10,6 +10,7 @@ import {
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
@@ -72,6 +73,7 @@ interface GeneralSettingsFormModel {
 export class GeneralSettingsComponent implements HasPendingChanges {
   private readonly api = inject(GeneralConfigApi);
   private readonly toast = inject(ToastService);
+  private readonly systemStatus = inject(SystemStatusService);
   private readonly confirmService = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
 
@@ -255,7 +257,10 @@ export class GeneralSettingsComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'General settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => {
+        this.dirtyTracker.markSaved(m);
+        this.systemStatus.refresh();
+      },
     });
   }
 
