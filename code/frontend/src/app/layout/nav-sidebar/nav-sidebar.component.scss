@@ -219,7 +219,7 @@
     font-size: var(--font-size-xs);
     color: var(--sidebar-section-label);
     text-decoration: none;
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
 
     &:hover {
       color: var(--sidebar-section-label-hover);
@@ -227,13 +227,18 @@
   }
 
   &__update {
+    align-self: flex-start;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--sidebar-item-active);
+    color: var(--sidebar-item-active-text);
     font-size: var(--font-size-xs);
-    color: var(--color-primary);
+    font-weight: 600;
     text-decoration: none;
-    font-weight: 500;
+    transition: background var(--duration-fast) var(--ease-default);
 
     &:hover {
-      text-decoration: underline;
+      background: rgba(var(--accent-rgb), 0.32);
     }
   }
 }
