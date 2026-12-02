@@ -31,7 +31,7 @@
     @if (unconfigured().length > 0) {
       <app-card>
         <div class="list-header">
-          <h3 class="list-header__title">{{ configured().length === 0 ? 'Connect your first app' : 'Add another app' }}</h3>
+          <h2 class="list-header__title">{{ configured().length === 0 ? 'Connect your first app' : 'Add another app' }}</h2>
         </div>
         @if (configured().length === 0) {
           <p class="list-hint">No media managers yet. Pick an app to connect it.</p>

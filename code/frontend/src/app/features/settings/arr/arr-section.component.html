@@ -2,7 +2,7 @@
   <div class="section-header">
     <div class="section-header__title">
       <img [src]="themedIconSrc(meta().iconSrc)" alt="" aria-hidden="true" class="section-header__icon" />
-      <h3 class="section-header__name">{{ meta().displayName }} instances</h3>
+      <h2 class="section-header__name">{{ meta().displayName }} instances</h2>
       @if (meta().experimental) {
         <app-badge severity="warning" size="sm">Experimental</app-badge>
       }

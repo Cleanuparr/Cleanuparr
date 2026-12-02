@@ -77,7 +77,7 @@
               <div class="card-header">
                 <div class="card-header__left">
                   <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                  <h3 class="card-header__title">Recent Strikes</h3>
+                  <h2 class="card-header__title">Recent Strikes</h2>
                   <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                     {{ connected() ? 'Connected' : 'Disconnected' }}
                   </app-badge>
@@ -127,7 +127,7 @@
                 <div class="card-header">
                   <div class="card-header__left">
                     <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                    <h3 class="card-header__title">Recent Logs</h3>
+                    <h2 class="card-header__title">Recent Logs</h2>
                     <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                       {{ connected() ? 'Connected' : 'Disconnected' }}
                     </app-badge>
@@ -178,7 +178,7 @@
               <div class="card-inner">
                 <div class="card-header">
                   <div class="card-header__left">
-                    <h3 class="card-header__title">Recent Events</h3>
+                    <h2 class="card-header__title">Recent Events</h2>
                     <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                       {{ connected() ? 'Connected' : 'Disconnected' }}
                     </app-badge>
@@ -235,7 +235,7 @@
                 <div class="card-header">
                   <div class="card-header__left">
                     <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                    <h3 class="card-header__title">Custom Format Scores</h3>
+                    <h2 class="card-header__title">Custom Format Scores</h2>
                   </div>
                   <a class="card-header__link" routerLink="/seeker-stats" [queryParams]="{ tab: 'quality' }">View All</a>
                 </div>
@@ -311,7 +311,7 @@
               <div class="card-header">
                 <div class="card-header__left">
                   <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                  <h3 class="card-header__title">Jobs</h3>
+                  <h2 class="card-header__title">Jobs</h2>
                 </div>
               </div>
               <div class="jobs-table">
