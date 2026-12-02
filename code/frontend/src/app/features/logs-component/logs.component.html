@@ -92,9 +92,6 @@
             (keydown.enter)="isExpandable(log) ? toggleExpand($index) : null"
             (keydown.space)="isExpandable(log) ? toggleExpand($index) : null"
           >
-            <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
-              <ng-icon name="tablerCopy" />
-            </button>
             <span class="log-entry__time">{{ log.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
             <app-badge [severity]="logSeverity(log.level)" size="sm">
               {{ logLevelLabel(log.level) }}
@@ -108,14 +105,17 @@
             @if (log.downloadClientType) {
               <app-badge severity="accent" size="sm">{{ log.downloadClientType }}</app-badge>
             }
+            <span class="log-entry__message">{{ log.message }}</span>
             @if (isExpandable(log)) {
               <ng-icon
                 [name]="expandedIndex() === $index ? 'tablerChevronUp' : 'tablerChevronDown'"
                 class="log-entry__chevron"
               />
             }
+            <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
+              <ng-icon name="tablerCopy" />
+            </button>
           </div>
-          <div class="log-entry__message">{{ log.message }}</div>
           @if (expandedIndex() === $index) {
             <div class="log-entry__details">
               @if (log.exception) {
