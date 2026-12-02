@@ -36,25 +36,28 @@
   animation: slide-in-right var(--duration-normal) cubic-bezier(0.34, 1.56, 0.64, 1),
              toast-glow 0.8s var(--ease-default);
   pointer-events: auto;
-  border-left: 3px solid transparent;
 
   &--success {
-    border-left-color: var(--color-success);
+    background-color: color-mix(in srgb, var(--color-success) 10%, var(--surface-elevated));
+    border-color: rgba(var(--color-success-rgb), 0.4);
     --toast-glow-color: rgba(var(--color-success-rgb), 0.3);
   }
 
   &--error {
-    border-left-color: var(--color-error);
+    background-color: color-mix(in srgb, var(--color-error) 10%, var(--surface-elevated));
+    border-color: rgba(var(--color-error-rgb), 0.4);
     --toast-glow-color: rgba(var(--color-error-rgb), 0.3);
   }
 
   &--warning {
-    border-left-color: var(--color-warning);
+    background-color: color-mix(in srgb, var(--color-warning) 10%, var(--surface-elevated));
+    border-color: rgba(var(--color-warning-rgb), 0.4);
     --toast-glow-color: rgba(var(--color-warning-rgb), 0.3);
   }
 
   &--info {
-    border-left-color: var(--color-info);
+    background-color: color-mix(in srgb, var(--color-info) 10%, var(--surface-elevated));
+    border-color: rgba(var(--color-info-rgb), 0.4);
     --toast-glow-color: rgba(var(--color-info-rgb), 0.3);
   }
 
