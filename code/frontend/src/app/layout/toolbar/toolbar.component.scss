@@ -49,6 +49,16 @@
     text-decoration: none;
     transition-property: background, border-color;
     transition-duration: var(--duration-fast);
+    position: relative;
+
+    // Keeps the compact chip but gives fingers a 44px target
+    @include touch {
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
+      }
+    }
 
     &:hover {
       background: rgba(var(--color-warning-rgb), 0.2);

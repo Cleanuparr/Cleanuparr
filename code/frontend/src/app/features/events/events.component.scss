@@ -96,6 +96,11 @@ app-events-stats-card {
     flex-shrink: 0;
     transition: color var(--duration-fast) var(--ease-default);
 
+    @include touch {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
     &:hover {
       color: var(--text-primary);
     }

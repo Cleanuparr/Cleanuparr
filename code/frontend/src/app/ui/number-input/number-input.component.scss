@@ -42,6 +42,11 @@
   justify-content: center;
   width: 32px;
   height: 100%;
+
+  @include touch {
+    width: 44px;
+  }
+
   background: none;
   border: none;
   color: var(--text-secondary);
