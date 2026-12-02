@@ -30,7 +30,10 @@
             [disabled]="!tile.metric"
             (click)="selectMetric(tile.metric)"
           >
-            <span class="stats__value"><app-animated-counter [value]="tile.value" /></span>
+            <span class="stats__head">
+              <span class="stats__value"><app-animated-counter [value]="tile.value" /></span>
+              <ng-icon [name]="tile.icon" class="stats__glyph" aria-hidden="true" />
+            </span>
             <span class="stats__label">
               {{ tile.label }}
               <app-tooltip [text]="tile.hint">

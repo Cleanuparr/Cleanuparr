@@ -82,11 +82,24 @@
   }
 
   // Tone drives the value color and the active outline
-  &[data-tone='removed'] { --tone-color: var(--color-primary); }
-  &[data-tone='recovered'] { --tone-color: var(--color-success); }
-  &[data-tone='issued'] { --tone-color: var(--color-warning); }
-  &[data-tone='malware'] { --tone-color: var(--color-error); }
+  &[data-tone='removed'] { --tone-color: var(--outcome-removed); }
+  &[data-tone='recovered'] { --tone-color: var(--outcome-recovered); }
+  &[data-tone='issued'] { --tone-color: var(--outcome-struck); }
+  &[data-tone='malware'] { --tone-color: var(--outcome-blocked); }
   &[data-tone='jobs'] { --tone-color: var(--text-tertiary); }
+}
+
+.stats__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stats__glyph {
+  font-size: 18px;
+  color: var(--tone-color, var(--text-tertiary));
+  opacity: 0.85;
 }
 
 .stats__value {
