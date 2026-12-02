@@ -21,18 +21,26 @@
         [(value)]="selectedType"
         (valueChange)="onFilterChange()"
       />
-      <app-input
-        placeholder="From date"
-        type="datetime-local"
-        [(value)]="fromDate"
-        (blurred)="onFilterChange()"
+      <app-select
+        placeholder="Any time"
+        [options]="timeRangeOptions"
+        [(value)]="timeRange"
+        (valueChange)="onTimeRangeChange()"
       />
-      <app-input
-        placeholder="To date"
-        type="datetime-local"
-        [(value)]="toDate"
-        (blurred)="onFilterChange()"
-      />
+      @if (timeRange() === 'custom') {
+        <app-input
+          placeholder="From date"
+          type="datetime-local"
+          [(value)]="fromDate"
+          (blurred)="onFilterChange()"
+        />
+        <app-input
+          placeholder="To date"
+          type="datetime-local"
+          [(value)]="toDate"
+          (blurred)="onFilterChange()"
+        />
+      }
       <app-input
         placeholder="Search events..."
         type="search"

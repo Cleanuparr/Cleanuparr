@@ -71,6 +71,14 @@ export class EventsComponent implements OnInit, OnDestroy {
   readonly searchQuery = signal('');
   readonly fromDate = signal('');
   readonly toDate = signal('');
+  readonly timeRange = signal<unknown>('');
+  readonly timeRangeOptions: SelectOption[] = [
+    { label: 'Any time', value: '' },
+    { label: 'Last 24 hours', value: '24' },
+    { label: 'Last 7 days', value: '168' },
+    { label: 'Last 30 days', value: '720' },
+    { label: 'Custom range', value: 'custom' },
+  ];
 
   private readonly eventFilter = computed<EventFilter>(() => {
     const filter: EventFilter = {
@@ -153,6 +161,22 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  onTimeRangeChange(): void {
+    const range = this.timeRange() as string;
+    if (range !== 'custom') {
+      this.toDate.set('');
+      this.fromDate.set(range ? EventsComponent.hoursAgo(Number(range)) : '');
+    }
+    this.onFilterChange();
+  }
+
+  /** Formats a moment in the local zone, the shape a datetime-local input emits. */
+  private static hoursAgo(hours: number): string {
+    const moment = new Date(Date.now() - hours * 3_600_000);
+    const local = new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 16);
   }
 
   onPageChange(page: number): void {

@@ -151,6 +151,47 @@ describe('EventsComponent', () => {
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
   });
 
+  it('turns a preset time range into a from date and clears it for any time', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 31, 12, 0));
+    try {
+      const { fixture, filters } = setup();
+      const component = fixture.componentInstance;
+
+      component.timeRange.set('24');
+      component.onTimeRangeChange();
+      fixture.detectChanges();
+
+      expect(lastFilter(filters).fromDate).toBe('2026-07-30T12:00');
+      expect(lastFilter(filters).toDate).toBeUndefined();
+      expect(fixture.nativeElement.querySelector('input[type="datetime-local"]')).toBeNull();
+
+      component.timeRange.set('');
+      component.onTimeRangeChange();
+      fixture.detectChanges();
+
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the date inputs only for a custom range and keeps typed dates', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const dateInputs = (): number => fixture.nativeElement.querySelectorAll('input[type="datetime-local"]').length;
+
+    expect(dateInputs()).toBe(0);
+
+    component.fromDate.set('2026-07-01T00:00');
+    component.timeRange.set('custom');
+    component.onTimeRangeChange();
+    fixture.detectChanges();
+
+    expect(dateInputs()).toBe(2);
+    expect(component.fromDate()).toBe('2026-07-01T00:00');
+  });
+
   it('returns to the first page when a filter changes after paging', () => {
     const { fixture, filters } = setup({ totalCount: 500 });
     const component = fixture.componentInstance;
