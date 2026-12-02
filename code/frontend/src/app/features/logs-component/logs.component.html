@@ -32,13 +32,13 @@
       <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
         {{ connected() ? 'Connected' : 'Disconnected' }}
       </app-badge>
-      <app-button variant="ghost" size="sm" (clicked)="refreshLogs()">
+      <app-button variant="secondary" size="md" (clicked)="refreshLogs()">
         Refresh
       </app-button>
       <div class="export-wrapper">
         <app-button
-          variant="ghost"
-          size="sm"
+          variant="secondary"
+          size="md"
           aria-haspopup="menu"
           [attr.aria-expanded]="showActionsMenu()"
           (clicked)="showActionsMenu.set(!showActionsMenu())"
