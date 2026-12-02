@@ -58,7 +58,7 @@ export class LogsComponent implements OnInit {
   readonly selectedJobName = signal<unknown>('');
   readonly searchQuery = signal('');
   readonly expandedIndex = signal<number | null>(null);
-  readonly showExportMenu = signal(false);
+  readonly showActionsMenu = signal(false);
   readonly selectedJobRunId = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -132,6 +132,7 @@ export class LogsComponent implements OnInit {
   }
 
   clearLogs(): void {
+    this.showActionsMenu.set(false);
     this.hub.clearLogs();
     this.toast.info('Logs cleared');
   }
@@ -150,6 +151,7 @@ export class LogsComponent implements OnInit {
   }
 
   copyAllLogs(): void {
+    this.showActionsMenu.set(false);
     const logs = this.filteredLogs();
     const text = logs
       .map((l) => `[${l.timestamp}] [${l.level}] ${l.category ? `[${l.category}] ` : ''}${l.message}`)
@@ -161,7 +163,7 @@ export class LogsComponent implements OnInit {
   }
 
   exportLogs(format: 'json' | 'csv' | 'text'): void {
-    this.showExportMenu.set(false);
+    this.showActionsMenu.set(false);
     const logs = this.filteredLogs();
     let content: string;
     let mimeType: string;

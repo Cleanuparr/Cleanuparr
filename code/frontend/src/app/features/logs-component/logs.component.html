@@ -35,25 +35,28 @@
       <app-button variant="ghost" size="sm" (clicked)="refreshLogs()">
         Refresh
       </app-button>
-      <app-button variant="ghost" size="sm" (clicked)="copyAllLogs()">
-        Copy All
-      </app-button>
       <div class="export-wrapper">
-        <app-button variant="ghost" size="sm" (clicked)="showExportMenu.set(!showExportMenu())">
-          <ng-icon name="tablerFileExport" />
-          Export
+        <app-button
+          variant="ghost"
+          size="sm"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="showActionsMenu()"
+          (clicked)="showActionsMenu.set(!showActionsMenu())"
+        >
+          Actions
+          <ng-icon name="tablerChevronDown" aria-hidden="true" />
         </app-button>
-        @if (showExportMenu()) {
-          <div class="export-menu">
-            <button class="export-menu__item" (click)="exportLogs('json')">JSON</button>
-            <button class="export-menu__item" (click)="exportLogs('csv')">CSV</button>
-            <button class="export-menu__item" (click)="exportLogs('text')">Text</button>
+        @if (showActionsMenu()) {
+          <div class="export-menu" role="menu">
+            <button class="export-menu__item" role="menuitem" (click)="copyAllLogs()">Copy all</button>
+            <button class="export-menu__item" role="menuitem" (click)="exportLogs('json')">Export as JSON</button>
+            <button class="export-menu__item" role="menuitem" (click)="exportLogs('csv')">Export as CSV</button>
+            <button class="export-menu__item" role="menuitem" (click)="exportLogs('text')">Export as text</button>
+            <hr class="export-menu__divider" />
+            <button class="export-menu__item export-menu__item--danger" role="menuitem" (click)="clearLogs()">Clear logs</button>
           </div>
         }
       </div>
-      <app-button variant="ghost" size="sm" (clicked)="clearLogs()">
-        Clear
-      </app-button>
     </div>
   </div>
 

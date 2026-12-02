@@ -193,8 +193,24 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   padding: var(--space-1);
-  min-width: 100px;
+  min-width: 160px;
   animation: fade-in var(--duration-fast) var(--ease-default);
+
+  &__divider {
+    height: 1px;
+    margin: var(--space-1) 0;
+    border: none;
+    background: var(--divider);
+  }
+
+  &__item--danger {
+    color: var(--color-error-text);
+
+    &:hover {
+      background: rgba(var(--color-error-rgb), 0.12);
+      color: var(--color-error-text);
+    }
+  }
 
   &__item {
     display: block;

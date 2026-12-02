@@ -264,4 +264,36 @@ describe('LogsComponent', () => {
 
     expect(toastError).toHaveBeenCalledWith('Failed to copy logs');
   });
+
+  it('groups copy, export and clear behind one actions menu with clear last and separated', () => {
+    const { fixture } = setup();
+    const root: HTMLElement = fixture.nativeElement;
+
+    expect(root.querySelector('.export-menu')).toBeNull();
+
+    fixture.componentInstance.showActionsMenu.set(true);
+    fixture.detectChanges();
+
+    const items = Array.from(root.querySelectorAll('.export-menu > *'));
+    expect(items.map((el) => el.textContent!.trim())).toEqual([
+      'Copy all',
+      'Export as JSON',
+      'Export as CSV',
+      'Export as text',
+      '',
+      'Clear logs',
+    ]);
+    expect(items[4].tagName).toBe('HR');
+    expect(items[5].classList).toContain('export-menu__item--danger');
+  });
+
+  it('closes the actions menu after copying all logs', () => {
+    const { fixture } = setup();
+    stubClipboard(vi.fn(() => Promise.resolve()));
+    fixture.componentInstance.showActionsMenu.set(true);
+
+    fixture.componentInstance.copyAllLogs();
+
+    expect(fixture.componentInstance.showActionsMenu()).toBe(false);
+  });
 });
