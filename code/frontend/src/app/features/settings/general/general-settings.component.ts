@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked, viewChildren } from '@angular/core';
 import { form, required, min, max, validate, FormField } from '@angular/forms/signals';
+import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
   CardComponent, ButtonComponent, ToggleComponent,
@@ -62,7 +63,7 @@ interface GeneralSettingsFormModel {
   selector: 'app-general-settings',
   standalone: true,
   imports: [
-    PageHeaderComponent, CardComponent, ButtonComponent,
+    NgIcon, PageHeaderComponent, CardComponent, ButtonComponent,
     ToggleComponent, NumberInputComponent, SelectComponent, ChipInputComponent,
     AccordionComponent, EmptyStateComponent, LoadingStateComponent, FormField,
   ],

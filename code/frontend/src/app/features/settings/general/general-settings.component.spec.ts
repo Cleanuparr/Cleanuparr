@@ -371,4 +371,18 @@ describe('GeneralSettingsComponent', () => {
     expect(component.genForm.dryRun().value()).toBe(true);
     expect(api.get).toHaveBeenCalledTimes(2);
   });
+
+  it('explains what dry run does and flags live removal once it is off', () => {
+    const { fixture, component } = setup();
+    const note = (): HTMLElement => fixture.nativeElement.querySelector('.safety-state');
+
+    expect(note().textContent).toContain('Dry run is on');
+    expect(note().classList).not.toContain('safety-state--live');
+
+    component.genForm.dryRun().value.set(false);
+    fixture.detectChanges();
+
+    expect(note().textContent).toContain('removes downloads for real');
+    expect(note().classList).toContain('safety-state--live');
+  });
 });
