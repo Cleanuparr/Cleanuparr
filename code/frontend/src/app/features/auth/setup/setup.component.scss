@@ -50,12 +50,12 @@
 
   .step-group.active & {
     background: rgba(var(--accent-rgb), 0.15);
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.25);
   }
 
   .step-group.completed & {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: #ffffff;
     box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35);
   }
@@ -67,7 +67,7 @@
   transition: color var(--duration-normal) var(--ease-default);
 
   .step-group.active & {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
   }
 
   .step-group.completed & {

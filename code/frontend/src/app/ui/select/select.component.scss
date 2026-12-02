@@ -121,7 +121,7 @@
 
   &--selected {
     background: var(--color-primary-subtle);
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     font-weight: 500;
   }
 
@@ -142,6 +142,6 @@
 }
 
 :host:focus-within .select-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

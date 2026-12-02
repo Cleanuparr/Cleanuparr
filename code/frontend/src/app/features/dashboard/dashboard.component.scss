@@ -349,7 +349,7 @@ app-stats-card {
     margin-bottom: var(--space-3);
 
     :global(.manual-event-link) {
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
       text-decoration: underline;
       text-underline-offset: 2px;
 
@@ -503,7 +503,7 @@ app-stats-card {
 
   &__link {
     font-size: var(--font-size-sm);
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     text-decoration: none;
     font-weight: 500;
 
@@ -592,7 +592,7 @@ app-stats-card {
     }
     &--primary {
       background: rgba(var(--accent-rgb), 0.15);
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
       box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.25);
     }
     &--default {

@@ -113,6 +113,6 @@
 }
 
 :host:focus-within .number-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

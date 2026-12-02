@@ -83,20 +83,20 @@
 
   // Variants
   &--primary {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: var(--color-primary-text);
     border: 1px solid transparent;
-    box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.3),
-                0 4px 12px rgba(var(--accent-rgb), 0.2);
+    box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.28),
+                0 1px 2px rgba(0, 0, 0, 0.2);
 
     &:hover:not(:disabled) {
-      background: var(--color-primary-hover);
-      box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.4),
-                  0 6px 16px rgba(var(--accent-rgb), 0.3);
+      background: var(--color-primary-solid-hover);
+      box-shadow: 0 6px 16px rgba(var(--accent-rgb), 0.35),
+                  0 1px 2px rgba(0, 0, 0, 0.2);
     }
 
     &:active:not(:disabled) {
-      background: var(--color-primary-active);
+      background: var(--color-primary-solid-active);
     }
   }
 

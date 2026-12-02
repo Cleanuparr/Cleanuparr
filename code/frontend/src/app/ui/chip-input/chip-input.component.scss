@@ -102,7 +102,7 @@
   flex-shrink: 0;
 
   &:hover {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: white;
   }
 
@@ -148,6 +148,6 @@
 }
 
 :host:focus-within .chip-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

@@ -150,7 +150,7 @@ app-events-stats-card {
   &__run-id {
     background: none;
     border: none;
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
     cursor: pointer;
@@ -176,7 +176,7 @@ app-events-stats-card {
     text-decoration: none;
 
     &:hover {
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
     }
   }
 
@@ -235,7 +235,7 @@ app-events-stats-card {
   border: 1px solid rgba(var(--accent-rgb), 0.2);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
 }
 
 // Export dropdown

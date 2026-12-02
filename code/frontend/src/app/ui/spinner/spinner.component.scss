@@ -4,7 +4,7 @@
 
 .spinner {
   display: inline-flex;
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
 
   svg {
     animation: spinner-rotate 0.75s linear infinite;

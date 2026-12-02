@@ -45,6 +45,11 @@
   --color-primary-hover:  var(--brand-400);
   --color-primary-active: var(--brand-300);
   --color-primary-text:   #ffffff;
+  // Fill behind white text (4.5:1 on the default purple) and the accent as text on dark surfaces
+  --color-primary-solid:        var(--brand-600);
+  --color-primary-solid-hover:  var(--brand-500);
+  --color-primary-solid-active: var(--brand-400);
+  --color-primary-fg:           var(--brand-400);
   --color-primary-subtle: rgba(var(--accent-rgb), 0.15);
 
   // Sidebar
@@ -213,6 +218,10 @@
   --color-primary-hover:  var(--brand-700);
   --color-primary-active: var(--brand-800);
   --color-primary-text:   #ffffff;
+  --color-primary-solid:        var(--brand-600);
+  --color-primary-solid-hover:  var(--brand-700);
+  --color-primary-solid-active: var(--brand-800);
+  --color-primary-fg:           var(--brand-700);
   --color-primary-subtle: rgba(var(--accent-rgb), 0.08);
 
   // Sidebar (light theme): light accent-tinted background with dark text

@@ -129,7 +129,7 @@
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-primary-text);
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
@@ -138,7 +138,7 @@
   transition-timing-function: var(--ease-default);
 
   &:hover:not(:disabled) {
-    background: var(--color-primary-hover);
+    background: var(--color-primary-solid-hover);
     box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.4);
   }
 
@@ -168,7 +168,7 @@
 .text-link {
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   font-size: var(--font-size-sm);
   cursor: pointer;
   padding: 0;

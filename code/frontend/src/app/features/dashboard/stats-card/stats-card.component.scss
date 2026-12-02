@@ -38,7 +38,7 @@
   }
 
   &--active {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     background: var(--glass-bg);
     border-color: var(--glass-border);
   }
@@ -171,7 +171,7 @@
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-size-xs);
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);

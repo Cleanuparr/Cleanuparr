@@ -39,7 +39,7 @@
 
     &--warning { color: var(--color-warning-text); }
     &--success { color: var(--color-success-text); }
-    &--info { color: var(--color-primary); }
+    &--info { color: var(--color-primary-fg); }
   }
 
   &__label {
@@ -311,7 +311,7 @@
   }
 
   &--active {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     background: var(--color-primary-subtle);
     border-color: var(--color-primary);
   }
@@ -343,7 +343,7 @@
   }
 
   &__icon {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     font-size: 18px;
     flex-shrink: 0;
   }
