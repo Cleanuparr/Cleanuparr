@@ -114,6 +114,10 @@
   color: var(--text-primary);
   cursor: pointer;
   text-align: left;
+
+  @include touch {
+    min-height: 44px;
+  }
   transition: border-color var(--duration-fast) var(--ease-default),
     background var(--duration-fast) var(--ease-default),
     box-shadow var(--duration-fast) var(--ease-default);

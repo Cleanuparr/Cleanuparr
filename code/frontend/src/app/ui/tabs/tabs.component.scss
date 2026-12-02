@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 .tabs {
   display: flex;
@@ -19,6 +20,10 @@
     border-bottom: 2px solid transparent;
     cursor: pointer;
     white-space: nowrap;
+
+    @include touch {
+      min-height: 44px;
+    }
 
     @include glass-focus;
     transition: color var(--duration-fast) var(--ease-default),
