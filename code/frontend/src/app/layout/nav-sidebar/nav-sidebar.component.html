@@ -27,7 +27,12 @@
 
     <!-- Settings section -->
     @if (!collapsed()) {
-      <button class="sidebar__section-toggle" (click)="toggleSettings()">
+      <button
+        class="sidebar__section-toggle"
+        type="button"
+        [attr.aria-expanded]="settingsExpanded()"
+        (click)="toggleSettings()"
+      >
         <span class="sidebar__section-label">Settings</span>
         <ng-icon
           [name]="settingsExpanded() ? 'tablerChevronDown' : 'tablerChevronRight'"

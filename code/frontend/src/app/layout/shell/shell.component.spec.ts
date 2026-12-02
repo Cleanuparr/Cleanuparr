@@ -54,6 +54,17 @@ describe('ShellComponent', () => {
     return fixture.nativeElement.querySelector('.shell__backdrop') as HTMLElement | null;
   }
 
+  it('moves focus to the main content from the skip link', () => {
+    const { fixture } = setup();
+    document.body.appendChild(fixture.nativeElement);
+
+    const skip: HTMLButtonElement = fixture.nativeElement.querySelector('.skip-link');
+    skip.click();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#main-content'));
+    fixture.nativeElement.remove();
+  });
+
   it('opens the mobile menu on toggle and closes it from the backdrop', () => {
     const { fixture } = setup(600);
     const component = fixture.componentInstance;

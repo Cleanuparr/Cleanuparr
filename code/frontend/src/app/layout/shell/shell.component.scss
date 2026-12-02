@@ -1,3 +1,26 @@
+.skip-link {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: calc(var(--z-toast) + 1);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  border: none;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transform: translateY(-200%);
+
+  &:focus-visible {
+    transform: none;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
 .shell {
   display: flex;
   height: 100vh;
@@ -32,6 +55,12 @@
 
   &__content {
     flex: 1;
+
+    // Focus lands here after the skip link; the page itself carries no ring
+    &:focus {
+      outline: none;
+    }
+
     overflow-y: auto;
     scroll-behavior: smooth;
     position: relative;

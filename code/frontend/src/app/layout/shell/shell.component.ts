@@ -83,6 +83,10 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
   }
 
+  skipToContent(): void {
+    document.getElementById('main-content')?.focus();
+  }
+
   closeMobileMenu(): void {
     this.mobileMenuOpen.set(false);
   }
