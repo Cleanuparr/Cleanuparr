@@ -597,16 +597,22 @@ describe('ArrAppsComponent', () => {
     expect(deleteSpy).toHaveBeenCalled();
   });
 
-  it('disables save button when form has errors', () => {
-    const { fixture, component } = setup();
+  it('keeps the form quiet until the user acts, then reveals errors on Save', () => {
+    const { fixture, component, api } = setup();
 
     component.openAddModal('sonarr');
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
     const saveButton = Array.from(fixture.nativeElement.querySelectorAll('[modal-footer] button'))
-      .find((el) => (el as HTMLElement).textContent!.trim() === 'Save') as HTMLButtonElement | undefined;
-    expect(saveButton).toBeDefined();
-    expect(saveButton!.disabled).toBe(true);
+      .find((el) => (el as HTMLElement).textContent!.trim() === 'Save') as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+    saveButton.click();
+    fixture.detectChanges();
+
+    expect(api.createInstance).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.input-error').textContent).toContain('Name is required');
   });
 
   it('validates required fields', () => {

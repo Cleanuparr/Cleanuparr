@@ -332,6 +332,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
 
   saveClient(): void {
     if (this.clientForm().invalid()) {
+      this.clientForm().markAsTouched();
       return;
     }
     const editing = this.editingClient();

@@ -136,6 +136,7 @@ export class SlowRuleModalComponent {
 
   save(): void {
     if (this.form().invalid()) {
+      this.form().markAsTouched();
       return;
     }
 

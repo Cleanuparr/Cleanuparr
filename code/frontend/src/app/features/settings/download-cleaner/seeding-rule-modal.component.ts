@@ -143,7 +143,11 @@ export class SeedingRuleModalComponent {
   }
 
   save(): void {
-    if (this.form().invalid() || this.hasUncommittedInputs()) {
+    if (this.form().invalid()) {
+      this.form().markAsTouched();
+      return;
+    }
+    if (this.hasUncommittedInputs()) {
       return;
     }
     const clientId = this.clientId();

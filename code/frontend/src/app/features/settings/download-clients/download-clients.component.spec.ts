@@ -254,9 +254,13 @@ describe('DownloadClientsComponent', () => {
     expect(component.clientForm.name().errors()[0].message).toBe('Name is required');
     expect(component.clientForm.host().errors()[0].message).toBe('Host is required');
 
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
     component.saveClient();
+    fixture.detectChanges();
     expect(api.create).not.toHaveBeenCalled();
     expect(component.saving()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.input-error').textContent).toContain('Name is required');
 
     component.clientForm.name().value.set('New client');
     component.clientForm.host().value.set('http://localhost:8080');

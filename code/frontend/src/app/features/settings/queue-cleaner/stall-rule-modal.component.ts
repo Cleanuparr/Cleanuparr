@@ -124,6 +124,7 @@ export class StallRuleModalComponent {
 
   save(): void {
     if (this.form().invalid()) {
+      this.form().markAsTouched();
       return;
     }
 

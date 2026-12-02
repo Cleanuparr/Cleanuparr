@@ -181,6 +181,7 @@ export class ArrAppsComponent implements HasPendingChanges {
 
   saveInstance(): void {
     if (this.instanceForm().invalid()) {
+      this.instanceForm().markAsTouched();
       return;
     }
     const m = this.instanceModel();
