@@ -110,7 +110,9 @@
                       <app-spinner size="sm" />
                       <span>Connecting...</span>
                     } @else {
-                      <span>No recent strikes</span>
+                      <ng-icon name="tablerCheck" class="timeline__empty-icon timeline__empty-icon--good" />
+                      <span class="timeline__empty-title">No recent strikes</span>
+                      <span class="timeline__empty-hint">Every download is passing its checks.</span>
                     }
                   </div>
                 }
@@ -166,7 +168,9 @@
                         <app-spinner size="sm" />
                         <span>Connecting...</span>
                       } @else {
-                        <span>No recent logs</span>
+                        <ng-icon name="tablerFileText" class="timeline__empty-icon" />
+                        <span class="timeline__empty-title">No recent logs</span>
+                        <span class="timeline__empty-hint">Entries appear here as Cleanuparr runs.</span>
                       }
                     </div>
                   }
@@ -217,7 +221,9 @@
                         <app-spinner size="sm" />
                         <span>Connecting...</span>
                       } @else {
-                        <span>No recent events</span>
+                        <ng-icon name="tablerBell" class="timeline__empty-icon" />
+                        <span class="timeline__empty-title">No recent events</span>
+                        <span class="timeline__empty-hint">Notable actions will show up here.</span>
                       }
                     </div>
                   }

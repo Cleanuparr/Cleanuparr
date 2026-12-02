@@ -620,10 +620,29 @@ app-stats-card {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-3);
+    gap: var(--space-1);
     padding: var(--space-8);
     color: var(--text-tertiary);
     font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  &__empty-icon {
+    font-size: 28px;
+    margin-bottom: var(--space-2);
+
+    &--good {
+      color: var(--color-success-text);
+    }
+  }
+
+  &__empty-title {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  &__empty-hint {
+    font-size: var(--font-size-xs);
   }
 }
 
