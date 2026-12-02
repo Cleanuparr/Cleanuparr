@@ -26,7 +26,10 @@
         <app-select label="Search Interval" [options]="intervalOptions" [formField]="seekerForm.searchInterval"
           hint="How often the seeker runs to process searches"
           helpKey="seeker:searchInterval" />
-        <p class="interval-warning">Using a very low interval will trigger searches more frequently, increasing indexer load significantly. This can result in rate limit warnings or a ban from your indexer, so be careful!</p>
+        <div class="interval-warning" role="note">
+          <ng-icon name="tablerAlertTriangle" />
+          <p>Using a very low interval will trigger searches more frequently, increasing indexer load significantly. This can result in rate limit warnings or a ban from your indexer, so be careful!</p>
+        </div>
         <app-toggle label="Enable Replacement Search" [checked]="true" [disabled]="true"
           hint="Automatically searches for a replacement whenever a download is removed from an arr queue"
           helpKey="seeker:replacementSearchEnabled" />
