@@ -24,9 +24,11 @@
   &:has(.size-field--error):hover:not(:focus-within),
   &:has(.size-field--error):focus-within {
     border-color: var(--color-error);
+    outline-color: var(--color-error);
   }
 
   &:focus-within {
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
                 0 0 12px rgba(var(--accent-rgb), 0.15);

@@ -23,6 +23,7 @@
   padding: var(--space-1) var(--space-2);
 
   &:focus-within {
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle);
   }

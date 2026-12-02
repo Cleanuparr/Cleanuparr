@@ -93,6 +93,12 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
   }
 }
 
+// Two-pixel ring for text fields, matching the ring on buttons and links
+@mixin field-focus-ring {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 // Glass input field style
 @mixin glass-input {
   background: var(--input-bg);
@@ -115,7 +121,7 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
   }
 
   &:focus {
-    outline: none;
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
                 0 0 12px rgba(var(--accent-rgb), 0.15);

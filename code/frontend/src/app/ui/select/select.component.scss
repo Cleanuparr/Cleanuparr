@@ -44,6 +44,7 @@
     }
 
     &:focus {
+      outline-color: var(--color-error);
       box-shadow: 0 0 0 3px rgba(var(--color-error-rgb), 0.15);
     }
   }
