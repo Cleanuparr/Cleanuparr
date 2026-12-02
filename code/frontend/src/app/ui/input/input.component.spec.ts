@@ -4,7 +4,10 @@ import { InputComponent } from './input.component';
 
 @Component({
   imports: [InputComponent],
-  template: `<app-input label="Name" [error]="error()" [hint]="hint()" />`,
+  template: `
+    <app-input label="Name" [error]="error()" [hint]="hint()" />
+    <app-input class="bare" placeholder="Search events..." type="search" />
+  `,
 })
 class HostComponent {
   readonly error = signal<string | undefined>(undefined);
@@ -20,7 +23,7 @@ describe('InputComponent', () => {
   });
 
   function field(): HTMLInputElement {
-    return fixture.nativeElement.querySelector('input');
+    return fixture.nativeElement.querySelector('app-input:not(.bare) input');
   }
 
   it('describes the field by its hint when there is no error', () => {
@@ -44,5 +47,12 @@ describe('InputComponent', () => {
     fixture.detectChanges();
 
     expect(field().hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('names a field that has no label from its placeholder', () => {
+    const bare: HTMLInputElement = fixture.nativeElement.querySelector('app-input.bare input');
+
+    expect(bare.getAttribute('aria-label')).toBe('Search events...');
+    expect(field().hasAttribute('aria-label')).toBe(false);
   });
 });
