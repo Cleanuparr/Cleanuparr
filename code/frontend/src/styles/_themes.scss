@@ -88,6 +88,11 @@
   --divider: rgba(255, 255, 255, 0.08);
 
   // Focus ring
+  // Toggle: off track outline holds 3:1 against the card; thumb reads as off (dim) or on (white)
+  --toggle-border:    rgba(255, 255, 255, 0.40);
+  --toggle-thumb-off: rgba(255, 255, 255, 0.70);
+  --toggle-thumb-on:  #ffffff;
+
   --focus-ring: var(--brand-500);
   --focus-ring-offset: var(--surface-ground);
 
@@ -249,6 +254,10 @@
   --divider: rgba(var(--accent-rgb), 0.10);
 
   // Focus ring
+  --toggle-border:    rgba(12, 6, 20, 0.45);
+  --toggle-thumb-off: rgba(12, 6, 20, 0.55);
+  --toggle-thumb-on:  #ffffff;
+
   --focus-ring: var(--brand-600);
   --focus-ring-offset: var(--surface-ground);
 
