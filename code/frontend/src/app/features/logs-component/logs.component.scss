@@ -89,9 +89,11 @@
     margin-left: auto;
     transition: color var(--duration-fast) var(--ease-default);
 
+    // The tap area grows without growing the row
     @include touch {
       min-width: 44px;
       min-height: 44px;
+      margin-block: -10px;
     }
 
     &:hover {
@@ -273,4 +275,11 @@
     padding: var(--space-2) var(--space-3);
   }
 
+  // Timestamp, badges and copy share the first line; the message gets its own
+  .log-entry__chevron { order: 1; }
+  .log-entry__copy { order: 2; }
+  .log-entry__message {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
