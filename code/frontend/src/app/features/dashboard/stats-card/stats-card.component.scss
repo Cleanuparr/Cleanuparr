@@ -97,7 +97,7 @@
 }
 
 .stats__glyph {
-  font-size: 18px;
+  font-size: var(--icon-lg);
   color: var(--tone-color, var(--text-tertiary));
   opacity: 0.85;
 }

@@ -63,7 +63,7 @@
 
   &__icon {
     color: var(--color-success-text);
-    font-size: 18px;
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -96,7 +96,7 @@
   }
 
   &__arrow {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
   }
 

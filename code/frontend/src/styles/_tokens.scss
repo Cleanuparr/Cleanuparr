@@ -63,6 +63,13 @@
   // Neutral fill for empty tracks and idle markers
   --neutral-subtle: rgba(148, 163, 184, 0.15);
 
+  // Icon glyph sizes (font-size on icon hosts)
+  --icon-xs: 0.75rem;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+  --icon-lg: 1.125rem;
+  --icon-xl: 1.25rem;
+
   // "NEW" feature badge flame palette
   --new-badge-flame-start: #{$new-badge-flame-start};
   --new-badge-flame-mid:   #{$new-badge-flame-mid};

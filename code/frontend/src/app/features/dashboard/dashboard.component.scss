@@ -21,7 +21,7 @@
 
   &__icon {
     flex-shrink: 0;
-    font-size: 20px;
+    font-size: var(--icon-xl);
     color: var(--status-color);
   }
 
@@ -186,7 +186,7 @@ app-stats-card {
 
 // Drag handle icon inside card headers
 .drag-handle__icon {
-  font-size: 18px;
+  font-size: var(--icon-lg);
   color: var(--text-secondary);
   cursor: grab;
   opacity: 0.6;
@@ -300,7 +300,7 @@ app-stats-card {
   &__upgrade-title { flex: 1; min-width: 0; font-size: var(--font-size-sm); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__upgrade-scores { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
   &__score { font-size: var(--font-size-sm); font-weight: 600; &--old { color: var(--text-tertiary); } &--new { color: var(--color-success-text); } }
-  &__arrow { font-size: 12px; color: var(--text-tertiary); }
+  &__arrow { font-size: var(--icon-xs); color: var(--text-tertiary); }
   &__cutoff, &__upgrade-time { font-size: var(--font-size-xs); color: var(--text-tertiary); }
   &__upgrade-time { font-family: var(--font-mono); }
 }
@@ -349,7 +349,7 @@ app-stats-card {
   }
 
   &__icon {
-    font-size: 20px;
+    font-size: var(--icon-xl);
     color: var(--color-warning-text);
   }
 
@@ -553,7 +553,7 @@ app-stats-card {
   }
 
   &__direction-icon {
-    font-size: 12px;
+    font-size: var(--icon-xs);
   }
 
   &__item {
@@ -582,7 +582,7 @@ app-stats-card {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: var(--icon-sm);
     position: relative;
     z-index: 1;
     border: 2px solid var(--surface-ground);

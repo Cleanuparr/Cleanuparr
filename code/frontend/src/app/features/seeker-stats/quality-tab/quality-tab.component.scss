@@ -77,7 +77,7 @@
 
   &__icon {
     color: var(--color-primary-fg);
-    font-size: 18px;
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -128,7 +128,7 @@
   }
 
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;

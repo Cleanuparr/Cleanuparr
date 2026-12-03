@@ -91,7 +91,7 @@
 
   &__warning-icon {
     color: var(--color-warning-text);
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
   }
 
@@ -344,7 +344,7 @@
 
   &__icon {
     color: var(--color-primary-fg);
-    font-size: 18px;
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -381,7 +381,7 @@
   }
 
   &__detail-icon {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--color-success-text);
     flex-shrink: 0;
   }

@@ -59,7 +59,7 @@
 
   &__icon {
     color: var(--outcome-struck);
-    font-size: 18px;
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -108,7 +108,7 @@
     cursor: pointer;
     padding: var(--space-1);
     border-radius: var(--radius-sm);
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
     transition: color var(--duration-fast) var(--ease-default);
 
@@ -118,7 +118,7 @@
   }
 
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;
