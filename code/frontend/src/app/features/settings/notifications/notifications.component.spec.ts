@@ -152,6 +152,8 @@ describe('NotificationsComponent', () => {
 
     expect(root(fixture).querySelectorAll('.provider-row')).toHaveLength(0);
     expect(root(fixture).textContent).toContain('No notification providers');
+    expect(root(fixture).querySelectorAll('app-button')).toHaveLength(1);
+    expect(root(fixture).querySelector('app-empty-state app-button')).not.toBeNull();
   });
 
   it('opens the create modal for the type picked in the selection modal', () => {

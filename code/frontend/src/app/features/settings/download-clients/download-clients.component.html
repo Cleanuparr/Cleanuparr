@@ -20,9 +20,11 @@
   <app-card>
     <div class="list-header">
       <h2 class="list-header__title">Clients</h2>
-      <app-button variant="primary" size="sm" (clicked)="openAddModal()">
-        Add Client
-      </app-button>
+      @if (clients().length) {
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Client
+        </app-button>
+      }
     </div>
 
     @for (client of clients(); track client.id) {
@@ -44,7 +46,11 @@
       <app-empty-state
         heading="No download clients"
         description="Add a download client to enable cleanup features."
-      />
+      >
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Client
+        </app-button>
+      </app-empty-state>
     }
   </app-card>
 </div>

@@ -225,6 +225,14 @@ describe('DownloadClientsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No download clients');
   });
 
+  it('puts the only add button inside the empty state', () => {
+    const { fixture } = setup(createApi({ clients: [] }));
+    const buttons = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-button button'));
+
+    expect(buttons.map((b) => b.textContent!.trim())).toEqual(['Add Client']);
+    expect(fixture.nativeElement.querySelector('app-empty-state app-button')).not.toBeNull();
+  });
+
   it('opens a blank add modal and blocks saving until name and host are filled in', () => {
     const { fixture, component, api } = setup();
 
