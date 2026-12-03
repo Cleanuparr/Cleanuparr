@@ -276,6 +276,29 @@
     display: inline-flex;
   }
 
+  // Status on its own line, then the three buttons share one row
+  .toolbar__actions {
+    flex: 1 1 100%;
+
+    app-badge {
+      order: -1;
+      flex-basis: 100%;
+    }
+
+    > app-button,
+    > .export-wrapper {
+      flex: 1;
+    }
+
+    .export-wrapper app-button {
+      --btn-width: 100%;
+    }
+
+    > app-button {
+      --btn-width: 100%;
+    }
+  }
+
   .filter-group {
     display: none;
 
