@@ -50,11 +50,17 @@
   transition: background var(--duration-fast) var(--ease-default);
   position: relative;
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 37px;
 
   @include glow-rail;
 
   &:hover {
     background: var(--glass-bg);
+  }
+
+  &--fresh {
+    animation: log-arrive var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   &--expanded {
@@ -333,5 +339,13 @@
   .log-entry__message {
     order: 3;
     flex-basis: 100%;
+  }
+}
+
+@keyframes log-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    background: rgba(var(--accent-rgb), 0.14);
   }
 }

@@ -320,4 +320,33 @@ describe('LogsComponent', () => {
     expect(group().classList).toContain('filter-group--open');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
+
+  it('keeps the expanded row open when a new log streams in above it', () => {
+    const { fixture, logsSignal } = setup();
+    const component = fixture.componentInstance;
+    const expandable = LOGS[1];
+
+    component.toggleExpand(expandable);
+    logsSignal.set([entry('2026-07-30T13:00:00Z', { message: 'Fresh' }), ...LOGS]);
+    fixture.detectChanges();
+
+    const expanded = fixture.nativeElement.querySelectorAll('.log-entry--expanded');
+    expect(expanded).toHaveLength(1);
+    expect(expanded[0].textContent).toContain('Connection refused');
+  });
+
+  it('marks streamed logs fresh but not the initial load or a bulk reload', () => {
+    const { fixture, logsSignal } = setup();
+    const component = fixture.componentInstance;
+
+    expect(component.freshLogs().size).toBe(0);
+
+    const streamed = entry('2026-07-30T13:00:00Z', { message: 'Fresh' });
+    logsSignal.set([streamed, ...LOGS]);
+    expect([...component.freshLogs()]).toEqual([streamed]);
+
+    const bulk = Array.from({ length: 10 }, (_, n) => entry('2026-07-30T14:00:00Z', { message: `bulk ${n}` }));
+    logsSignal.set(bulk);
+    expect(component.freshLogs().size).toBe(0);
+  });
 });

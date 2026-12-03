@@ -24,6 +24,8 @@ const LOG_LEVELS: SelectOption[] = [
   { label: 'Trace', value: LogEventLevel.Verbose },
 ];
 
+const MAX_FRESH = 5;
+
 @Component({
   selector: 'app-logs',
   standalone: true,
@@ -61,7 +63,7 @@ export class LogsComponent implements OnInit {
     () => [this.selectedLevel(), this.selectedCategory(), this.selectedJobName()].filter((value) => !!value).length,
   );
   readonly searchQuery = signal('');
-  readonly expandedIndex = signal<number | null>(null);
+  readonly expandedLog = signal<LogEntry | null>(null);
   readonly showActionsMenu = signal(false);
   readonly selectedJobRunId = signal<string | null>(null);
 
@@ -111,6 +113,27 @@ export class LogsComponent implements OnInit {
     );
   });
 
+  private readonly knownLogs = new WeakSet<LogEntry>();
+  private primed = false;
+
+  /** Entries that streamed in since the last pass; a bulk reload is not "fresh". */
+  readonly freshLogs = computed(() => {
+    const all = this.hub.logs();
+    const fresh = new Set<LogEntry>();
+    if (this.primed) {
+      for (const log of all) {
+        if (!this.knownLogs.has(log)) {
+          fresh.add(log);
+        }
+      }
+    }
+    for (const log of all) {
+      this.knownLogs.add(log);
+    }
+    this.primed = this.primed || all.length > 0;
+    return fresh.size > MAX_FRESH ? new Set<LogEntry>() : fresh;
+  });
+
   readonly categoryOptions = computed<SelectOption[]>(() => {
     const cats = new Set(this.hub.logs().map((l) => l.category).filter(Boolean));
     return [
@@ -131,8 +154,8 @@ export class LogsComponent implements OnInit {
     return !!(log.exception || log.jobName || log.instanceName || log.downloadClientType || log.jobRunId);
   }
 
-  toggleExpand(index: number): void {
-    this.expandedIndex.update((current) => (current === index ? null : index));
+  toggleExpand(log: LogEntry): void {
+    this.expandedLog.update((current) => (current === log ? null : log));
   }
 
   clearLogs(): void {
