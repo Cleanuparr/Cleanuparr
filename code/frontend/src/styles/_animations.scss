@@ -101,6 +101,34 @@
   50%      { transform: translateY(-6px); }
 }
 
+// Live list rows: the new row fades in while its slot grows, so rows below slide down
+@keyframes row-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    background: rgba(var(--accent-rgb), 0.14);
+  }
+}
+
+@keyframes row-slot {
+  from {
+    grid-template-rows: 0fr;
+    padding-block: 0;
+  }
+}
+
+@keyframes row-slot-child {
+  from {
+    min-height: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
+
+  to {
+    overflow: hidden;
+  }
+}
+
 // Performance mode: disable decorative animations and transitions
 // Functional indicators ([role="status"] spinners) are exempted
 :root[data-performance-mode='true'],

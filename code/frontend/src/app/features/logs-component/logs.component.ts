@@ -13,6 +13,7 @@ import { LogEntry } from '@core/models/signalr.models';
 import { LogEventLevel } from '@shared/models/enums';
 import { logLevelLabel, logSeverity } from '@shared/utils/log-display.util';
 import { jobDisplayName } from '@shared/utils/job-display.util';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 
 const LOG_LEVELS: SelectOption[] = [
@@ -23,8 +24,6 @@ const LOG_LEVELS: SelectOption[] = [
   { label: 'Debug', value: LogEventLevel.Debug },
   { label: 'Trace', value: LogEventLevel.Verbose },
 ];
-
-const MAX_FRESH = 5;
 
 @Component({
   selector: 'app-logs',
@@ -113,26 +112,7 @@ export class LogsComponent implements OnInit {
     );
   });
 
-  private readonly knownLogs = new WeakSet<LogEntry>();
-  private primed = false;
-
-  /** Entries that streamed in since the last pass; a bulk reload is not "fresh". */
-  readonly freshLogs = computed(() => {
-    const all = this.hub.logs();
-    const fresh = new Set<LogEntry>();
-    if (this.primed) {
-      for (const log of all) {
-        if (!this.knownLogs.has(log)) {
-          fresh.add(log);
-        }
-      }
-    }
-    for (const log of all) {
-      this.knownLogs.add(log);
-    }
-    this.primed = this.primed || all.length > 0;
-    return fresh.size > MAX_FRESH ? new Set<LogEntry>() : fresh;
-  });
+  readonly freshLogs = freshRowKeys(() => this.hub.logs(), (log) => log);
 
   readonly categoryOptions = computed<SelectOption[]>(() => {
     const cats = new Set(this.hub.logs().map((l) => l.category).filter(Boolean));

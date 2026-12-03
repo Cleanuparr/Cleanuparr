@@ -59,18 +59,7 @@
     background: var(--glass-bg);
   }
 
-  &--fresh {
-    display: grid;
-    grid-template-rows: 1fr;
-    animation:
-      log-arrive var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1) both,
-      log-slot var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
-
-    > .log-entry__row {
-      overflow: hidden;
-      animation: log-slot-row var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
-    }
-  }
+  @include live-row-arrival;
 
   &--expanded {
     background: var(--glass-bg);
@@ -348,25 +337,5 @@
   .log-entry__message {
     order: 3;
     flex-basis: 100%;
-  }
-}
-
-@keyframes log-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-    background: rgba(var(--accent-rgb), 0.14);
-  }
-}
-
-@keyframes log-slot {
-  from {
-    grid-template-rows: 0fr;
-  }
-}
-
-@keyframes log-slot-row {
-  from {
-    min-height: 0;
   }
 }
