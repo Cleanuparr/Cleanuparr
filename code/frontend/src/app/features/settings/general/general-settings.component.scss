@@ -10,7 +10,7 @@
 
 .safety-state {
   @include section-notice;
-  background: rgba(var(--color-info-rgb), 0.12);
+  background: var(--color-info-subtle);
   color: var(--color-info-text);
 
   &--live {

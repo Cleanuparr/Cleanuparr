@@ -42,7 +42,7 @@
   justify-content: center;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--neutral-subtle);
   color: var(--text-tertiary);
   transition-property: background, border-color, box-shadow, color, opacity, transform;
   transition-duration: var(--duration-normal);
@@ -78,7 +78,7 @@
 .step-connector {
   width: 48px;
   height: 2px;
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--neutral-subtle);
   margin-top: 13px; // center vertically with 28px marker
   transition: background var(--duration-normal) var(--ease-default);
 
@@ -124,7 +124,7 @@
 }
 
 .error-message {
-  background: rgba(var(--color-error-rgb), 0.1);
+  background: var(--color-error-subtle);
   color: var(--color-error-text);
   padding: var(--space-3);
   border-radius: var(--radius-md);
@@ -166,7 +166,7 @@
   &__bar {
     flex: 1;
     height: 4px;
-    background: rgba(148, 163, 184, 0.15);
+    background: var(--neutral-subtle);
     border-radius: var(--radius-full);
     overflow: hidden;
   }

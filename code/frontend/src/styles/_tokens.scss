@@ -50,6 +50,19 @@
   --color-info-dim:    #{$color-info-dim};
   --color-info-rgb:    59, 130, 246;
 
+  // Status tints: faint fill and hairline border for banners, badges and tiles
+  --color-success-subtle: rgba(var(--color-success-rgb), 0.12);
+  --color-success-border: rgba(var(--color-success-rgb), 0.25);
+  --color-warning-subtle: rgba(var(--color-warning-rgb), 0.12);
+  --color-warning-border: rgba(var(--color-warning-rgb), 0.25);
+  --color-error-subtle:   rgba(var(--color-error-rgb), 0.12);
+  --color-error-border:   rgba(var(--color-error-rgb), 0.25);
+  --color-info-subtle:    rgba(var(--color-info-rgb), 0.12);
+  --color-info-border:    rgba(var(--color-info-rgb), 0.25);
+
+  // Neutral fill for empty tracks and idle markers
+  --neutral-subtle: rgba(148, 163, 184, 0.15);
+
   // "NEW" feature badge flame palette
   --new-badge-flame-start: #{$new-badge-flame-start};
   --new-badge-flame-mid:   #{$new-badge-flame-mid};

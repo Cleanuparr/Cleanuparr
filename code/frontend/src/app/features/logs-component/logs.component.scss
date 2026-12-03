@@ -232,7 +232,7 @@
     color: var(--color-error-text);
 
     &:hover {
-      background: rgba(var(--color-error-rgb), 0.12);
+      background: var(--color-error-subtle);
       color: var(--color-error-text);
     }
   }

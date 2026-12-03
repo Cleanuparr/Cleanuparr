@@ -314,15 +314,15 @@ app-stats-card {
   animation: slide-up var(--duration-normal) var(--ease-default);
 
   &--error {
-    background: rgba(var(--color-error-rgb), 0.08);
-    border-color: rgba(var(--color-error-rgb), 0.25);
+    background: var(--color-error-subtle);
+    border-color: var(--color-error-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-error 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
 
   &--warning {
-    background: rgba(var(--color-warning-rgb), 0.08);
-    border-color: rgba(var(--color-warning-rgb), 0.25);
+    background: var(--color-warning-subtle);
+    border-color: var(--color-warning-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-warning 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
@@ -335,8 +335,8 @@ app-stats-card {
   }
 
   &--info {
-    background: rgba(var(--color-info-rgb), 0.08);
-    border-color: rgba(var(--color-info-rgb), 0.25);
+    background: var(--color-info-subtle);
+    border-color: var(--color-info-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-info 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
@@ -588,22 +588,22 @@ app-stats-card {
     border: 2px solid var(--surface-ground);
 
     &--error {
-      background: rgba(var(--color-error-rgb), 0.15);
+      background: var(--color-error-subtle);
       color: var(--color-error-text);
       box-shadow: 0 0 8px rgba(var(--color-error-rgb), 0.25);
     }
     &--warning {
-      background: rgba(var(--color-warning-rgb), 0.15);
+      background: var(--color-warning-subtle);
       color: var(--color-warning-text);
       box-shadow: 0 0 8px rgba(var(--color-warning-rgb), 0.25);
     }
     &--info {
-      background: rgba(var(--color-info-rgb), 0.15);
+      background: var(--color-info-subtle);
       color: var(--color-info-text);
       box-shadow: 0 0 8px rgba(var(--color-info-rgb), 0.25);
     }
     &--success {
-      background: rgba(var(--color-success-rgb), 0.15);
+      background: var(--color-success-subtle);
       color: var(--color-success-text);
       box-shadow: 0 0 8px rgba(var(--color-success-rgb), 0.25);
     }
@@ -613,7 +613,7 @@ app-stats-card {
       box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.25);
     }
     &--default {
-      background: rgba(148, 163, 184, 0.15);
+      background: var(--neutral-subtle);
       color: var(--text-tertiary);
     }
   }

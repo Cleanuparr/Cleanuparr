@@ -190,7 +190,7 @@
     white-space: nowrap;
 
     &:hover {
-      background: rgba(var(--color-error-rgb), 0.08);
+      background: var(--color-error-subtle);
       color: var(--color-error-text);
     }
   }

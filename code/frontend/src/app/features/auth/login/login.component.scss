@@ -30,7 +30,7 @@
 }
 
 .error-message {
-  background: rgba(var(--color-error-rgb), 0.1);
+  background: var(--color-error-subtle);
   color: var(--color-error-text);
   padding: var(--space-3);
   border-radius: var(--radius-md);
