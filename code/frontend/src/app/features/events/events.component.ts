@@ -22,6 +22,7 @@ import {
   formatEventType,
 } from '@shared/utils/event-display.util';
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 
 const POLL_INTERVAL_MS = 10_000;
@@ -131,6 +132,10 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly totalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
+  readonly freshIds = freshRowKeys(
+    () => (this.currentPage() === 1 ? this.events() : []),
+    (event) => event.id,
+  );
   readonly severityOptions = computed<SelectOption[]>(() => [
     { label: 'All Severities', value: '' },
     ...(this.severitiesResource.hasValue() ? this.severitiesResource.value() : []).map((s) => ({ label: s, value: s })),

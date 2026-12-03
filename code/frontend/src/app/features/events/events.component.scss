@@ -45,6 +45,7 @@ app-events-stats-card {
   overflow: hidden;
 
   @include glow-rail;
+  @include live-row-arrival;
 
   &:hover {
     background: var(--glass-bg);
