@@ -131,7 +131,7 @@ export class DashboardComponent {
   /** One sentence answering "is it protecting me?"; names the attention state instead of hiding it. */
   readonly statusLine = computed(() => {
     if (!this.connected()) {
-      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Connecting to Cleanuparr...' };
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Connecting to Cleanuparr...', link: null };
     }
     const count = this.manualEventCount();
     if (count > 0) {
@@ -139,15 +139,16 @@ export class DashboardComponent {
         tone: 'attention',
         icon: 'tablerAlertTriangle',
         text: count === 1 ? '1 action needs you.' : `${count} actions need you.`,
+        link: null,
       };
     }
     if (this.systemStatus.cleaningEnabled() === false) {
-      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'No cleaning jobs are enabled. Nothing is being checked.' };
+      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'No cleaning jobs are enabled. Nothing is being checked.', link: { route: '/settings/queue-cleaner', label: 'Set up Queue Cleaner' } };
     }
     if (this.systemStatus.dryRun()) {
-      return { tone: 'neutral', icon: 'tablerFlask', text: 'Dry run is on. Cleanuparr is watching but deleting nothing.' };
+      return { tone: 'neutral', icon: 'tablerFlask', text: 'Dry run is on. Cleanuparr is watching but deleting nothing.', link: null };
     }
-    return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.' };
+    return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.', link: null };
   });
 
   readonly currentManualEvent = computed(() => {

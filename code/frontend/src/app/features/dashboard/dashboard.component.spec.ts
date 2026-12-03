@@ -264,6 +264,8 @@ describe('DashboardComponent', () => {
     const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
     expect(line.getAttribute('data-tone')).toBe('attention');
     expect(line.textContent).toContain('No cleaning jobs are enabled');
+    const link: HTMLAnchorElement = line.querySelector('.status-line__link')!;
+    expect(link.getAttribute('href')).toBe('/settings/queue-cleaner');
   });
 
   it('keeps the healthy line once a cleaning job is scheduled', () => {

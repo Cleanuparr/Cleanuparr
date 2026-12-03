@@ -7,6 +7,9 @@
 <div class="status-line" [attr.data-tone]="statusLine().tone" role="status">
   <ng-icon [name]="statusLine().icon" class="status-line__icon" aria-hidden="true" />
   <span>{{ statusLine().text }}</span>
+  @if (statusLine().link; as link) {
+    <a class="status-line__link" [routerLink]="link.route">{{ link.label }}</a>
+  }
 </div>
 
 <!-- Action Required Banner -->

@@ -24,6 +24,23 @@
     font-size: 20px;
     color: var(--status-color);
   }
+
+  &__link {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--color-primary-fg);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    @include touch {
+      padding: var(--space-3) 0;
+      margin-block: calc(-1 * var(--space-3));
+    }
+  }
 }
 
 // Support section
