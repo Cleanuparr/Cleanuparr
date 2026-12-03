@@ -4,6 +4,8 @@
   [class.btn--loading]="loading()"
   [class.btn--glowing]="glowing()"
   [attr.aria-expanded]="ariaExpanded()"
+  [attr.aria-controls]="ariaControls()"
+  [attr.aria-haspopup]="ariaHasPopup()"
   [disabled]="disabled() || loading()"
   (click)="onClick($event)"
 >

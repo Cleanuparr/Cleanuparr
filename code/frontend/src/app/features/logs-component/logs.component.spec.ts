@@ -296,4 +296,28 @@ describe('LogsComponent', () => {
 
     expect(fixture.componentInstance.showActionsMenu()).toBe(false);
   });
+
+  it('counts the active select filters and toggles the filter group', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const group = (): HTMLElement => fixture.nativeElement.querySelector('.filter-group');
+
+    expect(component.activeFilterCount()).toBe(0);
+    expect(group().classList).not.toContain('filter-group--open');
+
+    component.selectedLevel.set('Warning');
+    component.selectedJobName.set('QueueCleaner');
+    fixture.detectChanges();
+
+    const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.filter-toggle button');
+    expect(component.activeFilterCount()).toBe(2);
+    expect(toggle.textContent).toContain('2');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(group().classList).toContain('filter-group--open');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
 });

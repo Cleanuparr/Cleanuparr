@@ -56,6 +56,10 @@ export class LogsComponent implements OnInit {
   readonly selectedLevel = signal<unknown>('');
   readonly selectedCategory = signal<unknown>('');
   readonly selectedJobName = signal<unknown>('');
+  readonly showFilters = signal(false);
+  readonly activeFilterCount = computed(
+    () => [this.selectedLevel(), this.selectedCategory(), this.selectedJobName()].filter((value) => !!value).length,
+  );
   readonly searchQuery = signal('');
   readonly expandedIndex = signal<number | null>(null);
   readonly showActionsMenu = signal(false);

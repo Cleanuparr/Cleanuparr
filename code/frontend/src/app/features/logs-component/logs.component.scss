@@ -14,6 +14,11 @@
 .toolbar {
   @include data-toolbar;
 
+  // Phone-only control that reveals the three selects
+  .filter-toggle {
+    display: none;
+  }
+
   &__filters {
     app-input {
       flex: 1;
@@ -21,6 +26,11 @@
       max-width: 400px;
     }
   }
+}
+
+// Keeps the selects in the filter row on wide screens
+.filter-group {
+  display: contents;
 }
 
 .log-count {
@@ -262,6 +272,25 @@
 
 // Mobile responsiveness
 @include mobile {
+  .toolbar .filter-toggle {
+    display: inline-flex;
+  }
+
+  .filter-group {
+    display: none;
+
+    &--open {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      flex: 1 1 100%;
+
+      app-select {
+        width: 100%;
+      }
+    }
+  }
+
   .toolbar__filters {
     app-input {
       min-width: 0;

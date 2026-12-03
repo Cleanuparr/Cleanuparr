@@ -7,21 +7,23 @@
   <!-- Toolbar -->
   <div class="toolbar" appStickyAware>
     <div class="toolbar__filters">
-      <app-select
-        placeholder="All Levels"
-        [options]="levelOptions"
-        [(value)]="selectedLevel"
-      />
-      <app-select
-        placeholder="All Categories"
-        [options]="categoryOptions()"
-        [(value)]="selectedCategory"
-      />
-      <app-select
-        placeholder="All Jobs"
-        [options]="jobNameOptions()"
-        [(value)]="selectedJobName"
-      />
+      <div id="log-filter-group" class="filter-group" [class.filter-group--open]="showFilters()">
+        <app-select
+          placeholder="All Levels"
+          [options]="levelOptions"
+          [(value)]="selectedLevel"
+        />
+        <app-select
+          placeholder="All Categories"
+          [options]="categoryOptions()"
+          [(value)]="selectedCategory"
+        />
+        <app-select
+          placeholder="All Jobs"
+          [options]="jobNameOptions()"
+          [(value)]="selectedJobName"
+        />
+      </div>
       <app-input
         placeholder="Search logs..."
         type="search"
@@ -29,6 +31,19 @@
       />
     </div>
     <div class="toolbar__actions">
+      <app-button
+        class="filter-toggle"
+        variant="secondary"
+        size="md"
+        ariaControls="log-filter-group"
+        [ariaExpanded]="showFilters()"
+        (clicked)="showFilters.set(!showFilters())"
+      >
+        Filters
+        @if (activeFilterCount() > 0) {
+          <app-badge severity="primary" size="sm" [rounded]="true">{{ activeFilterCount() }}</app-badge>
+        }
+      </app-button>
       <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
         {{ connected() ? 'Connected' : 'Disconnected' }}
       </app-badge>
@@ -39,8 +54,8 @@
         <app-button
           variant="secondary"
           size="md"
-          aria-haspopup="menu"
-          [attr.aria-expanded]="showActionsMenu()"
+          ariaHasPopup="menu"
+          [ariaExpanded]="showActionsMenu()"
           (clicked)="showActionsMenu.set(!showActionsMenu())"
         >
           Actions
