@@ -150,8 +150,8 @@
                     <ng-icon name="tablerArrowDown" class="timeline__direction-icon" />
                     Newest first
                   </span>
-                  @for (log of recentLogs(); track $index) {
-                    <div class="timeline__item">
+                  @for (log of recentLogs(); track log) {
+                    <div class="timeline__item" [class.timeline__item--fresh]="freshLogs().has(log)">
                       <div class="timeline__marker" [class]="'timeline__marker--' + logSeverity(log.level)">
                         <ng-icon [name]="logIcon(log.level)" />
                       </div>
@@ -203,8 +203,8 @@
                     <ng-icon name="tablerArrowDown" class="timeline__direction-icon" />
                     Newest first
                   </span>
-                  @for (event of recentEvents(); track $index) {
-                    <div class="timeline__item">
+                  @for (event of recentEvents(); track event.id) {
+                    <div class="timeline__item" [class.timeline__item--fresh]="freshEventIds().has(event.id)">
                       <div class="timeline__marker" [class]="'timeline__marker--' + eventMarkerClass(event.eventType, event.severity)">
                         <ng-icon [name]="eventIcon(event.eventType)" />
                       </div>

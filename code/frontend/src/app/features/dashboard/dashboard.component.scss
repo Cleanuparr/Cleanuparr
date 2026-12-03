@@ -1,5 +1,6 @@
 @use 'responsive' as *;
 @use 'page-animations' as *;
+@use 'glass' as *;
 
 // Status line: the one-sentence answer to "is it protecting me?"
 .status-line {
@@ -561,6 +562,8 @@ app-stats-card {
     gap: var(--space-3);
     padding: var(--space-2-5) 0;
     position: relative;
+
+    @include live-row-arrival(auto minmax(0, 1fr));
 
     // Connecting line between items
     &:not(:last-child)::after {

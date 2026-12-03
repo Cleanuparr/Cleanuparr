@@ -29,6 +29,7 @@ import {
   manualEventSeverityClass,
 } from '@shared/utils/event-display.util';
 import { logIcon, logLevelLabel, logSeverity } from '@shared/utils/log-display.util';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { jobDisplayName, jobStatusSeverity } from '@shared/utils/job-display.util';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
@@ -109,6 +110,8 @@ export class DashboardComponent {
   readonly recentStrikes = computed(() => this.hub.strikes().slice(0, 5));
   readonly recentLogs = computed(() => this.hub.logs().slice(0, 5));
   readonly recentEvents = computed(() => this.hub.events().slice(0, 5));
+  readonly freshLogs = freshRowKeys(() => this.recentLogs(), (log) => log);
+  readonly freshEventIds = freshRowKeys(() => this.recentEvents(), (event) => event.id);
 
   // Keyset-paged backlog of unresolved manual events (cursored by timestamp, loaded 20 at a time)
   private readonly loadedManualEvents = signal<ManualEvent[]>([]);
