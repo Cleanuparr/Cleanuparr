@@ -15,10 +15,6 @@ function createThemeService() {
     preference: signal<ThemePreference>('system'),
     accent: signal<Accent>('default'),
     customAccent: signal<string>('#8b5cf6'),
-    fullWidth: signal(false),
-    performanceMode: signal(false),
-    toggleFullWidth: vi.fn(),
-    togglePerformanceMode: vi.fn(),
     setTheme: vi.fn(),
     setAccent: vi.fn(),
     setCustomAccent: vi.fn(),
@@ -136,19 +132,5 @@ describe('AppearanceSettingsComponent', () => {
       probe.style.background = ACCENT_PRESET_HEX[preset];
       expect(dots[index].style.background).toBe(probe.style.background);
     });
-  });
-
-  it('moves the full width and performance switches into a layout card', () => {
-    const { fixture, themeService } = setup();
-
-    const toggles = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-toggle'));
-    expect(toggles.map((t) => t.textContent)).toEqual([
-      expect.stringContaining('Full width'),
-      expect.stringContaining('Performance mode'),
-    ]);
-
-    toggles[0].querySelector<HTMLElement>('[role="switch"], input, button')!.click();
-    fixture.detectChanges();
-    expect(themeService.toggleFullWidth).toHaveBeenCalledTimes(1);
   });
 });

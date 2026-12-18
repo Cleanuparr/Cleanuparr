@@ -3,12 +3,12 @@ import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { ThemeService } from '@core/services/theme.service';
 import { SystemStatusService } from '@core/services/system-status.service';
-import { TooltipComponent } from '@ui';
+import { ToggleComponent, TooltipComponent } from '@ui';
 
 @Component({
   selector: 'app-toolbar',
   standalone: true,
-  imports: [RouterLink, NgIcon, TooltipComponent],
+  imports: [RouterLink, NgIcon, ToggleComponent, TooltipComponent],
   templateUrl: './toolbar.component.html',
   styleUrl: './toolbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +22,8 @@ export class ToolbarComponent {
   dryRun = inject(SystemStatusService).dryRun;
   theme = this.themeService.theme;
   preference = this.themeService.preference;
+  performanceMode = this.themeService.performanceMode;
+  fullWidth = this.themeService.fullWidth;
 
   themeIcon = computed(() => {
     switch (this.preference()) {
@@ -49,6 +51,14 @@ export class ToolbarComponent {
 
   onToggleTheme(): void {
     this.themeService.cycleTheme();
+  }
+
+  onTogglePerformanceMode(): void {
+    this.themeService.togglePerformanceMode();
+  }
+
+  onToggleFullWidth(): void {
+    this.themeService.toggleFullWidth();
   }
 
   onToggleSidebar(): void {

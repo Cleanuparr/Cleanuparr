@@ -77,19 +77,4 @@
       </label>
     </div>
   </app-card>
-
-  <app-card header="Layout and performance">
-    <app-toggle
-      label="Full width"
-      hint="Removes the page width cap so content spans wide monitors edge to edge."
-      [checked]="fullWidth()"
-      (checkedChange)="toggleFullWidth()"
-    />
-    <app-toggle
-      label="Performance mode"
-      hint="Turns off animations and visual effects. Turns on by itself when your system prefers reduced motion."
-      [checked]="performanceMode()"
-      (checkedChange)="togglePerformanceMode()"
-    />
-  </app-card>
 </div>

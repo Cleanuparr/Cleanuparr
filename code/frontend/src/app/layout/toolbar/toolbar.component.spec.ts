@@ -31,7 +31,11 @@ describe('ToolbarComponent', () => {
           useValue: {
             preference,
             theme,
+            performanceMode: signal(false),
+            fullWidth: signal(false),
             cycleTheme,
+            togglePerformanceMode: vi.fn(),
+            toggleFullWidth: vi.fn(),
           },
         },
       ],
