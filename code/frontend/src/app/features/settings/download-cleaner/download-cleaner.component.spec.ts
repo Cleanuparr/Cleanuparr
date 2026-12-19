@@ -387,6 +387,25 @@ describe('DownloadCleanerComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Ignore Seeders');
   });
 
+  it('shows the unlinked use-tag toggle only for tagging-capable clients', async () => {
+    const { fixture, component } = await setup();
+
+    component.unlinkedExpanded.set(true);
+    fixture.detectChanges();
+    expect(component.isTaggingCapableClient()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Use Tag Instead');
+
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    component.unlinkedExpanded.set(true);
+    component.unlinkedModel.update((m) => ({ ...m, enabled: true }));
+    fixture.detectChanges();
+
+    expect(component.isTaggingCapableClient()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Unlinked Categories');
+    expect(fixture.nativeElement.textContent).not.toContain('Use Tag Instead');
+  });
+
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {
     const { fixture, component } = await setup();
 
