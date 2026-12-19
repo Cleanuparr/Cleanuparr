@@ -3,6 +3,7 @@ using System.Text;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -230,6 +231,84 @@ public sealed class TorrentListErrorSurfacingTests
             await Deluge(handler).GetStatusForAllTorrents();
 
         torrents.ShouldBeNull();
+    }
+
+    #endregion
+
+    #region aMule
+
+    private const string AmuleLogin = """{"token":"jwt","role":"admin","expires_at":4102444800}""";
+
+    private static AmuleClient Amule(FakeHttpMessageHandler handler, Func<HttpResponseMessage> list)
+    {
+        handler.SetupResponse((request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/auth/login")
+            ? Respond(HttpStatusCode.OK, AmuleLogin, "application/json")
+            : list()));
+
+        return new AmuleClient(Config("http://localhost:4711", DownloadClientTypeName.Amule), Client(handler));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task Amule_ListCallReturnsErrorStatus_Throws(HttpStatusCode status)
+    {
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(status, "failure"));
+
+        await Should.ThrowAsync<Exception>(() => client.GetDownloadsAsync());
+        await Should.ThrowAsync<Exception>(() => client.GetSharedAsync());
+    }
+
+    [Fact]
+    public async Task Amule_ListCallReturnsLoginHtml_Throws()
+    {
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, Html, "text/html"));
+
+        await Should.ThrowAsync<Exception>(() => client.GetDownloadsAsync());
+    }
+
+    [Fact]
+    public async Task Amule_ListCallReturnsEmptyBody_ClientHandsBackNull()
+    {
+        // AmuleServiceDC rejects the null itself.
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, string.Empty));
+
+        (await client.GetDownloadsAsync()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Amule_ClientHandsBackNullList_ServiceThrows()
+    {
+        using AmuleServiceFixture fixture = new();
+        AmuleService sut = fixture.CreateSut();
+        fixture.ClientWrapper.GetDownloadsAsync().Returns((List<Cleanuparr.Domain.Entities.Amule.Response.AmuleDownload>?)null);
+
+        await Should.ThrowAsync<Exception>(() => sut.GetAllDownloadsLite());
+    }
+
+    [Fact]
+    public async Task Amule_ReportsDownloadsWithoutHashes_Throws()
+    {
+        using AmuleServiceFixture fixture = new();
+        AmuleService sut = fixture.CreateSut();
+        fixture.ClientWrapper.GetDownloadsAsync().Returns([new Cleanuparr.Domain.Entities.Amule.Response.AmuleDownload { Hash = "" }]);
+        fixture.ClientWrapper.GetSharedAsync().Returns([]);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => sut.GetAllDownloadsLite());
+    }
+
+    [Fact]
+    public async Task Amule_ReportsNoDownloads_ReturnsEmpty()
+    {
+        using AmuleServiceFixture fixture = new();
+        AmuleService sut = fixture.CreateSut();
+        fixture.ClientWrapper.GetDownloadsAsync().Returns([]);
+        fixture.ClientWrapper.GetSharedAsync().Returns([]);
+
+        (await sut.GetAllDownloadsLite()).ShouldBeEmpty();
     }
 
     #endregion

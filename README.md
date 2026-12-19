@@ -68,6 +68,7 @@ https://cleanuparr.github.io/Cleanuparr/docs/screenshots
 - **Deluge**
 - **µTorrent**
 - **rTorrent**
+- **aMule**
 - **SABnzbd**
 
 ### Platforms

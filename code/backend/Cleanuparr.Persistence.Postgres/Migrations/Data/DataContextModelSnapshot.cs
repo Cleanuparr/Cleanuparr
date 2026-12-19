@@ -119,6 +119,71 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                     b.ToTable("blacklist_sync_configs", "data");
                 });
 
+            modelBuilder.Entity("Cleanuparr.Persistence.Models.Configuration.DownloadCleaner.AmuleSeedingRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Categories")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("categories");
+
+                    b.Property<bool>("DeleteSourceFiles")
+                        .HasColumnType("boolean")
+                        .HasColumnName("delete_source_files");
+
+                    b.Property<Guid>("DownloadClientConfigId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("download_client_config_id");
+
+                    b.Property<double>("MaxRatio")
+                        .HasColumnType("double precision")
+                        .HasColumnName("max_ratio");
+
+                    b.Property<double>("MaxSeedTime")
+                        .HasColumnType("double precision")
+                        .HasColumnName("max_seed_time");
+
+                    b.Property<double>("MinSeedTime")
+                        .HasColumnType("double precision")
+                        .HasColumnName("min_seed_time");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<string>("PrivacyType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("privacy_type");
+
+                    b.Property<string>("TrackerPatterns")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tracker_patterns");
+
+                    b.HasKey("Id")
+                        .HasName("pk_amule_seeding_rules");
+
+                    b.HasIndex("DownloadClientConfigId")
+                        .HasDatabaseName("ix_amule_seeding_rules_download_client_config_id");
+
+                    b.ToTable("amule_seeding_rules", "data");
+                });
+
             modelBuilder.Entity("Cleanuparr.Persistence.Models.Configuration.DownloadCleaner.DeadTorrentConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1981,6 +2046,18 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasConstraintName("fk_arr_instances_arr_configs_arr_config_id");
 
                     b.Navigation("ArrConfig");
+                });
+
+            modelBuilder.Entity("Cleanuparr.Persistence.Models.Configuration.DownloadCleaner.AmuleSeedingRule", b =>
+                {
+                    b.HasOne("Cleanuparr.Persistence.Models.Configuration.DownloadClientConfig", "DownloadClientConfig")
+                        .WithMany()
+                        .HasForeignKey("DownloadClientConfigId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_amule_seeding_rules_download_clients_download_client_config");
+
+                    b.Navigation("DownloadClientConfig");
                 });
 
             modelBuilder.Entity("Cleanuparr.Persistence.Models.Configuration.DownloadCleaner.DeadTorrentConfig", b =>

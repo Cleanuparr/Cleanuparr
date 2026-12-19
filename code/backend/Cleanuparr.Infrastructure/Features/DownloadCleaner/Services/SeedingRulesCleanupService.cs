@@ -38,6 +38,8 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                     .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
                 DownloadClientTypeName.rTorrent => (await _dataContext.RTorrentSeedingRules
                     .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
+                DownloadClientTypeName.Amule => (await _dataContext.AmuleSeedingRules
+                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
                 _ => []
             };
 

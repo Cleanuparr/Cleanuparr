@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -53,6 +54,7 @@ public class DownloadServiceFactoryTests : IDisposable
         services.AddSingleton(Substitute.For<ILogger<TransmissionService>>());
         services.AddSingleton(Substitute.For<ILogger<UTorrentService>>());
         services.AddSingleton(Substitute.For<ILogger<SabnzbdService>>());
+        services.AddSingleton(Substitute.For<ILogger<AmuleService>>());
 
         services.AddSingleton(Substitute.For<IFilenameEvaluator>());
         services.AddSingleton(Substitute.For<IStriker>());
@@ -194,6 +196,20 @@ public class DownloadServiceFactoryTests : IDisposable
     }
 
     [Fact]
+    public void GetDownloadService_Amule_ReturnsAmuleService()
+    {
+        // Arrange
+        DownloadClientConfig config = CreateClientConfig(DownloadClientTypeName.Amule);
+
+        // Act
+        IDownloadService service = _factory.GetDownloadService(config);
+
+        // Assert
+        service.ShouldNotBeNull();
+        service.ShouldBeOfType<AmuleService>();
+    }
+
+    [Fact]
     public void GetDownloadService_UnsupportedType_ThrowsNotSupportedException()
     {
         // Arrange
@@ -265,6 +281,7 @@ public class DownloadServiceFactoryTests : IDisposable
     [InlineData(DownloadClientTypeName.uTorrent, typeof(UTorrentService))]
     [InlineData(DownloadClientTypeName.rTorrent, typeof(RTorrentService))]
     [InlineData(DownloadClientTypeName.Sabnzbd, typeof(SabnzbdService))]
+    [InlineData(DownloadClientTypeName.Amule, typeof(AmuleService))]
     public void GetDownloadService_AllSupportedTypes_ReturnCorrectServiceType(
         DownloadClientTypeName typeName, Type expectedServiceType)
     {

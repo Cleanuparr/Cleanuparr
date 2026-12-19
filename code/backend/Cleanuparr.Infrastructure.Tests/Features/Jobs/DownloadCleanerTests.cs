@@ -228,6 +228,7 @@ public class DownloadCleanerTests : IDisposable
 
         var mockTorrent = Substitute.For<ITorrentItemWrapper>();
         mockTorrent.DownloadId.Returns("arr-download-hash");
+        mockTorrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(call => call.Arg<IReadOnlySet<string>>().Contains("arr-download-hash"));
         mockTorrent.Name.Returns("Arr Download");
         mockTorrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
 

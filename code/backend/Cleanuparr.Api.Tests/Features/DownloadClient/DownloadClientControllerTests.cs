@@ -420,6 +420,30 @@ public class DownloadClientControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateDownloadClientConfig_Amule_PersistsPasswordAsTorrentClient()
+    {
+        // Arrange
+        CreateDownloadClientRequest request = new()
+        {
+            Enabled = true,
+            Name = "amule-client",
+            TypeName = DownloadClientTypeName.Amule,
+            Host = "http://localhost:4711",
+            Password = "secret",
+        };
+
+        // Act
+        IActionResult result = await _controller.CreateDownloadClientConfig(request);
+
+        // Assert
+        result.ShouldBeOfType<CreatedAtActionResult>();
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Name == "amule-client");
+        saved.TypeName.ShouldBe(DownloadClientTypeName.Amule);
+        saved.Type.ShouldBe(DownloadClientType.Torrent);
+        saved.Password.ShouldBe("secret");
+    }
+
+    [Fact]
     public async Task CreateDownloadClientConfig_RTorrentWithFloodTags_PersistsAndReturnsFlag()
     {
         // Arrange
@@ -821,6 +845,26 @@ public class DownloadClientControllerTests : IDisposable
 
         // Act
         var result = await _controller.TestDownloadClient(request);
+
+        // Assert
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_AmuleWithDigest_ReturnsBadRequest()
+    {
+        // Arrange
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.Amule,
+            Host = "http://localhost:4711",
+            Password = "adminadmin",
+            HttpAuthType = HttpAuthType.Digest,
+        };
+
+        // Act
+        IActionResult result = await _controller.TestDownloadClient(request);
 
         // Assert
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);

@@ -59,6 +59,12 @@ public interface ITorrentItemWrapper : IDownloadItem
     bool IsStalled();
 
     /// <summary>
+    /// Whether an *arr still holds this item, given the download ids from its queue and history.
+    /// </summary>
+    /// <param name="downloadIds">The download ids the *arrs report.</param>
+    bool IsHeldBy(IReadOnlySet<string> downloadIds) => downloadIds.Contains(DownloadId);
+
+    /// <summary>
     /// Whether the download client reports this item as errored.
     /// Only local failures count, since resuming cannot fix a tracker problem.
     /// </summary>

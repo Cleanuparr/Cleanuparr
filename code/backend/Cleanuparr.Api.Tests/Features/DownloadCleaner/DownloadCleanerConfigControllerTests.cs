@@ -6,6 +6,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
+using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -77,6 +78,35 @@ public class DownloadCleanerConfigControllerTests : IDisposable
         (await _dataContext.UnlinkedConfigs.CountAsync()).ShouldBe(0);
         (await _dataContext.DeadTorrentConfigs.CountAsync()).ShouldBe(0);
         (await _dataContext.OrphanedFilesConfigs.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetDownloadCleanerConfig_AmuleClient_ReturnsItsSeedingRules()
+    {
+        DownloadClientConfig client = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Test aMule",
+            TypeName = DownloadClientTypeName.Amule,
+            Type = DownloadClientType.Torrent,
+            Enabled = true,
+        };
+        _dataContext.DownloadClients.Add(client);
+        _dataContext.AmuleSeedingRules.Add(new AmuleSeedingRule
+        {
+            DownloadClientConfigId = client.Id,
+            Name = "Finished",
+            Categories = ["movies"],
+            MaxRatio = 2.0,
+            DeleteSourceFiles = true,
+        });
+        await _dataContext.SaveChangesAsync();
+
+        IActionResult result = await _controller.GetDownloadCleanerConfig();
+
+        JsonElement amule = ResponseContract.Body(result).GetProperty("clients").EnumerateArray()
+            .First(c => c.GetProperty("downloadClientName").GetString() == "Test aMule");
+        amule.GetProperty("seedingRules").GetArrayLength().ShouldBe(1);
     }
 
     [Fact]

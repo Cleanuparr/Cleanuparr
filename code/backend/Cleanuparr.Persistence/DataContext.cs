@@ -50,6 +50,8 @@ public class DataContext : DbContext
 
     public DbSet<RTorrentSeedingRule> RTorrentSeedingRules { get; set; }
 
+    public DbSet<AmuleSeedingRule> AmuleSeedingRules { get; set; }
+
     public DbSet<UnlinkedConfig> UnlinkedConfigs { get; set; }
 
     public DbSet<DeadTorrentConfig> DeadTorrentConfigs { get; set; }
@@ -293,6 +295,17 @@ public class DataContext : DbContext
         });
 
         modelBuilder.Entity<RTorrentSeedingRule>(entity =>
+        {
+            entity.HasOne(s => s.DownloadClientConfig)
+                  .WithMany()
+                  .HasForeignKey(s => s.DownloadClientConfigId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.Property(s => s.Categories).HasConversion(jsonListConverter);
+            entity.Property(s => s.TrackerPatterns).HasConversion(jsonListConverter);
+        });
+
+        modelBuilder.Entity<AmuleSeedingRule>(entity =>
         {
             entity.HasOne(s => s.DownloadClientConfig)
                   .WithMany()

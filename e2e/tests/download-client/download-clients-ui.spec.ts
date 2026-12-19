@@ -77,6 +77,19 @@ test.describe('Download Clients UI', () => {
     await expect(save).toBeEnabled();
   });
 
+  test('aMule shows only the Password field', async ({ page }) => {
+    await loginAndGotoSettings(page, 'download-clients');
+    await page.getByRole('button', { name: 'Add Client' }).click();
+    const modal = page.getByRole('dialog', { name: 'Add Client' });
+    await expect(modal).toBeVisible();
+
+    await selectOption(modal, 'Client Type', 'aMule');
+
+    await expect(field(modal, 'Username')).toHaveCount(0);
+    await expect(field(modal, 'API Key')).toHaveCount(0);
+    await expect(field(modal, 'Password')).toBeVisible();
+  });
+
   test('name and host required gate the modal Save button', async ({ page }) => {
     await loginAndGotoSettings(page, 'download-clients');
     await page.getByRole('button', { name: 'Add Client' }).click();

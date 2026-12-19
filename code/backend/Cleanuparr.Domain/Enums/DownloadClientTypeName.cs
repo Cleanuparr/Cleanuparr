@@ -8,6 +8,7 @@ public enum DownloadClientTypeName
     uTorrent,
     rTorrent,
     Sabnzbd,
+    Amule,
 
     /// <summary>
     /// Text this build does not know.

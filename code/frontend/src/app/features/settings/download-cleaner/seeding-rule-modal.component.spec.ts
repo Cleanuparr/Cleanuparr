@@ -34,6 +34,7 @@ const RULE: SeedingRule = {
     [clientId]="clientId()"
     [isTagFilterableClient]="isTagFilterableClient()"
     [isSelectedClientTransmission]="isSelectedClientTransmission()"
+    [restrictedSeedingClient]="restrictedSeedingClient()"
     [isSeedersFilterableClient]="isSeedersFilterableClient()"
     [isInactivityFilterableClient]="isInactivityFilterableClient()"
     (saved)="savedCount = savedCount + 1"
@@ -45,6 +46,7 @@ class HostComponent {
   readonly clientId = signal<string | null>('client-qb');
   readonly isTagFilterableClient = signal(false);
   readonly isSelectedClientTransmission = signal(false);
+  readonly restrictedSeedingClient = signal(false);
   readonly isSeedersFilterableClient = signal(false);
   readonly isInactivityFilterableClient = signal(false);
   savedCount = 0;
@@ -235,6 +237,40 @@ describe('SeedingRuleModalComponent', () => {
 
     expect(text(fixture)).toContain('Labels (Any)');
     expect(text(fixture)).toContain('Labels (All)');
+  });
+
+  it('hides stop, the delete files toggle, tracker patterns and privacy type for a restricted client', () => {
+    const { fixture, host, modal, api } = setup();
+    expect(text(fixture)).toContain('Tracker Patterns');
+    expect(text(fixture)).toContain('Privacy Type');
+    expect(modal.actionOptions().map(o => o.value)).toEqual([SeedingRuleAction.Delete, SeedingRuleAction.Stop]);
+
+    host.restrictedSeedingClient.set(true);
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toContain('Tracker Patterns');
+    expect(text(fixture)).not.toContain('Privacy Type');
+    expect(text(fixture)).not.toContain('Delete Source Files');
+    expect(modal.actionOptions().map(o => o.value)).toEqual([SeedingRuleAction.Delete]);
+
+    modal.model.update(m => ({
+      ...m,
+      name: 'Finished',
+      maxRatio: 2,
+      categories: ['movies'],
+      trackerPatterns: ['stale.example'],
+      privacyType: TorrentPrivacyType.Private,
+      action: SeedingRuleAction.Stop,
+      deleteSourceFiles: false,
+    }));
+    modal.save();
+
+    expect(api.createSeedingRule).toHaveBeenCalledWith('client-qb', expect.objectContaining({
+      trackerPatterns: [],
+      privacyType: TorrentPrivacyType.Public,
+      action: SeedingRuleAction.Delete,
+      deleteSourceFiles: true,
+    }));
   });
 
   it('reports both removal conditions being disabled and refuses to save', () => {

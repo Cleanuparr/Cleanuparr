@@ -22,6 +22,7 @@ public static class DownloadClientTypeNameExtensions
         [DownloadClientTypeName.uTorrent] = [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
         [DownloadClientTypeName.rTorrent] = [DownloadClientAuthField.Username, DownloadClientAuthField.Password],
         [DownloadClientTypeName.Sabnzbd] = [DownloadClientAuthField.ApiKey, ..HttpAuthFields],
+        [DownloadClientTypeName.Amule] = [DownloadClientAuthField.Password],
     };
 
     /// <summary>
@@ -41,6 +42,7 @@ public static class DownloadClientTypeNameExtensions
         DownloadClientTypeName.uTorrent => DownloadClientType.Torrent,
         DownloadClientTypeName.rTorrent => DownloadClientType.Torrent,
         DownloadClientTypeName.Sabnzbd => DownloadClientType.Usenet,
+        DownloadClientTypeName.Amule => DownloadClientType.Torrent,
         _ => throw new ArgumentOutOfRangeException(nameof(typeName), typeName, "Unknown download client type name"),
     };
 
@@ -66,6 +68,12 @@ public static class DownloadClientTypeNameExtensions
     /// </summary>
     public static bool ApiKeyConflictsWithHttpAuth(this DownloadClientTypeName typeName) =>
         typeName == DownloadClientTypeName.qBittorrent;
+
+    /// <summary>
+    /// False when the client puts its own token in the Authorization header on every call, leaving no room for proxy auth.
+    /// </summary>
+    public static bool SupportsHttpAuth(this DownloadClientTypeName typeName) =>
+        typeName != DownloadClientTypeName.Amule;
 
     /// <summary>
     /// True when Username/Password log into the client itself, so HTTP auth needs separate fields.
@@ -126,6 +134,14 @@ public static class DownloadClientTypeNameExtensions
         ],
         [DownloadClientTypeName.rTorrent] = BaseTorrentCapabilities,
         [DownloadClientTypeName.Sabnzbd] = UsenetCapabilities,
+        [DownloadClientTypeName.Amule] =
+        [
+            DownloadClientCapability.QueueCheck,
+            DownloadClientCapability.FileBlocking,
+            DownloadClientCapability.OrphanClaims,
+            DownloadClientCapability.SeedingCleanup,
+            DownloadClientCapability.ErrorRecovery,
+        ],
     };
 
     /// <summary>

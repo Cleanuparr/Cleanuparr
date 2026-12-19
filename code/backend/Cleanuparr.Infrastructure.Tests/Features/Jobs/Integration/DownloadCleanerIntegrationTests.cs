@@ -445,7 +445,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         httpClientProvider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient());
 
         RecordingDownloadService downloadService = new(
-            Substitute.For<ILogger<TorrentDownloadService>>(),
+            Substitute.For<ILogger<UnlinkedTorrentDownloadService>>(),
             Substitute.For<IFilenameEvaluator>(),
             Substitute.For<IStriker>(),
             _fixture.DryRunInterceptor,
@@ -476,12 +476,12 @@ public class DownloadCleanerIntegrationTests : IDisposable
     /// A real DownloadService, so the cleanup loop runs.
     /// The client calls are recorded rather than sent.
     /// </summary>
-    private sealed class RecordingDownloadService : TorrentDownloadService
+    private sealed class RecordingDownloadService : UnlinkedTorrentDownloadService
     {
         private readonly List<ITorrentItemWrapper> _seedingDownloads;
 
         public RecordingDownloadService(
-            ILogger<TorrentDownloadService> logger,
+            ILogger<UnlinkedTorrentDownloadService> logger,
             IFilenameEvaluator filenameEvaluator,
             IStriker striker,
             IDryRunInterceptor dryRunInterceptor,
@@ -562,6 +562,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
     {
         var mock = Substitute.For<ITorrentItemWrapper>();
         mock.DownloadId.Returns(hash);
+        mock.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
         mock.Name.Returns(name);
         mock.Category.Returns(category);
         mock.Ratio.Returns(ratio);

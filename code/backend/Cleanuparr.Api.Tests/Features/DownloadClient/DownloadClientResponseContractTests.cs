@@ -156,7 +156,7 @@ public class DownloadClientResponseContractTests : IDisposable
     {
         IActionResult result = _controller.GetDownloadClientTypes();
 
-        ResponseContract.Keys(FirstType(result)).ShouldBe(["authFields", "capabilities", "typeName"]);
+        ResponseContract.Keys(FirstType(result)).ShouldBe(["authFields", "capabilities", "supportsHttpAuth", "typeName"]);
     }
 
     [Fact]
@@ -178,6 +178,17 @@ public class DownloadClientResponseContractTests : IDisposable
 
         sabnzbd.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString())
             .ShouldNotContain(nameof(DownloadClientCapability.SeedingCleanup));
+    }
+
+    [Fact]
+    public void GetDownloadClientTypes_AmuleDoesNotSupportHttpAuth()
+    {
+        IActionResult result = _controller.GetDownloadClientTypes();
+
+        JsonElement amule = ResponseContract.Body(result).GetProperty("types").EnumerateArray()
+            .First(t => t.GetProperty("typeName").GetString() == nameof(DownloadClientTypeName.Amule));
+
+        amule.GetProperty("supportsHttpAuth").GetBoolean().ShouldBeFalse();
     }
 
     private static JsonElement FirstType(IActionResult result) =>

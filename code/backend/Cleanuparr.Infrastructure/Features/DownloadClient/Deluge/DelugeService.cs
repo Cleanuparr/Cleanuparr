@@ -16,7 +16,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 
-public partial class DelugeService : TorrentDownloadService, IDeadTorrentCapable, IErrorRecoveryCapable
+public partial class DelugeService : UnlinkedTorrentDownloadService, IDeadTorrentCapable, IErrorRecoveryCapable
 {
     private readonly IDelugeClientWrapper _client;
 

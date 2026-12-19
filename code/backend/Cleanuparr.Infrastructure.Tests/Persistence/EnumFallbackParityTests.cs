@@ -32,6 +32,7 @@ public class EnumFallbackParityTests
         ["TransmissionSeedingRule.PrivacyType"] = TorrentPrivacyType.Public,
         ["UTorrentSeedingRule.PrivacyType"] = TorrentPrivacyType.Public,
         ["RTorrentSeedingRule.PrivacyType"] = TorrentPrivacyType.Public,
+        ["AmuleSeedingRule.PrivacyType"] = TorrentPrivacyType.Public,
         ["SeekerConfig.SelectionStrategy"] = SelectionStrategy.BalancedWeighted,
         ["SeekerInstanceConfig.SonarrSearchMode"] = SonarrSearchMode.Auto,
         ["SeekerInstanceConfig.RadarrReleaseGate"] = RadarrReleaseGate.ReleaseDate,

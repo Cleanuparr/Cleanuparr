@@ -167,6 +167,11 @@ public sealed record DownloadClientConfig
                 "API key can't be combined with HTTP authentication. Use qBittorrent username/password instead.");
         }
 
+        if (!TypeName.SupportsHttpAuth() && HttpAuthType != HttpAuthType.Basic)
+        {
+            throw new CustomValidationException($"{TypeName} does not support HTTP authentication");
+        }
+
         if (HttpAuthType == HttpAuthType.Digest && string.IsNullOrWhiteSpace(DigestUsername))
         {
             throw new CustomValidationException("HTTP Digest authentication requires a username");

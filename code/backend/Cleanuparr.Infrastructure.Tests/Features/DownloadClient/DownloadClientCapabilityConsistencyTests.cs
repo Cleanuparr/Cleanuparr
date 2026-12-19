@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -56,6 +57,7 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         services.AddSingleton(Substitute.For<ILogger<UTorrentService>>());
         services.AddSingleton(Substitute.For<ILogger<RTorrentService>>());
         services.AddSingleton(Substitute.For<ILogger<SabnzbdService>>());
+        services.AddSingleton(Substitute.For<ILogger<AmuleService>>());
         services.AddSingleton(Substitute.For<ILogger<DownloadServiceFactory>>());
 
         services.AddSingleton(Substitute.For<IFilenameEvaluator>());
@@ -171,6 +173,7 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         [DownloadClientTypeName.Transmission] = typeof(TransmissionSeedingRule),
         [DownloadClientTypeName.uTorrent] = typeof(UTorrentSeedingRule),
         [DownloadClientTypeName.rTorrent] = typeof(RTorrentSeedingRule),
+        [DownloadClientTypeName.Amule] = typeof(AmuleSeedingRule),
     };
 
     public static IEnumerable<object[]> TorrentClientTypeNames() =>

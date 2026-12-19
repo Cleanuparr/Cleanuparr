@@ -81,4 +81,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'notification-include-images' },
   { id: 'dead-torrent-ignore-seeders' },
   { id: 'rtorrent-flood-tags' },
+  { id: 'amule-client' },
 ];

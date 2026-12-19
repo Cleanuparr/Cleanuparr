@@ -3,7 +3,7 @@ import type { DownloadClientType } from '../helpers/api/download-client';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import { expectKeys } from '../helpers/contract';
 
-const TYPES: DownloadClientType[] = ['qbittorrent', 'transmission', 'deluge', 'utorrent', 'rtorrent', 'sabnzbd'];
+const TYPES: DownloadClientType[] = ['qbittorrent', 'transmission', 'deluge', 'utorrent', 'rtorrent', 'sabnzbd', 'amule'];
 
 test.describe('DownloadClient — CRUD', () => {
   test('response shape is pinned and the password stays masked', async ({ api }) => {
@@ -35,7 +35,11 @@ test.describe('DownloadClient — CRUD', () => {
       const payload = buildDownloadClientPayload(type, {
         name: `${type}-e2e`,
         host: TEST_CONFIG.mocks.downloadClientUrl,
-        ...(type === 'sabnzbd' ? { apiKey: 'e2e-api-key' } : { username: 'admin', password: 'admin' }),
+        ...(type === 'sabnzbd'
+          ? { apiKey: 'e2e-api-key' }
+          : type === 'amule'
+            ? { password: 'admin' }
+            : { username: 'admin', password: 'admin' }),
       });
 
       const create = await api.downloadClient.create(payload);

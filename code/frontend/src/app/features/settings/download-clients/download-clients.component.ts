@@ -24,6 +24,7 @@ const TYPE_OPTIONS: SelectOption[] = [
   { label: 'Transmission', value: DownloadClientTypeName.Transmission },
   { label: 'uTorrent', value: DownloadClientTypeName.uTorrent },
   { label: 'rTorrent', value: DownloadClientTypeName.rTorrent },
+  { label: 'aMule', value: DownloadClientTypeName.Amule },
   { label: 'SABnzbd', value: DownloadClientTypeName.Sabnzbd },
 ];
 
@@ -32,7 +33,9 @@ const AUTOFILL_URL_BASES: Partial<Record<DownloadClientTypeName, string>> = {
   [DownloadClientTypeName.rTorrent]: 'plugins/httprpc/action.php',
 };
 
-type AuthField = 'username' | 'password' | 'apiKey' | 'httpAuthUsername' | 'httpAuthPassword';
+const AUTH_FIELDS = ['username', 'password', 'apiKey', 'httpAuthUsername', 'httpAuthPassword'] as const;
+
+type AuthField = (typeof AUTH_FIELDS)[number];
 
 const AUTH_FIELD_BY_API_FIELD: Record<DownloadClientAuthField, AuthField> = {
   [DownloadClientAuthField.Username]: 'username',
@@ -182,6 +185,9 @@ export class DownloadClientsComponent implements HasPendingChanges {
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('apiKey'));
 
   /** Username/Password log into these clients, so proxy auth needs separate fields. */
+  readonly showHttpAuthType = computed(() =>
+    this.typesByName()[this.clientModel().typeName]?.supportsHttpAuth ?? false);
+
   readonly showHttpAuthCredentialFields = computed(() =>
     (this.authFieldsByType()[this.clientModel().typeName] ?? []).includes('httpAuthUsername'));
 
@@ -195,15 +201,22 @@ export class DownloadClientsComponent implements HasPendingChanges {
   readonly apiKeyFeatureId = computed(() =>
     this.clientModel().typeName === DownloadClientTypeName.qBittorrent ? 'qbit-api-key' : undefined);
 
+  readonly typeFeatureId = computed(() =>
+    this.clientModel().typeName === DownloadClientTypeName.Amule ? 'amule-client' : undefined);
+
   readonly usernameHint = computed(() =>
     this.showHttpAuthCredentialFields()
       ? 'Username for authentication'
       : 'Username for the client and its reverse proxy');
 
-  readonly passwordHint = computed(() =>
-    this.showHttpAuthCredentialFields()
+  readonly passwordHint = computed(() => {
+    if (this.clientModel().typeName === DownloadClientTypeName.Amule) {
+      return 'amuleapi admin password (aMule 3.2.0+)';
+    }
+    return this.showHttpAuthCredentialFields()
       ? 'Password for authentication'
-      : 'Password for the client and its reverse proxy');
+      : 'Password for the client and its reverse proxy';
+  });
 
   readonly httpAuthTypeOptions = HTTP_AUTH_TYPE_OPTIONS;
 
@@ -228,20 +241,13 @@ export class DownloadClientsComponent implements HasPendingChanges {
     const m = this.clientModel();
     const patch: Partial<DownloadClientFormModel> = {};
     const fields = this.authFieldsByType()[newType] ?? [];
-    if (!fields.includes('username') && m.username !== '') {
-      patch.username = '';
+    for (const field of AUTH_FIELDS) {
+      if (!fields.includes(field) && m[field] !== '') {
+        patch[field] = '';
+      }
     }
-    if (!fields.includes('password') && m.password !== '') {
-      patch.password = '';
-    }
-    if (!fields.includes('apiKey') && m.apiKey !== '') {
-      patch.apiKey = '';
-    }
-    if (!fields.includes('httpAuthUsername') && m.httpAuthUsername !== '') {
-      patch.httpAuthUsername = '';
-    }
-    if (!fields.includes('httpAuthPassword') && m.httpAuthPassword !== '') {
-      patch.httpAuthPassword = '';
+    if (!this.typesByName()[newType]?.supportsHttpAuth && m.httpAuthType !== HttpAuthType.Basic) {
+      patch.httpAuthType = HttpAuthType.Basic;
     }
     if (newType !== DownloadClientTypeName.rTorrent && m.useFloodTags) {
       patch.useFloodTags = false;

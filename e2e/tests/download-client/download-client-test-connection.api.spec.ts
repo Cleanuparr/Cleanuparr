@@ -156,6 +156,47 @@ test.describe('DownloadClient — test connection', () => {
     await api.downloadClient.delete(created.id);
   });
 
+  test('amule: success on health and login', async ({ api, mocks }) => {
+    await mocks.downloadClient.stubMany([
+      DownloadClientStubs.amuleHealthStub(),
+      DownloadClientStubs.amuleVersionStub(),
+      DownloadClientStubs.amuleLoginOkStub(),
+    ]);
+    const res = await api.downloadClient.test(
+      buildDownloadClientPayload('amule', {
+        name: 'amule-conn',
+        host: TEST_CONFIG.mocks.downloadClientUrl,
+        password: 'right-password',
+      }),
+    );
+    expect(res.ok).toBe(true);
+  });
+
+  test('amule: a wrong password fails test-connection', async ({ api, mocks }) => {
+    await mocks.downloadClient.stubMany([DownloadClientStubs.amuleHealthStub(), DownloadClientStubs.amuleLoginRejectedStub()]);
+    const res = await api.downloadClient.test(
+      buildDownloadClientPayload('amule', {
+        name: 'amule-conn-wrong',
+        host: TEST_CONFIG.mocks.downloadClientUrl,
+        password: 'wrong-password',
+      }),
+    );
+    expect(res.ok).toBe(false);
+  });
+
+  // The daemon behind amuleapi can be down while amuleapi itself still answers and accepts logins.
+  test('amule: the daemon not connected fails test-connection', async ({ api, mocks }) => {
+    await mocks.downloadClient.stubMany([DownloadClientStubs.amuleNotConnectedStub(), DownloadClientStubs.amuleLoginOkStub()]);
+    const res = await api.downloadClient.test(
+      buildDownloadClientPayload('amule', {
+        name: 'amule-conn-down',
+        host: TEST_CONFIG.mocks.downloadClientUrl,
+        password: 'right-password',
+      }),
+    );
+    expect(res.ok).toBe(false);
+  });
+
   test('any client: failure when host unreachable', async ({ api }) => {
     const res = await api.downloadClient.test(
       buildDownloadClientPayload('qbittorrent', {
