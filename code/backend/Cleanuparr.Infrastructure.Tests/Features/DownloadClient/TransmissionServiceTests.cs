@@ -249,7 +249,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
                 Name = "Test Torrent",
                 Status = 4,
                 IsPrivate = false,
-                Labels = new[] { category },
+                DownloadDir = $"/downloads/{category}",
                 FileStats = new[] { new TransmissionTorrentFileStats { Wanted = true } }
             };
 
@@ -265,6 +265,7 @@ public class TransmissionServiceTests : IClassFixture<TransmissionServiceFixture
             QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { category });
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
