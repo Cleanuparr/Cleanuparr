@@ -89,21 +89,16 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         _logger.LogInformation("Finished cleanup evaluation");
     }
 
-    private static List<ITorrentItemWrapper>? FilterDownloadsToBeCleaned(List<ITorrentItemWrapper>? downloads, List<ISeedingRule> seedingRules) =>
+    private static List<ITorrentItemWrapper> FilterDownloadsToBeCleaned(List<ITorrentItemWrapper> downloads, List<ISeedingRule> seedingRules) =>
         downloads
-            ?.Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
+            .Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
             .ToList();
 
     private async Task CleanDownloadsAsync(
         ISeedingCleanupCapable downloadService,
-        List<ITorrentItemWrapper>? downloads,
+        List<ITorrentItemWrapper> downloads,
         List<ISeedingRule> seedingRules)
     {
-        if (downloads?.Count is null or 0)
-        {
-            return;
-        }
-
         foreach (ITorrentItemWrapper torrent in downloads)
         {
             if (string.IsNullOrEmpty(torrent.DownloadId))
