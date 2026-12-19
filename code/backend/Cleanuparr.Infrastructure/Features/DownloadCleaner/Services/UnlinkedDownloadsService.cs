@@ -84,9 +84,9 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
         _logger.LogInformation("Finished hardlinks evaluation");
     }
 
-    private static List<ITorrentItemWrapper>? FilterDownloadsToChangeCategory(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig) =>
+    private static List<ITorrentItemWrapper> FilterDownloadsToChangeCategory(List<ITorrentItemWrapper> downloads, UnlinkedConfig unlinkedConfig) =>
         downloads
-            ?.Where(x => !string.IsNullOrEmpty(x.DownloadId))
+            .Where(x => !string.IsNullOrEmpty(x.DownloadId))
             .Where(x => unlinkedConfig.Categories.Any(cat => x.MatchesCategory(cat)))
             .Where(x => !x.MatchesCategory(unlinkedConfig.TargetCategory))
             .ToList();
