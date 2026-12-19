@@ -76,4 +76,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'seeker-sportarr' },
   { id: 'queue-rule-content-type' },
   { id: 'http-digest-auth' },
+  { id: 'webhook-notifications' },
 ];

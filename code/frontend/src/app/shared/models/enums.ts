@@ -44,6 +44,7 @@ export enum NotificationProviderType {
   Telegram = 'Telegram',
   Discord = 'Discord',
   Gotify = 'Gotify',
+  Webhook = 'Webhook',
 }
 
 export enum AppriseMode {
@@ -92,6 +93,11 @@ export enum QueueRuleContentType {
   All = 'All',
   New = 'New',
   Upgrade = 'Upgrade',
+}
+
+export enum WebhookMethod {
+  Post = 'Post',
+  Put = 'Put',
 }
 
 export enum NtfyAuthenticationType {
