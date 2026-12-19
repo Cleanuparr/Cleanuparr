@@ -372,10 +372,13 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         AddConfig();
         IPlainUnlinkedClient client = CreateClient();
         client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>()).ThrowsAsync(new InvalidOperationException("boom"));
+        ITorrentItemWrapper second = CreateTorrent("hash2", "Second");
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await _sut.ProcessAsync(client, [CreateTorrent("hash1", "First"), second]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await client.Received(1).GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>());
+        await client.DidNotReceive().GetHardLinkScanItemsAsync(second);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
     }
 
@@ -542,10 +545,15 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
         _categoryChangeService.ChangeCategoryAsync(default!, default!, default!, default)
             .ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        ITorrentItemWrapper first = CreateTorrent("hash1", "First");
+        ITorrentItemWrapper second = CreateTorrent("hash2", "Second");
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await _sut.ProcessAsync(client, [first, second]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(client, first, "unlinked", false);
+        await client.DidNotReceive().GetHardLinkScanItemsAsync(second);
+        await _categoryChangeService.DidNotReceive().ChangeCategoryAsync(client, second, Arg.Any<string>(), Arg.Any<bool>());
     }
 
     #endregion
