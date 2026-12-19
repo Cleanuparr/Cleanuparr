@@ -611,5 +611,43 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
 
             files.ShouldBe(["show/file1.mkv", "show/file2.mkv"], ignoreOrder: true);
         }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenClientReturnsNull()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new DelugeItemWrapper(new DownloadStatus
+            {
+                Hash = "hash1",
+                Name = "some-show",
+                Trackers = new List<Tracker>(),
+                DownloadLocation = "/downloads"
+            });
+            _fixture.ClientWrapper
+                .GetTorrentFiles("hash1")
+                .Returns((DelugeContents?)null);
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenDownloadIdIsMissing()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new DelugeItemWrapper(new DownloadStatus
+            {
+                Hash = "",
+                Name = "some-show",
+                Trackers = new List<Tracker>(),
+                DownloadLocation = "/downloads"
+            });
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+            await _fixture.ClientWrapper.DidNotReceive().GetTorrentFiles(Arg.Any<string>());
+        }
     }
 }

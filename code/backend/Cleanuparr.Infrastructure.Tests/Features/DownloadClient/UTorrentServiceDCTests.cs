@@ -602,5 +602,35 @@ public class UTorrentServiceDCTests : IClassFixture<UTorrentServiceFixture>
 
             files.ShouldBe(["show/file1.mkv", "show/file2.mkv"]);
         }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenClientReturnsNull()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new UTorrentItemWrapper(
+                new UTorrentItem { Hash = "hash1", Name = "some-show", SavePath = "/downloads" },
+                new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" }, TimeProvider.System);
+            _fixture.ClientWrapper
+                .GetTorrentFilesAsync("hash1")
+                .Returns((List<UTorrentFile>?)null);
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenDownloadIdIsMissing()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new UTorrentItemWrapper(
+                new UTorrentItem { Hash = "", Name = "some-show", SavePath = "/downloads" },
+                new UTorrentProperties { Hash = "", Pex = 1, Trackers = "" }, TimeProvider.System);
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+            await _fixture.ClientWrapper.DidNotReceive().GetTorrentFilesAsync(Arg.Any<string>());
+        }
     }
 }

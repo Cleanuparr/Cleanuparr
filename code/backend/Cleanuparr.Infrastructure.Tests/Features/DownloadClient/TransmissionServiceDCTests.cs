@@ -776,5 +776,22 @@ public class TransmissionServiceDCTests : IClassFixture<TransmissionServiceFixtu
 
             files.ShouldBe(["show/file1.mkv", "show/file2.mkv"]);
         }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenTorrentHasNoFiles()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new TransmissionItemWrapper(new TorrentInfo
+            {
+                HashString = "hash1",
+                Name = "some-show",
+                DownloadDir = "/downloads",
+                Files = []
+            });
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+        }
     }
 }
