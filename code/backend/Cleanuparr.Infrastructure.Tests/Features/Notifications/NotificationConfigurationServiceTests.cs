@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications;
+using Cleanuparr.Infrastructure.Features.Notifications.Models;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
@@ -236,6 +237,23 @@ public class NotificationConfigurationServiceTests : IDisposable
     #endregion
 
     #region GetProviderByIdAsync Tests
+
+    [Fact]
+    public async Task GetProviderByIdAsync_IncludeImagesDisabled_MapsToDto()
+    {
+        // Arrange
+        NotificationConfig config = CreateNotifiarrConfig("Test", isEnabled: true) with { IncludeImages = false };
+        _context.Set<NotificationConfig>().Add(config);
+        await _context.SaveChangesAsync();
+        await _service.InvalidateCacheAsync();
+
+        // Act
+        NotificationProviderDto? result = await _service.GetProviderByIdAsync(config.Id);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.IncludeImages.ShouldBeFalse();
+    }
 
     [Fact]
     public async Task GetProviderByIdAsync_ProviderExists_ReturnsProvider()

@@ -33,6 +33,7 @@ import {
 export interface NotificationProviderFormModel extends NotificationEventFlags {
   name: string;
   enabled: boolean;
+  includeImages: boolean;
   // Discord
   webhookUrl: string;
   username: string;
@@ -117,6 +118,7 @@ function eventFlags(m: NotificationProviderFormModel): NotificationEventFlags {
  */
 export interface NotificationProviderDescriptor<TRequest, TTestRequest> {
   urlSegment: string;
+  supportsImages: boolean;
   buildRequest(m: NotificationProviderFormModel): TRequest;
   buildTestRequest(m: NotificationProviderFormModel, providerId?: string): TTestRequest;
   requiredFields(m: NotificationProviderFormModel): (keyof NotificationProviderFormModel)[];
@@ -135,11 +137,13 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
 } = {
   [NotificationProviderType.Discord]: {
     urlSegment: 'discord',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       webhookUrl: m.webhookUrl,
       username: m.username || undefined,
       avatarUrl: m.avatarUrl || undefined,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
@@ -147,18 +151,21 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       webhookUrl: m.webhookUrl,
       username: m.username || undefined,
       avatarUrl: m.avatarUrl || undefined,
+      includeImages: m.includeImages,
       providerId,
     }),
     requiredFields: () => ['webhookUrl'],
   },
   [NotificationProviderType.Telegram]: {
     urlSegment: 'telegram',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       botToken: m.botToken,
       chatId: m.chatId,
       topicId: m.topicId || undefined,
       sendSilently: m.sendSilently,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
@@ -167,28 +174,33 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       chatId: m.chatId,
       topicId: m.topicId || undefined,
       sendSilently: m.sendSilently,
+      includeImages: m.includeImages,
       providerId,
     }),
     requiredFields: () => ['botToken', 'chatId'],
   },
   [NotificationProviderType.Notifiarr]: {
     urlSegment: 'notifiarr',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       apiKey: m.apiKey,
       channelId: m.channelId,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
     buildTestRequest: (m, providerId) => ({
       apiKey: m.apiKey,
       channelId: m.channelId,
+      includeImages: m.includeImages,
       providerId,
     }),
     requiredFields: () => ['apiKey'],
   },
   [NotificationProviderType.Apprise]: {
     urlSegment: 'apprise',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       mode: m.appriseMode,
@@ -196,6 +208,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       key: m.appriseKey || undefined,
       tags: m.appriseTags || undefined,
       serviceUrls: m.appriseServiceUrls.join('\n') || undefined,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
@@ -205,6 +218,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       key: m.appriseKey || undefined,
       tags: m.appriseTags || undefined,
       serviceUrls: m.appriseServiceUrls.join('\n') || undefined,
+      includeImages: m.includeImages,
       providerId,
     }),
     // API mode needs a server URL + config key; CLI mode needs at least one service URL instead.
@@ -214,6 +228,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
   },
   [NotificationProviderType.Ntfy]: {
     urlSegment: 'ntfy',
+    supportsImages: false,
     buildRequest: (m) => ({
       name: m.name,
       serverUrl: m.ntfyServerUrl,
@@ -251,6 +266,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
   },
   [NotificationProviderType.Pushover]: {
     urlSegment: 'pushover',
+    supportsImages: false,
     buildRequest: (m) => ({
       name: m.name,
       apiToken: m.pushoverApiToken,
@@ -282,6 +298,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
   },
   [NotificationProviderType.Gotify]: {
     urlSegment: 'gotify',
+    supportsImages: false,
     buildRequest: (m) => ({
       name: m.name,
       serverUrl: m.gotifyServerUrl,
@@ -300,11 +317,13 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
   },
   [NotificationProviderType.Webhook]: {
     urlSegment: 'webhook',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       url: m.webhookTargetUrl,
       method: m.webhookMethod,
       headers: m.webhookHeaders,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
@@ -312,12 +331,14 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       url: m.webhookTargetUrl,
       method: m.webhookMethod,
       headers: m.webhookHeaders,
+      includeImages: m.includeImages,
       providerId,
     }),
     requiredFields: () => ['webhookTargetUrl'],
   },
   [NotificationProviderType.Email]: {
     urlSegment: 'email',
+    supportsImages: true,
     buildRequest: (m) => ({
       name: m.name,
       host: m.emailHost,
@@ -327,6 +348,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       password: m.emailPassword,
       from: m.emailFrom,
       to: m.emailTo,
+      includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
@@ -338,6 +360,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       password: m.emailPassword,
       from: m.emailFrom,
       to: m.emailTo,
+      includeImages: m.includeImages,
       providerId,
     }),
     requiredFields: () => ['emailHost', 'emailPort', 'emailFrom', 'emailTo'],

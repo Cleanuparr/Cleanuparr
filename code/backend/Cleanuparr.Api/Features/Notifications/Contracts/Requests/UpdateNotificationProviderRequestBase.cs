@@ -7,4 +7,6 @@ public abstract record UpdateNotificationProviderRequestBase : NotificationEvent
     public string Name { get; init; } = string.Empty;
 
     public bool IsEnabled { get; init; }
+
+    public bool IncludeImages { get; init; } = true;
 }

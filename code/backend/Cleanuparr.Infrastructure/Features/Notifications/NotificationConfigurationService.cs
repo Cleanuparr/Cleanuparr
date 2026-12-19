@@ -170,6 +170,7 @@ public sealed class NotificationConfigurationService : INotificationConfiguratio
             Name = config.Name,
             Type = config.Type,
             IsEnabled = config.IsEnabled && config.IsConfigured && config.HasAnyEventEnabled,
+            IncludeImages = config.IncludeImages,
             Events = events,
             Configuration = configuration ?? new object()
         };

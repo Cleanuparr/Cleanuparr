@@ -18,6 +18,8 @@ public sealed record NotificationConfig
     public NotificationProviderType Type { get; init; }
     
     public bool IsEnabled { get; init; } = true;
+
+    public bool IncludeImages { get; init; } = true;
     
     public bool OnFailedImportStrike { get; init; }
     

@@ -176,9 +176,111 @@ public class NotificationServiceTests
         _logger.HasLogContaining(LogLevel.Error, "Failed to send notifications").ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task SendNotificationAsync_WhenProviderExcludesImages_SendsContextWithoutImage()
+    {
+        // Arrange
+        NotificationEventType eventType = NotificationEventType.QueueItemDeleted;
+        NotificationContext context = CreateTestContext() with { Image = new Uri("https://example.com/poster.jpg") };
+        NotificationProviderDto providerConfig = CreateProviderConfig("TestProvider", includeImages: false);
+        List<NotificationContext> received = new();
+
+        INotificationProvider provider = Substitute.For<INotificationProvider>();
+        provider.Name.Returns("TestProvider");
+        provider.SendNotificationAsync(Arg.Do<NotificationContext>(received.Add)).Returns(Task.CompletedTask);
+
+        _configService.GetProvidersForEventAsync(eventType)
+            .Returns(new List<NotificationProviderDto> { providerConfig });
+        _providerFactory.CreateProvider(providerConfig).Returns(provider);
+
+        // Act
+        await _service.SendNotificationAsync(eventType, context);
+
+        // Assert
+        received.ShouldHaveSingleItem().Image.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SendNotificationAsync_WhenProviderIncludesImages_KeepsImage()
+    {
+        // Arrange
+        NotificationEventType eventType = NotificationEventType.QueueItemDeleted;
+        Uri image = new("https://example.com/poster.jpg");
+        NotificationContext context = CreateTestContext() with { Image = image };
+        NotificationProviderDto providerConfig = CreateProviderConfig("TestProvider", includeImages: true);
+        List<NotificationContext> received = new();
+
+        INotificationProvider provider = Substitute.For<INotificationProvider>();
+        provider.Name.Returns("TestProvider");
+        provider.SendNotificationAsync(Arg.Do<NotificationContext>(received.Add)).Returns(Task.CompletedTask);
+
+        _configService.GetProvidersForEventAsync(eventType)
+            .Returns(new List<NotificationProviderDto> { providerConfig });
+        _providerFactory.CreateProvider(providerConfig).Returns(provider);
+
+        // Act
+        await _service.SendNotificationAsync(eventType, context);
+
+        // Assert
+        received.ShouldHaveSingleItem().Image.ShouldBe(image);
+    }
+
+    [Fact]
+    public async Task SendNotificationAsync_WithMixedProviders_StripsImageOnlyForExcludingProvider()
+    {
+        // Arrange
+        NotificationEventType eventType = NotificationEventType.QueueItemDeleted;
+        Uri image = new("https://example.com/poster.jpg");
+        NotificationContext context = CreateTestContext() with { Image = image };
+        NotificationProviderDto withImages = CreateProviderConfig("WithImages", includeImages: true);
+        NotificationProviderDto withoutImages = CreateProviderConfig("WithoutImages", includeImages: false);
+        List<NotificationContext> receivedWith = new();
+        List<NotificationContext> receivedWithout = new();
+
+        INotificationProvider providerWith = Substitute.For<INotificationProvider>();
+        providerWith.Name.Returns("WithImages");
+        providerWith.SendNotificationAsync(Arg.Do<NotificationContext>(receivedWith.Add)).Returns(Task.CompletedTask);
+
+        INotificationProvider providerWithout = Substitute.For<INotificationProvider>();
+        providerWithout.Name.Returns("WithoutImages");
+        providerWithout.SendNotificationAsync(Arg.Do<NotificationContext>(receivedWithout.Add)).Returns(Task.CompletedTask);
+
+        _configService.GetProvidersForEventAsync(eventType)
+            .Returns(new List<NotificationProviderDto> { withImages, withoutImages });
+        _providerFactory.CreateProvider(withImages).Returns(providerWith);
+        _providerFactory.CreateProvider(withoutImages).Returns(providerWithout);
+
+        // Act
+        await _service.SendNotificationAsync(eventType, context);
+
+        // Assert
+        receivedWith.ShouldHaveSingleItem().Image.ShouldBe(image);
+        receivedWithout.ShouldHaveSingleItem().Image.ShouldBeNull();
+        context.Image.ShouldBe(image);
+    }
+
     #endregion
 
     #region SendTestNotificationAsync Tests
+
+    [Fact]
+    public async Task SendTestNotificationAsync_WhenProviderExcludesImages_SendsNoImage()
+    {
+        // Arrange
+        NotificationProviderDto providerConfig = CreateProviderConfig("TestProvider", includeImages: false);
+        List<NotificationContext> received = new();
+
+        INotificationProvider provider = Substitute.For<INotificationProvider>();
+        provider.Name.Returns("TestProvider");
+        provider.SendNotificationAsync(Arg.Do<NotificationContext>(received.Add)).Returns(Task.CompletedTask);
+        _providerFactory.CreateProvider(providerConfig).Returns(provider);
+
+        // Act
+        await _service.SendTestNotificationAsync(providerConfig);
+
+        // Assert
+        received.ShouldHaveSingleItem().Image.ShouldBeNull();
+    }
 
     [Fact]
     public async Task SendTestNotificationAsync_SendsTestContext()
@@ -315,14 +417,15 @@ public class NotificationServiceTests
         };
     }
 
-    private static NotificationProviderDto CreateProviderConfig(string name)
+    private static NotificationProviderDto CreateProviderConfig(string name, bool includeImages = true)
     {
         return new NotificationProviderDto
         {
             Id = Guid.NewGuid(),
             Name = name,
             Type = NotificationProviderType.Apprise,
-            IsEnabled = true
+            IsEnabled = true,
+            IncludeImages = includeImages
         };
     }
 

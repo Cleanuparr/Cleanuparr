@@ -142,6 +142,7 @@ public sealed class NotificationProvidersController : ControllerBase
                 Name = request.Name,
                 Type = type,
                 IsEnabled = request.IsEnabled,
+                IncludeImages = request.IncludeImages,
                 OnFailedImportStrike = request.OnFailedImportStrike,
                 OnStalledStrike = request.OnStalledStrike,
                 OnSlowStrike = request.OnSlowStrike,
@@ -219,6 +220,7 @@ public sealed class NotificationProvidersController : ControllerBase
             {
                 Name = request.Name,
                 IsEnabled = request.IsEnabled,
+                IncludeImages = request.IncludeImages,
                 OnFailedImportStrike = request.OnFailedImportStrike,
                 OnStalledStrike = request.OnStalledStrike,
                 OnSlowStrike = request.OnSlowStrike,
@@ -321,6 +323,7 @@ public sealed class NotificationProvidersController : ControllerBase
                 Name = "Test Provider",
                 Type = type,
                 IsEnabled = true,
+                IncludeImages = request.IncludeImages,
                 Events = new NotificationEventFlags
                 {
                     OnFailedImportStrike = true,
@@ -358,6 +361,7 @@ public sealed class NotificationProvidersController : ControllerBase
             Name = provider.Name,
             Type = provider.Type,
             IsEnabled = provider.IsEnabled,
+            IncludeImages = provider.IncludeImages,
             Events = new NotificationEventFlags
             {
                 OnFailedImportStrike = provider.OnFailedImportStrike,

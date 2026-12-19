@@ -13,6 +13,8 @@ public sealed record NotificationProviderResponse
     
     public bool IsEnabled { get; init; }
     
+    public bool IncludeImages { get; init; }
+    
     public NotificationEventFlags Events { get; init; } = new();
     
     public object Configuration { get; init; } = new();

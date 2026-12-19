@@ -78,4 +78,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'http-digest-auth' },
   { id: 'webhook-notifications' },
   { id: 'email-notifications' },
+  { id: 'notification-include-images' },
 ];

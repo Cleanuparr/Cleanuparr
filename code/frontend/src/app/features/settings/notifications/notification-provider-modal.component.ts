@@ -62,6 +62,7 @@ function createDefaultModalModel(): NotificationProviderFormModel {
   return {
     name: '',
     enabled: true,
+    includeImages: true,
     webhookUrl: '', username: '', avatarUrl: '',
     botToken: '', chatId: '', topicId: '', sendSilently: false,
     apiKey: '', channelId: '',
@@ -210,6 +211,7 @@ export class NotificationProviderModalComponent {
   private appriseCliChecked = false;
 
   readonly modalModel = signal<NotificationProviderFormModel>(createDefaultModalModel());
+  readonly supportsImages = computed(() => NOTIFICATION_PROVIDER_DESCRIPTORS[this.modalType()].supportsImages);
 
   /** JSON snapshot of the model as loaded when the modal opened, for dirty tracking. */
   private readonly openSnapshot = signal('');
@@ -369,6 +371,7 @@ export class NotificationProviderModalComponent {
     const model = createDefaultModalModel();
     model.name = provider.name;
     model.enabled = provider.isEnabled;
+    model.includeImages = provider.includeImages;
 
     switch (provider.type) {
       case NotificationProviderType.Discord:

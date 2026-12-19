@@ -200,6 +200,77 @@ public class NotificationProvidersControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateNotifiarrProvider_PersistsIncludeImagesFalse()
+    {
+        NotificationProviderResponse provider = Created(await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
+        {
+            Name = "Notifiarr",
+            ApiKey = "0123456789abcdef",
+            ChannelId = "123456789",
+            IncludeImages = false,
+        })));
+
+        provider.IncludeImages.ShouldBeFalse();
+        (await _dataContext.NotificationConfigs.SingleAsync(c => c.Id == provider.Id)).IncludeImages.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CreateNotifiarrProvider_WithoutIncludeImages_DefaultsToTrue()
+    {
+        NotificationProviderResponse provider = Created(await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
+        {
+            Name = "Notifiarr",
+            ApiKey = "0123456789abcdef",
+            ChannelId = "123456789",
+        })));
+
+        provider.IncludeImages.ShouldBeTrue();
+        (await _dataContext.NotificationConfigs.SingleAsync(c => c.Id == provider.Id)).IncludeImages.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task UpdateNotifiarrProvider_FlipsIncludeImages()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
+        {
+            Name = "Notifiarr",
+            ApiKey = "0123456789abcdef",
+            ChannelId = "123456789",
+        }))).Id;
+
+        NotificationProviderResponse provider = Updated(await _controller.UpdateProvider(NotificationProviderType.Notifiarr, id,
+            ToJson(new UpdateNotifiarrProviderRequest
+            {
+                Name = "Notifiarr",
+                ApiKey = "0123456789abcdef",
+                ChannelId = "123456789",
+                IncludeImages = false,
+            })));
+
+        provider.IncludeImages.ShouldBeFalse();
+        (await _dataContext.NotificationConfigs.SingleAsync(c => c.Id == id)).IncludeImages.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TestNotifiarrProvider_PassesIncludeImagesToTheProviderDto()
+    {
+        NotificationProviderDto? captured = null;
+        _providerFactory.CreateProvider(Arg.Do<NotificationProviderDto>(dto => captured = dto))
+            .Returns(Substitute.For<INotificationProvider>());
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Notifiarr, ToJson(new TestNotifiarrProviderRequest
+        {
+            ApiKey = "0123456789abcdef",
+            ChannelId = "123456789",
+            IncludeImages = false,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        captured.ShouldNotBeNull();
+        captured.IncludeImages.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task TestNotifiarrProvider_WithPlaceholderApiKeyAndProviderId_UsesTheStoredKey()
     {
         Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
