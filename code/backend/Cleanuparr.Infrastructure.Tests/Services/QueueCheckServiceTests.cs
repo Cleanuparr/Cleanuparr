@@ -6,6 +6,7 @@ using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Services.Interfaces;
+using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -33,12 +34,20 @@ public sealed class QueueCheckServiceTests
     {
     }
 
-    private sealed record UnknownLookup(DownloadCheckResult Result) : QueueItemLookup(Result);
-
     private const string Hash = "test-hash";
 
     private static readonly (bool ShouldRemove, DeleteReason Reason, bool DeleteFromClient, bool ChangeCategory) NoRemoval =
         (false, DeleteReason.None, false, false);
+
+    private static readonly DownloadClientConfig ClientConfig = new()
+    {
+        Id = Guid.NewGuid(),
+        Name = "Test qBittorrent",
+        TypeName = DownloadClientTypeName.qBittorrent,
+        Type = DownloadClientType.Torrent,
+        Enabled = true,
+        Host = new Uri("http://localhost:8080"),
+    };
 
     private readonly IStriker _striker = Substitute.For<IStriker>();
     private readonly IQueueRuleEvaluator _ruleEvaluator = Substitute.For<IQueueRuleEvaluator>();
@@ -95,6 +104,7 @@ public sealed class QueueCheckServiceTests
         where TClient : class, IQueueCheckCapable
     {
         TClient client = Substitute.For<TClient>();
+        client.ClientConfig.Returns(ClientConfig);
         client
             .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
             .Returns(new EvaluateLookup(result, torrent));
@@ -168,14 +178,33 @@ public sealed class QueueCheckServiceTests
     }
 
     [Fact]
-    public async Task CheckAsync_UnknownLookup_Throws()
+    public async Task CheckAsync_EvaluateLookup_StrikesWithTheDownloadClientInContext()
     {
-        IPlainClient client = Substitute.For<IPlainClient>();
+        SetErrored(new ErroredConfig { MaxStrikes = 3 });
+        IRecoveringClient client = Substitute.For<IRecoveringClient>();
+        client.ClientConfig.Returns(ClientConfig);
         client
             .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
-            .Returns(new UnknownLookup(new DownloadCheckResult()));
+            .Returns(async _ =>
+            {
+                await Task.Yield();
+                return (QueueItemLookup)new EvaluateLookup(FoundResult(), CreateTorrent(errored: true));
+            });
+        object? strikeClientId = null;
+        object? strikeClientName = null;
+        _striker
+            .StrikeAndCheckLimit(Hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
+            .Returns(_ =>
+            {
+                strikeClientId = ContextProvider.Get(ContextProvider.Keys.DownloadClientId);
+                strikeClientName = ContextProvider.Get(ContextProvider.Keys.DownloadClientName);
+                return false;
+            });
 
-        await Should.ThrowAsync<ArgumentOutOfRangeException>(() => Check(client));
+        await Check(client);
+
+        strikeClientId.ShouldBe(ClientConfig.Id);
+        strikeClientName.ShouldBe(ClientConfig.Name);
     }
 
     #endregion

@@ -36,17 +36,17 @@ public sealed class QueueCheckService : IQueueCheckService
     {
         QueueItemLookup lookup = await client.FindQueueItemAsync(downloadId, ignoredDownloads);
 
-        switch (lookup)
+        if (lookup is not EvaluateLookup evaluate)
         {
-            case DecidedLookup decided:
-                return decided.Result;
-            case EvaluateLookup evaluate:
-                (evaluate.Result.ShouldRemove, evaluate.Result.DeleteReason, evaluate.Result.DeleteFromClient, evaluate.Result.ChangeCategory) =
-                    await EvaluateDownloadRemoval(client, evaluate.Torrent);
-                return evaluate.Result;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(lookup), lookup.GetType().Name, "unknown queue item lookup");
+            return lookup.Result;
         }
+
+        // The client sets this inside the awaited lookup, and AsyncLocal writes don't flow back to the caller.
+        ContextProvider.SetDownloadClient(client.ClientConfig);
+
+        (evaluate.Result.ShouldRemove, evaluate.Result.DeleteReason, evaluate.Result.DeleteFromClient, evaluate.Result.ChangeCategory) =
+            await EvaluateDownloadRemoval(client, evaluate.Torrent);
+        return evaluate.Result;
     }
 
     /// <summary>
