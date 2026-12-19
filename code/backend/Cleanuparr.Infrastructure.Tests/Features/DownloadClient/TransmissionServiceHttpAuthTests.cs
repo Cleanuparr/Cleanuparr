@@ -1,12 +1,6 @@
 using Cleanuparr.Domain.Enums;
-using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
-using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Http;
-using Cleanuparr.Infrastructure.Interceptors;
-using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -43,11 +37,6 @@ public sealed class TransmissionServiceHttpAuthTests
 
         IDynamicHttpClientProvider httpClientProvider = Substitute.For<IDynamicHttpClientProvider>();
         httpClientProvider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient(handler));
-
-        IDryRunInterceptor dryRunInterceptor = Substitute.For<IDryRunInterceptor>();
-        dryRunInterceptor
-            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
-            .ReturnsForAnyArgs(callInfo => callInfo.ArgAt<Func<Task>>(0).Invoke());
 
         TransmissionService service = new(
             NullLogger<TransmissionService>.Instance,
