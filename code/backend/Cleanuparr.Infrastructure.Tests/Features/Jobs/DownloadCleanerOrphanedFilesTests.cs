@@ -897,8 +897,10 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     public async Task OrphanedFiles_FileListingThrows_FallsBackToTheDownloadName()
     {
         string scanDir = Path.Combine(_tempRoot, "downloads");
-        string claimedDir = Path.Combine(scanDir, "series", "show");
+        string claimedDir = Path.Combine(scanDir, "show");
+        string orphanFile = Path.Combine(scanDir, "orphan.mkv");
         Directory.CreateDirectory(claimedDir);
+        File.WriteAllText(orphanFile, "x");
 
         DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         TestDataContextFactory.AddOrphanedFilesConfig(
@@ -906,22 +908,23 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
             scanDirectories: [scanDir],
             orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
 
-        ITorrentItemWrapper torrent = MakeTorrent("show", Path.Combine(scanDir, "series"));
+        ITorrentItemWrapper torrent = MakeTorrent("show", scanDir);
         IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
         svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>()).ThrowsAsync(new HttpRequestException("files unavailable"));
 
         await ExecuteWithTimeAdvance(CreateSut());
 
         Directory.Exists(claimedDir).ShouldBeTrue();
+        File.Exists(orphanFile).ShouldBeFalse();
     }
 
     [Fact]
     public async Task OrphanedFiles_FileListingAndClientClaims_AreMerged()
     {
         string scanDir = Path.Combine(_tempRoot, "downloads");
-        string listedDir = Path.Combine(scanDir, "series", "listed");
+        string listedDir = Path.Combine(scanDir, "listed");
         string clientClaimedDir = Path.Combine(scanDir, "client-claimed");
-        string renamedDir = Path.Combine(scanDir, "series", "renamed-display");
+        string renamedDir = Path.Combine(scanDir, "renamed-display");
         string orphanFile = Path.Combine(scanDir, "orphan.mkv");
         Directory.CreateDirectory(listedDir);
         Directory.CreateDirectory(clientClaimedDir);
@@ -934,7 +937,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
             scanDirectories: [scanDir],
             orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
 
-        ITorrentItemWrapper torrent = MakeTorrent("renamed-display", Path.Combine(scanDir, "series"));
+        ITorrentItemWrapper torrent = MakeTorrent("renamed-display", scanDir);
         IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
         svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
             .Returns(Task.FromResult<IReadOnlyCollection<string>>(["listed/file1.mkv", "listed\\file2.mkv"]));
@@ -945,6 +948,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         Directory.Exists(listedDir).ShouldBeTrue();
         Directory.Exists(clientClaimedDir).ShouldBeTrue();
+        Directory.Exists(renamedDir).ShouldBeFalse();
         File.Exists(orphanFile).ShouldBeFalse();
     }
 
@@ -952,7 +956,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     public async Task OrphanedFiles_FilesInSameTopLevelFolder_ClaimOneFolderAndKeepIt()
     {
         string scanDir = Path.Combine(_tempRoot, "downloads");
-        string claimedDir = Path.Combine(scanDir, "series", "Show");
+        string claimedDir = Path.Combine(scanDir, "Show");
         string orphanDir = Path.Combine(scanDir, "Other");
         Directory.CreateDirectory(claimedDir);
         Directory.CreateDirectory(orphanDir);
@@ -966,7 +970,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
             scanDirectories: [scanDir],
             orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
 
-        ITorrentItemWrapper torrent = MakeTorrent("Show", Path.Combine(scanDir, "series"));
+        ITorrentItemWrapper torrent = MakeTorrent("Show", scanDir);
         IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
         svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
             .Returns(Task.FromResult<IReadOnlyCollection<string>>(["Show/ep1.mkv", "Show/ep2.mkv"]));
