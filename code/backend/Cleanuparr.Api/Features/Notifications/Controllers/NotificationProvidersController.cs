@@ -462,5 +462,6 @@ public sealed class NotificationProvidersController : ControllerBase
             .Include(p => p.TelegramConfiguration)
             .Include(p => p.DiscordConfiguration)
             .Include(p => p.GotifyConfiguration)
-            .Include(p => p.WebhookConfiguration);
+            .Include(p => p.WebhookConfiguration)
+            .Include(p => p.EmailConfiguration);
 }

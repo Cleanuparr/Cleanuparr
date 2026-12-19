@@ -80,6 +80,22 @@ services:
       retries: 30
       start_period: 10s
 
+  # Fake SMTP server with an HTTP API to read the delivered mail.
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    network_mode: host
+    environment:
+      MP_SMTP_BIND_ADDR: "0.0.0.0:9325"
+      MP_UI_BIND_ADDR: "0.0.0.0:9326"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
   app:
     # CI loads a prebuilt image under this name so no leg has to build one.
     image: ${APP_IMAGE:-cleanuparr-e2e-app}
@@ -96,6 +112,8 @@ services:
       wiremock-notify:
         condition: service_started
       wiremock-blocklist:
+        condition: service_started
+      mailpit:
         condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -15,6 +15,7 @@
       <PackageReference Include="Microsoft.IdentityModel.Tokens" />
       <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
       <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+      <PackageReference Include="MailKit" />
       <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" />
       <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
       <PackageReference Include="Microsoft.Extensions.Http" />

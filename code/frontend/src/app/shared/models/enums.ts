@@ -45,6 +45,7 @@ export enum NotificationProviderType {
   Discord = 'Discord',
   Gotify = 'Gotify',
   Webhook = 'Webhook',
+  Email = 'Email',
 }
 
 export enum AppriseMode {
@@ -98,6 +99,12 @@ export enum QueueRuleContentType {
 export enum WebhookMethod {
   Post = 'Post',
   Put = 'Put',
+}
+
+export enum EmailEncryption {
+  Preferred = 'Preferred',
+  Always = 'Always',
+  Never = 'Never',
 }
 
 export enum NtfyAuthenticationType {

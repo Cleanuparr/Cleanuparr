@@ -64,6 +64,19 @@ const CASES: ProviderCase[] = [
       headers: ['X-Api-Key: webhook-secret'],
     },
   },
+  {
+    type: 'email',
+    payload: {
+      name: 'email-e2e',
+      host: 'localhost',
+      port: TEST_CONFIG.mocks.mailpitSmtpPort,
+      encryption: 'Never',
+      username: 'mailer',
+      password: 'email-secret',
+      from: 'Cleanuparr <cleanuparr@example.com>',
+      to: ['alice@example.com'],
+    },
+  },
 ];
 
 test.describe('Notifications — CRUD', () => {
@@ -90,6 +103,19 @@ test.describe('Notifications — CRUD', () => {
       expect(del.status).toBe(204);
     });
   }
+
+  test('email: password comes back masked', async ({ api }) => {
+    const email = CASES.find((c) => c.type === 'email')!;
+    const create = await api.notifications.create('email', { ...email.payload, name: 'email-masked-e2e' });
+    expect(create.status).toBeLessThan(300);
+    const created = await create.json();
+
+    const list = await (await api.notifications.list()).json();
+    expect(JSON.stringify(list)).toContain('email-masked-e2e');
+    expect(JSON.stringify(list)).not.toContain('email-secret');
+
+    await api.notifications.delete(created.id);
+  });
 
   test('GET providers requires auth', async ({ anonymousApi }) => {
     const res = await anonymousApi.notifications.list();

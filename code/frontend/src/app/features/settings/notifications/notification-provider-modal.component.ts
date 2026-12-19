@@ -16,6 +16,7 @@ import {
   NtfyPriority,
   PushoverPriority,
   WebhookMethod,
+  EmailEncryption,
 } from '@shared/models/enums';
 import { NOTIFICATION_PROVIDER_DESCRIPTORS, NotificationProviderFormModel } from '@shared/utils/notification-provider.descriptors';
 
@@ -50,6 +51,11 @@ interface ProviderConfiguration {
   applicationToken?: string;
   method?: WebhookMethod;
   headers?: string[];
+  host?: string;
+  port?: number;
+  encryption?: EmailEncryption;
+  from?: string;
+  to?: string[];
 }
 
 function createDefaultModalModel(): NotificationProviderFormModel {
@@ -64,6 +70,7 @@ function createDefaultModalModel(): NotificationProviderFormModel {
     ntfyUsername: '', ntfyPassword: '', ntfyAccessToken: '', ntfyPriority: NtfyPriority.Default, ntfyTags: [],
     gotifyServerUrl: '', gotifyApplicationToken: '', gotifyPriority: '5',
     webhookTargetUrl: '', webhookMethod: WebhookMethod.Post, webhookHeaders: [],
+    emailHost: '', emailPort: 587, emailEncryption: EmailEncryption.Preferred, emailUsername: '', emailPassword: '', emailFrom: '', emailTo: [],
     pushoverApiToken: '', pushoverUserKey: '', pushoverDevices: [], pushoverPriority: PushoverPriority.Normal,
     pushoverRetry: 30, pushoverExpire: 3600, pushoverSound: '', pushoverCustomSound: '', pushoverTags: [],
     onFailedImportStrike: false, onStalledStrike: false, onSlowStrike: false, onQueueItemDeleted: false,
@@ -110,6 +117,15 @@ const WEBHOOK_METHOD_OPTIONS: SelectOption[] = [
   { label: 'POST', value: WebhookMethod.Post },
   { label: 'PUT', value: WebhookMethod.Put },
 ];
+
+const EMAIL_ENCRYPTION_OPTIONS: SelectOption[] = [
+  { label: 'Preferred', value: EmailEncryption.Preferred },
+  { label: 'Always', value: EmailEncryption.Always },
+  { label: 'Never', value: EmailEncryption.Never },
+];
+
+// Accepts "addr" or "Name <addr>".
+const EMAIL_ADDRESS_PATTERN = /^(?:[^@\s<>]+@[^@\s<>]+|[^<>]*<[^@\s<>]+@[^@\s<>]+>)$/;
 
 const WEBHOOK_HEADER_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+\s*:/;
 
@@ -233,6 +249,31 @@ export class NotificationProviderModalComponent {
     validate(p.gotifyServerUrl, this.requiredError('gotifyServerUrl', 'Server URL is required'));
     validate(p.gotifyApplicationToken, this.requiredError('gotifyApplicationToken', 'Application token is required'));
     validate(p.webhookTargetUrl, this.requiredError('webhookTargetUrl', 'URL is required'));
+    validate(p.emailHost, this.requiredError('emailHost', 'Host is required'));
+    validate(p.emailFrom, this.requiredError('emailFrom', 'From is required'));
+    validate(p.emailTo, this.requiredError('emailTo', 'At least one recipient is required'));
+
+    validate(p.emailPort, () => {
+      if (this.modalType() !== NotificationProviderType.Email) {
+        return undefined;
+      }
+      const port = this.modalModel().emailPort;
+      if (port == null || port < 1) {
+        return { kind: 'min', message: 'Minimum port is 1' };
+      }
+      return port > 65535 ? { kind: 'max', message: 'Maximum port is 65535' } : undefined;
+    });
+
+    validate(p.emailFrom, () => {
+      const from = this.modalModel().emailFrom.trim();
+      return this.modalType() === NotificationProviderType.Email && from !== '' && !EMAIL_ADDRESS_PATTERN.test(from)
+        ? { kind: 'pattern', message: 'Enter a valid email address' } : undefined;
+    });
+
+    validate(p.emailTo, () =>
+      this.modalType() === NotificationProviderType.Email
+        && this.modalModel().emailTo.some((a) => !EMAIL_ADDRESS_PATTERN.test(a.trim()))
+        ? { kind: 'pattern', message: 'Each recipient must be a valid email address' } : undefined);
 
     validate(p.webhookHeaders, () =>
       this.modalType() === NotificationProviderType.Webhook
@@ -270,6 +311,7 @@ export class NotificationProviderModalComponent {
   readonly gotifyPriorityOptions = GOTIFY_PRIORITY_OPTIONS;
   readonly webhookMethodOptions = WEBHOOK_METHOD_OPTIONS;
   readonly webhookSamplePayload = WEBHOOK_SAMPLE_PAYLOAD;
+  readonly emailEncryptionOptions = EMAIL_ENCRYPTION_OPTIONS;
   readonly appriseOptions = APPRISE_MODE_OPTIONS;
   readonly ntfyAuthOptions = NTFY_AUTH_OPTIONS;
   readonly ntfyPriorityOptions = NTFY_PRIORITY_OPTIONS;
@@ -385,6 +427,15 @@ export class NotificationProviderModalComponent {
         model.webhookTargetUrl = config.url ?? '';
         model.webhookMethod = config.method ?? WebhookMethod.Post;
         model.webhookHeaders = config.headers ?? [];
+        break;
+      case NotificationProviderType.Email:
+        model.emailHost = config.host ?? '';
+        model.emailPort = config.port ?? 587;
+        model.emailEncryption = config.encryption ?? EmailEncryption.Preferred;
+        model.emailUsername = config.username ?? '';
+        model.emailPassword = config.password ?? '';
+        model.emailFrom = config.from ?? '';
+        model.emailTo = config.to ?? [];
         break;
     }
 

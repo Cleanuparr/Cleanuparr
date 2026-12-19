@@ -6,7 +6,7 @@ COMPOSE = docker compose -f docker-compose.e2e.yml
 WAIT = --remove-orphans --wait --wait-timeout 150
 
 # The app reaches these through depends_on, so a stack started without it must name them.
-WIREMOCKS = wiremock-arr wiremock-dlc wiremock-notify wiremock-blocklist
+WIREMOCKS = wiremock-arr wiremock-dlc wiremock-notify wiremock-blocklist mailpit
 
 # nginx depends_on app, so naming it would drag the app into the stack half.
 APP_SERVICES = app nginx

@@ -426,6 +426,7 @@ public class NotificationConfigurationServiceTests : IDisposable
             NotificationProviderType.Discord => CreateDiscordConfig(name, isEnabled),
             NotificationProviderType.Gotify => CreateGotifyConfig(name, isEnabled),
             NotificationProviderType.Webhook => CreateWebhookConfig(name, isEnabled),
+            NotificationProviderType.Email => CreateEmailConfig(name, isEnabled),
             _ => throw new ArgumentOutOfRangeException(nameof(providerType))
         };
     }
@@ -620,6 +621,30 @@ public class NotificationConfigurationServiceTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 Url = "http://localhost:8123/api/webhook/test",
+            }
+        };
+    }
+
+    private static NotificationConfig CreateEmailConfig(string name, bool isEnabled)
+    {
+        return new NotificationConfig
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Type = NotificationProviderType.Email,
+            IsEnabled = isEnabled,
+            OnStalledStrike = true,
+            OnFailedImportStrike = true,
+            OnSlowStrike = true,
+            OnQueueItemDeleted = true,
+            OnDownloadCleaned = true,
+            OnCategoryChanged = true,
+            EmailConfiguration = new EmailConfig
+            {
+                Id = Guid.NewGuid(),
+                Host = "smtp.example.com",
+                From = "cleanuparr@example.com",
+                To = ["admin@example.com"],
             }
         };
     }

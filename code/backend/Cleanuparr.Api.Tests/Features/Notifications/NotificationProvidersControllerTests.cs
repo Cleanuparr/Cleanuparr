@@ -1219,6 +1219,167 @@ public class NotificationProvidersControllerTests : IDisposable
 
     #endregion
 
+    #region Email
+
+    private async Task<Guid> CreateEmail(string? password = "smtp-secret")
+    {
+        return Created(await _controller.CreateProvider(NotificationProviderType.Email, ToJson(new CreateEmailProviderRequest
+        {
+            Name = "Email",
+            Host = "smtp.example.com",
+            Port = 465,
+            Encryption = EmailEncryption.Always,
+            Username = "user",
+            Password = password,
+            From = "Cleanuparr <cleanuparr@example.com>",
+            To = ["admin@example.com", "ops@example.com"],
+        }))).Id;
+    }
+
+    private async Task<EmailConfig> StoredEmail(Guid id)
+    {
+        return (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.EmailConfiguration)
+            .FirstAsync(p => p.Id == id)).EmailConfiguration!;
+    }
+
+    [Fact]
+    public async Task CreateEmailProvider_PersistsAllFields()
+    {
+        Guid id = await CreateEmail();
+
+        EmailConfig stored = await StoredEmail(id);
+
+        stored.Host.ShouldBe("smtp.example.com");
+        stored.Port.ShouldBe(465);
+        stored.Encryption.ShouldBe(EmailEncryption.Always);
+        stored.Username.ShouldBe("user");
+        stored.Password.ShouldBe("smtp-secret");
+        stored.From.ShouldBe("Cleanuparr <cleanuparr@example.com>");
+        stored.To.ShouldBe(["admin@example.com", "ops@example.com"]);
+    }
+
+    [Fact]
+    public async Task CreateEmailProvider_WithPlaceholderPassword_ReturnsTheFieldSpecificMessage()
+    {
+        IActionResult result = await _controller.CreateProvider(NotificationProviderType.Email, ToJson(new CreateEmailProviderRequest
+        {
+            Name = "Email",
+            Host = "smtp.example.com",
+            Username = "user",
+            Password = "••••••••",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        }));
+
+        Problem(result).Detail.ShouldBe("Email password cannot be a placeholder value");
+    }
+
+    [Fact]
+    public async Task CreateEmailProvider_WithBadRecipient_ThrowsValidationError()
+    {
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.CreateProvider(NotificationProviderType.Email, ToJson(new CreateEmailProviderRequest
+            {
+                Name = "Email",
+                Host = "smtp.example.com",
+                From = "cleanuparr@example.com",
+                To = ["not an address"],
+            })));
+
+        exception.Message.ShouldContain("not an address");
+    }
+
+    [Fact]
+    public async Task UpdateEmailProvider_WithMaskedPassword_KeepsTheStoredPassword()
+    {
+        Guid id = await CreateEmail();
+
+        await _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
+        {
+            Name = "Email",
+            Host = "smtp.other.com",
+            Port = 587,
+            Encryption = EmailEncryption.Preferred,
+            Username = "user",
+            Password = "••••••••",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        }));
+
+        EmailConfig stored = await StoredEmail(id);
+
+        stored.Password.ShouldBe("smtp-secret");
+        stored.Host.ShouldBe("smtp.other.com");
+        stored.To.ShouldBe(["admin@example.com"]);
+    }
+
+    [Fact]
+    public async Task UpdateEmailProvider_WithNewPassword_ReplacesTheStoredPassword()
+    {
+        Guid id = await CreateEmail();
+
+        await _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
+        {
+            Name = "Email",
+            Host = "smtp.example.com",
+            Username = "user",
+            Password = "fresh",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        }));
+
+        (await StoredEmail(id)).Password.ShouldBe("fresh");
+    }
+
+    [Fact]
+    public async Task TestEmailProvider_WithMaskedPasswordAndNoProviderId_ReturnsBadRequest()
+    {
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Email, ToJson(new TestEmailProviderRequest
+        {
+            Host = "smtp.example.com",
+            Username = "user",
+            Password = "••••••••",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        }));
+
+        Problem(result).Status.ShouldBe(400);
+    }
+
+    [Fact]
+    public async Task TestEmailProvider_WithMaskedPasswordAndProviderId_UsesTheStoredPassword()
+    {
+        Guid id = await CreateEmail();
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Email, ToJson(new TestEmailProviderRequest
+        {
+            Host = "smtp.example.com",
+            Username = "user",
+            Password = "••••••••",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((EmailConfig)dto.Configuration).Password == "smtp-secret"));
+    }
+
+    [Fact]
+    public async Task DeleteEmailProvider_RemovesTheConfigRow()
+    {
+        Guid id = await CreateEmail();
+
+        await _controller.DeleteNotificationProvider(id);
+
+        (await _dataContext.EmailConfigs.CountAsync()).ShouldBe(0);
+    }
+
+    #endregion
+
     [Fact]
     public async Task GetNotificationProviders_ReturnsTheDownloadStoppedEvent()
     {

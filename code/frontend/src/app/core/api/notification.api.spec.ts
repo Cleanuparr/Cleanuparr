@@ -41,6 +41,7 @@ describe('NotificationApi', () => {
       [NotificationProviderType.Pushover, 'pushover'],
       [NotificationProviderType.Gotify, 'gotify'],
       [NotificationProviderType.Webhook, 'webhook'],
+      [NotificationProviderType.Email, 'email'],
     ])('creates %s provider via POST to /api/configuration/notification_providers/%s', (type, segment) => {
       const { api, post } = setup();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,6 +67,7 @@ describe('NotificationApi', () => {
       [NotificationProviderType.Pushover, 'pushover'],
       [NotificationProviderType.Gotify, 'gotify'],
       [NotificationProviderType.Webhook, 'webhook'],
+      [NotificationProviderType.Email, 'email'],
     ])('updates %s provider via PUT to /api/configuration/notification_providers/%s/id-1', (type, segment) => {
       const { api, put } = setup();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,6 +93,7 @@ describe('NotificationApi', () => {
       [NotificationProviderType.Pushover, 'pushover'],
       [NotificationProviderType.Gotify, 'gotify'],
       [NotificationProviderType.Webhook, 'webhook'],
+      [NotificationProviderType.Email, 'email'],
     ])('tests %s provider via POST to /api/configuration/notification_providers/%s/test', (type, segment) => {
       const { api, post } = setup();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

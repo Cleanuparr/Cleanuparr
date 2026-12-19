@@ -63,6 +63,8 @@ public sealed record NotificationConfig
 
     public WebhookConfig? WebhookConfiguration { get; init; }
 
+    public EmailConfig? EmailConfiguration { get; init; }
+
     [NotMapped]
     public bool IsConfigured => Type switch
     {
@@ -74,6 +76,7 @@ public sealed record NotificationConfig
         NotificationProviderType.Discord => DiscordConfiguration?.IsValid() == true,
         NotificationProviderType.Gotify => GotifyConfiguration?.IsValid() == true,
         NotificationProviderType.Webhook => WebhookConfiguration?.IsValid() == true,
+        NotificationProviderType.Email => EmailConfiguration?.IsValid() == true,
         _ => throw new ArgumentOutOfRangeException(nameof(Type), $"Invalid notification provider type {Type}")
     };
     

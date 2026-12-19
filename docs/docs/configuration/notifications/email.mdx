@@ -1,0 +1,134 @@
+---
+sidebar_position: 9
+---
+
+import {
+  ConfigSection,
+  ElementNavigator,
+  SectionTitle,
+  styles
+} from '@site/src/components/documentation';
+
+# Email
+
+The Email provider sends each notification through an SMTP server you choose.
+Every message carries a plain text body and an HTML body.
+The subject is the notification title.
+
+<ElementNavigator />
+
+<div className={styles.documentationPage}>
+
+<div className={styles.section}>
+
+<SectionTitle>Configuration</SectionTitle>
+
+<p className={styles.sectionDescription}>
+  Configure how Cleanuparr connects to your mail server.
+</p>
+
+<ConfigSection
+  title="Host"
+  id="host"
+>
+
+The hostname of your SMTP server.
+
+Examples:
+- `smtp.gmail.com`
+- `mail.example.com`
+
+</ConfigSection>
+
+<ConfigSection
+  title="Port"
+  id="port"
+>
+
+The port of your SMTP server. The default is `587`. The range is 1 to 65535.
+
+Common ports:
+- `465`: implicit SSL
+- `587`: STARTTLS submission
+- `25`: plain relay
+
+</ConfigSection>
+
+<ConfigSection
+  title="Encryption"
+  id="encryption"
+>
+
+How Cleanuparr secures the connection.
+
+- **Preferred**: the default. Port 465 uses SSL on connect. Other ports use STARTTLS when the server offers it, and plain text when it doesn't
+- **Always**: port 465 uses SSL on connect. Other ports use STARTTLS. The send fails when encryption isn't available
+- **Never**: no encryption
+
+The general Certificate validation setting also applies to SMTP connections.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Username"
+  id="username"
+>
+
+The account that signs in to the SMTP server. Optional.
+
+Leave it empty for servers that need no sign-in.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Password"
+  id="password"
+>
+
+The password for the account. Optional.
+
+A password needs a username.
+
+</ConfigSection>
+
+<ConfigSection
+  title="From"
+  id="from"
+>
+
+The sender of each message.
+
+Accepted formats:
+- `address@example.com`
+- `Name <address@example.com>`
+
+</ConfigSection>
+
+<ConfigSection
+  title="To"
+  id="to"
+>
+
+The recipients of each message.
+
+Add one or more addresses.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Gmail Example"
+>
+
+- **Host**: `smtp.gmail.com`
+- **Port**: `587`
+- **Encryption**: Preferred
+- **Username**: your Gmail address
+- **Password**: a Google App Password
+
+Create the App Password in your Google account. Your regular password won't work.
+
+</ConfigSection>
+
+</div>
+
+</div>

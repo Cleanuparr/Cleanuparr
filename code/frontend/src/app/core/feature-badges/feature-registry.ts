@@ -77,4 +77,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'queue-rule-content-type' },
   { id: 'http-digest-auth' },
   { id: 'webhook-notifications' },
+  { id: 'email-notifications' },
 ];

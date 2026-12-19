@@ -8,6 +8,7 @@
         <PackageVersion Include="coverlet.collector" Version="6.0.4" />
         <PackageVersion Include="EFCore.NamingConventions" Version="10.0.0-rc.2" />
         <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0" />
+        <PackageVersion Include="MailKit" Version="4.18.2" />
         <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.1" />
         <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.1" />
         <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.1" />

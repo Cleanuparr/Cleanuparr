@@ -91,6 +91,7 @@ public sealed class NotificationConfigurationService : INotificationConfiguratio
                 .Include(p => p.DiscordConfiguration)
                 .Include(p => p.GotifyConfiguration)
                 .Include(p => p.WebhookConfiguration)
+                .Include(p => p.EmailConfiguration)
                 .AsNoTracking()
                 .ToListAsync();
 
@@ -159,6 +160,7 @@ public sealed class NotificationConfigurationService : INotificationConfiguratio
             NotificationProviderType.Discord => config.DiscordConfiguration,
             NotificationProviderType.Gotify => config.GotifyConfiguration,
             NotificationProviderType.Webhook => config.WebhookConfiguration,
+            NotificationProviderType.Email => config.EmailConfiguration,
             _ => throw new ArgumentOutOfRangeException(nameof(config), $"Config type for provider type {config.Type.ToString()} is not registered")
         };
 

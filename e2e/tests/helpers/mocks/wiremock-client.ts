@@ -1,4 +1,5 @@
 import { TEST_CONFIG } from '../test-config';
+import { MailpitClient } from './mailpit-client';
 
 export type RequestMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'ANY';
 
@@ -162,12 +163,14 @@ export class MockServers {
   readonly downloadClient: WireMockClient;
   readonly notify: WireMockClient;
   readonly blocklist: WireMockClient;
+  readonly mail: MailpitClient;
 
   constructor() {
     this.arr = new WireMockClient(TEST_CONFIG.mocks.arrAdminUrl);
     this.downloadClient = new WireMockClient(TEST_CONFIG.mocks.downloadClientAdminUrl);
     this.notify = new WireMockClient(TEST_CONFIG.mocks.notifyAdminUrl);
     this.blocklist = new WireMockClient(TEST_CONFIG.mocks.blocklistAdminUrl);
+    this.mail = new MailpitClient();
   }
 
   async resetAll(): Promise<void> {
@@ -176,6 +179,7 @@ export class MockServers {
       this.downloadClient.resetAll(),
       this.notify.resetAll(),
       this.blocklist.resetAll(),
+      this.mail.reset(),
     ]);
   }
 
