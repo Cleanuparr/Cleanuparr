@@ -90,6 +90,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
@@ -110,6 +111,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
 
@@ -132,6 +134,8 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
@@ -151,6 +155,8 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
@@ -169,6 +175,8 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
             DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
