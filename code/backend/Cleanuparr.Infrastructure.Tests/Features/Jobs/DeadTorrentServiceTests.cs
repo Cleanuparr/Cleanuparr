@@ -54,7 +54,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private void AddConfig(bool enabled = true, ushort maxStrikes = 3, bool useTag = false, List<string>? categories = null)
+    private void AddConfig(bool enabled = true, ushort maxStrikes = 3, bool useTag = false, List<string>? categories = null, bool ignoreSeeders = false)
     {
         _dataContext.DeadTorrentConfigs.Add(new DeadTorrentConfig
         {
@@ -64,8 +64,16 @@ public sealed class DeadTorrentServiceTests : IDisposable
             UseTag = useTag,
             MaxStrikes = maxStrikes,
             Categories = categories ?? ["movies"],
+            IgnoreSeeders = ignoreSeeders,
         });
         _dataContext.SaveChanges();
+    }
+
+    private IIgnoreSeedersCapable CreateIgnoreSeedersService()
+    {
+        IIgnoreSeedersCapable service = Substitute.For<IIgnoreSeedersCapable>();
+        service.ClientConfig.Returns(_clientConfig);
+        return service;
     }
 
     private static ITorrentItemWrapper CreateTorrent(
@@ -337,5 +345,106 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(null)]
+    public async Task IgnoreSeeders_NoSeeders_WorkingTracker_ResetsStrikes(int? seeders)
+    {
+        AddConfig(ignoreSeeders: true);
+        IIgnoreSeedersCapable service = CreateIgnoreSeedersService();
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper>
+        {
+            CreateTorrent("hash1", "movies", seeders, health: TrackerHealth.Working),
+        };
+
+        await _sut.ProcessAsync(service, downloads);
+
+        await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
+        await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(TrackerHealth.Inconclusive)]
+    [InlineData(TrackerHealth.Unsupported)]
+    public async Task IgnoreSeeders_NoSeeders_NonWorkingTracker_HoldsStrikes(TrackerHealth health)
+    {
+        AddConfig(ignoreSeeders: true);
+        IIgnoreSeedersCapable service = CreateIgnoreSeedersService();
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper>
+        {
+            CreateTorrent("hash1", "movies", 0, health: health),
+        };
+
+        await _sut.ProcessAsync(service, downloads);
+
+        await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
+        await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task IgnoreSeeders_Unregistered_Strikes()
+    {
+        AddConfig(ignoreSeeders: true);
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(false);
+        IIgnoreSeedersCapable service = CreateIgnoreSeedersService();
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper>
+        {
+            CreateTorrent("hash1", "movies", 5, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30)),
+        };
+
+        await _sut.ProcessAsync(service, downloads);
+
+        await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
+        await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task IgnoreSeeders_Unregistered_AtThreshold_MovesToCategory()
+    {
+        AddConfig(ignoreSeeders: true);
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(true);
+        IIgnoreSeedersCapable service = CreateIgnoreSeedersService();
+        ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 5, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30));
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper> { torrent };
+
+        await _sut.ProcessAsync(service, downloads);
+
+        await service.Received(1).ChangeTorrentCategoryAsync(torrent, "cleanuparr-dead", false);
+    }
+
+    [Fact]
+    public async Task IgnoreSeeders_Unregistered_WithinGracePeriod_HoldsStrikes()
+    {
+        AddConfig(ignoreSeeders: true);
+        IIgnoreSeedersCapable service = CreateIgnoreSeedersService();
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper>
+        {
+            CreateTorrent("hash1", "movies", 0, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddMinutes(-10)),
+        };
+
+        await _sut.ProcessAsync(service, downloads);
+
+        await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
+        await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task IgnoreSeeders_ClientNotCapable_UsesSeederCount()
+    {
+        AddConfig(ignoreSeeders: true);
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(false);
+        List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper>
+        {
+            CreateTorrent("hash1", "movies", 0, health: TrackerHealth.Working),
+        };
+
+        await _sut.ProcessAsync(_downloadService, downloads);
+
+        await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
     }
 }

@@ -34,6 +34,7 @@ export enum DownloadClientCapability {
   TagFiltering = 'TagFiltering',
   SeedersFiltering = 'SeedersFiltering',
   DeadTorrent = 'DeadTorrent',
+  IgnoreSeeders = 'IgnoreSeeders',
 }
 
 export enum NotificationProviderType {

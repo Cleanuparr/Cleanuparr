@@ -6,6 +6,7 @@ using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +40,7 @@ public class DeadTorrentConfigControllerTests : IDisposable
         bool enabled = true,
         string targetCategory = "cleanuparr-dead",
         bool useTag = false,
+        bool ignoreSeeders = true,
         ushort maxStrikes = 3,
         List<string>? categories = null)
         => new()
@@ -46,6 +48,7 @@ public class DeadTorrentConfigControllerTests : IDisposable
             Enabled = enabled,
             TargetCategory = targetCategory,
             UseTag = useTag,
+            IgnoreSeeders = ignoreSeeders,
             MaxStrikes = maxStrikes,
             Categories = categories ?? ["movies"],
         };
@@ -55,11 +58,12 @@ public class DeadTorrentConfigControllerTests : IDisposable
     {
         var client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext);
 
-        var result = await _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(maxStrikes: 5, categories: ["movies", "tv"]));
+        var result = await _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(ignoreSeeders: false, maxStrikes: 5, categories: ["movies", "tv"]));
 
         result.ShouldBeOfType<OkObjectResult>();
         var saved = await _dataContext.DeadTorrentConfigs.AsNoTracking().SingleAsync(d => d.DownloadClientConfigId == client.Id);
         saved.Enabled.ShouldBeTrue();
+        saved.IgnoreSeeders.ShouldBeFalse();
         saved.MaxStrikes.ShouldBe((ushort)5);
         saved.Categories.ShouldBe(new List<string> { "movies", "tv" });
     }
@@ -68,13 +72,14 @@ public class DeadTorrentConfigControllerTests : IDisposable
     public async Task Update_ThenGet_RoundTrips()
     {
         var client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext);
-        await _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(useTag: true, maxStrikes: 4));
+        await _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(useTag: true, ignoreSeeders: false, maxStrikes: 4));
 
         var result = await _controller.GetDeadTorrentConfig(client.Id);
 
         var ok = result.ShouldBeOfType<OkObjectResult>();
         var config = ok.Value.ShouldBeOfType<DeadTorrentConfigResponse>();
         config.UseTag.ShouldBeTrue();
+        config.IgnoreSeeders.ShouldBeFalse();
         config.MaxStrikes.ShouldBe((ushort)4);
     }
 
@@ -84,6 +89,18 @@ public class DeadTorrentConfigControllerTests : IDisposable
         var client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext);
 
         await Should.ThrowAsync<CustomValidationException>(() => _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(maxStrikes: 2)));
+    }
+
+    [Fact]
+    public async Task Update_IgnoreSeedersOnNonQBitClient_IsAccepted()
+    {
+        DownloadClientConfig client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext, DownloadClientTypeName.Deluge, "Test Deluge");
+
+        IActionResult result = await _controller.UpdateDeadTorrentConfig(client.Id, ValidRequest(ignoreSeeders: true));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        DeadTorrentConfig saved = await _dataContext.DeadTorrentConfigs.AsNoTracking().SingleAsync(d => d.DownloadClientConfigId == client.Id);
+        saved.IgnoreSeeders.ShouldBeTrue();
     }
 
     [Fact]

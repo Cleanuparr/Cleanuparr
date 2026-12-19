@@ -446,6 +446,8 @@ Cleanuparr strikes a torrent on a run for either of two reasons:
 1. **The client reports no seeders**: a count of `0`, or no count at all. Supported on **qBittorrent**, **Transmission**, **Deluge** and **µTorrent**. Not **rTorrent**, which reports no seeder count.
 2. **A tracker reports the torrent as no longer registered**, while the client still shows seeders. Supported on **qBittorrent** and **Transmission** only, the two clients that expose per-tracker state and messages. **Deluge** and **µTorrent** expose no usable per-tracker signal, so they rely on the first reason alone.
 
+On **qBittorrent** with **Ignore Seeders** enabled, only the second reason applies.
+
 A torrent is moved once it has been struck on the configured number of consecutive runs, and **strikes reset to zero as soon as a run finds it alive again**.
 </Note>
 
@@ -482,6 +484,20 @@ The move goes one way. Cleanuparr stops scanning a torrent once it carries the t
 >
 
 When enabled, adds a tag/label instead of changing the category, preserving the original category. Supported by **qBittorrent** (tags) and **Transmission** (labels). For Transmission, changing the category (with this option off) moves the files on disk, whereas using a label does not.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Dead Torrent Ignore Seeders"
+>
+
+Strikes a torrent only when its tracker reports it as unregistered or removed. Cleanuparr ignores the seeder count, so a torrent where you are the last seeder stays put. Supported on **qBittorrent** only, and enabled by default.
+
+A tracker that answers normally resets the strikes. An unreachable tracker neither strikes nor resets them.
+
+<Note>
+A tracker that stays down is never caught in this mode. Disable this option to catch such torrents through the seeder count.
+</Note>
 
 </ConfigSection>
 

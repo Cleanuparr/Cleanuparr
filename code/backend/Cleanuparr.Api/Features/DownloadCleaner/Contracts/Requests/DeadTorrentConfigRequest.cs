@@ -8,6 +8,8 @@ public sealed record DeadTorrentConfigRequest
 
     public bool UseTag { get; init; }
 
+    public bool IgnoreSeeders { get; init; } = true;
+
     public ushort MaxStrikes { get; init; }
 
     public List<string> Categories { get; init; } = [];

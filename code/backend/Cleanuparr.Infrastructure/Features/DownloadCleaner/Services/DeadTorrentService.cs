@@ -49,6 +49,8 @@ public sealed class DeadTorrentService : IDeadTorrentService
             return;
         }
 
+        bool ignoreSeeders = config.IgnoreSeeders && downloadService is IIgnoreSeedersCapable;
+
         List<ITorrentItemWrapper> candidates = clientDownloads
             .Where(t => !string.IsNullOrEmpty(t.DownloadId))
             .Where(t => config.Categories.Any(cat => cat.Equals(t.Category, StringComparison.OrdinalIgnoreCase)))
@@ -58,10 +60,11 @@ public sealed class DeadTorrentService : IDeadTorrentService
             .ToList();
 
         _logger.LogDebug(
-            "dead torrent scan | {Candidates}/{Total} candidates | categories: {Categories}",
+            "dead torrent scan | {Candidates}/{Total} candidates | categories: {Categories} | ignore seeders: {IgnoreSeeders}",
             candidates.Count,
             clientDownloads.Count,
-            string.Join(", ", config.Categories));
+            string.Join(", ", config.Categories),
+            ignoreSeeders);
 
         if (candidates.Count is 0)
         {
@@ -85,6 +88,16 @@ public sealed class DeadTorrentService : IDeadTorrentService
 
             bool unregistered = torrent.TrackerHealth is TrackerHealth.Unregistered
                                 && !WithinGracePeriod(torrent);
+
+            if (ignoreSeeders && !unregistered)
+            {
+                if (torrent.TrackerHealth is TrackerHealth.Working)
+                {
+                    await _striker.ResetStrikeAsync(torrent.DownloadId, torrent.Name, StrikeType.DeadTorrent);
+                }
+
+                continue;
+            }
 
             if (torrent.SeederCount > 0 && !unregistered)
             {

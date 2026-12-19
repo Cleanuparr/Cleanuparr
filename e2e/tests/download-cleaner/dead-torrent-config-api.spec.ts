@@ -57,6 +57,7 @@ test.describe.serial('Dead Torrent Config API', () => {
       enabled: true,
       targetCategory: 'cleanuparr-dead',
       useTag: true,
+      ignoreSeeders: false,
       maxStrikes: 5,
       categories: ['movies', 'tv'],
     });
@@ -67,8 +68,61 @@ test.describe.serial('Dead Torrent Config API', () => {
     expect(config.enabled).toBe(true);
     expect(config.targetCategory).toBe('cleanuparr-dead');
     expect(config.useTag).toBe(true);
+    expect(config.ignoreSeeders).toBe(false);
     expect(config.maxStrikes).toBe(5);
     expect(config.categories).toEqual(['movies', 'tv']);
+  });
+
+  test('defaults ignoreSeeders to true when the field is omitted', async () => {
+    const update = await updateDeadTorrentConfig(token, clientId, {
+      enabled: true,
+      targetCategory: 'cleanuparr-dead',
+      useTag: false,
+      maxStrikes: 5,
+      categories: ['movies'],
+    });
+    expect(update.status).toBe(200);
+
+    const config = await (await getDeadTorrentConfig(token, clientId)).json();
+    expect(config.ignoreSeeders).toBe(true);
+
+    const restore = await updateDeadTorrentConfig(token, clientId, {
+      enabled: true,
+      targetCategory: 'cleanuparr-dead',
+      useTag: true,
+      ignoreSeeders: false,
+      maxStrikes: 5,
+      categories: ['movies', 'tv'],
+    });
+    expect(restore.status).toBe(200);
+  });
+
+  test('accepts ignoreSeeders on a Deluge client', async () => {
+    const res = await createDownloadClient(token, {
+      enabled: false,
+      name: 'e2e-dead-deluge',
+      typeName: 'Deluge',
+      host: 'http://localhost:9997',
+    });
+    expect(res.status).toBe(201);
+    const delugeId = (await res.json()).id;
+
+    try {
+      const update = await updateDeadTorrentConfig(token, delugeId, {
+        enabled: true,
+        targetCategory: 'cleanuparr-dead',
+        useTag: false,
+        ignoreSeeders: true,
+        maxStrikes: 3,
+        categories: ['movies'],
+      });
+      expect(update.status).toBe(200);
+
+      const config = await (await getDeadTorrentConfig(token, delugeId)).json();
+      expect(config.ignoreSeeders).toBe(true);
+    } finally {
+      await deleteDownloadClient(token, delugeId);
+    }
   });
 
   test('surfaces the config in the download cleaner config', async () => {

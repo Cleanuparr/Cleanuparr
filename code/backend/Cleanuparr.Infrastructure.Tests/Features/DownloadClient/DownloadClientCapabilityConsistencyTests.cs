@@ -150,6 +150,10 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
             typeName.SupportsCapability(DownloadClientCapability.DeadTorrent),
             $"IDeadTorrentCapable mismatch for {typeName}");
 
+        (service is IIgnoreSeedersCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.IgnoreSeeders),
+            $"IIgnoreSeedersCapable mismatch for {typeName}");
+
         (service is IErrorRecoveryCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.ErrorRecovery),
             $"IErrorRecoveryCapable mismatch for {typeName}");

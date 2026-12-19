@@ -15,6 +15,13 @@ public sealed class DeadTorrentConfigTests
     }
 
     [Fact]
+    public void Defaults_IgnoreSeedersIsTrue()
+    {
+        DeadTorrentConfig config = new DeadTorrentConfig();
+        config.IgnoreSeeders.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Defaults_TargetCategoryIsSet()
     {
         var config = new DeadTorrentConfig();

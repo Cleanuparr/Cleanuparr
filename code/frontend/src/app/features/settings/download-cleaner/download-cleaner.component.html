@@ -208,7 +208,7 @@
             }
 
             @if (isDeadTorrentCapableClient()) {
-            <app-accordion header="Dead Torrents" subtitle="Triage torrents with no seeders" featureId="dead-torrent" [(expanded)]="deadTorrentExpanded">
+            <app-accordion header="Dead Torrents" subtitle="Triage torrents with no seeders or removed from the tracker" featureId="dead-torrent" [(expanded)]="deadTorrentExpanded">
               <div class="form-stack">
                 <app-toggle label="Enabled" [formField]="deadTorrentForm.enabled"
                   hint="When enabled, torrents reporting no seeders (or whose tracker is unreachable) for a number of consecutive runs are moved to a target category/tag"
@@ -221,6 +221,11 @@
                     <app-toggle [label]="isSelectedClientTransmission() ? 'Use Label Instead' : 'Use Tag Instead'" [formField]="deadTorrentForm.useTag"
                       [hint]="isSelectedClientTransmission() ? 'When enabled, adds a label instead of changing the category' : 'When enabled, uses a tag instead of category'"
                       helpKey="download-cleaner:deadTorrentUseTag" />
+                  }
+                  @if (isIgnoreSeedersCapableClient()) {
+                    <app-toggle label="Ignore Seeders" [formField]="deadTorrentForm.ignoreSeeders"
+                      hint="Only strike torrents the tracker reports as unregistered"
+                      helpKey="download-cleaner:deadTorrentIgnoreSeeders" featureId="dead-torrent-ignore-seeders" />
                   }
                   <app-number-input label="Strikes" [formField]="deadTorrentForm.maxStrikes" [step]="1"
                     [error]="deadTorrentForm.maxStrikes().errors()[0]?.message"

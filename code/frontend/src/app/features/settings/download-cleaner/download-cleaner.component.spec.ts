@@ -70,6 +70,7 @@ const CONFIG: DownloadCleanerConfig = {
         enabled: true,
         targetCategory: 'dead',
         useTag: false,
+        ignoreSeeders: false,
         maxStrikes: 5,
         categories: ['movies'],
       },
@@ -126,7 +127,7 @@ const TYPES: DownloadClientTypesResponse = {
       capabilities: [
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.TagFiltering,
         DownloadClientCapability.SeedersFiltering, DownloadClientCapability.DeadTorrent,
-        DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
+        DownloadClientCapability.IgnoreSeeders, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
       ],
     },
     {
@@ -249,6 +250,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: true,
       targetCategory: 'dead',
       useTag: false,
+      ignoreSeeders: false,
       maxStrikes: 5,
       categories: ['movies'],
     });
@@ -283,6 +285,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: false,
       targetCategory: 'cleanuparr-dead',
       useTag: false,
+      ignoreSeeders: true,
       maxStrikes: 0,
       categories: [],
     });
@@ -316,6 +319,31 @@ describe('DownloadCleanerComponent', () => {
     expect(component.isSeedersFilterableClient()).toBe(false);
     expect(component.isDeadTorrentCapableClient()).toBe(false);
     expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
+  });
+
+  it('shows the ignore seeders toggle only for clients with the capability', async () => {
+    const types: DownloadClientTypesResponse = {
+      types: TYPES.types.map((type) => type.typeName === DownloadClientTypeName.rTorrent
+        ? { ...type, capabilities: [DownloadClientCapability.DeadTorrent] }
+        : type),
+    };
+    const { fixture, component } = await setup(CONFIG, [RULE_B], createDownloadClientApi(types));
+
+    component.deadTorrentExpanded.set(true);
+    component.deadTorrentModel.update((m) => ({ ...m, enabled: true }));
+    fixture.detectChanges();
+    expect(component.isIgnoreSeedersCapableClient()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Ignore Seeders');
+
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    component.deadTorrentExpanded.set(true);
+    component.deadTorrentModel.update((m) => ({ ...m, enabled: true }));
+    fixture.detectChanges();
+
+    expect(component.isIgnoreSeedersCapableClient()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Dead Torrents');
+    expect(fixture.nativeElement.textContent).not.toContain('Ignore Seeders');
   });
 
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {
@@ -483,6 +511,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: true,
       targetCategory: 'dead',
       useTag: false,
+      ignoreSeeders: false,
       maxStrikes: 0,
       categories: ['movies'],
     });
