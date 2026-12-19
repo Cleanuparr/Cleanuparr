@@ -623,6 +623,52 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
             2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
     }
 
+    [Theory]
+    [InlineData(DownloadClientTypeName.Deluge)]
+    [InlineData(DownloadClientTypeName.Transmission)]
+    [InlineData(DownloadClientTypeName.uTorrent)]
+    [InlineData(DownloadClientTypeName.rTorrent)]
+    [InlineData(DownloadClientTypeName.Amule)]
+    public async Task LoadsTheRulesOfTheClientType(DownloadClientTypeName typeName)
+    {
+        _clientConfig.TypeName = typeName;
+        ISeedingRule rule = typeName switch
+        {
+            DownloadClientTypeName.Deluge => new DelugeSeedingRule(),
+            DownloadClientTypeName.Transmission => new TransmissionSeedingRule(),
+            DownloadClientTypeName.uTorrent => new UTorrentSeedingRule(),
+            DownloadClientTypeName.rTorrent => new RTorrentSeedingRule(),
+            DownloadClientTypeName.Amule => new AmuleSeedingRule(),
+            _ => throw new ArgumentOutOfRangeException(nameof(typeName)),
+        };
+        rule.Name = "movies";
+        rule.Categories = ["movies"];
+        rule.PrivacyType = TorrentPrivacyType.Both;
+        rule.MaxRatio = 0;
+        rule.Action = SeedingRuleAction.Delete;
+        rule.DownloadClientConfigId = _clientConfig.Id;
+        _dataContext.Add(rule);
+        _dataContext.SaveChanges();
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        DeletedHashes(client).ShouldBe(["hash1"]);
+    }
+
+    [Fact]
+    public async Task ClientTypeWithoutSeedingRules_DoesNothing()
+    {
+        AddRule("movies");
+        _clientConfig.TypeName = DownloadClientTypeName.Sabnzbd;
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Debug, "No seeding rules found for").ShouldBeTrue();
+    }
+
     [Fact]
     public async Task RatioWins_WhenBothRatioAndSeedTimeReached()
     {
