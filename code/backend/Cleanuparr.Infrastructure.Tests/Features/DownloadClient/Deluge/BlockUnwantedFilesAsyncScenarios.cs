@@ -1,0 +1,562 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using Cleanuparr.Domain.Entities.Deluge.Response;
+using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.Context;
+using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
+using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Shouldly;
+using Xunit;
+
+namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Deluge;
+
+public class BlockUnwantedFilesAsyncScenarios : DelugeServiceTests
+{
+    public BlockUnwantedFilesAsyncScenarios(DelugeServiceFixture fixture) : base(fixture)
+    {
+    }
+
+    private void SetMalwareBlockerContext(ContentBlockerConfig? config = null)
+    {
+        ContextProvider.Set(config ?? new ContentBlockerConfig());
+        ContextProvider.Set(nameof(InstanceType), (object)InstanceType.Sonarr);
+
+        _fixture.BlocklistProvider
+            .GetBlocklistType(Arg.Any<InstanceType>())
+            .Returns(BlocklistType.Blacklist);
+        _fixture.BlocklistProvider
+            .GetPatterns(Arg.Any<InstanceType>())
+            .Returns(new ConcurrentBag<string>());
+        _fixture.BlocklistProvider
+            .GetRegexes(Arg.Any<InstanceType>())
+            .Returns(new ConcurrentBag<Regex>());
+    }
+
+    private static DownloadStatus MakeDownloadStatus(string hash) => new()
+    {
+        Hash = hash,
+        Name = "Malware Torrent",
+        State = DelugeState.Downloading,
+        Private = false,
+        DownloadSpeed = 1000,
+        Trackers = new List<Tracker>(),
+        DownloadLocation = "/downloads",
+    };
+
+    [Fact]
+    public async Task AllFilesAreMalware_DoesNotCallChangeFilesPriority_AndMarksForRemoval()
+    {
+        const string hash = "all-malware-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task AllFilesAreMalware_PrivateTorrentKeptInClient_CallsChangeFilesPriority()
+    {
+        const string hash = "all-malware-private-kept-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext(new ContentBlockerConfig { DeletePrivate = false });
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash) with { Private = true });
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.IsPrivate.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
+
+        await _fixture.ClientWrapper
+            .Received(1)
+            .ChangeFilesPriority(hash, Arg.Is<List<int>>(p => p.Count == 1 && p[0] == 0));
+    }
+
+    [Fact]
+    public async Task PartialMalware_CallsChangeFilesPriority_AndDoesNotMarkForRemoval()
+    {
+        const string hash = "partial-malware-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "movie.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "movie.mkv" } },
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 1, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name.EndsWith("malware.exe")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+
+        await _fixture.ClientWrapper
+            .Received(1)
+            .ChangeFilesPriority(hash, Arg.Is<List<int>>(p => p.Count == 2 && p[0] == 1 && p[1] == 0));
+    }
+
+    [Fact]
+    public async Task PartialMalware_WithDeleteIfAnyFileBlocked_MarksForRemoval_AndSkipsChangeFilesPriority()
+    {
+        const string hash = "partial-malware-any-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext(new ContentBlockerConfig { DeleteIfAnyFileBlocked = true });
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "movie.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "movie.mkv" } },
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 1, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name.EndsWith("malware.exe")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AtLeastOneFileBlocked);
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task NoUnwantedFiles_DoesNotCallChangeFilesPriority_AndDoesNotRemove()
+    {
+        const string hash = "no-unwanted-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "movie.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "movie.mkv" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task AlreadySkippedFilePlusMalwareFile_MarksAllFilesBlocked()
+    {
+        const string hash = "skipped-plus-malware-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "skipped.txt", new DelugeFileOrDirectory { Type = "file", Priority = 0, Index = 0, Path = "skipped.txt" } },
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 1, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
+    }
+
+    [Fact]
+    public async Task DeleteIfAnyFileBlocked_AlreadySkippedFileAlone_DoesNotTriggerAtLeastOneFileBlocked()
+    {
+        const string hash = "skipped-alone-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext(new ContentBlockerConfig { DeleteIfAnyFileBlocked = true });
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "skipped.txt", new DelugeFileOrDirectory { Type = "file", Priority = 0, Index = 0, Path = "skipped.txt" } },
+                },
+            });
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task PartialMalware_NestedDirectory_ChangeFilesPriorityReceivesFullVectorWithOriginalPrioritiesPreserved()
+    {
+        const string hash = "nested-partial-malware-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "movie.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "movie.mkv" } },
+                    {
+                        "Subs", new DelugeFileOrDirectory
+                        {
+                            Type = "dir",
+                            Contents = new Dictionary<string, DelugeFileOrDirectory>
+                            {
+                                { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 5, Index = 1, Path = "Subs/malware.exe" } },
+                            }
+                        }
+                    },
+                    { "sample.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 7, Index = 2, Path = "sample.mkv" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name == "malware.exe"), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Is<string>(name => name != "malware.exe"), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeFalse();
+
+        await _fixture.ClientWrapper
+            .Received(1)
+            .ChangeFilesPriority(hash, Arg.Is<List<int>>(p => p.Count == 3 && p[0] == 1 && p[1] == 0 && p[2] == 7));
+    }
+
+    [Fact]
+    public async Task IgnorePrivate_PrivateTorrent_SkipsFileCheck_EvaluatorNeverCalled()
+    {
+        const string hash = "private-ignore-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext(new ContentBlockerConfig { IgnorePrivate = true });
+
+        DownloadStatus downloadStatus = MakeDownloadStatus(hash) with { Private = true };
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(downloadStatus);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.IsPrivate.ShouldBeTrue();
+
+        _fixture.FilenameEvaluator
+            .DidNotReceive()
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task DryRun_StillSetsAllFilesBlockedVerdict_ButSkipsChangeFilesPriority()
+    {
+        const string hash = "dry-run-all-malware-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(Task.CompletedTask);
+
+        var result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .ChangeFilesPriority(Arg.Any<string>(), Arg.Any<List<int>>());
+    }
+
+    [Fact]
+    public async Task NestedFile_ValidatesBareFileName_NotRelativePath()
+    {
+        const string hash = "nested-bare-name-hash";
+        var sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    {
+                        "Season 01", new DelugeFileOrDirectory
+                        {
+                            Type = "dir",
+                            Contents = new Dictionary<string, DelugeFileOrDirectory>
+                            {
+                                { "episode.mkv", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "Season 01/episode.mkv" } },
+                            }
+                        }
+                    },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        _fixture.FilenameEvaluator
+            .Received(1)
+            .IsValid("episode.mkv", Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+        _fixture.FilenameEvaluator
+            .DidNotReceive()
+            .IsValid("Season 01/episode.mkv", Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+    }
+
+    [Fact]
+    public async Task TorrentNotFound_ReturnsNotFound()
+    {
+        const string hash = "not-found-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns((DownloadStatus?)null);
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeFalse();
+        result.ShouldRemove.ShouldBeFalse();
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .GetTorrentFiles(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task IgnoredDownload_SkipsFileCheck()
+    {
+        const string hash = "ignored-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, [hash]);
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+
+        await _fixture.ClientWrapper
+            .DidNotReceive()
+            .GetTorrentFiles(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task GetTorrentFilesThrows_LeavesVerdictOpen()
+    {
+        const string hash = "files-throw-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .ThrowsAsync(new InvalidOperationException("files failed"));
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+
+        _fixture.FilenameEvaluator
+            .DidNotReceive()
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+    }
+
+    [Fact]
+    public async Task AllFilesAreMalware_PriorityUpdateThrows_StillMarksForRemoval()
+    {
+        const string hash = "priority-throw-hash";
+        DelugeService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext(new ContentBlockerConfig { DeletePrivate = false });
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(MakeDownloadStatus(hash) with { Private = true });
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents
+            {
+                Contents = new Dictionary<string, DelugeFileOrDirectory>
+                {
+                    { "malware.exe", new DelugeFileOrDirectory { Type = "file", Priority = 1, Index = 0, Path = "malware.exe" } },
+                },
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(false);
+
+        _fixture.ClientWrapper
+            .ChangeFilesPriority(hash, Arg.Any<List<int>>())
+            .ThrowsAsync(new InvalidOperationException("priority failed"));
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.ShouldRemove.ShouldBeTrue();
+        result.DeleteReason.ShouldBe(DeleteReason.AllFilesBlocked);
+
+        await _fixture.ClientWrapper
+            .Received(1)
+            .ChangeFilesPriority(hash, Arg.Any<List<int>>());
+    }
+}
