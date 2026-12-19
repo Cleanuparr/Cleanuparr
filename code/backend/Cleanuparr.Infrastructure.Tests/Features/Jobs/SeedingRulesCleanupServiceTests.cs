@@ -85,16 +85,19 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         SeedingRuleAction action = SeedingRuleAction.Delete,
         bool deleteSourceFiles = false,
         int minSeeders = 0,
-        int maxInactiveDays = -1)
+        int maxInactiveDays = -1,
+        double maxRatio = 0,
+        double minSeedTime = 0,
+        double maxSeedTime = -1)
     {
         QBitSeedingRule rule = new()
         {
             Name = category,
             Categories = [category],
             PrivacyType = privacyType,
-            MaxRatio = 0,
-            MinSeedTime = 0,
-            MaxSeedTime = -1,
+            MaxRatio = maxRatio,
+            MinSeedTime = minSeedTime,
+            MaxSeedTime = maxSeedTime,
             DeleteSourceFiles = deleteSourceFiles,
             Action = action,
             MinSeeders = minSeeders,
@@ -119,15 +122,17 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         bool isPrivate = false,
         int? seederCount = null,
         DateTime? lastActivity = null,
-        bool isStopped = false)
+        bool isStopped = false,
+        double ratio = 2.0,
+        double seedingHours = 10)
     {
         ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
         torrent.DownloadId.Returns(hash);
         torrent.Name.Returns($"Test {hash}");
         torrent.Category.Returns(category);
         torrent.IsPrivate.Returns(isPrivate);
-        torrent.Ratio.Returns(2.0);
-        torrent.SeedingTimeSeconds.Returns((long)TimeSpan.FromHours(10).TotalSeconds);
+        torrent.Ratio.Returns(ratio);
+        torrent.SeedingTimeSeconds.Returns((long)TimeSpan.FromHours(seedingHours).TotalSeconds);
         torrent.SeederCount.Returns(seederCount);
         torrent.LastActivityTime.Returns(lastActivity);
         torrent.IsStopped.Returns(isStopped);
@@ -537,5 +542,96 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenRatioAndSeedTimeLimitsDisabled()
+    {
+        AddRule("movies", maxRatio: -1, maxSeedTime: -1);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadCleaned(default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenMinSeedTimeNotReached()
+    {
+        AddRule("movies", maxRatio: 0, minSeedTime: 24);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Debug, "has not reached MIN_SEED_TIME").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenMaxRatioNotReached()
+    {
+        AddRule("movies", maxRatio: 5);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(ratio: 2.0)]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Debug, "has not reached MAX_RATIO").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(0)]
+    public async Task DeletesTorrent_WhenMaxSeedTimeReached(double maxSeedTime)
+    {
+        AddRule("movies", maxRatio: -1, maxSeedTime: maxSeedTime);
+        IPlainSeedingClient client = CreateClient();
+        ITorrentItemWrapper torrent = CreateTorrent(seedingHours: 10);
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).DeleteDownload(torrent, false);
+        await _eventPublisher.Received(1).PublishDownloadCleaned(
+            2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
+        _logger.HasLogContaining(LogLevel.Information, "MAX_SEED_TIME").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenMaxSeedTimeNotReached()
+    {
+        AddRule("movies", maxRatio: -1, maxSeedTime: 24);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Debug, "has not reached MAX_SEED_TIME").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task StopRule_PublishesStopped_WithMaxSeedTimeReason()
+    {
+        AddRule("movies", action: SeedingRuleAction.Stop, maxRatio: -1, maxSeedTime: 5);
+        IPlainSeedingClient client = CreateClient();
+        ITorrentItemWrapper torrent = CreateTorrent(seedingHours: 10);
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).StopDownload(torrent);
+        await _eventPublisher.Received(1).PublishDownloadStopped(
+            2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
+    }
+
+    [Fact]
+    public async Task RatioWins_WhenBothRatioAndSeedTimeReached()
+    {
+        AddRule("movies", maxRatio: 1, maxSeedTime: 5);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(ratio: 2.0, seedingHours: 10)]);
+
+        await _eventPublisher.Received(1).PublishDownloadCleaned(
+            2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxRatioReached);
     }
 }
