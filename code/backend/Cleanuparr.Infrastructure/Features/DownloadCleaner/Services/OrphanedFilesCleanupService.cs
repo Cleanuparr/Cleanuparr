@@ -189,7 +189,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogDebug(ex, "failed to resolve files, falling back to name | {name}", torrent.Name);
+                    _logger.LogDebug(ex, "failed to resolve files, falling back to name | {Name}", torrent.Name);
                     relativeFilePaths = [];
                 }
 
