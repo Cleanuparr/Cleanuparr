@@ -154,6 +154,9 @@ public partial class TransmissionService
 
             await ChangeLabels(transmissionTorrent.Info.Id, newLabels);
 
+            // Later cleanup steps in this run reuse the wrapper, so it must hold the label now in the client.
+            transmissionTorrent.Info.Labels = newLabels;
+
             return;
         }
 

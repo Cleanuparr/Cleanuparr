@@ -420,6 +420,74 @@ public class DownloadClientControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateDownloadClientConfig_RTorrentWithFloodTags_PersistsAndReturnsFlag()
+    {
+        // Arrange
+        CreateDownloadClientRequest request = new()
+        {
+            Enabled = true,
+            Name = "rtorrent-flood",
+            TypeName = DownloadClientTypeName.rTorrent,
+            Host = "http://localhost:8080",
+            UseFloodTags = true,
+        };
+
+        // Act
+        IActionResult result = await _controller.CreateDownloadClientConfig(request);
+
+        // Assert
+        DownloadClientConfigResponse response = result.ShouldBeOfType<CreatedAtActionResult>().Value.ShouldBeOfType<DownloadClientConfigResponse>();
+        response.UseFloodTags.ShouldBeTrue();
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Name == "rtorrent-flood");
+        saved.UseFloodTags.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task CreateDownloadClientConfig_QBittorrentWithFloodTags_PropagatesValidationException()
+    {
+        // Arrange
+        CreateDownloadClientRequest request = new()
+        {
+            Enabled = true,
+            Name = "qbit-flood",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Host = "http://localhost:8080",
+            UseFloodTags = true,
+        };
+
+        // Act / Assert
+        Cleanuparr.Domain.Exceptions.CustomValidationException exception = await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+            () => _controller.CreateDownloadClientConfig(request));
+        exception.Message.ShouldBe("Flood tags are only supported for rTorrent");
+    }
+
+    [Fact]
+    public async Task UpdateDownloadClientConfig_RTorrentFloodTags_PersistsFlag()
+    {
+        // Arrange
+        DownloadClientConfig client = NewClient("rtorrent", DownloadClientTypeName.rTorrent);
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        UpdateDownloadClientRequest request = new()
+        {
+            Enabled = true,
+            Name = "rtorrent",
+            Host = "http://localhost:8080",
+            TypeName = DownloadClientTypeName.rTorrent,
+            UseFloodTags = true,
+        };
+
+        // Act
+        IActionResult result = await _controller.UpdateDownloadClientConfig(client.Id, request);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<DownloadClientConfigResponse>().UseFloodTags.ShouldBeTrue();
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Id == client.Id);
+        saved.UseFloodTags.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task UpdateDownloadClientConfig_SwitchFromCredentialsToApiKey_ClearingUsernameAndPassword_Succeeds()
     {
         // Arrange

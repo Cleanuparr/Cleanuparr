@@ -67,6 +67,7 @@ Downloads matching these patterns will be ignored by Download Cleaner. Patterns 
 - Deluge label
 - Transmission category (last directory from the save location)
 - µTorrent label
+- rTorrent label, or a single Flood tag when [Flood Tags](../download-client#flood-tags) is enabled
 - torrent tracker domain
 
 **Examples:**
@@ -115,6 +116,8 @@ A human-readable label for this seeding rule. This is a display name only and do
 >
 
 One or more download client categories this rule applies to. A torrent matches if its category matches **any** entry in the list (case-insensitive). At least one category must be specified.
+
+With [Flood Tags](../download-client#flood-tags) enabled on an rTorrent client, a category also matches any single Flood tag.
 
 **Examples:**
 - `tv-sonarr`
@@ -399,7 +402,7 @@ Category to move unlinked downloads to. You must create a seeding rule for this 
   title="Use Tag"
 >
 
-When enabled, marks unlinked downloads with a tag instead of changing their category, preserving the original category. Supported by **qBittorrent** (tags) and **Transmission** (labels); not available for other clients.
+When enabled, marks unlinked downloads with a tag instead of changing their category, preserving the original category. Supported by **qBittorrent** (tags) and **Transmission** (labels); not available for other clients. **rTorrent** with [Flood Tags](../download-client#flood-tags) enabled always adds a tag.
 
 </ConfigSection>
 

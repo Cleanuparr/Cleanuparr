@@ -145,6 +145,25 @@ public sealed class QBitSeedingRuleTests
         exception.Message.ShouldBe("At least one category must be specified");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Validate_WithBlankCategory_ThrowsValidationException(string category)
+    {
+        QBitSeedingRule config = new()
+        {
+            Name = "test-category",
+            Categories = ["movies", category],
+            MaxRatio = 2.0,
+            MinSeedTime = 0,
+            MaxSeedTime = -1,
+            DeleteSourceFiles = true
+        };
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(() => config.Validate());
+        exception.Message.ShouldBe("Categories can not be empty");
+    }
+
     #endregion
 
     #region Validate - Name Validation

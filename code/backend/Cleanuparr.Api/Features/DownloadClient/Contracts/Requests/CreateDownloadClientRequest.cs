@@ -37,6 +37,8 @@ public sealed record CreateDownloadClientRequest
 
     public string? DownloadDirectoryTarget { get; init; }
 
+    public bool UseFloodTags { get; init; }
+
     public void Validate()
     {
         if (TypeName is DownloadClientTypeName.Unknown || !Enum.IsDefined(TypeName))
@@ -108,5 +110,6 @@ public sealed record CreateDownloadClientRequest
         ExternalUrl = !string.IsNullOrWhiteSpace(ExternalUrl) ? new Uri(ExternalUrl, UriKind.RelativeOrAbsolute) : null,
         DownloadDirectorySource = DownloadDirectorySource,
         DownloadDirectoryTarget = DownloadDirectoryTarget,
+        UseFloodTags = UseFloodTags,
     };
 }

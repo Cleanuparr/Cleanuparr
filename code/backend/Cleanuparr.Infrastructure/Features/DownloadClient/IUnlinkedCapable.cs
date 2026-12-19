@@ -29,7 +29,7 @@ public interface IUnlinkedCapable : IDownloadService
     /// </summary>
     /// <param name="torrent">The torrent to move.</param>
     /// <param name="targetCategory">The target category/tag.</param>
-    /// <param name="useTag">When true, add a tag/label instead of changing the category (qBittorrent and Transmission).</param>
+    /// <param name="useTag">When true, add a tag/label instead of changing the category (qBittorrent and Transmission). rTorrent with Flood tags always adds a tag.</param>
     Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
 
     /// <summary>

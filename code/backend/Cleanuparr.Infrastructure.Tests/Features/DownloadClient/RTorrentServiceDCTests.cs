@@ -21,6 +21,18 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         _fixture.ResetMocks();
     }
 
+    protected static DownloadClientConfig CreateFloodConfig() => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = "Test rTorrent Client",
+        TypeName = Domain.Enums.DownloadClientTypeName.rTorrent,
+        Type = Domain.Enums.DownloadClientType.Torrent,
+        Enabled = true,
+        Host = new Uri("http://localhost/RPC2"),
+        UrlBase = "",
+        UseFloodTags = true
+    };
+
     public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
     {
         public GetSeedingDownloads_Tests(RTorrentServiceFixture fixture) : base(fixture)
@@ -167,7 +179,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 Label = "movies"
             };
 
-            return new RTorrentItemWrapper(torrent, new List<string>(), TimeProvider.System);
+            return new RTorrentItemWrapper(torrent, new List<string>(), TimeProvider.System, false);
         }
 
         private RTorrentSeedingRule CreateRule(SeedingRuleAction action)
@@ -235,9 +247,9 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "movies" }, null, TimeProvider.System),
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "tv" }, null, TimeProvider.System),
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH3", Name = "Torrent 3", Label = "music" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "movies" }, null, TimeProvider.System, false),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "tv" }, null, TimeProvider.System, false),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH3", Name = "Torrent 3", Label = "music" }, null, TimeProvider.System, false)
             };
 
             var categories = new List<ISeedingRule>
@@ -264,7 +276,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "Movies" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "Movies" }, null, TimeProvider.System, false)
             };
 
             var categories = new List<ISeedingRule>
@@ -281,23 +293,47 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
 
         [Fact]
+        public void FloodTags_IncludesMultiTagTorrent()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+
+            List<ITorrentItemWrapper> downloads = new()
+            {
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "TrackerName%20API,example,sonarr" }, null, TimeProvider.System, true)
+            };
+
+            List<ISeedingRule> categories = new()
+            {
+                new RTorrentSeedingRule { Name = "sonarr", Categories = ["sonarr"], MaxRatio = -1, MinSeedTime = 0, MaxSeedTime = -1, DeleteSourceFiles = true }
+            };
+
+            // Act
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.ShouldHaveSingleItem();
+        }
+
+        [Fact]
         public void ReturnsEmptyList_WhenNoMatches()
         {
             // Arrange
-            var sut = _fixture.CreateSut();
+            RTorrentService sut = _fixture.CreateSut();
 
-            var downloads = new List<ITorrentItemWrapper>
+            List<ITorrentItemWrapper> downloads = new()
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "music" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "music" }, null, TimeProvider.System, false)
             };
 
-            var categories = new List<ISeedingRule>
+            List<ISeedingRule> categories = new()
             {
                 new RTorrentSeedingRule { Name = "movies", Categories = ["movies"], MaxRatio = -1, MinSeedTime = 0, MaxSeedTime = -1, DeleteSourceFiles = true }
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToBeCleanedAsync(downloads, categories);
 
             // Assert
             result.ShouldNotBeNull();
@@ -308,15 +344,15 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         public void ReturnsNull_WhenDownloadsNull()
         {
             // Arrange
-            var sut = _fixture.CreateSut();
+            RTorrentService sut = _fixture.CreateSut();
 
-            var categories = new List<ISeedingRule>
+            List<ISeedingRule> categories = new()
             {
                 new RTorrentSeedingRule { Name = "movies", Categories = ["movies"], MaxRatio = -1, MinSeedTime = 0, MaxSeedTime = -1, DeleteSourceFiles = true }
             };
 
             // Act
-            var result = sut.FilterDownloadsToBeCleanedAsync(null, categories);
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToBeCleanedAsync(null, categories);
 
             // Assert
             result.ShouldBeNull();
@@ -333,19 +369,19 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         public void MatchesCategories()
         {
             // Arrange
-            var sut = _fixture.CreateSut();
+            RTorrentService sut = _fixture.CreateSut();
 
-            var downloads = new List<ITorrentItemWrapper>
+            List<ITorrentItemWrapper> downloads = new()
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "movies" }, null, TimeProvider.System),
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "tv" }, null, TimeProvider.System),
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH3", Name = "Torrent 3", Label = "music" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "movies" }, null, TimeProvider.System, false),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "tv" }, null, TimeProvider.System, false),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH3", Name = "Torrent 3", Label = "music" }, null, TimeProvider.System, false)
             };
 
-            var unlinkedConfig = new UnlinkedConfig { Categories = ["movies", "tv"] };
+            UnlinkedConfig unlinkedConfig = new() { Categories = ["movies", "tv"] };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -356,18 +392,18 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         public void SkipsEmptyHashes()
         {
             // Arrange
-            var sut = _fixture.CreateSut();
+            RTorrentService sut = _fixture.CreateSut();
 
-            var downloads = new List<ITorrentItemWrapper>
+            List<ITorrentItemWrapper> downloads = new()
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "", Name = "No Hash", Label = "movies" }, null, TimeProvider.System),
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Valid Hash", Label = "movies" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "", Name = "No Hash", Label = "movies" }, null, TimeProvider.System, false),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Valid Hash", Label = "movies" }, null, TimeProvider.System, false)
             };
 
-            var unlinkedConfig = new UnlinkedConfig { Categories = ["movies"] };
+            UnlinkedConfig unlinkedConfig = new() { Categories = ["movies"] };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -379,21 +415,44 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         public void ReturnsEmpty_WhenNoCategoriesMatch()
         {
             // Arrange
-            var sut = _fixture.CreateSut();
+            RTorrentService sut = _fixture.CreateSut();
 
-            var downloads = new List<ITorrentItemWrapper>
+            List<ITorrentItemWrapper> downloads = new()
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "tv" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "tv" }, null, TimeProvider.System, false)
             };
 
-            var unlinkedConfig = new UnlinkedConfig { Categories = ["movies"] };
+            UnlinkedConfig unlinkedConfig = new() { Categories = ["movies"] };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
             result.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void FloodTags_IncludesTorrentWithMatchingTag_AndExcludesOneAlreadyTagged()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+
+            List<ITorrentItemWrapper> downloads = new()
+            {
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "example,sonarr" }, null, TimeProvider.System, true),
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "example,sonarr,cleanuparr-unlinked" }, null, TimeProvider.System, true)
+            };
+
+            UnlinkedConfig unlinkedConfig = new() { Categories = ["sonarr"], TargetCategory = "cleanuparr-unlinked" };
+
+            // Act
+            List<ITorrentItemWrapper>? result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.ShouldHaveSingleItem();
+            result[0].DownloadId.ShouldBe("HASH1");
         }
     }
 
@@ -506,7 +565,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 Directory = root,
                 IsMultiFile = 0,
             };
-            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
 
             try
             {
@@ -620,7 +679,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         {
             // Arrange
             RTorrentItemWrapper wrapper = new RTorrentItemWrapper(
-                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 0 }, null, TimeProvider.System);
+                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 0 }, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.IsStopped.ShouldBeTrue();
@@ -631,7 +690,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         {
             // Arrange
             RTorrentItemWrapper wrapper = new RTorrentItemWrapper(
-                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, IsActive = 1 }, null, TimeProvider.System);
+                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, IsActive = 1 }, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.IsStopped.ShouldBeFalse();
@@ -642,7 +701,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         {
             // Arrange
             RTorrentItemWrapper wrapper = new RTorrentItemWrapper(
-                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, IsActive = 0 }, null, TimeProvider.System);
+                new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, IsActive = 0 }, null, TimeProvider.System, false);
 
             // Act & Assert
             wrapper.IsStopped.ShouldBeTrue();
@@ -682,7 +741,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         {
             // Arrange
             RTorrentService sut = _fixture.CreateSut();
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System, false);
 
             // Act
             await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: false);
@@ -700,7 +759,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         {
             // Arrange
             RTorrentService sut = _fixture.CreateSut();
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System, false);
 
             // Act
             await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: true);
@@ -714,11 +773,93 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
         }
 
         [Fact]
+        public async Task FloodTags_AppendsTargetTag_PublishesTagEvent_RefreshesLabel()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr");
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: false);
+
+            // Assert
+            await _fixture.ClientWrapper.Received(1)
+                .SetLabelAsync("HASH1", "example,sonarr,cleanuparr-unlinked");
+            _fixture.EventPublisher.Received(1)
+                .PublishCategoryChanged("example,sonarr", "cleanuparr-unlinked", true);
+            wrapper.Category.ShouldBe("example,sonarr,cleanuparr-unlinked");
+            wrapper.Tags.ShouldBe(["example", "sonarr", "cleanuparr-unlinked"]);
+        }
+
+        [Fact]
+        public async Task FloodTags_SkipsWrite_WhenTagAlreadyPresent()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr,cleanuparr-unlinked");
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: true);
+
+            // Assert
+            await _fixture.ClientWrapper.DidNotReceive()
+                .SetLabelAsync(Arg.Any<string>(), Arg.Any<string>());
+            wrapper.Tags.ShouldBe(["example", "sonarr", "cleanuparr-unlinked"]);
+        }
+
+        [Fact]
+        public async Task FloodTags_WriteFails_KeepsWrapperAndPublishesNothing()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut(CreateFloodConfig());
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "example,sonarr" }, null, TimeProvider.System, true);
+
+            _fixture.ClientWrapper
+                .GetLabelAsync("HASH1")
+                .Returns("example,sonarr");
+            _fixture.ClientWrapper
+                .SetLabelAsync("HASH1", Arg.Any<string>())
+                .ThrowsAsync(new HttpRequestException("write failed"));
+
+            // Act & Assert
+            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeTorrentCategoryAsync(wrapper, "cleanuparr-unlinked", useTag: false));
+            wrapper.Category.ShouldBe("example,sonarr");
+            wrapper.Tags.ShouldBe(["example", "sonarr"]);
+            _fixture.EventPublisher.DidNotReceive()
+                .PublishCategoryChanged(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+        }
+
+        [Fact]
+        public async Task FloodTagsOff_NeverReadsLabel()
+        {
+            // Arrange
+            RTorrentService sut = _fixture.CreateSut();
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System, false);
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(wrapper, "target", useTag: false);
+
+            // Assert
+            await _fixture.ClientWrapper.Received(1)
+                .SetLabelAsync("HASH1", "target");
+            await _fixture.ClientWrapper.DidNotReceive()
+                .GetLabelAsync(Arg.Any<string>());
+        }
+
+        [Fact]
         public async Task DryRun_SkipsLabelCall_ButPublishesEventAndUpdatesCategory()
         {
             // Arrange
             RTorrentService sut = _fixture.CreateSut();
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies" }, null, TimeProvider.System, false);
 
             _fixture.DryRunInterceptor
                 .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
@@ -796,7 +937,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             // Act
@@ -821,7 +962,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             // Act
@@ -846,7 +987,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             // Act
@@ -871,7 +1012,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -900,7 +1041,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -937,7 +1078,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -973,7 +1114,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -1009,7 +1150,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -1045,7 +1186,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
 
             var downloads = new List<ITorrentItemWrapper>
             {
-                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System)
+                new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -1080,7 +1221,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 UseTag = true
             };
 
-            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false);
             List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper> { wrapper };
 
             _fixture.ClientWrapper
@@ -1125,7 +1266,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                     Hash = "HASH1", Name = "movie.mkv", Label = "movies",
                     BasePath = "/downloads/movie.mkv",
                     Directory = "/downloads"
-                }, null, TimeProvider.System)
+                }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -1168,7 +1309,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                     Hash = "HASH1", Name = "Test", Label = "movies",
                     BasePath = "/downloads",
                     Directory = null
-                }, null, TimeProvider.System)
+                }, null, TimeProvider.System, false)
             };
 
             _fixture.ClientWrapper
@@ -1204,7 +1345,7 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
                 TargetCategory = "unlinked"
             };
 
-            var wrapper = new RTorrentItemWrapper(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System);
+            RTorrentItemWrapper wrapper = new(new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = "movies", BasePath = "/downloads" }, null, TimeProvider.System, false);
             var downloads = new List<ITorrentItemWrapper> { wrapper };
 
             _fixture.ClientWrapper
@@ -1238,13 +1379,13 @@ public class RTorrentServiceDCTests : IClassFixture<RTorrentServiceFixture>
             // rTorrent resolves base_path (content root) and directory (its parent) itself;
             // no file lookup, and the display name is never involved.
             var sut = _fixture.CreateSut();
-            var wrapper = new RTorrentItemWrapper(new RTorrentTorrent
+            RTorrentItemWrapper wrapper = new(new RTorrentTorrent
             {
                 Hash = "HASH1",
                 Name = "Renamed Display",
                 BasePath = "/downloads/show",
                 Directory = "/downloads"
-            }, null, TimeProvider.System);
+            }, null, TimeProvider.System, false);
 
             IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
 

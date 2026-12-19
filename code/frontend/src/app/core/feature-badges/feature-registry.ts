@@ -80,4 +80,5 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'email-notifications' },
   { id: 'notification-include-images' },
   { id: 'dead-torrent-ignore-seeders' },
+  { id: 'rtorrent-flood-tags' },
 ];

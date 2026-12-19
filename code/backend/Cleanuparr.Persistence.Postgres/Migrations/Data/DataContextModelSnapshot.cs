@@ -721,6 +721,10 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("text")
                         .HasColumnName("url_base");
 
+                    b.Property<bool>("UseFloodTags")
+                        .HasColumnType("boolean")
+                        .HasColumnName("use_flood_tags");
+
                     b.Property<string>("Username")
                         .HasColumnType("text")
                         .HasColumnName("username");

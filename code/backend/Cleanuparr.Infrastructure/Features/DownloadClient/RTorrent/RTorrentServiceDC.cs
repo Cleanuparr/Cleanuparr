@@ -17,7 +17,7 @@ public partial class RTorrentService
             .Where(x => x.Complete == 1))
         {
             var trackers = await _client.GetTrackersAsync(torrent.Hash);
-            result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider));
+            result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider, _downloadClientConfig.UseFloodTags));
         }
 
         return result;
@@ -30,7 +30,7 @@ public partial class RTorrentService
 
         List<IDownloadItem> torrents = downloads
             .Where(x => !string.IsNullOrEmpty(x.Hash))
-            .Select(IDownloadItem (x) => new RTorrentItemWrapper(x, null, _timeProvider))
+            .Select(IDownloadItem (x) => new RTorrentItemWrapper(x, null, _timeProvider, _downloadClientConfig.UseFloodTags))
             .ToList();
 
         ThrowIfTorrentListCollapsed(downloads.Count, torrents.Count);
@@ -146,8 +146,28 @@ public partial class RTorrentService
     }
 
     /// <inheritdoc/>
-    protected override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
-        ChangeLabel(torrent.DownloadId, targetCategory);
+    protected override bool AlwaysUsesTags => _downloadClientConfig.UseFloodTags;
+
+    /// <inheritdoc/>
+    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    {
+        if (!_downloadClientConfig.UseFloodTags)
+        {
+            await ChangeLabel(torrent.DownloadId, targetCategory);
+            return;
+        }
+
+        string? label = await _client.GetLabelAsync(torrent.DownloadId);
+        string? updatedLabel = FloodTags.Append(label, targetCategory);
+
+        if (updatedLabel is not null)
+        {
+            await ChangeLabel(torrent.DownloadId, updatedLabel);
+        }
+
+        // Later cleanup steps in this run reuse the wrapper, so it must hold the label now in the client.
+        torrent.Category = updatedLabel ?? label;
+    }
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)
     {

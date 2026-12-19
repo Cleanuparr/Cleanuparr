@@ -18,7 +18,7 @@ test.describe('DownloadClient — CRUD', () => {
     const clientKeys = [
       'apiKey', 'downloadDirectorySource', 'downloadDirectoryTarget', 'enabled', 'externalUrl', 'host',
       'httpAuthPassword', 'httpAuthType', 'httpAuthUsername', 'id', 'name', 'password', 'type', 'typeName',
-      'urlBase', 'username',
+      'urlBase', 'useFloodTags', 'username',
     ];
     expectKeys(created, clientKeys);
     expect(created.password).toBe('\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022');
@@ -67,6 +67,56 @@ test.describe('DownloadClient — CRUD', () => {
   test('GET requires auth', async ({ anonymousApi }) => {
     const res = await anonymousApi.downloadClient.list();
     expect(res.status).toBe(401);
+  });
+});
+
+test.describe('DownloadClient: Flood tags', () => {
+  test('rtorrent: useFloodTags round-trips through create, list and update', async ({ api }) => {
+    const payload = buildDownloadClientPayload('rtorrent', {
+      name: `rt-flood-${Date.now()}`,
+      host: TEST_CONFIG.mocks.downloadClientUrl,
+      username: 'admin',
+      password: 'admin',
+      useFloodTags: true,
+    });
+    const created = await (await api.downloadClient.create(payload)).json();
+    expect(created.useFloodTags).toBe(true);
+
+    const list = await (await api.downloadClient.list()).json();
+    expect(list.clients.find((c: { id: string }) => c.id === created.id).useFloodTags).toBe(true);
+
+    const update = await api.downloadClient.update(created.id, { ...payload, useFloodTags: false });
+    expect(update.ok).toBe(true);
+    expect((await update.json()).useFloodTags).toBe(false);
+
+    await api.downloadClient.delete(created.id);
+  });
+
+  test('qbittorrent: useFloodTags returns 400 on create', async ({ api }) => {
+    const payload = buildDownloadClientPayload('qbittorrent', {
+      name: 'qb-flood-invalid',
+      host: TEST_CONFIG.mocks.downloadClientUrl,
+      username: 'admin',
+      password: 'admin',
+      useFloodTags: true,
+    });
+    const res = await api.downloadClient.create(payload);
+    expect(res.status).toBe(400);
+  });
+
+  test('qbittorrent: useFloodTags returns 400 on update', async ({ api }) => {
+    const payload = buildDownloadClientPayload('qbittorrent', {
+      name: 'qb-flood-update',
+      host: TEST_CONFIG.mocks.downloadClientUrl,
+      username: 'admin',
+      password: 'admin',
+    });
+    const created = await (await api.downloadClient.create(payload)).json();
+
+    const res = await api.downloadClient.update(created.id, { ...payload, useFloodTags: true });
+    expect(res.status).toBe(400);
+
+    await api.downloadClient.delete(created.id);
   });
 });
 

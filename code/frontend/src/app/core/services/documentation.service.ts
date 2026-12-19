@@ -138,6 +138,7 @@ export class DocumentationService {
       'host': 'client-host',
       'urlBase': 'url-base-path',
       'externalUrl': 'external-url',
+      'useFloodTags': 'flood-tags',
       'username': 'username',
       'password': 'password',
       'httpAuthType': 'http-authentication',

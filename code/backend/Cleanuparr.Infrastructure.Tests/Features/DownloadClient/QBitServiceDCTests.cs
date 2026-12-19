@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using QBittorrent.Client;
 using Shouldly;
 using Xunit;
@@ -1276,6 +1277,60 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
                 .SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
             await _fixture.EventPublisher.Received(1)
                 .PublishCategoryChanged("movies", "cleanuparr-dead", true);
+        }
+
+        [Fact]
+        public async Task TagMode_AddsTagToWrapperTags()
+        {
+            // Arrange
+            QBitService sut = _fixture.CreateSut();
+            QBitItemWrapper torrent = new QBitItemWrapper(
+                new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", Tags = ["existing"] },
+                Array.Empty<TorrentTracker>(),
+                false);
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true);
+
+            // Assert
+            torrent.Tags.ShouldBe(["existing", "cleanuparr-unlinked"]);
+            torrent.Category.ShouldBe("movies");
+        }
+
+        [Fact]
+        public async Task TagMode_TagAlreadyPresent_KeepsSingleTag()
+        {
+            // Arrange
+            QBitService sut = _fixture.CreateSut();
+            QBitItemWrapper torrent = new QBitItemWrapper(
+                new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", Tags = ["CLEANUPARR-UNLINKED"] },
+                Array.Empty<TorrentTracker>(),
+                false);
+
+            // Act
+            await sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true);
+
+            // Assert
+            torrent.Tags.ShouldBe(["CLEANUPARR-UNLINKED"]);
+        }
+
+        [Fact]
+        public async Task TagMode_WriteFails_KeepsWrapperTags()
+        {
+            // Arrange
+            QBitService sut = _fixture.CreateSut();
+            QBitItemWrapper torrent = new QBitItemWrapper(
+                new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", Tags = ["existing"] },
+                Array.Empty<TorrentTracker>(),
+                false);
+
+            _fixture.ClientWrapper
+                .AddTorrentTagAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>())
+                .ThrowsAsync(new HttpRequestException("write failed"));
+
+            // Act & Assert
+            await Should.ThrowAsync<HttpRequestException>(() => sut.ChangeTorrentCategoryAsync(torrent, "cleanuparr-unlinked", useTag: true));
+            torrent.Tags.ShouldBe(["existing"]);
         }
 
         [Fact]

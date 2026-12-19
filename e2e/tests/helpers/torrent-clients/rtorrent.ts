@@ -115,6 +115,11 @@ export class RTorrentDriver implements TorrentClientDriver {
     return String(await this.call('d.custom1', [infoHash.toUpperCase()]));
   }
 
+  /** Sets d.custom1 over XML-RPC, so commas need no quoting in a load command. */
+  async setLabel(infoHash: string, value: string): Promise<void> {
+    await this.call('d.custom1.set', [infoHash.toUpperCase(), value]);
+  }
+
   /** rTorrent reports d.state 0 for a stopped torrent and 1 for a started one. */
   async isStopped(infoHash: string): Promise<boolean> {
     return (await this.call('d.state', [infoHash.toUpperCase()])) === 0;

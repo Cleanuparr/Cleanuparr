@@ -171,8 +171,19 @@ public partial class QBitService
     protected override bool SupportsTags => true;
 
     /// <inheritdoc/>
-    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+    protected override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    {
         await ChangeCategory(torrent.DownloadId, targetCategory, useTag);
+
+        // Later cleanup steps in this run reuse the wrapper, so it must hold the tag now in the client.
+        if (useTag && torrent is QBitItemWrapper qBitTorrent)
+        {
+            qBitTorrent.Info.Tags = qBitTorrent.Tags
+                .Append(targetCategory)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+    }
 
     protected async Task CreateCategory(string name)
     {

@@ -20,6 +20,7 @@ const QBIT: ClientConfig = {
   httpAuthType: HttpAuthType.Basic,
   urlBase: '',
   externalUrl: 'https://qbit.example.com',
+  useFloodTags: false,
   downloadDirectorySource: '/downloads',
   downloadDirectoryTarget: '/mnt/data/downloads',
 };
@@ -34,6 +35,7 @@ const DELUGE: ClientConfig = {
   username: 'legacy',
   httpAuthType: HttpAuthType.Basic,
   urlBase: '',
+  useFloodTags: false,
   downloadDirectorySource: null,
   downloadDirectoryTarget: null,
 };
@@ -125,6 +127,12 @@ function hintFor(fixture: ComponentFixture<DownloadClientsComponent>, label: str
     (el) => (el as HTMLElement).querySelector('.input-label')?.textContent!.trim() === label,
   ) as HTMLElement | undefined;
   return field?.querySelector('.input-hint')?.textContent!.trim() ?? '';
+}
+
+function toggleLabels(fixture: ComponentFixture<DownloadClientsComponent>): string[] {
+  return Array.from(fixture.nativeElement.querySelectorAll('.modal-form app-toggle .toggle__label')).map((el) =>
+    (el as HTMLElement).textContent!.trim(),
+  );
 }
 
 function clientTypeTrigger(fixture: ComponentFixture<DownloadClientsComponent>): HTMLButtonElement {
@@ -225,6 +233,7 @@ describe('DownloadClientsComponent', () => {
       httpAuthPassword: '',
       urlBase: '',
       externalUrl: '',
+      useFloodTags: false,
       downloadDirectorySource: '',
       downloadDirectoryTarget: '',
     });
@@ -491,6 +500,53 @@ describe('DownloadClientsComponent', () => {
     expect(hintFor(fixture, 'URL Base')).toContain('XMLRPC endpoint');
   });
 
+  it('shows the flood tags toggle only for rTorrent', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal();
+    fixture.detectChanges();
+    expect(toggleLabels(fixture)).not.toContain('Flood tags');
+
+    chooseClientType(fixture, 'rTorrent');
+    expect(toggleLabels(fixture)).toContain('Flood tags');
+
+    chooseClientType(fixture, 'Deluge');
+    expect(toggleLabels(fixture)).not.toContain('Flood tags');
+  });
+
+  it('resets flood tags when the type changes away from rTorrent', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal();
+    fixture.detectChanges();
+    chooseClientType(fixture, 'rTorrent');
+    component.clientForm.useFloodTags().value.set(true);
+    fixture.detectChanges();
+    expect(component.clientModel().useFloodTags).toBe(true);
+
+    chooseClientType(fixture, 'Deluge');
+    expect(component.clientModel().useFloodTags).toBe(false);
+  });
+
+  it('sends flood tags when creating an rTorrent client', () => {
+    const { fixture, component, api } = setup();
+
+    component.openAddModal();
+    fixture.detectChanges();
+    chooseClientType(fixture, 'rTorrent');
+    component.clientForm.name().value.set('rt box');
+    component.clientForm.host().value.set('http://localhost:8088');
+    component.clientForm.useFloodTags().value.set(true);
+    fixture.detectChanges();
+
+    component.saveClient();
+    fixture.detectChanges();
+
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({ typeName: DownloadClientTypeName.rTorrent, useFloodTags: true }),
+    );
+  });
+
   it('replaces a previously autofilled url base but never a user supplied one', () => {
     const { fixture, component } = setup();
 
@@ -546,6 +602,7 @@ describe('DownloadClientsComponent', () => {
       httpAuthPassword: '',
       urlBase: '',
       externalUrl: '',
+      useFloodTags: false,
       downloadDirectorySource: '',
       downloadDirectoryTarget: '',
     });
@@ -595,6 +652,7 @@ describe('DownloadClientsComponent', () => {
       httpAuthPassword: '',
       urlBase: 'transmission',
       externalUrl: undefined,
+      useFloodTags: false,
       downloadDirectorySource: null,
       downloadDirectoryTarget: null,
     });
@@ -630,6 +688,7 @@ describe('DownloadClientsComponent', () => {
       httpAuthPassword: undefined,
       urlBase: '',
       externalUrl: undefined,
+      useFloodTags: false,
       downloadDirectorySource: null,
       downloadDirectoryTarget: null,
     });

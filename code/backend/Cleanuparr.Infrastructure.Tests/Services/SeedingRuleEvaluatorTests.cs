@@ -1,5 +1,7 @@
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using NSubstitute;
@@ -387,15 +389,6 @@ public class SeedingRuleEvaluatorTests
     // ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void GetMatchingRule_NullCategory_MatchesEmptyStringCategory()
-    {
-        var torrent = CreateTorrent(category: null);
-        var rule = CreateDelugeRule(categories: [""]);
-
-        _sut.GetMatchingRule(torrent, [rule]).ShouldBe(rule);
-    }
-
-    [Fact]
     public void GetMatchingRule_NullCategory_DoesNotMatchNamedCategory()
     {
         var torrent = CreateTorrent(category: null);
@@ -422,5 +415,67 @@ public class SeedingRuleEvaluatorTests
 
         // This matches because EndsWith is used (documenting current behavior)
         _sut.GetMatchingRule(torrent, [rule]).ShouldBe(rule);
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Flood tags
+    // ──────────────────────────────────────────────────────────────────────
+
+    private static RTorrentItemWrapper CreateRTorrentItem(string label, bool useFloodTags)
+    {
+        return new RTorrentItemWrapper(
+            new RTorrentTorrent { Hash = "HASH1", Name = "Test", Label = label },
+            null,
+            TimeProvider.System,
+            useFloodTags);
+    }
+
+    [Theory]
+    [InlineData("example,sonarr")]
+    [InlineData("TrackerName%20API,anothertag,sonarr")]
+    public void GetMatchingRule_FloodTagMatchesCategory_ReturnsRule(string label)
+    {
+        RTorrentItemWrapper torrent = CreateRTorrentItem(label, useFloodTags: true);
+        RTorrentSeedingRule rule = CreateRTorrentRule(categories: ["sonarr"]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBe(rule);
+    }
+
+    [Fact]
+    public void GetMatchingRule_FloodTagsOff_MultiTagLabelDoesNotMatch()
+    {
+        RTorrentItemWrapper torrent = CreateRTorrentItem("manual,sonarr", useFloodTags: false);
+        RTorrentSeedingRule rule = CreateRTorrentRule(categories: ["sonarr"]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBeNull();
+    }
+
+    [Fact]
+    public void GetMatchingRule_FloodTagsOff_SingleLabelStillMatches()
+    {
+        RTorrentItemWrapper torrent = CreateRTorrentItem("sonarr", useFloodTags: false);
+        RTorrentSeedingRule rule = CreateRTorrentRule(categories: ["sonarr"]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBe(rule);
+    }
+
+    [Fact]
+    public void GetMatchingRule_NonRTorrentTagDoesNotMatchCategory()
+    {
+        ITorrentItemWrapper torrent = CreateTorrent(category: "movies", tags: ["sonarr"]);
+        QBitSeedingRule rule = CreateQBitRule(categories: ["sonarr"]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void GetMatchingRule_BlankCategoryDoesNotMatchUnlabeledTorrent(string? category)
+    {
+        ITorrentItemWrapper torrent = CreateTorrent(category: category);
+        QBitSeedingRule rule = CreateQBitRule(categories: [""]);
+
+        _sut.GetMatchingRule(torrent, [rule]).ShouldBeNull();
     }
 }
