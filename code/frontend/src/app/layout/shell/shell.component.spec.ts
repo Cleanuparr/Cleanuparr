@@ -5,6 +5,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { OverlayStackService } from '@core/services/overlay-stack.service';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ShellComponent } from './shell.component';
 
 interface Harness {
@@ -42,6 +43,7 @@ describe('ShellComponent', () => {
         },
         { provide: AuthService, useValue: { logout: () => undefined } },
         { provide: FeatureBadgeService, useValue: { init: () => hubCalls.push('badges') } },
+        { provide: SystemStatusService, useValue: { dryRun: signal(false) } },
       ],
     });
 
