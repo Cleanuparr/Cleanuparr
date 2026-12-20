@@ -16,7 +16,7 @@ using NSubstitute;
 using QBittorrent.Client;
 using Shouldly;
 using Xunit;
-using TransmissionClient = Transmission.API.RPC.Client;
+using TransmissionClient = global::Transmission.API.RPC.Client;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient;
 
@@ -549,7 +549,7 @@ public sealed class TorrentListErrorSurfacingTests
         using TransmissionServiceFixture fixture = new();
         TransmissionService sut = fixture.CreateSut();
         fixture.ClientWrapper.TorrentGetAsync(Arg.Any<string[]>(), Arg.Any<string?>())
-            .Returns((Transmission.API.RPC.Entity.TransmissionTorrents?)null);
+            .Returns((global::Transmission.API.RPC.Entity.TransmissionTorrents?)null);
 
         await Should.ThrowAsync<InvalidOperationException>(() => sut.GetAllDownloadsLite());
     }
@@ -560,9 +560,9 @@ public sealed class TorrentListErrorSurfacingTests
         using TransmissionServiceFixture fixture = new();
         TransmissionService sut = fixture.CreateSut();
         fixture.ClientWrapper.TorrentGetAsync(Arg.Any<string[]>(), Arg.Any<string?>())
-            .Returns(new Transmission.API.RPC.Entity.TransmissionTorrents
+            .Returns(new global::Transmission.API.RPC.Entity.TransmissionTorrents
             {
-                Torrents = [new Transmission.API.RPC.Entity.TorrentInfo { HashString = "" }],
+                Torrents = [new global::Transmission.API.RPC.Entity.TorrentInfo { HashString = "" }],
             });
 
         await Should.ThrowAsync<InvalidOperationException>(() => sut.GetAllDownloadsLite());
@@ -632,7 +632,7 @@ public sealed class TorrentListErrorSurfacingTests
         using TransmissionServiceFixture fixture = new();
         TransmissionService sut = fixture.CreateSut();
         fixture.ClientWrapper.TorrentGetAsync(Arg.Any<string[]>(), Arg.Any<string?>())
-            .Returns(new Transmission.API.RPC.Entity.TransmissionTorrents { Torrents = [] });
+            .Returns(new global::Transmission.API.RPC.Entity.TransmissionTorrents { Torrents = [] });
 
         List<IDownloadItem> torrents = await sut.GetAllDownloadsLite();
 
