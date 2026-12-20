@@ -23,8 +23,14 @@ public interface INotificationPublisher
 
     Task NotifySearchItemGrabbed(string itemTitle, List<string> grabbedItems, InstanceType instanceType, string instanceUrl);
 
+    /// <summary>
+    /// Reports that Download Cleaner moved an orphaned entry from a scan directory into the orphaned directory.
+    /// </summary>
     Task NotifyOrphanedFileMoved(string sourcePath, string destinationPath);
 
+    /// <summary>
+    /// Reports that Download Cleaner deleted an orphaned entry older than <paramref name="purgeAfterHours"/> hours.
+    /// </summary>
     Task NotifyOrphanedFilePurged(string path, int purgeAfterHours);
 
     /// <summary>
