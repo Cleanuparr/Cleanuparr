@@ -84,6 +84,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         // Build set of content paths claimed by active torrents across clients that have ScanDirectories configured.
         HashSet<string> claimedPaths = new(StringComparer.OrdinalIgnoreCase);
         HashSet<Guid> skippedClientIds = new();
+        HashSet<string> reservedDestinations = new();
 
         foreach (IDownloadService downloadService in downloadServices)
         {
@@ -132,7 +133,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
                 try
                 {
-                    await ProcessDirectoryAsync(scanDir, claimedPaths, clientConfig, normalizedOrphanedDir, cancellationToken);
+                    await ProcessDirectoryAsync(scanDir, claimedPaths, reservedDestinations, clientConfig, normalizedOrphanedDir, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -258,6 +259,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
     private async Task ProcessDirectoryAsync(
         string directory,
         HashSet<string> claimedPaths,
+        HashSet<string> reservedDestinations,
         OrphanedFilesConfig clientConfig,
         string normalizedOrphanedDir,
         CancellationToken cancellationToken)
@@ -321,7 +323,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 _logger.LogInformation("orphaned entry found | {path}", normalizedPath);
 
                 string capturedEntry = normalizedPath;
-                string destination = ResolveDestination(capturedEntry, normalizedOrphanedDir);
+                string destination = ResolveDestination(capturedEntry, normalizedOrphanedDir, reservedDestinations);
                 _dryRunInterceptor.Intercept(() => MoveToOrphanedDirectory(capturedEntry, destination));
                 await PublishMovedAsync(capturedEntry, destination);
             }
@@ -345,19 +347,19 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         return claimedPaths.Any(claimedPath => claimedPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 
-    private string ResolveDestination(string path, string orphanedDirectory)
+    private string ResolveDestination(string path, string orphanedDirectory, HashSet<string> reservedDestinations)
     {
         string entryName = Path.GetFileName(path);
         string destination = Path.Combine(orphanedDirectory, entryName);
 
-        if (Path.Exists(destination))
+        if (IsTaken(destination))
         {
             const int maxAttempts = 100;
             string timestamp = _timeProvider.GetUtcNow().ToString("yyyyMMddHHmmss");
             destination = Path.Combine(orphanedDirectory, $"{entryName}_{timestamp}");
 
             int counter = 1;
-            while (Path.Exists(destination))
+            while (IsTaken(destination))
             {
                 if (counter > maxAttempts)
                 {
@@ -369,7 +371,11 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             }
         }
 
+        reservedDestinations.Add(destination);
         return destination;
+
+        // Dry run moves nothing, so Path.Exists alone would hand out the same name twice.
+        bool IsTaken(string candidate) => Path.Exists(candidate) || reservedDestinations.Contains(candidate);
     }
 
     private void MoveToOrphanedDirectory(string path, string destination)

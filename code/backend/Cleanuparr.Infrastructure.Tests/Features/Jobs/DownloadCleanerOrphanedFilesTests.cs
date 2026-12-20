@@ -1266,6 +1266,36 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task OrphanedFiles_DryRunSameNameInTwoScanDirectories_PublishesDistinctDestinations()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+        string tvDir = Path.Combine(_tempRoot, "tv");
+        string moviesDir = Path.Combine(_tempRoot, "movies");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(tvDir);
+        Directory.CreateDirectory(moviesDir);
+        File.WriteAllText(Path.Combine(tvDir, "dupe.mkv"), "tv");
+        File.WriteAllText(Path.Combine(moviesDir, "dupe.mkv"), "movie");
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [tvDir, moviesDir],
+            orphanedDirectory: orphanedDir);
+        SetupDownloadService(dbClient, [DecoyTorrent()]);
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        List<string> destinations = _fixture.EventPublisher.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == nameof(IEventPublisher.PublishOrphanedFileMoved))
+            .Select(call => (string)call.GetArguments()[1]!)
+            .ToList();
+        destinations.Count.ShouldBe(2);
+        destinations.Distinct().Count().ShouldBe(2);
+    }
+
+    [Fact]
     public async Task OrphanedFiles_FailedPurge_LogsErrorAndPublishesNothing()
     {
         _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
