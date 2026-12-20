@@ -46,6 +46,7 @@ const LOGS: LogEntry[] = [
 describe('LogsComponent', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     delete (navigator as { clipboard?: Clipboard }).clipboard;
   });
 
@@ -59,10 +60,20 @@ describe('LogsComponent', () => {
   function setup(
     logs: LogEntry[] = LOGS,
     queryParams: Record<string, string> = {},
-  ): { fixture: ComponentFixture<LogsComponent>; logsSignal: WritableSignal<LogEntry[]>; toastSuccess: ReturnType<typeof vi.fn>; toastError: ReturnType<typeof vi.fn> } {
+    connected = true,
+  ): {
+    fixture: ComponentFixture<LogsComponent>;
+    logsSignal: WritableSignal<LogEntry[]>;
+    toastSuccess: ReturnType<typeof vi.fn>;
+    toastError: ReturnType<typeof vi.fn>;
+    toastInfo: ReturnType<typeof vi.fn>;
+    clearLogs: ReturnType<typeof vi.fn>;
+  } {
     const logsSignal = signal(logs);
     const toastSuccessSpy = vi.fn();
     const toastErrorSpy = vi.fn();
+    const toastInfoSpy = vi.fn();
+    const clearLogsSpy = vi.fn();
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
 
     TestBed.configureTestingModule({
@@ -71,8 +82,8 @@ describe('LogsComponent', () => {
           provide: AppHubService,
           useValue: {
             logs: logsSignal,
-            isConnected: signal(true),
-            clearLogs: () => undefined,
+            isConnected: signal(connected),
+            clearLogs: clearLogsSpy,
             requestRecentLogs: () => undefined,
           },
         },
@@ -82,14 +93,14 @@ describe('LogsComponent', () => {
         },
         {
           provide: ToastService,
-          useValue: { success: toastSuccessSpy, error: toastErrorSpy },
+          useValue: { success: toastSuccessSpy, error: toastErrorSpy, info: toastInfoSpy },
         },
       ],
     });
 
     const fixture = TestBed.createComponent(LogsComponent);
     fixture.detectChanges();
-    return { fixture, logsSignal, toastSuccess: toastSuccessSpy, toastError: toastErrorSpy };
+    return { fixture, logsSignal, toastSuccess: toastSuccessSpy, toastError: toastErrorSpy, toastInfo: toastInfoSpy, clearLogs: clearLogsSpy };
   }
 
   function messages(fixture: ComponentFixture<LogsComponent>): string[] {
@@ -383,5 +394,117 @@ describe('LogsComponent', () => {
     const bulk = Array.from({ length: 10 }, (_, n) => entry('2026-07-30T14:00:00Z', { message: `bulk ${n}` }));
     logsSignal.set(bulk);
     expect(component.freshLogs().size).toBe(0);
+  });
+  it('clears the logs, closes the actions menu and toasts', () => {
+    const { fixture, clearLogs, toastInfo } = setup();
+    fixture.componentInstance.showActionsMenu.set(true);
+    fixture.detectChanges();
+
+    const clear: HTMLButtonElement = fixture.nativeElement.querySelector('.export-menu__item--danger');
+    clear.click();
+    fixture.detectChanges();
+
+    expect(clearLogs).toHaveBeenCalledOnce();
+    expect(toastInfo).toHaveBeenCalledWith('Logs cleared');
+    expect(fixture.nativeElement.querySelector('.export-menu')).toBeNull();
+  });
+
+  it.each([
+    ['json', 'application/json', 'cleanuparr-logs.json', 'Connection refused'],
+    ['csv', 'text/csv', 'cleanuparr-logs.csv', 'Timestamp,Level,Category,Message'],
+  ] as const)('exports the logs as %s and closes the actions menu', async (format, type, fileName, expected) => {
+    const { fixture, toastSuccess } = setup();
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:logs';
+    });
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    fixture.componentInstance.showActionsMenu.set(true);
+
+    fixture.componentInstance.exportLogs(format);
+    fixture.detectChanges();
+
+    expect(blobs[0].type).toBe(type);
+    expect(await blobs[0].text()).toContain(expected);
+    expect(downloaded).toBe(fileName);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:logs');
+    expect(toastSuccess).toHaveBeenCalledWith(`Logs exported as ${format.toUpperCase()}`);
+    expect(fixture.componentInstance.showActionsMenu()).toBe(false);
+  });
+
+  it('collapses an expanded log when it is toggled again', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+
+    component.toggleExpand(LOGS[1]);
+    fixture.detectChanges();
+    expect(component.expandedLog()).toBe(LOGS[1]);
+
+    component.toggleExpand(LOGS[1]);
+    fixture.detectChanges();
+    expect(component.expandedLog()).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.log-entry--expanded')).toHaveLength(0);
+  });
+
+  it('toggles an expandable row with Enter and Space and leaves a plain row inert', () => {
+    const { fixture } = setup(LOGS.concat(entry('2026-07-30T09:00:00Z', { message: 'Plain' })));
+    const component = fixture.componentInstance;
+    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.log-entry__row'));
+
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(component.expandedLog()).toBe(LOGS[1]);
+
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    fixture.detectChanges();
+    expect(component.expandedLog()).toBeNull();
+
+    const plain = rows[3];
+    expect(plain.getAttribute('role')).toBeNull();
+    expect(plain.getAttribute('tabindex')).toBeNull();
+    plain.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    plain.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    plain.click();
+    fixture.detectChanges();
+    expect(component.expandedLog()).toBeNull();
+  });
+
+  it('updates the level, category and job filters from the selects', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const choose = (selectIndex: number, label: string): void => {
+      const trigger: HTMLElement = fixture.nativeElement.querySelectorAll('.select-trigger')[selectIndex];
+      trigger.click();
+      fixture.detectChanges();
+      const option = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.select-option')).find(
+        (el) => el.textContent!.trim() === label,
+      )!;
+      option.click();
+      fixture.detectChanges();
+    };
+
+    choose(0, 'Error');
+    choose(1, 'QueueCleaner');
+    choose(2, 'Queue Cleaner');
+
+    expect(component.selectedLevel()).toBe('Error');
+    expect(component.selectedCategory()).toBe('QueueCleaner');
+    expect(component.selectedJobName()).toBe('QueueCleaner');
+  });
+
+  it('shows the disconnected badge and connecting message when the hub is down', () => {
+    const { fixture, logsSignal } = setup([], {}, false);
+    logsSignal.set([]);
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.toolbar app-badge')!.textContent).toContain('Disconnected');
+    expect(root.textContent).toContain('Connecting to the server...');
   });
 });
