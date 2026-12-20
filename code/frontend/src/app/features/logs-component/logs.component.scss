@@ -232,15 +232,6 @@
     background: var(--divider);
   }
 
-  &__item--danger {
-    color: var(--color-error-text);
-
-    &:hover {
-      background: var(--color-error-subtle);
-      color: var(--color-error-text);
-    }
-  }
-
   &__item {
     display: block;
     width: 100%;
@@ -257,6 +248,15 @@
     &:hover {
       background: var(--glass-bg);
       color: var(--text-primary);
+    }
+  }
+
+  &__item--danger {
+    color: var(--color-error-text);
+
+    &:hover {
+      background: var(--color-error-subtle);
+      color: var(--color-error-text);
     }
   }
 }
