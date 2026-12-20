@@ -9,6 +9,7 @@ using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NSubstitute.ClearExtensions;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
@@ -426,6 +427,44 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(agedFile).ShouldBeFalse();
         Directory.Exists(agedDir).ShouldBeFalse();
         File.Exists(recentFile).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_PurgeAfterHours_DryRun_KeepsAgedEntries()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+
+        string agedFile = Path.Combine(orphanedDir, "aged.bin");
+        File.WriteAllText(agedFile, "old");
+        File.SetLastWriteTimeUtc(agedFile, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        string agedDir = Path.Combine(orphanedDir, "aged-show");
+        Directory.CreateDirectory(agedDir);
+        File.WriteAllText(Path.Combine(agedDir, "episode.mkv"), "old");
+        Directory.SetLastWriteTimeUtc(agedDir, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir,
+            purgeAfterHours: 24);
+
+        SetupDownloadService(dbClient, [DecoyTorrent()]);
+
+        DownloadCleaner sut = CreateSut();
+        await ExecuteWithTimeAdvance(sut);
+
+        File.Exists(agedFile).ShouldBeTrue();
+        Directory.Exists(agedDir).ShouldBeTrue();
+        _fixture.DryRunInterceptor.Received(2).Intercept(Arg.Any<Action>(), Arg.Is<string?>(e => e != null && e.Contains("DeleteOrphanedEntry")));
     }
 
     [Fact]
