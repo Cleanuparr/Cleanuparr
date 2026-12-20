@@ -95,6 +95,8 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Error: connection refused");
+        status.ClientName.ShouldBe("qbit");
+        status.ClientTypeName.ShouldBe(DownloadClientTypeName.qBittorrent);
     }
 
     #endregion

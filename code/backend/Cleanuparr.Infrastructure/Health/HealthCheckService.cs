@@ -56,6 +56,9 @@ public class HealthCheckService : IHealthCheckService
     {
         _logger.LogDebug("Checking health for client {ClientId}", clientId);
 
+        string clientName = string.Empty;
+        DownloadClientTypeName clientTypeName = default;
+
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -80,6 +83,9 @@ public class HealthCheckService : IHealthCheckService
                 UpdateHealthStatus(notFoundStatus);
                 return notFoundStatus;
             }
+
+            clientName = downloadClientConfig.Name;
+            clientTypeName = downloadClientConfig.TypeName;
 
             // Get the client instance
             var downloadServiceFactory = scope.ServiceProvider.GetRequiredService<IDownloadServiceFactory>();
@@ -110,6 +116,8 @@ public class HealthCheckService : IHealthCheckService
             var status = new HealthStatus
             {
                 ClientId = clientId,
+                ClientName = clientName,
+                ClientTypeName = clientTypeName,
                 IsHealthy = false,
                 LastChecked = _timeProvider.GetUtcNow(),
                 ErrorMessage = $"Error: {ex.Message}"
@@ -202,12 +210,6 @@ public class HealthCheckService : IHealthCheckService
                 Config = config
             };
 
-            if (arrInstance is not null)
-            {
-                instanceName = arrInstance.Instance.Name;
-                instanceType = arrInstance.Config.Type;
-            }
-
             if (arrInstance is null)
             {
                 _logger.LogWarning("Arr instance {InstanceId} not found in configuration", instanceId);
@@ -222,6 +224,9 @@ public class HealthCheckService : IHealthCheckService
                 UpdateArrHealthStatus(notFoundStatus);
                 return notFoundStatus;
             }
+
+            instanceName = arrInstance.Instance.Name;
+            instanceType = arrInstance.Config.Type;
 
             // Get the arr client and execute health check
             var healthChecker = scope.ServiceProvider.GetRequiredService<IInstanceHealthChecker>();
