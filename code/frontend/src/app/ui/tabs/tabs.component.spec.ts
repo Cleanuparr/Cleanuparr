@@ -70,4 +70,13 @@ describe('TabsComponent', () => {
 
     expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1]);
   });
+
+  it('ignores unhandled keys without preventing default', () => {
+    const event = new KeyboardEvent('keydown', { key: 'x', bubbles: true, cancelable: true });
+    tabs()[0].dispatchEvent(event);
+    fixture.detectChanges();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(fixture.componentInstance.active()).toBe('a');
+  });
 });
