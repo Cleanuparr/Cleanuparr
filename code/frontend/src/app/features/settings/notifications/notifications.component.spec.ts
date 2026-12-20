@@ -156,6 +156,15 @@ describe('NotificationsComponent', () => {
     expect(root(fixture).querySelector('app-empty-state app-button')).not.toBeNull();
   });
 
+  it('opens the provider selection modal from the empty state button', () => {
+    const { fixture, component } = setup([]);
+
+    root(fixture).querySelector<HTMLButtonElement>('app-empty-state app-button button')!.click();
+    fixture.detectChanges();
+
+    expect(component.selectionModalVisible()).toBe(true);
+  });
+
   it('opens the create modal for the type picked in the selection modal', () => {
     const { fixture, component } = setup();
 
