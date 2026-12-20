@@ -7,6 +7,7 @@ import {
   tablerPlaylistX,
   tablerShieldLock,
   tablerTrash,
+  tablerFolderSymlink,
   tablerBan,
   tablerDownload,
   tablerBellRinging,
@@ -114,4 +115,5 @@ export const APP_ICONS = {
   tablerFilter,
   tablerPalette,
   tablerApps,
+  tablerFolderSymlink,
 };

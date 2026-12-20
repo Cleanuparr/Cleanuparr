@@ -34,6 +34,8 @@ const TYPE_COLORS: Record<string, string> = {
   [EventType.DownloadStopped]: '#6366f1',
   [EventType.StrikeReset]: '#10b981',
   [EventType.SeekerCycleCompleted]: '#a855f7',
+  [EventType.OrphanedFileMoved]: '#0ea5e9',
+  [EventType.OrphanedFilePurged]: '#dc2626',
 };
 
 const FALLBACK_COLOR = '#94a3b8';

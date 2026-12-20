@@ -321,6 +321,8 @@ export class EventsComponent implements OnInit, OnDestroy {
     add('Search type', event.searchType);
     add('Search reason', event.searchReason);
     add('Grabbed items', event.grabbedItems);
+    add('Source', event.orphanedSourcePath);
+    add('Destination', event.orphanedDestinationPath);
     this.detailsCache.set(event, details);
     return details;
   }

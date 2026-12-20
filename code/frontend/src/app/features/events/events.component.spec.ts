@@ -308,6 +308,16 @@ describe('EventsComponent', () => {
     expect(component.eventDetails(EVENTS[0])).toBe(details);
 
     expect(component.eventDetails(EVENTS[1])).toEqual([]);
+    const orphaned = appEvent({
+      id: 'event-4',
+      eventType: 'OrphanedFileMoved',
+      orphanedSourcePath: '/downloads/leftover',
+      orphanedDestinationPath: '/downloads/orphaned/leftover',
+    });
+    expect(component.eventDetails(orphaned)).toEqual([
+      { label: 'Source', value: '/downloads/leftover' },
+      { label: 'Destination', value: '/downloads/orphaned/leftover' },
+    ]);
     expect(component.isExpandable(EVENTS[0])).toBe(true);
     expect(component.isExpandable(EVENTS[1])).toBe(false);
     expect(component.isExpandable(appEvent({ id: 'event-3', instanceType: 'Sonarr' }))).toBe(true);

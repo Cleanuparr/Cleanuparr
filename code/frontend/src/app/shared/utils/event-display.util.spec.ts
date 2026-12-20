@@ -17,6 +17,8 @@ describe('eventTypeSeverity', () => {
     [EventType.QueueItemDeleted, 'error'],
     [EventType.StalledStrike, 'warning'],
     [EventType.DownloadMarkedForDeletion, 'warning'],
+    [EventType.OrphanedFileMoved, 'warning'],
+    [EventType.OrphanedFilePurged, 'warning'],
     [EventType.DownloadStopped, 'info'],
     [EventType.DownloadingMetadataStrike, 'info'],
     [EventType.SlowSpeedStrike, 'info'],
@@ -80,6 +82,8 @@ describe('eventIcon', () => {
     [EventType.QueueItemDeleted, 'tablerTrash'],
     [EventType.CategoryChanged, 'tablerTag'],
     [EventType.SeekerCycleCompleted, 'tablerSearch'],
+    [EventType.OrphanedFileMoved, 'tablerFolderSymlink'],
+    [EventType.OrphanedFilePurged, 'tablerTrash'],
     [EventType.DownloadStopped, 'tablerCircle'],
   ])('maps %s to %s', (eventType, expected) => {
     expect(eventIcon(eventType)).toBe(expected);

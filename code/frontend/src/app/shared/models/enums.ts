@@ -258,4 +258,6 @@ export enum EventType {
   ForceImported = 'ForceImported',
   DownloadStopped = 'DownloadStopped',
   SeekerCycleCompleted = 'SeekerCycleCompleted',
+  OrphanedFileMoved = 'OrphanedFileMoved',
+  OrphanedFilePurged = 'OrphanedFilePurged',
 }
