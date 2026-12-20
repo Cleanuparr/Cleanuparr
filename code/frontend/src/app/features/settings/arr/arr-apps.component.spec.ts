@@ -266,6 +266,21 @@ describe('ArrAppsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Add Lidarr Instance');
   });
 
+  it('does not carry errors from an invalid save into the next modal', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal('sonarr');
+    component.saveInstance();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
+
+    component.modalVisible.set(false);
+    component.openAddModal('radarr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+    expect(component.instanceForm.name().touched()).toBe(false);
+  });
+
   it('sets version to first option when opening add modal', () => {
     const { component } = setup();
 

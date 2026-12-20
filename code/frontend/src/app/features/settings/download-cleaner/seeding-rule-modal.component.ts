@@ -137,6 +137,7 @@ export class SeedingRuleModalComponent {
           deleteSourceFiles: r.deleteSourceFiles,
         } : { ...this.defaults };
         this.model.set(next);
+        this.form().reset();
         this.openSnapshot.set(JSON.stringify(next));
       });
     });

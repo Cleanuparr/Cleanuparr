@@ -276,6 +276,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
       urlBase: '', externalUrl: '', useFloodTags: false,
       downloadDirectorySource: '', downloadDirectoryTarget: '',
     });
+    this.clientForm().reset();
     this.openSnapshot.set(JSON.stringify(this.clientModel()));
     this.modalVisible.set(true);
   }
@@ -299,6 +300,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
       downloadDirectorySource: client.downloadDirectorySource ?? '',
       downloadDirectoryTarget: client.downloadDirectoryTarget ?? '',
     });
+    this.clientForm().reset();
     this.openSnapshot.set(JSON.stringify(this.clientModel()));
     this.modalVisible.set(true);
   }

@@ -139,6 +139,7 @@ export class ArrAppsComponent implements HasPendingChanges {
       version: options.length > 0 ? (options[0].value as number) : 3,
       enabled: true,
     });
+    this.instanceForm().reset();
     this.openSnapshot.set(JSON.stringify(this.instanceModel()));
     this.modalVisible.set(true);
   }
@@ -154,6 +155,7 @@ export class ArrAppsComponent implements HasPendingChanges {
       version: instance.version,
       enabled: instance.enabled,
     });
+    this.instanceForm().reset();
     this.openSnapshot.set(JSON.stringify(this.instanceModel()));
     this.modalVisible.set(true);
   }

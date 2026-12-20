@@ -277,6 +277,24 @@ describe('DownloadClientsComponent', () => {
     expect(component.hasModalErrors()).toBe(false);
   });
 
+  it('does not carry errors from an invalid save into the next modal', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal();
+    component.saveClient();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
+
+    component.modalVisible.set(false);
+    component.openAddModal();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
+    component.saveClient();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
+  });
+
   it('hides the username field and clears the username when switching to Deluge', () => {
     const { fixture, component } = setup();
 
