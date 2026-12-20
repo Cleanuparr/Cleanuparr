@@ -185,7 +185,8 @@ public class IntegrationTestFixture : IDisposable
             Substitute.For<ILogger<OrphanedFilesCleanupService>>(),
             DataContext,
             TimeProvider,
-            DryRunInterceptor);
+            DryRunInterceptor,
+            EventPublisher);
     }
 
     public List<QueueItemRemoveRequest> GetCapturedRemoveRequests()

@@ -1,6 +1,8 @@
 using System.IO.Enumeration;
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Extensions;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
@@ -18,17 +20,20 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
     private readonly DataContext _dataContext;
     private readonly TimeProvider _timeProvider;
     private readonly IDryRunInterceptor _dryRunInterceptor;
+    private readonly IEventPublisher _eventPublisher;
 
     public OrphanedFilesCleanupService(
         ILogger<OrphanedFilesCleanupService> logger,
         DataContext dataContext,
         TimeProvider timeProvider,
-        IDryRunInterceptor dryRunInterceptor)
+        IDryRunInterceptor dryRunInterceptor,
+        IEventPublisher eventPublisher)
     {
         _logger = logger;
         _dataContext = dataContext;
         _timeProvider = timeProvider;
         _dryRunInterceptor = dryRunInterceptor;
+        _eventPublisher = eventPublisher;
     }
 
     public async Task ProcessAsync(IReadOnlyList<IDownloadService> downloadServices, CancellationToken cancellationToken)
@@ -110,6 +115,8 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 continue;
             }
 
+            ContextProvider.SetDownloadClient(clientConfig.DownloadClientConfig);
+
             string normalizedOrphanedDir = Path.GetFullPath(clientConfig.OrphanedDirectory)
                 .TrimEnd(Path.DirectorySeparatorChar);
 
@@ -125,7 +132,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
                 try
                 {
-                    ProcessDirectory(scanDir, claimedPaths, clientConfig, normalizedOrphanedDir, cancellationToken);
+                    await ProcessDirectoryAsync(scanDir, claimedPaths, clientConfig, normalizedOrphanedDir, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -137,7 +144,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 }
             }
 
-            PurgeOrphanedDirectory(clientConfig, cancellationToken);
+            await PurgeOrphanedDirectoryAsync(clientConfig, cancellationToken);
         }
     }
 
@@ -248,7 +255,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         return parts.Length > 0 ? parts[0] : string.Empty;
     }
 
-    private void ProcessDirectory(
+    private async Task ProcessDirectoryAsync(
         string directory,
         HashSet<string> claimedPaths,
         OrphanedFilesConfig clientConfig,
@@ -314,8 +321,9 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 _logger.LogInformation("orphaned entry found | {path}", normalizedPath);
 
                 string capturedEntry = normalizedPath;
-                string capturedOrphanedDir = normalizedOrphanedDir;
-                _dryRunInterceptor.Intercept(() => MoveToOrphanedDirectory(capturedEntry, capturedOrphanedDir));
+                string destination = ResolveDestination(capturedEntry, normalizedOrphanedDir);
+                _dryRunInterceptor.Intercept(() => MoveToOrphanedDirectory(capturedEntry, destination));
+                await PublishMovedAsync(capturedEntry, destination);
             }
             catch (OperationCanceledException)
             {
@@ -337,7 +345,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         return claimedPaths.Any(claimedPath => claimedPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 
-    private void MoveToOrphanedDirectory(string path, string orphanedDirectory)
+    private string ResolveDestination(string path, string orphanedDirectory)
     {
         string entryName = Path.GetFileName(path);
         string destination = Path.Combine(orphanedDirectory, entryName);
@@ -361,7 +369,12 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             }
         }
 
-        Directory.CreateDirectory(orphanedDirectory);
+        return destination;
+    }
+
+    private void MoveToOrphanedDirectory(string path, string destination)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
@@ -418,7 +431,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         }
     }
 
-    private void PurgeOrphanedDirectory(OrphanedFilesConfig clientConfig, CancellationToken cancellationToken)
+    private async Task PurgeOrphanedDirectoryAsync(OrphanedFilesConfig clientConfig, CancellationToken cancellationToken)
     {
         if (!clientConfig.PurgeAfterHours.HasValue)
         {
@@ -442,16 +455,20 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 continue;
             }
 
+            string capturedPath = filePath;
+            int hours = clientConfig.PurgeAfterHours.Value;
+
             try
             {
-                string capturedPath = filePath;
-                int hours = clientConfig.PurgeAfterHours.Value;
                 _dryRunInterceptor.Intercept(() => DeleteOrphanedEntry(capturedPath, hours));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to purge orphaned entry: {path}", filePath);
+                continue;
             }
+
+            await PublishPurgedAsync(capturedPath, hours);
         }
     }
 
@@ -467,5 +484,29 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         }
 
         _logger.LogInformation("Purged old orphaned entry ({PurgeAfterHours}h+) | {Path}", purgeAfterHours, path);
+    }
+
+    private async Task PublishMovedAsync(string source, string destination)
+    {
+        try
+        {
+            await _eventPublisher.PublishOrphanedFileMoved(source, destination);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to publish orphaned entry moved event: {Path}", source);
+        }
+    }
+
+    private async Task PublishPurgedAsync(string path, int purgeAfterHours)
+    {
+        try
+        {
+            await _eventPublisher.PublishOrphanedFilePurged(path, purgeAfterHours);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to publish orphaned entry purged event: {Path}", path);
+        }
     }
 }

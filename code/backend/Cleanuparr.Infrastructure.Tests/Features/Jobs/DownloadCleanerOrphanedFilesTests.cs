@@ -1041,4 +1041,226 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         File.Exists(unclaimedFile).ShouldBeFalse();
     }
+
+    private async Task RunScanAsync(
+        string scanDir,
+        string orphanedDir,
+        List<IDownloadItem>? torrents = null,
+        List<string>? excludePatterns = null,
+        int minFileAgeHours = 0,
+        int? purgeAfterHours = null)
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir,
+            excludePatterns: excludePatterns,
+            minFileAgeHours: minFileAgeHours,
+            purgeAfterHours: purgeAfterHours);
+
+        SetupDownloadService(dbClient, torrents ?? [DecoyTorrent()]);
+
+        await ExecuteWithTimeAdvance(CreateSut());
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_MovedEntry_PublishesMovedEventWithSourceAndDestination()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(Path.Combine(scanDir, "orphan.mkv"), "x");
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFileMoved(
+            Path.Combine(scanDir, "orphan.mkv"),
+            Path.Combine(orphanedDir, "orphan.mkv"));
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_NameCollision_PublishesSuffixedDestination()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+        File.WriteAllText(Path.Combine(orphanedDir, "dupe.mkv"), "existing");
+        File.WriteAllText(Path.Combine(scanDir, "dupe.mkv"), "new");
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        string destination = Directory.GetFiles(orphanedDir).Single(f => Path.GetFileName(f).StartsWith("dupe.mkv_"));
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFileMoved(Path.Combine(scanDir, "dupe.mkv"), destination);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_ClaimedEntry_PublishesNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        Directory.CreateDirectory(Path.Combine(scanDir, "claimed-show"));
+
+        await RunScanAsync(scanDir, Path.Combine(_tempRoot, "orphaned"), [MakeTorrent("claimed-show", scanDir)]);
+
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_ExcludedEntry_PublishesNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(Path.Combine(scanDir, "stuff.nfo"), "metadata");
+
+        await RunScanAsync(scanDir, Path.Combine(_tempRoot, "orphaned"), excludePatterns: ["*.nfo"]);
+
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_RecentEntry_PublishesNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(Path.Combine(scanDir, "fresh.mkv"), "x");
+
+        await RunScanAsync(scanDir, Path.Combine(_tempRoot, "orphaned"), minFileAgeHours: 1);
+
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_OrphanedDirectoryInsideScanDirectory_PublishesNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(scanDir, "orphaned");
+        Directory.CreateDirectory(orphanedDir);
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FailedMove_PublishesNothing()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        Directory.CreateDirectory(scanDir);
+        string file = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(file, "x");
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+        _fixture.DryRunInterceptor.When(x => x.Intercept(Arg.Any<Action>(), Arg.Any<string?>()))
+            .Do(_ => throw new IOException("disk full"));
+
+        await RunScanAsync(scanDir, Path.Combine(_tempRoot, "orphaned"));
+
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_DryRun_KeepsEntryAndStillPublishesMovedEvent()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string file = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(file, "x");
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        File.Exists(file).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFileMoved(file, Path.Combine(orphanedDir, "orphan.mkv"));
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_ThrowingPublisher_DoesNotStopScanOrLogMoveFailure()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(Path.Combine(scanDir, "a.mkv"), "x");
+        File.WriteAllText(Path.Combine(scanDir, "b.mkv"), "x");
+        _fixture.EventPublisher.PublishOrphanedFileMoved(Arg.Any<string>(), Arg.Any<string>())
+            .ThrowsAsync(new InvalidOperationException("publish failed"));
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        File.Exists(Path.Combine(orphanedDir, "a.mkv")).ShouldBeTrue();
+        File.Exists(Path.Combine(orphanedDir, "b.mkv")).ShouldBeTrue();
+        await _fixture.EventPublisher.Received(2).PublishOrphanedFileMoved(Arg.Any<string>(), Arg.Any<string>());
+        _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to publish orphaned entry moved event").ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_PurgedEntry_PublishesPurgedEventForAgedEntriesOnly()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+        string aged = Path.Combine(orphanedDir, "aged.bin");
+        string fresh = Path.Combine(orphanedDir, "fresh.bin");
+        File.WriteAllText(aged, "old");
+        File.WriteAllText(fresh, "new");
+        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(fresh, new DateTime(2026, 1, 1, 11, 0, 0, DateTimeKind.Utc));
+
+        await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
+
+        File.Exists(aged).ShouldBeFalse();
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFilePurged(aged, 24);
+        await _fixture.EventPublisher.DidNotReceive().PublishOrphanedFilePurged(fresh, Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_PurgeDryRun_KeepsEntryAndStillPublishesPurgedEvent()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+        string aged = Path.Combine(orphanedDir, "aged.bin");
+        File.WriteAllText(aged, "old");
+        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
+
+        File.Exists(aged).ShouldBeTrue();
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFilePurged(aged, 24);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_ThrowingPurgePublisher_DoesNotStopPurge()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+        string first = Path.Combine(orphanedDir, "a.bin");
+        string second = Path.Combine(orphanedDir, "b.bin");
+        foreach (string file in new[] { first, second })
+        {
+            File.WriteAllText(file, "old");
+            File.SetLastWriteTimeUtc(file, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        }
+        _fixture.EventPublisher.PublishOrphanedFilePurged(Arg.Any<string>(), Arg.Any<int>())
+            .ThrowsAsync(new InvalidOperationException("publish failed"));
+
+        await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
+
+        File.Exists(first).ShouldBeFalse();
+        File.Exists(second).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to publish orphaned entry purged event").ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeFalse();
+    }
 }
