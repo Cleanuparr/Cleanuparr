@@ -1,6 +1,6 @@
-import { signal, WritableSignal } from '@angular/core';
+import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { JobInfo } from '@core/models/job.models';
@@ -64,6 +64,21 @@ describe('SystemStatusService', () => {
     TestBed.tick();
 
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the latest config when refreshed while the first load is pending', async () => {
+    const first = new Subject<{ dryRun: boolean }>();
+    const second = new Subject<{ dryRun: boolean }>();
+    const get = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const { service } = setup(false, get);
+
+    service.refresh();
+    TestBed.tick();
+    expect(get).toHaveBeenCalledTimes(2);
+
+    second.next({ dryRun: true });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.dryRun()).toBe(true);
   });
 
   it('reports unknown until the job list arrives', () => {

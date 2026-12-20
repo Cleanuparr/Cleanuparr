@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
@@ -13,7 +13,10 @@ export class SystemStatusService {
   private readonly generalConfigApi = inject(GeneralConfigApi);
   private readonly hub = inject(AppHubService);
 
+  private readonly generation = signal(0);
+
   private readonly config = rxResource({
+    params: () => this.generation(),
     stream: () => this.generalConfigApi.get(),
   });
 
@@ -36,13 +39,13 @@ export class SystemStatusService {
         return;
       }
       if (connectedBefore) {
-        untracked(() => this.config.reload());
+        untracked(() => this.generation.update((n) => n + 1));
       }
       connectedBefore = true;
     });
   }
 
   refresh(): void {
-    this.config.reload();
+    this.generation.update((n) => n + 1);
   }
 }
