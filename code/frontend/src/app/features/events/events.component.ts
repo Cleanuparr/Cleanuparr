@@ -115,8 +115,8 @@ export class EventsComponent implements OnInit, OnDestroy {
   });
 
   private readonly eventsResource = rxResource({
-    params: () => this.eventFilter(),
-    stream: ({ params }) => this.eventsApi.getEvents(params),
+    params: () => ({ filter: this.eventFilter(), range: this.timeRange() as string }),
+    stream: ({ params }) => this.eventsApi.getEvents(EventsComponent.resolveDates(params.filter, params.range)),
     defaultValue: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } as PaginatedResult<AppEvent>,
   });
 
@@ -169,19 +169,28 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   onTimeRangeChange(): void {
-    const range = this.timeRange() as string;
-    if (range !== 'custom') {
+    if (this.timeRange() !== 'custom') {
+      this.fromDate.set('');
       this.toDate.set('');
-      this.fromDate.set(range ? EventsComponent.hoursAgo(Number(range)) : '');
     }
     this.onFilterChange();
   }
 
-  /** Formats a moment in the local zone, the shape a datetime-local input emits. */
-  private static hoursAgo(hours: number): string {
-    const moment = new Date(Date.now() - hours * 3_600_000);
-    const local = new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000);
-    return local.toISOString().slice(0, 16);
+  /**
+   * Sends UTC instants so the server never reads browser-local times in its own zone.
+   * Presets resolve on every request, so polling keeps the window at its labelled length.
+   */
+  private static resolveDates(filter: EventFilter, range: string): EventFilter {
+    const resolved: EventFilter = { ...filter };
+    if (range && range !== 'custom') {
+      resolved.fromDate = new Date(Date.now() - Number(range) * 3_600_000).toISOString();
+    } else if (filter.fromDate) {
+      resolved.fromDate = new Date(filter.fromDate).toISOString();
+    }
+    if (filter.toDate) {
+      resolved.toDate = new Date(filter.toDate).toISOString();
+    }
+    return resolved;
   }
 
   onPageChange(page: number): void {

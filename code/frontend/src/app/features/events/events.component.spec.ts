@@ -137,8 +137,8 @@ describe('EventsComponent', () => {
       severity: 'Error',
       eventType: 'QueueItemDeleted',
       search: 'stalled',
-      fromDate: '2026-07-01T00:00',
-      toDate: '2026-07-31T00:00',
+      fromDate: new Date(2026, 6, 1, 0, 0).toISOString(),
+      toDate: new Date(2026, 6, 31, 0, 0).toISOString(),
     });
 
     component.selectedSeverity.set('');
@@ -151,9 +151,9 @@ describe('EventsComponent', () => {
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
   });
 
-  it('turns a preset time range into a from date and clears it for any time', () => {
+  it('turns a preset time range into a UTC from date and clears it for any time', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 6, 31, 12, 0));
+    vi.setSystemTime(new Date(Date.UTC(2026, 6, 31, 12, 0)));
     try {
       const { fixture, filters } = setup();
       const component = fixture.componentInstance;
@@ -162,7 +162,7 @@ describe('EventsComponent', () => {
       component.onTimeRangeChange();
       fixture.detectChanges();
 
-      expect(lastFilter(filters).fromDate).toBe('2026-07-30T12:00');
+      expect(lastFilter(filters).fromDate).toBe('2026-07-30T12:00:00.000Z');
       expect(lastFilter(filters).toDate).toBeUndefined();
       expect(fixture.nativeElement.querySelector('input[type="datetime-local"]')).toBeNull();
 
@@ -171,6 +171,27 @@ describe('EventsComponent', () => {
       fixture.detectChanges();
 
       expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves a preset window forward when the page polls', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(Date.UTC(2026, 6, 31, 12, 0)));
+    try {
+      const { fixture, filters } = setup();
+      const component = fixture.componentInstance;
+
+      component.timeRange.set('24');
+      component.onTimeRangeChange();
+      fixture.detectChanges();
+      component.refresh();
+      vi.setSystemTime(new Date(Date.UTC(2026, 6, 31, 13, 0)));
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(lastFilter(filters).fromDate).toBe('2026-07-30T13:00:00.000Z');
     } finally {
       vi.useRealTimers();
     }
