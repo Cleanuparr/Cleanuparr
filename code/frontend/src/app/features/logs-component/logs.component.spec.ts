@@ -287,6 +287,41 @@ describe('LogsComponent', () => {
     expect(items[5].classList).toContain('export-menu__item--danger');
   });
 
+  it('opens the actions menu as a plain disclosure that closes on Escape', () => {
+    const { fixture } = setup();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector('.export-wrapper button') as HTMLButtonElement;
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.export-menu')).not.toBeNull();
+    expect(root.querySelector('[role="menu"], [role="menuitem"]')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.export-menu')).toBeNull();
+  });
+
+  it('closes the actions menu on a click outside it but not inside it', () => {
+    const { fixture } = setup();
+    const root: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(root);
+    fixture.componentInstance.showActionsMenu.set(true);
+    fixture.detectChanges();
+
+    (root.querySelector('.export-menu') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showActionsMenu()).toBe(true);
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showActionsMenu()).toBe(false);
+    root.remove();
+  });
+
   it('closes the actions menu after copying all logs', () => {
     const { fixture } = setup();
     stubClipboard(vi.fn(() => Promise.resolve()));

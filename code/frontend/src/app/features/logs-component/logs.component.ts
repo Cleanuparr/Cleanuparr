@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, HostListener, inject, computed, signal, viewChild, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -64,6 +64,19 @@ export class LogsComponent implements OnInit {
   readonly searchQuery = signal('');
   readonly expandedLog = signal<LogEntry | null>(null);
   readonly showActionsMenu = signal(false);
+  private readonly actionsWrapper = viewChild<ElementRef<HTMLElement>>('actionsWrapper');
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.showActionsMenu() && !this.actionsWrapper()?.nativeElement.contains(event.target as Node)) {
+      this.showActionsMenu.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.showActionsMenu.set(false);
+  }
   readonly selectedJobRunId = signal<string | null>(null);
 
   ngOnInit(): void {
