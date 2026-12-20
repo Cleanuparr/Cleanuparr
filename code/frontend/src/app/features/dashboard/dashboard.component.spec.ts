@@ -299,6 +299,15 @@ describe('DashboardComponent', () => {
     expect(line.textContent).toContain('Checking dry run status');
   });
 
+  it('does not report nothing pending when the backlog cannot be read', () => {
+    const { fixture } = setup({ manualEventsError: { message: 'down' } as ApiError });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('Could not load pending actions');
+    expect(line.textContent).not.toContain('Nothing needs you');
+  });
+
   it('keeps the healthy line once a cleaning job is scheduled', () => {
     const { fixture } = setup({
       jobs: [

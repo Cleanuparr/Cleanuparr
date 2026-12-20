@@ -118,6 +118,7 @@ export class DashboardComponent {
   private readonly totalUnresolvedManualEvents = signal(0);
   readonly hasMoreBacklog = signal(true);
   readonly loadingMoreManualEvents = signal(false);
+  private readonly backlogUnavailable = signal(false);
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
@@ -144,6 +145,9 @@ export class DashboardComponent {
         text: count === 1 ? '1 action needs you.' : `${count} actions need you.`,
         link: null,
       };
+    }
+    if (this.backlogUnavailable()) {
+      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'Could not load pending actions.', link: null };
     }
     const cleaning = this.systemStatus.cleaningEnabled();
     if (cleaning === null) {
@@ -217,6 +221,7 @@ export class DashboardComponent {
           this.loadedManualEvents.update((cur) => [...cur, ...newItems]);
           if (initial) {
             this.totalUnresolvedManualEvents.set(res.totalCount);
+            this.backlogUnavailable.set(false);
           }
           this.hasMoreBacklog.set(res.items.length === DashboardComponent.MANUAL_PAGE_SIZE && newItems.length > 0);
           const maxIdx = this.unresolvedManualEvents().length - 1;
@@ -228,6 +233,9 @@ export class DashboardComponent {
         },
         error: (err: ApiError) => {
           this.loadingMoreManualEvents.set(false);
+          if (initial) {
+            this.backlogUnavailable.set(true);
+          }
           this.toast.error(`Failed to load more events: ${err.message}`);
         },
       });
