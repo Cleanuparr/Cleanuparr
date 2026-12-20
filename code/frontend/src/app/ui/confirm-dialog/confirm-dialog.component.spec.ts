@@ -36,4 +36,12 @@ describe('ConfirmDialogComponent', () => {
     expect(fixture.nativeElement.querySelector('.confirm__title').id).toBe(dialog.getAttribute('aria-labelledby'));
     expect(fixture.nativeElement.querySelector('.confirm__message').id).toBe(dialog.getAttribute('aria-describedby'));
   });
+
+  it('falls back to a Confirm heading when no title is given', async () => {
+    void confirm.confirm({ message: 'Really?' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('.confirm__title').textContent.trim()).toBe('Confirm');
+  });
 });
