@@ -28,9 +28,14 @@
   }
 
   &--error {
-    border-color: var(--color-error) !important;
+    &,
+    &:hover:not(:focus):not(:disabled),
+    &:focus {
+      border-color: var(--color-error);
+    }
 
     &:focus {
+      outline-color: var(--color-error);
       box-shadow: 0 0 0 3px rgba(var(--color-error-rgb), 0.15);
     }
   }
@@ -59,7 +64,7 @@
 
 .input-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .input-hint {
@@ -68,6 +73,6 @@
 }
 
 :host:focus-within .input-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

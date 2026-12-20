@@ -37,8 +37,8 @@
     font-weight: 600;
     color: var(--text-primary);
 
-    &--warning { color: var(--color-warning); }
-    &--success { color: var(--color-success); }
+    &--warning { color: var(--color-warning-text); }
+    &--success { color: var(--color-success-text); }
   }
 
   &__label {
@@ -76,8 +76,8 @@
   }
 
   &__icon {
-    color: var(--color-primary);
-    font-size: 18px;
+    color: var(--color-primary-fg);
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -128,7 +128,7 @@
   }
 
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;

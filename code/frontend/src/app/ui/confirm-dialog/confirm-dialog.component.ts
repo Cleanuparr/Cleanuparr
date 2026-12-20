@@ -2,17 +2,21 @@ import { Component, ChangeDetectionStrategy, inject, HostListener } from '@angul
 import { ConfirmService } from '@core/services/confirm.service';
 import { registerOverlayEffect } from '@core/services/overlay-stack.service';
 import { ButtonComponent } from '../button/button.component';
+import { DialogFocusDirective } from '../dialog-focus.directive';
+import { generateControlId } from '../control-id';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, DialogFocusDirective],
   templateUrl: './confirm-dialog.component.html',
   styleUrl: './confirm-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmDialogComponent {
   readonly confirm = inject(ConfirmService);
+  protected readonly titleId = generateControlId('confirm-title');
+  protected readonly messageId = generateControlId('confirm-message');
 
   private readonly isTopmostOverlay = registerOverlayEffect(this.confirm.state);
 

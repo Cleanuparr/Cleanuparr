@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -31,10 +33,55 @@
     gap: var(--space-3);
   }
 
+  &__dry-run {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5, 6px);
+    height: 28px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-warning-subtle);
+    border: 1px solid var(--color-warning-border);
+    color: var(--color-warning-text);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    transition-property: background, border-color;
+    transition-duration: var(--duration-fast);
+    position: relative;
+
+    // Keeps the compact chip but gives fingers a 44px target
+    @include touch {
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -9px 0;
+      }
+    }
+
+    &:hover {
+      background: rgba(var(--color-warning-rgb), 0.2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-warning-text);
+      outline-offset: 2px;
+    }
+  }
+
   &__right {
     display: flex;
     align-items: center;
     gap: var(--space-4);
+    white-space: nowrap;
+  }
+
+  // Content already fills the screen on phones, so the toggle does nothing there
+  @include mobile {
+    &__full-width {
+      display: none;
+    }
   }
 
   &__menu-btn,
@@ -46,7 +93,9 @@
     height: 36px;
     border-radius: var(--radius-lg);
     color: var(--text-secondary);
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     background: none;
     border: none;
     cursor: pointer;
@@ -63,7 +112,12 @@
     }
 
     ng-icon {
-      font-size: 20px;
+      font-size: var(--icon-xl);
+    }
+
+    @include touch {
+      width: 44px;
+      height: 44px;
     }
   }
 }

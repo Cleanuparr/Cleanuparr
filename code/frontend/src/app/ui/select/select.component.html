@@ -2,7 +2,7 @@
   <label class="select-label" [attr.for]="controlId">
     {{ label() }}
     @if (helpKey()) {
-      <button class="field-help-btn" (click)="onHelpClick($event)" aria-label="Open documentation" tabindex="-1">
+      <button type="button" class="field-help-btn" (click)="onHelpClick($event)" [attr.aria-label]="'Open documentation for ' + label()">
         <ng-icon name="tablerQuestionMark" size="14" />
       </button>
     }
@@ -23,6 +23,9 @@
     role="combobox"
     [attr.aria-expanded]="isOpen()"
     [attr.aria-controls]="listboxId"
+    [attr.aria-activedescendant]="isOpen() && activeIndex() >= 0 ? optionId(activeIndex()) : null"
+    [attr.aria-invalid]="error() ? true : null"
+    [attr.aria-describedby]="(error() || hint()) ? messageId : null"
     (click)="toggleDropdown()"
     (keydown)="onKeydown($event)"
   >
@@ -39,10 +42,13 @@
       [class.select-dropdown--top]="placement() === 'top'"
       role="listbox"
     >
-      @for (option of options(); track option.value) {
+      @for (option of options(); track option.value; let i = $index) {
         <button
+          [id]="optionId(i)"
+          tabindex="-1"
           class="select-option"
           [class.select-option--selected]="option.value === value()"
+          [class.select-option--active]="i === activeIndex()"
           [class.select-option--disabled]="option.disabled"
           [disabled]="option.disabled"
           type="button"
@@ -57,7 +63,7 @@
   }
 </div>
 @if (error()) {
-  <span class="select-error">{{ error() }}</span>
+  <span class="select-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="select-hint">{{ hint() }}</span>
+  <span class="select-hint" [id]="messageId">{{ hint() }}</span>
 }

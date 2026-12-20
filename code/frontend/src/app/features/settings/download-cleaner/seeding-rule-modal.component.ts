@@ -137,13 +137,18 @@ export class SeedingRuleModalComponent {
           deleteSourceFiles: r.deleteSourceFiles,
         } : { ...this.defaults };
         this.model.set(next);
+        this.form().reset();
         this.openSnapshot.set(JSON.stringify(next));
       });
     });
   }
 
   save(): void {
-    if (this.form().invalid() || this.hasUncommittedInputs()) {
+    if (this.form().invalid()) {
+      this.form().markAsTouched();
+      return;
+    }
+    if (this.hasUncommittedInputs()) {
       return;
     }
     const clientId = this.clientId();

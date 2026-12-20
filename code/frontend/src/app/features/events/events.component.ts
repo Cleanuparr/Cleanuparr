@@ -22,6 +22,7 @@ import {
   formatEventType,
 } from '@shared/utils/event-display.util';
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 
 const POLL_INTERVAL_MS = 10_000;
@@ -71,6 +72,14 @@ export class EventsComponent implements OnInit, OnDestroy {
   readonly searchQuery = signal('');
   readonly fromDate = signal('');
   readonly toDate = signal('');
+  readonly timeRange = signal<unknown>('');
+  readonly timeRangeOptions: SelectOption[] = [
+    { label: 'Any time', value: '' },
+    { label: 'Last 24 hours', value: '24' },
+    { label: 'Last 7 days', value: '168' },
+    { label: 'Last 30 days', value: '720' },
+    { label: 'Custom range', value: 'custom' },
+  ];
 
   private readonly eventFilter = computed<EventFilter>(() => {
     const filter: EventFilter = {
@@ -106,8 +115,8 @@ export class EventsComponent implements OnInit, OnDestroy {
   });
 
   private readonly eventsResource = rxResource({
-    params: () => this.eventFilter(),
-    stream: ({ params }) => this.eventsApi.getEvents(params),
+    params: () => ({ filter: this.eventFilter(), range: this.timeRange() as string }),
+    stream: ({ params }) => this.eventsApi.getEvents(EventsComponent.resolveDates(params.filter, params.range)),
     defaultValue: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } as PaginatedResult<AppEvent>,
   });
 
@@ -123,6 +132,10 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly totalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
+  readonly freshIds = freshRowKeys(
+    () => (this.currentPage() === 1 ? this.events() : []),
+    (event) => event.id,
+  );
   readonly severityOptions = computed<SelectOption[]>(() => [
     { label: 'All Severities', value: '' },
     ...(this.severitiesResource.hasValue() ? this.severitiesResource.value() : []).map((s) => ({ label: s, value: s })),
@@ -153,6 +166,31 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  onTimeRangeChange(): void {
+    if (this.timeRange() !== 'custom') {
+      this.fromDate.set('');
+      this.toDate.set('');
+    }
+    this.onFilterChange();
+  }
+
+  /**
+   * Sends UTC instants so the server never reads browser-local times in its own zone.
+   * Presets resolve on every request, so polling keeps the window at its labelled length.
+   */
+  private static resolveDates(filter: EventFilter, range: string): EventFilter {
+    const resolved: EventFilter = { ...filter };
+    if (range && range !== 'custom') {
+      resolved.fromDate = new Date(Date.now() - Number(range) * 3_600_000).toISOString();
+    } else if (filter.fromDate) {
+      resolved.fromDate = new Date(filter.fromDate).toISOString();
+    }
+    if (filter.toDate) {
+      resolved.toDate = new Date(filter.toDate).toISOString();
+    }
+    return resolved;
   }
 
   onPageChange(page: number): void {

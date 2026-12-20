@@ -1,12 +1,55 @@
 @use 'responsive' as *;
 @use 'page-animations' as *;
+@use 'glass' as *;
+
+// Status line: the one-sentence answer to "is it protecting me?"
+.status-line {
+  --status-color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--status-color) 30%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--status-color) 8%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+
+  &[data-tone='good'] { --status-color: var(--outcome-kept); }
+  &[data-tone='attention'] { --status-color: var(--outcome-struck); }
+
+  &__icon {
+    flex-shrink: 0;
+    font-size: var(--icon-xl);
+    color: var(--status-color);
+  }
+
+  &__link {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--color-primary-fg);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    @include touch {
+      padding: var(--space-3) 0;
+      margin-block: calc(-1 * var(--space-3));
+    }
+  }
+}
 
 // Support section
 .support-section {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-6);
-  margin-bottom: var(--space-6);
+  gap: var(--space-4);
+  margin-top: var(--space-6);
 
   @include tablet {
     grid-template-columns: 1fr;
@@ -15,13 +58,15 @@
   &__link {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-5);
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     text-decoration: none;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-normal);
+    transition-timing-function: var(--ease-default);
     animation: support-card-in var(--duration-normal) var(--ease-default) both;
 
     &:nth-child(1) { animation-delay: 0ms; }
@@ -67,7 +112,7 @@
     }
 
     &--heart {
-      color: var(--color-error);
+      color: var(--color-error-text);
 
       .support-section__link:hover & {
         animation: heart-pulse 0.6s ease-in-out;
@@ -142,7 +187,7 @@ app-stats-card {
 
 // Drag handle icon inside card headers
 .drag-handle__icon {
-  font-size: 18px;
+  font-size: var(--icon-lg);
   color: var(--text-secondary);
   cursor: grab;
   opacity: 0.6;
@@ -244,9 +289,9 @@ app-stats-card {
   &__instance-stat {
     font-size: var(--font-size-xs);
     color: var(--text-tertiary);
-    &--warning { color: var(--color-warning); }
-    &--success { color: var(--color-success); }
-    &--info { color: var(--color-info); }
+    &--warning { color: var(--color-warning-text); }
+    &--success { color: var(--color-success-text); }
+    &--info { color: var(--color-info-text); }
   }
 
   &__upgrades { border-top: 1px solid var(--divider); padding-top: var(--space-3); }
@@ -255,8 +300,8 @@ app-stats-card {
   &__upgrade-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; &:not(:last-child) { border-bottom: 1px solid var(--divider); } }
   &__upgrade-title { flex: 1; min-width: 0; font-size: var(--font-size-sm); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__upgrade-scores { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
-  &__score { font-size: var(--font-size-sm); font-weight: 600; &--old { color: var(--text-tertiary); } &--new { color: var(--color-success); } }
-  &__arrow { font-size: 12px; color: var(--text-tertiary); }
+  &__score { font-size: var(--font-size-sm); font-weight: 600; &--old { color: var(--text-tertiary); } &--new { color: var(--color-success-text); } }
+  &__arrow { font-size: var(--icon-xs); color: var(--text-tertiary); }
   &__cutoff, &__upgrade-time { font-size: var(--font-size-xs); color: var(--text-tertiary); }
   &__upgrade-time { font-family: var(--font-mono); }
 }
@@ -270,15 +315,15 @@ app-stats-card {
   animation: slide-up var(--duration-normal) var(--ease-default);
 
   &--error {
-    background: rgba(var(--color-error-rgb), 0.08);
-    border-color: rgba(var(--color-error-rgb), 0.25);
+    background: var(--color-error-subtle);
+    border-color: var(--color-error-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-error 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
 
   &--warning {
-    background: rgba(var(--color-warning-rgb), 0.08);
-    border-color: rgba(var(--color-warning-rgb), 0.25);
+    background: var(--color-warning-subtle);
+    border-color: var(--color-warning-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-warning 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
@@ -291,8 +336,8 @@ app-stats-card {
   }
 
   &--info {
-    background: rgba(var(--color-info-rgb), 0.08);
-    border-color: rgba(var(--color-info-rgb), 0.25);
+    background: var(--color-info-subtle);
+    border-color: var(--color-info-border);
     animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-info 3s ease-in-out infinite;
     animation-delay: 0s, var(--duration-normal);
   }
@@ -305,8 +350,8 @@ app-stats-card {
   }
 
   &__icon {
-    font-size: 20px;
-    color: var(--color-warning);
+    font-size: var(--icon-xl);
+    color: var(--color-warning-text);
   }
 
   &__title {
@@ -322,7 +367,7 @@ app-stats-card {
     margin-bottom: var(--space-3);
 
     :global(.manual-event-link) {
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
       text-decoration: underline;
       text-underline-offset: 2px;
 
@@ -476,9 +521,14 @@ app-stats-card {
 
   &__link {
     font-size: var(--font-size-sm);
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     text-decoration: none;
     font-weight: 500;
+
+    @include touch {
+      padding: var(--space-3) var(--space-2);
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+    }
 
     &:hover {
       text-decoration: underline;
@@ -504,7 +554,7 @@ app-stats-card {
   }
 
   &__direction-icon {
-    font-size: 12px;
+    font-size: var(--icon-xs);
   }
 
   &__item {
@@ -512,6 +562,8 @@ app-stats-card {
     gap: var(--space-3);
     padding: var(--space-2-5) 0;
     position: relative;
+
+    @include live-row-arrival(auto minmax(0, 1fr));
 
     // Connecting line between items
     &:not(:last-child)::after {
@@ -533,38 +585,38 @@ app-stats-card {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: var(--icon-sm);
     position: relative;
     z-index: 1;
     border: 2px solid var(--surface-ground);
 
     &--error {
-      background: rgba(var(--color-error-rgb), 0.15);
-      color: var(--color-error);
+      background: var(--color-error-subtle);
+      color: var(--color-error-text);
       box-shadow: 0 0 8px rgba(var(--color-error-rgb), 0.25);
     }
     &--warning {
-      background: rgba(var(--color-warning-rgb), 0.15);
-      color: var(--color-warning);
+      background: var(--color-warning-subtle);
+      color: var(--color-warning-text);
       box-shadow: 0 0 8px rgba(var(--color-warning-rgb), 0.25);
     }
     &--info {
-      background: rgba(var(--color-info-rgb), 0.15);
-      color: var(--color-info);
+      background: var(--color-info-subtle);
+      color: var(--color-info-text);
       box-shadow: 0 0 8px rgba(var(--color-info-rgb), 0.25);
     }
     &--success {
-      background: rgba(var(--color-success-rgb), 0.15);
-      color: var(--color-success);
+      background: var(--color-success-subtle);
+      color: var(--color-success-text);
       box-shadow: 0 0 8px rgba(var(--color-success-rgb), 0.25);
     }
     &--primary {
       background: rgba(var(--accent-rgb), 0.15);
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
       box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.25);
     }
     &--default {
-      background: rgba(148, 163, 184, 0.15);
+      background: var(--neutral-subtle);
       color: var(--text-tertiary);
     }
   }
@@ -613,10 +665,29 @@ app-stats-card {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-3);
+    gap: var(--space-1);
     padding: var(--space-8);
     color: var(--text-tertiary);
     font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  &__empty-icon {
+    font-size: 28px;
+    margin-bottom: var(--space-2);
+
+    &--good {
+      color: var(--color-success-text);
+    }
+  }
+
+  &__empty-title {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  &__empty-hint {
+    font-size: var(--font-size-xs);
   }
 }
 
@@ -652,10 +723,27 @@ app-stats-card {
     }
   }
 
+  // Narrow: name and Run Now share the first line, schedule details drop to a second
   @include tablet {
     &__row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--space-1) var(--space-3);
+    }
+
+    &__info {
       flex-wrap: wrap;
-      gap: var(--space-2);
+    }
+
+    app-button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    &__details {
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-3);
     }
   }
 
@@ -676,6 +764,7 @@ app-stats-card {
   &__schedule {
     font-size: var(--font-size-xs);
     color: var(--text-tertiary);
+    white-space: nowrap;
   }
 
   &__empty {
@@ -687,11 +776,6 @@ app-stats-card {
     color: var(--text-tertiary);
     font-size: var(--font-size-sm);
   }
-}
-
-// Live badge pulse animation
-.badge--live {
-  animation: badge-pulse 2s ease-in-out infinite;
 }
 
 // Mobile compact dashboard

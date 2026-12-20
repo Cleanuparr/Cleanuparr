@@ -16,9 +16,8 @@
 }
 
 .interval-warning {
-  font-size: var(--font-size-sm);
-  color: var(--color-error);
-  margin: calc(-1 * var(--space-1)) 0 0;
+  @include section-notice;
+  margin: 0;
 }
 
 .priority-note {
@@ -29,7 +28,7 @@
 
 .instance-error {
   font-size: var(--font-size-sm);
-  color: var(--color-error);
+  color: var(--color-error-text);
   margin-bottom: var(--space-3);
 }
 
@@ -88,6 +87,6 @@
   &__warning {
     margin-top: var(--space-2);
     font-size: var(--font-size-xs);
-    color: var(--color-warning);
+    color: var(--color-warning-text);
   }
 }

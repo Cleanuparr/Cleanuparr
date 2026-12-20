@@ -10,3 +10,5 @@
 
 .selection-grid { @include selection-grid; }
 .selection-card { @include selection-card; }
+
+.list-hint { @include section-hint; margin: calc(-1 * var(--space-2)) 0 var(--space-4); }

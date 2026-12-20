@@ -58,8 +58,8 @@
   }
 
   &__icon {
-    color: var(--color-warning);
-    font-size: 18px;
+    color: var(--outcome-struck);
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -108,17 +108,17 @@
     cursor: pointer;
     padding: var(--space-1);
     border-radius: var(--radius-sm);
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
     transition: color var(--duration-fast) var(--ease-default);
 
     &:hover {
-      color: var(--color-error);
+      color: var(--color-error-text);
     }
   }
 
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;

@@ -17,6 +17,7 @@ export class NumberInputComponent {
   private readonly docs = inject(DocumentationService);
 
   protected readonly controlId = generateControlId('app-number');
+  protected readonly messageId = `${this.controlId}-message`;
 
   label = input<string>();
   featureId = input<string>();
@@ -34,6 +35,8 @@ export class NumberInputComponent {
   value = model<number | null>(null);
 
   blurred = output<FocusEvent>();
+  /** Signal Forms listens to this to flip the field's touched state. */
+  touch = output<void>();
 
   onInput(event: Event): void {
     const target = event.target as HTMLInputElement;
@@ -62,6 +65,7 @@ export class NumberInputComponent {
       }
     }
     this.blurred.emit(event);
+    this.touch.emit();
   }
 
   /** Pulls a value sitting in the unusable gap onto whichever edge is closer. */
@@ -87,7 +91,10 @@ export class NumberInputComponent {
   decrement(): void { this.applyStep(-1); }
 
   private applyStep(direction: 1 | -1): void {
-    if (this.disabled()) return;
+    if (this.disabled()) {
+      return;
+    }
+    this.touch.emit();
     const current = this.value() ?? 0;
     const off = this.offValue();
     if (off != null && direction === 1 && current === off) {

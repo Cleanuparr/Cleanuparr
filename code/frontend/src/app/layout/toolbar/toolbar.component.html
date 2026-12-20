@@ -3,6 +3,12 @@
     <button class="toolbar__menu-btn" (click)="onToggleSidebar()" aria-label="Toggle sidebar">
       <ng-icon [name]="sidebarCollapsed() ? 'tablerMenu2' : 'tablerLayoutSidebarLeftCollapse'" />
     </button>
+    @if (dryRun() === true) {
+      <a class="toolbar__dry-run" routerLink="/settings/general" title="Dry run is on, so nothing is deleted. Open General settings to turn it off.">
+        <ng-icon name="tablerFlask" aria-hidden="true" />
+        <span>Dry run</span>
+      </a>
+    }
   </div>
 
   <div class="toolbar__right">
@@ -16,7 +22,7 @@
       </button>
     </app-tooltip>
 
-    <app-tooltip text="Expands page content edge-to-edge on wide monitors, removing the default width cap.">
+    <app-tooltip class="toolbar__full-width" text="Expands page content edge-to-edge on wide monitors, removing the default width cap.">
       <app-toggle
         [label]="'Full width'"
         [checked]="fullWidth()"

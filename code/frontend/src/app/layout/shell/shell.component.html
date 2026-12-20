@@ -1,3 +1,5 @@
+<button type="button" class="skip-link" (click)="skipToContent()">Skip to content</button>
+
 <div
   class="shell"
   [class.shell--collapsed]="sidebarCollapsed() && !isMobile()"
@@ -23,7 +25,7 @@
       (toggleSidebar)="toggleSidebar()"
     />
 
-    <main class="shell__content">
+    <main class="shell__content" id="main-content" tabindex="-1">
       <div class="shell__content-inner">
         <router-outlet />
       </div>

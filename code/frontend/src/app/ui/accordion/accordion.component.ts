@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, input, model } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 import { NewBadgeComponent } from '@ui/new-badge/new-badge.component';
+import { generateControlId } from '@ui/control-id';
 
 @Component({
   selector: 'app-accordion',
@@ -11,6 +12,8 @@ import { NewBadgeComponent } from '@ui/new-badge/new-badge.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccordionComponent {
+  protected readonly contentId = generateControlId('app-accordion-content');
+
   header = input.required<string>();
   subtitle = input<string>();
   error = input<string>();

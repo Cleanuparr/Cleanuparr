@@ -19,10 +19,12 @@
 <div class="settings-form">
   <app-card>
     <div class="list-header">
-      <h3 class="list-header__title">Providers</h3>
-      <app-button variant="primary" size="sm" (clicked)="openAddModal()">
-        Add Provider
-      </app-button>
+      <h2 class="list-header__title">Providers</h2>
+      @if (providers().length) {
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Provider
+        </app-button>
+      }
     </div>
 
     @for (provider of providers(); track provider.id) {
@@ -77,7 +79,11 @@
       <app-empty-state
         heading="No notification providers"
         description="Add a notification provider to get alerts."
-      />
+      >
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Provider
+        </app-button>
+      </app-empty-state>
     }
   </app-card>
 </div>

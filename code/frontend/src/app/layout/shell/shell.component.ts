@@ -16,6 +16,7 @@ import { ToolbarComponent } from '../toolbar/toolbar.component';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service';
 import { registerOverlayEffect } from '@core/services/overlay-stack.service';
+import { ToastService } from '@core/services/toast.service';
 
 @Component({
   selector: 'app-shell',
@@ -29,6 +30,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private hub = inject(AppHubService);
   private featureBadge = inject(FeatureBadgeService);
+  private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
 
   sidebarCollapsed = signal(false);
@@ -58,8 +60,10 @@ export class ShellComponent implements OnInit, OnDestroy {
       .subscribe(() => this.mobileMenuOpen.set(false));
   }
 
+  /** The shell only lives while signed in, so its toasts end with the session. */
   ngOnDestroy(): void {
     this.hub.stop();
+    this.toast.clear();
   }
 
   @HostListener('window:resize')
@@ -81,6 +85,10 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.sidebarCollapsed.set(!this.sidebarCollapsed());
       this.autoCollapsed.set(false);
     }
+  }
+
+  skipToContent(): void {
+    document.getElementById('main-content')?.focus();
   }
 
   closeMobileMenu(): void {

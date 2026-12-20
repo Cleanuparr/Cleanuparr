@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
+import { OUTCOMES } from '@shared/utils/outcome.util';
 import { CdkDragDrop, CdkDropList, CdkDrag, CdkDragHandle, moveItemInArray } from '@angular/cdk/drag-drop';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import { CardComponent, ButtonComponent, BadgeComponent, SpinnerComponent } from '@ui';
@@ -12,6 +13,7 @@ import { EventsApi } from '@core/api/events.api';
 import { JobsApi } from '@core/api/jobs.api';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { CfScoreApi, CfScoreStats, CfScoreUpgradesResponse } from '@core/api/cf-score.api';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ManualEvent } from '@core/models/event.models';
@@ -27,6 +29,7 @@ import {
   manualEventSeverityClass,
 } from '@shared/utils/event-display.util';
 import { logIcon, logLevelLabel, logSeverity } from '@shared/utils/log-display.util';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { jobDisplayName, jobStatusSeverity } from '@shared/utils/job-display.util';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
@@ -68,6 +71,7 @@ export class DashboardComponent {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
+  private readonly systemStatus = inject(SystemStatusService);
 
   private static readonly MANUAL_PAGE_SIZE = 20;
   private static readonly MANUAL_REFILL_THRESHOLD = 3;
@@ -106,12 +110,16 @@ export class DashboardComponent {
   readonly recentStrikes = computed(() => this.hub.strikes().slice(0, 5));
   readonly recentLogs = computed(() => this.hub.logs().slice(0, 5));
   readonly recentEvents = computed(() => this.hub.events().slice(0, 5));
+  readonly freshLogs = freshRowKeys(() => this.recentLogs(), (log) => log);
+  readonly freshEventIds = freshRowKeys(() => this.recentEvents(), (event) => event.id);
 
   // Keyset-paged backlog of unresolved manual events (cursored by timestamp, loaded 20 at a time)
   private readonly loadedManualEvents = signal<ManualEvent[]>([]);
   private readonly totalUnresolvedManualEvents = signal(0);
   readonly hasMoreBacklog = signal(true);
   readonly loadingMoreManualEvents = signal(false);
+  private readonly backlogUnavailable = signal(false);
+  private readonly backlogLoaded = signal(false);
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
@@ -124,6 +132,43 @@ export class DashboardComponent {
   readonly manualEventCount = computed(() =>
     Math.max(this.totalUnresolvedManualEvents(), this.unresolvedManualEvents().length)
   );
+
+  /** One sentence answering "is it protecting me?"; names the attention state instead of hiding it. */
+  readonly statusLine = computed(() => {
+    if (!this.connected()) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Connecting to Cleanuparr...', link: null };
+    }
+    const count = this.manualEventCount();
+    if (count > 0) {
+      return {
+        tone: 'attention',
+        icon: 'tablerAlertTriangle',
+        text: count === 1 ? '1 action needs you.' : `${count} actions need you.`,
+        link: null,
+      };
+    }
+    if (this.backlogUnavailable()) {
+      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'Could not load pending actions.', link: null };
+    }
+    if (!this.backlogLoaded()) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Checking pending actions...', link: null };
+    }
+    const cleaning = this.systemStatus.cleaningEnabled();
+    if (cleaning === null) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Checking cleaner status...', link: null };
+    }
+    if (cleaning === false) {
+      return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'No cleaning jobs are enabled. Nothing is being checked.', link: { route: '/settings/queue-cleaner', label: 'Set up Queue Cleaner' } };
+    }
+    const dryRun = this.systemStatus.dryRun();
+    if (dryRun === null) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Checking dry run status...', link: null };
+    }
+    if (dryRun) {
+      return { tone: 'neutral', icon: 'tablerFlask', text: 'Dry run is on. Cleanuparr is watching but deleting nothing.', link: null };
+    }
+    return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.', link: null };
+  });
 
   readonly currentManualEvent = computed(() => {
     const events = this.unresolvedManualEvents();
@@ -180,6 +225,8 @@ export class DashboardComponent {
           this.loadedManualEvents.update((cur) => [...cur, ...newItems]);
           if (initial) {
             this.totalUnresolvedManualEvents.set(res.totalCount);
+            this.backlogUnavailable.set(false);
+            this.backlogLoaded.set(true);
           }
           this.hasMoreBacklog.set(res.items.length === DashboardComponent.MANUAL_PAGE_SIZE && newItems.length > 0);
           const maxIdx = this.unresolvedManualEvents().length - 1;
@@ -191,6 +238,10 @@ export class DashboardComponent {
         },
         error: (err: ApiError) => {
           this.loadingMoreManualEvents.set(false);
+          if (initial) {
+            this.backlogUnavailable.set(true);
+            this.backlogLoaded.set(true);
+          }
           this.toast.error(`Failed to load more events: ${err.message}`);
         },
       });

@@ -19,10 +19,12 @@
 <div class="settings-form">
   <app-card>
     <div class="list-header">
-      <h3 class="list-header__title">Clients</h3>
-      <app-button variant="primary" size="sm" (clicked)="openAddModal()">
-        Add Client
-      </app-button>
+      <h2 class="list-header__title">Clients</h2>
+      @if (clients().length) {
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Client
+        </app-button>
+      }
     </div>
 
     @for (client of clients(); track client.id) {
@@ -44,7 +46,11 @@
       <app-empty-state
         heading="No download clients"
         description="Add a download client to enable cleanup features."
-      />
+      >
+        <app-button variant="primary" size="sm" (clicked)="openAddModal()">
+          Add Client
+        </app-button>
+      </app-empty-state>
     }
   </app-card>
 </div>
@@ -61,7 +67,7 @@
       helpKey="download-client:enabled" />
     <app-input label="Name" placeholder="My qBittorrent" [formField]="clientForm.name"
       hint="A unique name to identify this client"
-      [error]="clientForm.name().errors()[0]?.message"
+      [error]="clientForm.name().touched() ? clientForm.name().errors()[0]?.message : undefined"
       helpKey="download-client:name" />
     <app-select label="Client Type" [options]="typeOptions" [formField]="clientForm.typeName"
       [featureId]="typeFeatureId()"
@@ -70,12 +76,12 @@
       helpKey="download-client:typeName" />
     <app-input label="Host" placeholder="http://localhost:8080" [formField]="clientForm.host"
       hint="Full URL including protocol and port (e.g., http://localhost:8080)"
-      [error]="clientForm.host().errors()[0]?.message"
+      [error]="clientForm.host().touched() ? clientForm.host().errors()[0]?.message : undefined"
       helpKey="download-client:host" />
     @if (showUsernameField()) {
       <app-input label="Username" placeholder="admin" [formField]="clientForm.username"
         [hint]="usernameHint()"
-        [error]="clientForm.username().errors()[0]?.message"
+        [error]="clientForm.username().touched() ? clientForm.username().errors()[0]?.message : undefined"
         helpKey="download-client:username" />
     }
     @if (showPasswordField()) {
@@ -86,7 +92,7 @@
     @if (showApiKeyField()) {
       <app-input label="API Key" placeholder="Enter API key" type="password" [revealable]="false" [formField]="clientForm.apiKey"
         [hint]="apiKeyHint()"
-        [error]="clientForm.apiKey().errors()[0]?.message"
+        [error]="clientForm.apiKey().touched() ? clientForm.apiKey().errors()[0]?.message : undefined"
         [featureId]="apiKeyFeatureId()"
         helpKey="download-client:apiKey" />
     }
@@ -99,7 +105,7 @@
     @if (showHttpAuthCredentialFields()) {
       <app-input label="HTTP Auth Username" placeholder="admin" [formField]="clientForm.httpAuthUsername"
         hint="Username for the reverse proxy"
-        [error]="clientForm.httpAuthUsername().errors()[0]?.message"
+        [error]="clientForm.httpAuthUsername().touched() ? clientForm.httpAuthUsername().errors()[0]?.message : undefined"
         helpKey="download-client:httpAuthUsername" />
       <app-input label="HTTP Auth Password" placeholder="Enter password" type="password" [revealable]="false" [formField]="clientForm.httpAuthPassword"
         hint="Password for the reverse proxy"
@@ -128,7 +134,7 @@
     <app-button variant="secondary" size="sm" [loading]="testing()" (clicked)="testConnection()">
       Test
     </app-button>
-    <app-button variant="primary" size="sm" [loading]="saving()" [disabled]="hasModalErrors()" (clicked)="saveClient()">
+    <app-button variant="primary" size="sm" [loading]="saving()" (clicked)="saveClient()">
       Save
     </app-button>
   </div>

@@ -3,7 +3,7 @@ vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.st
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { EventsApi } from '@core/api/events.api';
 import { JobsApi } from '@core/api/jobs.api';
@@ -12,8 +12,9 @@ import { CfScoreApi, CfScoreStats } from '@core/api/cf-score.api';
 import { StatsApi } from '@core/api/stats.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
-import { ManualEvent, ManualEventFilter } from '@core/models/event.models';
+import { AppEvent, ManualEvent, ManualEventFilter } from '@core/models/event.models';
 import { StatsV2Response } from '@core/models/stats.models';
+import { LogEntry } from '@core/models/signalr.models';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { DashboardComponent } from './dashboard.component';
@@ -66,6 +67,8 @@ interface StubPage {
 interface Harness {
   fixture: ComponentFixture<DashboardComponent>;
   hubManualEvents: WritableSignal<ManualEvent[]>;
+  hubLogs: WritableSignal<LogEntry[]>;
+  hubEvents: WritableSignal<AppEvent[]>;
   requests: ManualEventFilter[];
   resolved: string[];
   resolveAllCalls: () => number;
@@ -92,6 +95,12 @@ describe('DashboardComponent', () => {
     triggerJobError?: ApiError;
     cfScoreStatsError?: ApiError;
     cfScoreUpgradesError?: ApiError;
+    dryRun?: boolean;
+    configError?: ApiError;
+    jobs?: { jobType: string; status: string }[];
+    displaySupportBanner?: boolean;
+    connected?: boolean;
+    manualEventsPending?: Subject<unknown>;
   } = {}): Harness {
     localStorage.clear();
     if (options.storedOrder !== undefined) {
@@ -100,6 +109,8 @@ describe('DashboardComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
     const hubManualEvents = signal<ManualEvent[]>(options.hubEvents ?? []);
+    const hubLogs = signal<LogEntry[]>([]);
+    const hubEvents = signal<AppEvent[]>([]);
     const requests: ManualEventFilter[] = [];
     const resolved: string[] = [];
     const pages = [...(options.pages ?? [{ items: [], totalCount: 0 }])];
@@ -114,10 +125,10 @@ describe('DashboardComponent', () => {
         {
           provide: AppHubService,
           useValue: {
-            isConnected: signal(true),
-            jobs: signal([]),
-            logs: signal([]),
-            events: signal([]),
+            isConnected: signal(options.connected ?? true),
+            jobs: signal(options.jobs ?? [{ jobType: 'QueueCleaner', status: 'Scheduled' }]),
+            logs: hubLogs,
+            events: hubEvents,
             strikes: signal([]),
             manualEvents: hubManualEvents,
             removeManualEvent: (id: string) => {
@@ -133,6 +144,9 @@ describe('DashboardComponent', () => {
               requests.push(filter);
               getManualEventsCallCount += 1;
               const shouldFail = options.manualEventsError && (!options.manualEventsErrorFromCall || getManualEventsCallCount >= options.manualEventsErrorFromCall);
+              if (options.manualEventsPending) {
+                return options.manualEventsPending;
+              }
               if (shouldFail) {
                 return throwError(() => options.manualEventsError);
               }
@@ -174,7 +188,12 @@ describe('DashboardComponent', () => {
         },
         {
           provide: GeneralConfigApi,
-          useValue: { get: () => of({ displaySupportBanner: false } as GeneralConfig) },
+          useValue: {
+            get: () =>
+              options.configError
+                ? throwError(() => options.configError)
+                : of({ displaySupportBanner: options.displaySupportBanner ?? false, dryRun: options.dryRun ?? false } as GeneralConfig),
+          },
         },
         {
           provide: CfScoreApi,
@@ -205,7 +224,7 @@ describe('DashboardComponent', () => {
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
-    return { fixture, hubManualEvents, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
+    return { fixture, hubManualEvents, hubLogs, hubEvents, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
   }
 
   function eventIds(fixture: ComponentFixture<DashboardComponent>): string[] {
@@ -229,6 +248,110 @@ describe('DashboardComponent', () => {
 
     expect(component.unresolvedManualEvents()).toHaveLength(10);
     expect(component.manualEventCount()).toBe(10);
+  });
+
+  it('tells a healthy instance that nothing needs the user', () => {
+    const { fixture } = setup({ pages: [{ items: [], totalCount: 0 }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('good');
+    expect(line.textContent).toContain('Nothing needs you');
+  });
+
+  it('says nothing is deleted while dry run is on', () => {
+    const { fixture } = setup({ dryRun: true });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Dry run is on');
+    expect(line.textContent).not.toContain('protecting');
+  });
+
+  it('warns when no cleaning job is enabled', () => {
+    const { fixture } = setup({
+      dryRun: true,
+      jobs: [
+        { jobType: 'QueueCleaner', status: 'Not Scheduled' },
+        { jobType: 'MalwareBlocker', status: 'Not Scheduled' },
+        { jobType: 'DownloadCleaner', status: 'Not Scheduled' },
+        { jobType: 'Seeker', status: 'Scheduled' },
+      ],
+    });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('No cleaning jobs are enabled');
+    const link: HTMLAnchorElement = line.querySelector('.status-line__link')!;
+    expect(link.getAttribute('href')).toBe('/settings/queue-cleaner');
+  });
+
+  it('shows a neutral line until the job list arrives', () => {
+    const { fixture } = setup({ jobs: [] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking cleaner status');
+    expect(line.textContent).not.toContain('protecting');
+  });
+
+  it('warns when the only cleaning job is paused', () => {
+    const { fixture } = setup({ jobs: [{ jobType: 'QueueCleaner', status: 'Paused' }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('No cleaning jobs');
+  });
+
+  it('shows a neutral line when the dry run setting cannot be read', () => {
+    const { fixture } = setup({ configError: { message: 'down' } as ApiError });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking dry run status');
+  });
+
+  it('does not report nothing pending when the backlog cannot be read', () => {
+    const { fixture } = setup({ manualEventsError: { message: 'down' } as ApiError });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('Could not load pending actions');
+    expect(line.textContent).not.toContain('Nothing needs you');
+  });
+
+  it('does not report nothing pending before the backlog arrives', () => {
+    const manualEventsPending = new Subject<unknown>();
+    const { fixture } = setup({ manualEventsPending });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking pending actions...');
+    expect(line.textContent).not.toContain('Nothing needs you');
+
+    manualEventsPending.next({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(line.textContent).toContain('Nothing needs you');
+  });
+
+  it('keeps the healthy line once a cleaning job is scheduled', () => {
+    const { fixture } = setup({
+      jobs: [
+        { jobType: 'QueueCleaner', status: 'Scheduled' },
+        { jobType: 'MalwareBlocker', status: 'Not Scheduled' },
+      ],
+    });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('good');
+  });
+
+  it('names how many actions need the user when events are waiting', () => {
+    const { fixture } = setup({ pages: [{ items: manualEventPage('backlog', 2, 10), totalCount: 7 }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('7 actions need you.');
   });
 
   it('walks the loaded events with prev and next and clamps at both ends', () => {
@@ -477,5 +600,62 @@ describe('DashboardComponent', () => {
     const { fixture } = setup({ cfScoreUpgradesError: new ApiError('upgrades error') });
 
     expect(fixture.componentInstance.cfScoreUpgrades()).toEqual([]);
+  });
+  it('shows the connecting status line while the hub is disconnected', () => {
+    const { fixture } = setup({ connected: false });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Connecting to Cleanuparr...');
+  });
+
+  it('renders the support links when the support banner is enabled', () => {
+    const { fixture } = setup({ displaySupportBanner: true });
+
+    const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('.support-section__link'));
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      'https://github.com/Cleanuparr/Cleanuparr',
+      'https://discord.gg/SCtMCgtsc4',
+      'https://cleanuparr.github.io/Cleanuparr/support',
+    ]);
+    expect(links.map((l) => l.querySelector('.support-section__title')!.textContent)).toEqual([
+      'Star on GitHub',
+      'Join Discord',
+      'Donate',
+    ]);
+  });
+
+  it('hides the support links when the support banner is disabled', () => {
+    const { fixture } = setup({ displaySupportBanner: false });
+
+    expect(fixture.nativeElement.querySelector('.support-section')).toBeNull();
+  });
+
+  it('marks a streamed log and event fresh but not the initial ones', () => {
+    const log = (message: string): LogEntry => ({ timestamp: new Date('2026-07-30T12:00:00Z'), level: 'Information', message });
+    const event = (id: string): AppEvent => ({
+      id,
+      timestamp: new Date('2026-07-30T12:00:00Z'),
+      eventType: 'StrikeReceived',
+      message: `event ${id}`,
+      severity: 'Information',
+      isDryRun: false,
+    });
+    const first = log('first');
+    const second = log('second');
+    const { fixture, hubLogs, hubEvents } = setup();
+    hubLogs.set([first, second]);
+    hubEvents.set([event('e1'), event('e2')]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.timeline__item--fresh')).toHaveLength(0);
+
+    hubLogs.set([log('streamed'), first, second]);
+    hubEvents.set([event('e3'), event('e1'), event('e2')]);
+    fixture.detectChanges();
+
+    const fresh: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.timeline__item--fresh'));
+    expect(fresh).toHaveLength(2);
+    expect(fresh[0].textContent).toContain('streamed');
+    expect(fresh[1].textContent).toContain('event e3');
   });
 });

@@ -1,3 +1,4 @@
+import { effect, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from './toast.service';
 
@@ -54,15 +55,90 @@ describe('ToastService', () => {
     const toasts = setup();
 
     toasts.success('Saved');
-    toasts.error('Failed');
+    toasts.warning('Careful');
 
     vi.advanceTimersByTime(4000);
 
-    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Failed']);
+    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Careful']);
 
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
 
     expect(toasts.toasts()).toEqual([]);
     expect(toasts.hasToasts()).toBe(false);
+  });
+
+  it('keeps an error until the user dismisses it', () => {
+    const toasts = setup();
+
+    toasts.error('Failed');
+    vi.advanceTimersByTime(60_000);
+
+    expect(toasts.toasts().map((toast) => toast.message)).toEqual(['Failed']);
+
+    toasts.dismiss(toasts.toasts()[0].id);
+
+    expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('does not stack a sticky error that is already on screen', () => {
+    const toasts = setup();
+
+    toasts.error('Failed');
+    vi.advanceTimersByTime(1000);
+    toasts.error('Failed');
+
+    expect(toasts.toasts()).toHaveLength(1);
+  });
+
+  it('keeps a repeated error that arrives while the old one is being dismissed', () => {
+    const toasts = setup();
+
+    toasts.error('Save failed');
+    toasts.beginDismiss(toasts.toasts()[0].id);
+    vi.advanceTimersByTime(100);
+    vi.setSystemTime(Date.now() + 1000);
+    toasts.error('Save failed');
+
+    expect(toasts.toasts().length).toBe(2);
+
+    vi.advanceTimersByTime(300);
+
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Save failed']);
+    expect(toasts.dismissing().size).toBe(0);
+  });
+
+  it('does not re-show a dismissed error raised from an effect', () => {
+    const toasts = setup();
+    const attempt = signal(0);
+
+    TestBed.runInInjectionContext(() => {
+      effect(() => {
+        attempt();
+        toasts.error('E');
+      });
+    });
+    TestBed.tick();
+    vi.advanceTimersByTime(1000);
+    attempt.set(1);
+    TestBed.tick();
+
+    expect(toasts.toasts()).toHaveLength(1);
+
+    vi.advanceTimersByTime(1000);
+    toasts.beginDismiss(toasts.toasts()[0].id);
+    TestBed.tick();
+    vi.advanceTimersByTime(300);
+
+    expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('still drops a repeated sticky error that is not being dismissed', () => {
+    const toasts = setup();
+
+    toasts.error('Save failed');
+    vi.setSystemTime(Date.now() + 1000);
+    toasts.error('Save failed');
+
+    expect(toasts.toasts().length).toBe(1);
   });
 });

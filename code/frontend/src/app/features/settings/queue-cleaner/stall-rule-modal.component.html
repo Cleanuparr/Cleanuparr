@@ -1,14 +1,14 @@
 <app-modal [title]="rule() ? 'Edit Stall Rule' : 'Add Stall Rule'" [(visible)]="visible" size="lg">
   <div class="form-grid">
     <app-input label="Name" placeholder="My Stall Rule" [formField]="form.name"
-      [error]="form.name().errors()[0]?.message"
+      [error]="form.name().touched() ? form.name().errors()[0]?.message : undefined"
       helpKey="queue-cleaner:stallRule.name" />
     <app-toggle label="Enabled" [formField]="form.enabled"
       hint="Enable this rule"
       helpKey="queue-cleaner:stallRule.enabled" />
     <app-number-input label="Max Strikes" [formField]="form.maxStrikes"
       hint="Number of strikes before action is taken"
-      [error]="form.maxStrikes().errors()[0]?.message"
+      [error]="form.maxStrikes().touched() ? form.maxStrikes().errors()[0]?.message : undefined"
       helpKey="queue-cleaner:stallRule.maxStrikes" />
     <app-select label="Privacy Type" [options]="privacyTypeOptions" [formField]="form.privacyType"
       hint="Which torrent types this rule applies to"
@@ -21,7 +21,7 @@
       helpKey="queue-cleaner:stallRule.completionRange" />
     <app-number-input label="Max Completion %" [formField]="form.maxCompletion" suffix="%"
       hint="Apply the rule to items with a completion percentage less than or equal to this value"
-      [error]="form.maxCompletion().errors()[0]?.message"
+      [error]="completionError()"
       helpKey="queue-cleaner:stallRule.completionRange" />
     <app-toggle class="full-width" label="Reset Strikes on Progress" [formField]="form.resetOnProgress"
       hint="Reset strike count when torrent shows progress"
@@ -43,7 +43,7 @@
   </div>
   <div modal-footer>
     <app-button variant="secondary" (clicked)="visible.set(false)">Cancel</app-button>
-    <app-button variant="primary" [loading]="saving()" [disabled]="form().invalid()" (clicked)="save()">
+    <app-button variant="primary" [loading]="saving()" (clicked)="save()">
       {{ rule() ? 'Update' : 'Create' }}
     </app-button>
   </div>

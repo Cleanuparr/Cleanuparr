@@ -2,13 +2,14 @@ import { Component, ChangeDetectionStrategy, input, output, model, HostListener,
 import { A11yModule } from '@angular/cdk/a11y';
 import { CdkPortal, PortalModule } from '@angular/cdk/portal';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { NgIcon } from '@ng-icons/core';
 import { generateControlId } from '@ui/control-id';
 import { registerOverlayEffect } from '@core/services/overlay-stack.service';
 
 @Component({
   selector: 'app-drawer',
   standalone: true,
-  imports: [A11yModule, PortalModule, OverlayModule],
+  imports: [A11yModule, PortalModule, OverlayModule, NgIcon],
   templateUrl: './drawer.component.html',
   styleUrl: './drawer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

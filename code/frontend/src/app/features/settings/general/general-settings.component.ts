@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked, viewChildren } from '@angular/core';
 import { form, required, min, max, validate, FormField } from '@angular/forms/signals';
+import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
   CardComponent, ButtonComponent, ToggleComponent,
@@ -10,6 +11,7 @@ import {
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
+import { SystemStatusService } from '@core/services/system-status.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
@@ -61,7 +63,7 @@ interface GeneralSettingsFormModel {
   selector: 'app-general-settings',
   standalone: true,
   imports: [
-    PageHeaderComponent, CardComponent, ButtonComponent,
+    NgIcon, PageHeaderComponent, CardComponent, ButtonComponent,
     ToggleComponent, NumberInputComponent, SelectComponent, ChipInputComponent,
     AccordionComponent, EmptyStateComponent, LoadingStateComponent, FormField,
   ],
@@ -72,8 +74,17 @@ interface GeneralSettingsFormModel {
 export class GeneralSettingsComponent implements HasPendingChanges {
   private readonly api = inject(GeneralConfigApi);
   private readonly toast = inject(ToastService);
+  private readonly systemStatus = inject(SystemStatusService);
   private readonly confirmService = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
+
+  private readonly savedDryRun = signal<boolean | null>(null);
+
+  /** The toggle differs from the mode the server runs with until the save succeeds. */
+  readonly dryRunPending = computed(() => {
+    const saved = this.savedDryRun();
+    return saved !== null && this.genForm.dryRun().value() !== saved;
+  });
 
   private readonly settings = createSettingsResource({
     load: () => this.api.get(),
@@ -185,6 +196,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
         return;
       }
       untracked(() => {
+        this.savedDryRun.set(config.dryRun);
         this.model.set({
           displaySupportBanner: config.displaySupportBanner,
           dryRun: config.dryRun,
@@ -255,7 +267,11 @@ export class GeneralSettingsComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'General settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => {
+        this.dirtyTracker.markSaved(m);
+        this.savedDryRun.set(m.dryRun);
+        this.systemStatus.refresh();
+      },
     });
   }
 

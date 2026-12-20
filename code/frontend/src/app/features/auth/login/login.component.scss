@@ -30,8 +30,8 @@
 }
 
 .error-message {
-  background: rgba(var(--color-error-rgb), 0.1);
-  color: var(--color-error);
+  background: var(--color-error-subtle);
+  color: var(--color-error-text);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -92,7 +92,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
 
   &:hover:not(:disabled) {
     background: var(--plex-brand-hover);
@@ -127,14 +129,16 @@
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-primary-text);
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
 
   &:hover:not(:disabled) {
-    background: var(--color-primary-hover);
+    background: var(--color-primary-solid-hover);
     box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.4);
   }
 
@@ -164,7 +168,7 @@
 .text-link {
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   font-size: var(--font-size-sm);
   cursor: pointer;
   padding: 0;

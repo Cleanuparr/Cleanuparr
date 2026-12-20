@@ -2,7 +2,7 @@
   <label class="size-label" [attr.for]="controlId">
     {{ label() }}
     @if (helpKey()) {
-      <button class="field-help-btn" (click)="onHelpClick($event)" aria-label="Open documentation" tabindex="-1">
+      <button type="button" class="field-help-btn" (click)="onHelpClick($event)" [attr.aria-label]="'Open documentation for ' + label()">
         <ng-icon name="tablerQuestionMark" size="14" />
       </button>
     }
@@ -21,6 +21,8 @@
     [disabled]="disabled()"
     [min]="minValue()"
     [value]="numericValue()"
+    [attr.aria-invalid]="error() ? true : null"
+    [attr.aria-describedby]="(error() || hint()) ? messageId : null"
     (input)="onNumericInput($event)"
   />
   <div class="size-units">
@@ -38,7 +40,7 @@
   </div>
 </div>
 @if (error()) {
-  <span class="size-error">{{ error() }}</span>
+  <span class="size-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="size-hint">{{ hint() }}</span>
+  <span class="size-hint" [id]="messageId">{{ hint() }}</span>
 }

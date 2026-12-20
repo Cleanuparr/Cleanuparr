@@ -27,7 +27,7 @@
 
 .time-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .time-hint {
@@ -36,6 +36,6 @@
 }
 
 :host:focus-within .time-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

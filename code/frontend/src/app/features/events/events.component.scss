@@ -45,6 +45,7 @@ app-events-stats-card {
   overflow: hidden;
 
   @include glow-rail;
+  @include live-row-arrival;
 
   &:hover {
     background: var(--glass-bg);
@@ -92,9 +93,14 @@ app-events-stats-card {
     cursor: pointer;
     padding: var(--space-1);
     border-radius: var(--radius-sm);
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
     transition: color var(--duration-fast) var(--ease-default);
+
+    @include touch {
+      min-width: 44px;
+      min-height: 44px;
+    }
 
     &:hover {
       color: var(--text-primary);
@@ -102,7 +108,7 @@ app-events-stats-card {
   }
 
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;
@@ -145,7 +151,7 @@ app-events-stats-card {
   &__run-id {
     background: none;
     border: none;
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
     cursor: pointer;
@@ -171,7 +177,7 @@ app-events-stats-card {
     text-decoration: none;
 
     &:hover {
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
     }
   }
 
@@ -230,7 +236,7 @@ app-events-stats-card {
   border: 1px solid rgba(var(--accent-rgb), 0.2);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
 }
 
 // Export dropdown
@@ -292,9 +298,9 @@ app-events-stats-card {
 @include mobile {
   .toolbar__filters {
     app-input {
+      flex: 1 1 100%;
       min-width: 0;
       max-width: none;
-      width: 100%;
     }
   }
 

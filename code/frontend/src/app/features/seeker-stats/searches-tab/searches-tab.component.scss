@@ -37,9 +37,9 @@
     font-weight: 600;
     color: var(--text-primary);
 
-    &--warning { color: var(--color-warning); }
-    &--success { color: var(--color-success); }
-    &--info { color: var(--color-primary); }
+    &--warning { color: var(--color-warning-text); }
+    &--success { color: var(--color-success-text); }
+    &--info { color: var(--color-primary-fg); }
   }
 
   &__label {
@@ -90,8 +90,8 @@
   }
 
   &__warning-icon {
-    color: var(--color-warning);
-    font-size: 16px;
+    color: var(--color-warning-text);
+    font-size: var(--icon-md);
     flex-shrink: 0;
   }
 
@@ -154,7 +154,7 @@
     display: inline-block;
     margin-top: var(--space-1-5);
     font-size: var(--font-size-xs);
-    color: var(--color-success);
+    color: var(--color-success-text);
   }
 
   &__funnel {
@@ -311,7 +311,7 @@
   }
 
   &--active {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     background: var(--color-primary-subtle);
     border-color: var(--color-primary);
   }
@@ -343,8 +343,8 @@
   }
 
   &__icon {
-    color: var(--color-primary);
-    font-size: 18px;
+    color: var(--color-primary-fg);
+    font-size: var(--icon-lg);
     flex-shrink: 0;
   }
 
@@ -381,8 +381,8 @@
   }
 
   &__detail-icon {
-    font-size: 14px;
-    color: var(--color-success);
+    font-size: var(--icon-sm);
+    color: var(--color-success-text);
     flex-shrink: 0;
   }
 

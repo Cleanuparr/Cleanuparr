@@ -31,12 +31,29 @@
     border-color var(--duration-fast) var(--ease-default),
     background var(--duration-fast) var(--ease-default);
   vertical-align: middle;
+  position: relative;
+
+  // Keeps the 18px glyph but gives fingers a 44px target
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -14px;
+    }
+  }
 
   &:hover {
     color: var(--color-primary);
     border-color: var(--color-primary);
     background: var(--color-primary-subtle);
   }
+}
+
+// A card or accordion holding an open select rises above its siblings so the dropdown is not clipped by the next card
+app-card:has(.select-dropdown),
+app-accordion:has(.select-dropdown) {
+  position: relative;
+  z-index: 10;
 }
 
 // CDK overlay: pin the overlay container to the app's modal layer so toasts and

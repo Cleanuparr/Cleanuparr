@@ -1,14 +1,20 @@
 import { Component, ChangeDetectionStrategy, input, output, model, HostListener } from '@angular/core';
+import { NgIcon } from '@ng-icons/core';
 import { registerOverlayEffect } from '@core/services/overlay-stack.service';
+import { DialogFocusDirective } from '../dialog-focus.directive';
+import { generateControlId } from '../control-id';
 
 @Component({
   selector: 'app-modal',
   standalone: true,
+  imports: [DialogFocusDirective, NgIcon],
   templateUrl: './modal.component.html',
   styleUrl: './modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModalComponent {
+  protected readonly titleId = generateControlId('modal-title');
+
   title = input<string>();
   size = input<'sm' | 'md' | 'lg'>('md');
   visible = model(false);

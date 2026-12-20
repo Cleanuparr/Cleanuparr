@@ -8,7 +8,9 @@
       type="button"
       role="tab"
       [attr.aria-selected]="tab.id === activeTab()"
+      [attr.tabindex]="tab.id === tabStopId() ? 0 : -1"
       (click)="selectTab(tab)"
+      (keydown)="onKeydown($event)"
     >
       {{ tab.label }}
     </button>

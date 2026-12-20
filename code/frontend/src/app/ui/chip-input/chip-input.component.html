@@ -2,7 +2,7 @@
   <label class="chip-label" [attr.for]="controlId">
     {{ label() }}
     @if (helpKey()) {
-      <button class="field-help-btn" (click)="onHelpClick($event)" aria-label="Open documentation" tabindex="-1">
+      <button type="button" class="field-help-btn" (click)="onHelpClick($event)" [attr.aria-label]="'Open documentation for ' + label()">
         <ng-icon name="tablerQuestionMark" size="14" />
       </button>
     }
@@ -27,6 +27,8 @@
     [placeholder]="value().length === 0 ? placeholder() : ''"
     [disabled]="effectiveDisabled()"
     [(ngModel)]="inputValue"
+    [attr.aria-invalid]="(error() || uncommittedError()) ? true : null"
+    [attr.aria-describedby]="((error() || uncommittedError()) || hint()) ? messageId : null"
     (keydown)="onKeydown($event)"
     (blur)="onBlur()"
   />
@@ -35,9 +37,9 @@
   }
 </div>
 @if (uncommittedError()) {
-  <span class="chip-error">{{ uncommittedError() }}</span>
+  <span class="chip-error" [id]="messageId">{{ uncommittedError() }}</span>
 } @else if (error()) {
-  <span class="chip-error">{{ error() }}</span>
+  <span class="chip-error" [id]="messageId">{{ error() }}</span>
 } @else if (hint()) {
-  <span class="chip-hint">{{ hint() }}</span>
+  <span class="chip-hint" [id]="messageId">{{ hint() }}</span>
 }

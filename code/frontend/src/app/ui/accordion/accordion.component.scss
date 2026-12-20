@@ -52,14 +52,14 @@
 
   &__error {
     font-size: var(--font-size-xs);
-    color: var(--color-error);
+    color: var(--color-error-text);
     margin-left: auto;
     margin-right: var(--space-3);
     flex-shrink: 0;
   }
 
   &__chevron {
-    font-size: 18px;
+    font-size: var(--icon-lg);
     color: var(--text-tertiary);
     flex-shrink: 0;
     transition: transform var(--duration-fast) cubic-bezier(0.34, 1.56, 0.64, 1);

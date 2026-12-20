@@ -1,10 +1,17 @@
 <div class="toast-container" aria-live="polite" aria-atomic="false">
   @for (toast of toasts(); track toast.id) {
-    <div class="toast" [class]="'toast toast--' + toast.severity" [class.toast--removing]="isRemoving(toast.id)">
+    <div
+      class="toast"
+      [class]="'toast toast--' + toast.severity"
+      [class.toast--removing]="isRemoving(toast.id)"
+      [attr.role]="toast.severity === 'error' ? 'alert' : null"
+    >
       <ng-icon [name]="iconFor(toast.severity)" class="toast__icon" />
       <span class="toast__message">{{ toast.message }}</span>
-      <button class="toast__close" (click)="dismiss(toast)" aria-label="Dismiss">&times;</button>
-      <div class="toast__progress" [style.animation-duration.ms]="toast.duration"></div>
+      <button class="toast__close" type="button" (click)="dismiss(toast)" aria-label="Dismiss"><ng-icon name="tablerX" /></button>
+      @if (toast.duration > 0) {
+        <div class="toast__progress" [style.animation-duration.ms]="toast.duration"></div>
+      }
     </div>
   }
 </div>

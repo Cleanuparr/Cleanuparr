@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, HostListener, inject, computed, signal, viewChild, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -13,6 +13,7 @@ import { LogEntry } from '@core/models/signalr.models';
 import { LogEventLevel } from '@shared/models/enums';
 import { logLevelLabel, logSeverity } from '@shared/utils/log-display.util';
 import { jobDisplayName } from '@shared/utils/job-display.util';
+import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 
 const LOG_LEVELS: SelectOption[] = [
@@ -56,9 +57,26 @@ export class LogsComponent implements OnInit {
   readonly selectedLevel = signal<unknown>('');
   readonly selectedCategory = signal<unknown>('');
   readonly selectedJobName = signal<unknown>('');
+  readonly showFilters = signal(false);
+  readonly activeFilterCount = computed(
+    () => [this.selectedLevel(), this.selectedCategory(), this.selectedJobName()].filter((value) => !!value).length,
+  );
   readonly searchQuery = signal('');
-  readonly expandedIndex = signal<number | null>(null);
-  readonly showExportMenu = signal(false);
+  readonly expandedLog = signal<LogEntry | null>(null);
+  readonly showActionsMenu = signal(false);
+  private readonly actionsWrapper = viewChild<ElementRef<HTMLElement>>('actionsWrapper');
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.showActionsMenu() && !this.actionsWrapper()?.nativeElement.contains(event.target as Node)) {
+      this.showActionsMenu.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.showActionsMenu.set(false);
+  }
   readonly selectedJobRunId = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -107,6 +125,8 @@ export class LogsComponent implements OnInit {
     );
   });
 
+  readonly freshLogs = freshRowKeys(() => this.hub.logs(), (log) => log);
+
   readonly categoryOptions = computed<SelectOption[]>(() => {
     const cats = new Set(this.hub.logs().map((l) => l.category).filter(Boolean));
     return [
@@ -127,11 +147,12 @@ export class LogsComponent implements OnInit {
     return !!(log.exception || log.jobName || log.instanceName || log.downloadClientType || log.jobRunId);
   }
 
-  toggleExpand(index: number): void {
-    this.expandedIndex.update((current) => (current === index ? null : index));
+  toggleExpand(log: LogEntry): void {
+    this.expandedLog.update((current) => (current === log ? null : log));
   }
 
   clearLogs(): void {
+    this.showActionsMenu.set(false);
     this.hub.clearLogs();
     this.toast.info('Logs cleared');
   }
@@ -150,6 +171,7 @@ export class LogsComponent implements OnInit {
   }
 
   copyAllLogs(): void {
+    this.showActionsMenu.set(false);
     const logs = this.filteredLogs();
     const text = logs
       .map((l) => `[${l.timestamp}] [${l.level}] ${l.category ? `[${l.category}] ` : ''}${l.message}`)
@@ -161,7 +183,7 @@ export class LogsComponent implements OnInit {
   }
 
   exportLogs(format: 'json' | 'csv' | 'text'): void {
-    this.showExportMenu.set(false);
+    this.showActionsMenu.set(false);
     const logs = this.filteredLogs();
     let content: string;
     let mimeType: string;

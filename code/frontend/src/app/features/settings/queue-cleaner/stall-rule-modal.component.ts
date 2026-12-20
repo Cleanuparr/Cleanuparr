@@ -86,6 +86,12 @@ export class StallRuleModalComponent {
     disabled(p.deletePrivate, () => this.model().privacyType === TorrentPrivacyType.Public);
   });
 
+  /** The range error sits on Max, so editing Min alone must reveal it too. */
+  readonly completionError = computed(() => {
+    const touched = this.form.minCompletion().touched() || this.form.maxCompletion().touched();
+    return touched ? this.form.maxCompletion().errors()[0]?.message : undefined;
+  });
+
   constructor() {
     // Populate the form from the input rule (or defaults) each time the modal opens.
     effect(() => {
@@ -108,6 +114,7 @@ export class StallRuleModalComponent {
           changeCategory: r.changeCategory ?? false,
         } : { ...this.defaults };
         this.model.set(next);
+        this.form().reset();
         this.openSnapshot.set(JSON.stringify(next));
       });
     });
@@ -124,6 +131,7 @@ export class StallRuleModalComponent {
 
   save(): void {
     if (this.form().invalid()) {
+      this.form().markAsTouched();
       return;
     }
 

@@ -7,12 +7,13 @@
       [class]="'modal modal--' + size()"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      [attr.aria-labelledby]="title() ? titleId : null"
+      appDialogFocus=".modal__body"
     >
       @if (title()) {
         <div class="modal__header">
-          <h2 id="modal-title" class="modal__title">{{ title() }}</h2>
-          <button class="modal__close" (click)="close()" aria-label="Close">&times;</button>
+          <h2 [id]="titleId" class="modal__title">{{ title() }}</h2>
+          <button class="modal__close" type="button" (click)="close()" aria-label="Close"><ng-icon name="tablerX" /></button>
         </div>
       }
       <div class="modal__body">

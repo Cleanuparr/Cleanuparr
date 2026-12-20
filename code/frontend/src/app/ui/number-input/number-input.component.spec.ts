@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormField, form } from '@angular/forms/signals';
 import { DocumentationService } from '@core/services/documentation.service';
 import { NumberInputComponent } from './number-input.component';
 
@@ -26,6 +27,15 @@ class HostComponent {
     this.emissions.push(value);
     this.value.set(value);
   }
+}
+
+@Component({
+  imports: [NumberInputComponent, FormField],
+  template: `<app-number-input [formField]="form.count" />`,
+})
+class FormHostComponent {
+  readonly model = signal({ count: 1 as number | null });
+  readonly form = form(this.model);
 }
 
 describe('NumberInputComponent', () => {
@@ -256,5 +266,31 @@ describe('NumberInputComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.value()).toBe(5);
+  });
+
+  it('marks its form field touched on blur', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('.number-field');
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(false);
+
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(true);
+  });
+
+  it('marks its form field touched when a step button is clicked', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const decrease: HTMLButtonElement = fixture.nativeElement.querySelector('.number-btn[aria-label="Decrease"]');
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(false);
+
+    decrease.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(true);
   });
 });

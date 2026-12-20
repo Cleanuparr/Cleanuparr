@@ -3,6 +3,15 @@
   subtitle="Overview of your Cleanuparr instance"
 />
 
+<!-- Status line -->
+<output class="status-line" [attr.data-tone]="statusLine().tone">
+  <ng-icon [name]="statusLine().icon" class="status-line__icon" aria-hidden="true" />
+  <span>{{ statusLine().text }}</span>
+  @if (statusLine().link; as link) {
+    <a class="status-line__link" [routerLink]="link.route">{{ link.label }}</a>
+  }
+</output>
+
 <!-- Action Required Banner -->
 @if (currentManualEvent(); as event) {
   <div class="manual-event" [class]="manualEventSeverityClass(event.severity)">
@@ -56,48 +65,6 @@
   </div>
 }
 
-<!-- Support Section -->
-@if (showSupportSection()) {
-  <div class="support-section">
-    <a
-      class="support-section__link"
-      href="https://github.com/Cleanuparr/Cleanuparr"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerBrandGithub" class="support-section__icon" />
-      <div class="support-section__text">
-        <span class="support-section__title">Star on GitHub</span>
-        <span class="support-section__desc">Support development &amp; features</span>
-      </div>
-    </a>
-    <a
-      class="support-section__link"
-      href="https://discord.gg/SCtMCgtsc4"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerBrandDiscord" class="support-section__icon" />
-      <div class="support-section__text">
-        <span class="support-section__title">Join Discord</span>
-        <span class="support-section__desc">Get help and share feedback</span>
-      </div>
-    </a>
-    <a
-      class="support-section__link"
-      href="https://cleanuparr.github.io/Cleanuparr/support"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ng-icon name="tablerHeart" class="support-section__icon support-section__icon--heart" />
-      <div class="support-section__text">
-        <span class="support-section__title">Donate</span>
-        <span class="support-section__desc">Thank you for your support!</span>
-      </div>
-    </a>
-  </div>
-}
-
 <!-- Statistics -->
 <app-stats-card />
 
@@ -119,7 +86,7 @@
               <div class="card-header">
                 <div class="card-header__left">
                   <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                  <h3 class="card-header__title">Recent Strikes</h3>
+                  <h2 class="card-header__title">Recent Strikes</h2>
                   <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                     {{ connected() ? 'Connected' : 'Disconnected' }}
                   </app-badge>
@@ -152,7 +119,9 @@
                       <app-spinner size="sm" />
                       <span>Connecting...</span>
                     } @else {
-                      <span>No recent strikes</span>
+                      <ng-icon name="tablerCheck" class="timeline__empty-icon timeline__empty-icon--good" />
+                      <span class="timeline__empty-title">No recent strikes</span>
+                      <span class="timeline__empty-hint">No strikes have been recorded recently.</span>
                     }
                   </div>
                 }
@@ -169,7 +138,7 @@
                 <div class="card-header">
                   <div class="card-header__left">
                     <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                    <h3 class="card-header__title">Recent Logs</h3>
+                    <h2 class="card-header__title">Recent Logs</h2>
                     <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                       {{ connected() ? 'Connected' : 'Disconnected' }}
                     </app-badge>
@@ -181,8 +150,8 @@
                     <ng-icon name="tablerArrowDown" class="timeline__direction-icon" />
                     Newest first
                   </span>
-                  @for (log of recentLogs(); track $index) {
-                    <div class="timeline__item">
+                  @for (log of recentLogs(); track log) {
+                    <div class="timeline__item" [class.timeline__item--fresh]="freshLogs().has(log)">
                       <div class="timeline__marker" [class]="'timeline__marker--' + logSeverity(log.level)">
                         <ng-icon [name]="logIcon(log.level)" />
                       </div>
@@ -208,7 +177,9 @@
                         <app-spinner size="sm" />
                         <span>Connecting...</span>
                       } @else {
-                        <span>No recent logs</span>
+                        <ng-icon name="tablerFileText" class="timeline__empty-icon" />
+                        <span class="timeline__empty-title">No recent logs</span>
+                        <span class="timeline__empty-hint">Entries appear here as Cleanuparr runs.</span>
                       }
                     </div>
                   }
@@ -220,7 +191,7 @@
               <div class="card-inner">
                 <div class="card-header">
                   <div class="card-header__left">
-                    <h3 class="card-header__title">Recent Events</h3>
+                    <h2 class="card-header__title">Recent Events</h2>
                     <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
                       {{ connected() ? 'Connected' : 'Disconnected' }}
                     </app-badge>
@@ -232,8 +203,8 @@
                     <ng-icon name="tablerArrowDown" class="timeline__direction-icon" />
                     Newest first
                   </span>
-                  @for (event of recentEvents(); track $index) {
-                    <div class="timeline__item">
+                  @for (event of recentEvents(); track event.id) {
+                    <div class="timeline__item" [class.timeline__item--fresh]="freshEventIds().has(event.id)">
                       <div class="timeline__marker" [class]="'timeline__marker--' + eventMarkerClass(event.eventType, event.severity)">
                         <ng-icon [name]="eventIcon(event.eventType)" />
                       </div>
@@ -259,7 +230,9 @@
                         <app-spinner size="sm" />
                         <span>Connecting...</span>
                       } @else {
-                        <span>No recent events</span>
+                        <ng-icon name="tablerBell" class="timeline__empty-icon" />
+                        <span class="timeline__empty-title">No recent events</span>
+                        <span class="timeline__empty-hint">Notable actions will show up here.</span>
                       }
                     </div>
                   }
@@ -277,7 +250,7 @@
                 <div class="card-header">
                   <div class="card-header__left">
                     <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                    <h3 class="card-header__title">Custom Format Scores</h3>
+                    <h2 class="card-header__title">Custom Format Scores</h2>
                   </div>
                   <a class="card-header__link" routerLink="/seeker-stats" [queryParams]="{ tab: 'quality' }">View All</a>
                 </div>
@@ -353,7 +326,7 @@
               <div class="card-header">
                 <div class="card-header__left">
                   <ng-icon name="tablerGripVertical" class="drag-handle__icon" cdkDragHandle title="Drag to reorder" />
-                  <h3 class="card-header__title">Jobs</h3>
+                  <h2 class="card-header__title">Jobs</h2>
                 </div>
               </div>
               <div class="jobs-table">
@@ -396,3 +369,45 @@
     </div>
   }
 </div>
+
+<!-- Support Section -->
+@if (showSupportSection()) {
+  <div class="support-section">
+    <a
+      class="support-section__link"
+      href="https://github.com/Cleanuparr/Cleanuparr"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerBrandGithub" class="support-section__icon" />
+      <div class="support-section__text">
+        <span class="support-section__title">Star on GitHub</span>
+        <span class="support-section__desc">Support development &amp; features</span>
+      </div>
+    </a>
+    <a
+      class="support-section__link"
+      href="https://discord.gg/SCtMCgtsc4"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerBrandDiscord" class="support-section__icon" />
+      <div class="support-section__text">
+        <span class="support-section__title">Join Discord</span>
+        <span class="support-section__desc">Get help and share feedback</span>
+      </div>
+    </a>
+    <a
+      class="support-section__link"
+      href="https://cleanuparr.github.io/Cleanuparr/support"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ng-icon name="tablerHeart" class="support-section__icon support-section__icon--heart" />
+      <div class="support-section__text">
+        <span class="support-section__title">Donate</span>
+        <span class="support-section__desc">Thank you for your support!</span>
+      </div>
+    </a>
+  </div>
+}

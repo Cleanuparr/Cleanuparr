@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormField, form } from '@angular/forms/signals';
 import { ChipInputComponent } from './chip-input.component';
 
 @Component({
@@ -14,6 +15,15 @@ class HostComponent {
     this.emissions.push(tags);
     this.tags.set(tags);
   }
+}
+
+@Component({
+  imports: [ChipInputComponent, FormField],
+  template: `<app-chip-input [formField]="form.tags" />`,
+})
+class FormHostComponent {
+  readonly model = signal({ tags: [] as string[] });
+  readonly form = form(this.model);
 }
 
 describe('ChipInputComponent', () => {
@@ -56,5 +66,16 @@ describe('ChipInputComponent', () => {
       ['alpha', 'beta', 'gamma'],
       ['beta', 'gamma'],
     ]);
+  });
+
+  it('marks its form field touched on blur', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(true);
   });
 });

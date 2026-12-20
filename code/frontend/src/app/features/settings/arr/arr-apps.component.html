@@ -26,18 +26,16 @@
         (edit)="openEditModal(entry.type, $event)"
         (delete)="deleteInstance(entry.type, $event)"
       />
-    } @empty {
-      <app-empty-state
-        heading="No media managers yet"
-        description="Pick an app below to connect it."
-      />
     }
 
     @if (unconfigured().length > 0) {
       <app-card>
         <div class="list-header">
-          <h3 class="list-header__title">Add another app</h3>
+          <h2 class="list-header__title">{{ configured().length === 0 ? 'Connect your first app' : 'Add another app' }}</h2>
         </div>
+        @if (configured().length === 0) {
+          <p class="list-hint">No media managers yet. Pick an app to connect it.</p>
+        }
 
         <div class="selection-grid">
           @for (type of unconfigured(); track type) {
@@ -76,18 +74,18 @@
       helpKey="arr:enabled" />
     <app-input label="Name" placeholder="My Instance" [formField]="instanceForm.name"
       hint="A unique name to identify this instance"
-      [error]="instanceForm.name().errors()[0]?.message"
+      [error]="instanceForm.name().touched() ? instanceForm.name().errors()[0]?.message : undefined"
       helpKey="arr:name" />
     <app-input label="URL" [placeholder]="'http://localhost:' + modalMeta().defaultPort" type="url" [formField]="instanceForm.url"
       hint="Full URL including protocol and port"
-      [error]="instanceForm.url().errors()[0]?.message"
+      [error]="instanceForm.url().touched() ? instanceForm.url().errors()[0]?.message : undefined"
       helpKey="arr:url" />
     <app-input label="External URL" [placeholder]="'https://' + modalType() + '.example.com'" type="url" [formField]="instanceForm.externalUrl"
       hint="Optional URL used in notifications for clickable links (e.g., when internal Docker URLs are not reachable externally)"
       helpKey="arr:externalUrl" />
     <app-input label="API Key" placeholder="Enter API key" type="password" [revealable]="false" [formField]="instanceForm.apiKey"
       hint="API key from your arr application's Settings > General"
-      [error]="instanceForm.apiKey().errors()[0]?.message"
+      [error]="instanceForm.apiKey().touched() ? instanceForm.apiKey().errors()[0]?.message : undefined"
       helpKey="arr:apiKey" />
     <app-select label="API Version" [options]="modalMeta().versionOptions" [formField]="instanceForm.version"
       hint="API version for this application"
@@ -97,7 +95,7 @@
     <app-button variant="secondary" size="sm" [loading]="testing()" (clicked)="testConnection()">
       Test
     </app-button>
-    <app-button variant="primary" size="sm" [loading]="saving()" [disabled]="hasModalErrors()" (clicked)="saveInstance()">
+    <app-button variant="primary" size="sm" [loading]="saving()" (clicked)="saveInstance()">
       Save
     </app-button>
   </div>

@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 :host {
   display: flex;
@@ -16,11 +17,20 @@
   display: flex;
   align-items: center;
   @include glass-input;
-  height: 38px;
+  height: var(--input-height);
   padding: 0;
   overflow: hidden;
 
+  &:has(.number-field--error),
+  &:has(.number-field--error):hover:not(:focus-within),
+  &:has(.number-field--error):focus-within,
+  &:has(.number-field--error):focus-within:hover {
+    border-color: var(--color-error);
+    outline-color: var(--color-error);
+  }
+
   &:focus-within {
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
                 0 0 12px rgba(var(--accent-rgb), 0.15);
@@ -33,6 +43,11 @@
   justify-content: center;
   width: 32px;
   height: 100%;
+
+  @include touch {
+    width: 44px;
+  }
+
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -50,6 +65,10 @@
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+
+  @include touch {
+    width: 44px;
   }
 }
 
@@ -75,9 +94,6 @@
     color: var(--input-placeholder);
   }
 
-  &--error {
-    border-color: var(--color-error) !important;
-  }
 }
 
 .number-suffix {
@@ -89,7 +105,7 @@
 
 .number-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .number-hint {
@@ -98,6 +114,6 @@
 }
 
 :host:focus-within .number-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

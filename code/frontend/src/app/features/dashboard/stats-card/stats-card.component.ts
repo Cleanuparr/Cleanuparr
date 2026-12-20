@@ -14,6 +14,7 @@ import { CardComponent, TooltipComponent } from '@ui';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import { StatsApi } from '@core/api/stats.api';
 import { MALWARE_DELETE_REASONS, StatsV2Response, TimelineBucket, TimelineMetric } from '@core/models/stats.models';
+import { OUTCOMES } from '@shared/utils/outcome.util';
 import { WINDOWS, getChartDuration, formatBucketDate, chartYDomain } from '@shared/utils/chart-window.util';
 
 interface StatTile {
@@ -23,6 +24,7 @@ interface StatTile {
   value: number;
   metric?: TimelineMetric; // present tiles drive the chart
   tone: 'removed' | 'recovered' | 'issued' | 'malware' | 'jobs';
+  icon: string;
 }
 
 const METRIC_COLORS: Record<TimelineMetric, string> = {
@@ -95,6 +97,7 @@ export class StatsCardComponent {
         value: s.removals.total,
         metric: 'removed',
         tone: 'removed',
+        icon: OUTCOMES.removed.icon,
       },
       {
         key: 'recovered',
@@ -103,6 +106,7 @@ export class StatsCardComponent {
         value: s.strikes.recovered,
         metric: 'recovered',
         tone: 'recovered',
+        icon: OUTCOMES.recovered.icon,
       },
       {
         key: 'issued',
@@ -111,6 +115,7 @@ export class StatsCardComponent {
         value: s.strikes.total,
         metric: 'strikesIssued',
         tone: 'issued',
+        icon: OUTCOMES.struck.icon,
       },
       {
         key: 'malware',
@@ -119,6 +124,7 @@ export class StatsCardComponent {
         value: MALWARE_DELETE_REASONS.reduce((sum, reason) => sum + (s.removals.byReason[reason] ?? 0), 0),
         metric: 'malwareBlocked',
         tone: 'malware',
+        icon: OUTCOMES.blocked.icon,
       },
       {
         key: 'jobs',
@@ -126,6 +132,7 @@ export class StatsCardComponent {
         hint: 'Scheduled job runs that failed in this timeframe.',
         value: s.jobs.failed,
         tone: 'jobs',
+        icon: 'tablerAlertTriangle',
       },
     ];
   });

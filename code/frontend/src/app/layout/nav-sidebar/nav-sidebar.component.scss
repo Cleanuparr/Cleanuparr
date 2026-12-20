@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .sidebar {
   position: fixed;
   top: 0;
@@ -64,19 +66,6 @@
     flex-direction: column;
     gap: var(--space-0-5);
     position: relative;
-
-    // Bottom gradient fade for depth
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 60px;
-      background: linear-gradient(to bottom, transparent, var(--sidebar-fade));
-      pointer-events: none;
-      z-index: 1;
-    }
   }
 
   &__item {
@@ -89,7 +78,9 @@
     font-size: var(--font-size-sm);
     font-weight: 400;
     text-decoration: none;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
     cursor: pointer;
 
@@ -102,21 +93,8 @@
       background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.08));
       color: var(--sidebar-item-active-text);
       font-weight: 500;
-      box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.15);
+      box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 0 20px rgba(var(--accent-rgb), 0.15);
       position: relative;
-
-      // Active indicator bar
-      &::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 4px;
-        bottom: 4px;
-        width: 3px;
-        background: var(--color-primary);
-        border-radius: var(--radius-full);
-        animation: scale-in var(--duration-fast) var(--ease-default);
-      }
     }
 
     &--nested {
@@ -125,7 +103,7 @@
   }
 
   &__item-icon {
-    font-size: 20px;
+    font-size: var(--icon-xl);
     flex-shrink: 0;
   }
 
@@ -166,7 +144,7 @@
   }
 
   &__section-chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
   }
 
   &__logout {
@@ -180,7 +158,9 @@
     background: none;
     border: none;
     cursor: pointer;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
     width: 100%;
 
@@ -191,7 +171,7 @@
   }
 
   &__logout-icon {
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
   }
 
@@ -204,18 +184,20 @@
     color: var(--sidebar-item-text);
     font-size: var(--font-size-xs);
     text-decoration: none;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     white-space: nowrap;
 
     &:hover {
-      background: rgba(var(--color-error-rgb), 0.08);
-      color: var(--color-error);
+      background: var(--color-error-subtle);
+      color: var(--color-error-text);
     }
   }
 
   &__sponsor-icon {
-    font-size: 16px;
-    color: var(--color-error);
+    font-size: var(--icon-md);
+    color: var(--color-error-text);
     flex-shrink: 0;
     transition: transform var(--duration-fast) var(--ease-default);
 
@@ -237,7 +219,7 @@
     font-size: var(--font-size-xs);
     color: var(--sidebar-section-label);
     text-decoration: none;
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
 
     &:hover {
       color: var(--sidebar-section-label-hover);
@@ -245,13 +227,18 @@
   }
 
   &__update {
+    align-self: flex-start;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--sidebar-item-active);
+    color: var(--sidebar-item-active-text);
     font-size: var(--font-size-xs);
-    color: var(--color-primary);
+    font-weight: 600;
     text-decoration: none;
-    font-weight: 500;
+    transition: background var(--duration-fast) var(--ease-default);
 
     &:hover {
-      text-decoration: underline;
+      background: rgba(var(--accent-rgb), 0.32);
     }
   }
 }
@@ -331,5 +318,21 @@
     .sidebar__nav { align-items: stretch; }
     .sidebar__section-toggle { display: flex; }
     .sidebar__divider { margin: var(--space-2) var(--space-3); }
+  }
+}
+
+@include touch {
+  .sidebar__item,
+  .sidebar__section-toggle,
+  .sidebar__logout,
+  .sidebar__sponsor {
+    min-height: 44px;
+  }
+
+  .sidebar__version,
+  .sidebar__update {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

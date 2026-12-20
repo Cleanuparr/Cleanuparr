@@ -16,7 +16,7 @@
     <span class="toggle__label">
       {{ label() }}
       @if (helpKey()) {
-        <button class="field-help-btn" (click)="onHelpClick($event)" aria-label="Open documentation" tabindex="-1">
+        <button type="button" class="field-help-btn" (click)="onHelpClick($event)" [attr.aria-label]="'Open documentation for ' + label()">
           <ng-icon name="tablerQuestionMark" size="14" />
         </button>
       }

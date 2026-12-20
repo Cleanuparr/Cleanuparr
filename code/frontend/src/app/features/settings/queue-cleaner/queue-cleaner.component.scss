@@ -19,8 +19,8 @@
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
   border-radius: var(--radius-md);
-  background: rgba(var(--color-warning-rgb), 0.1);
-  border: 1px solid rgba(var(--color-warning-rgb), 0.3);
+  background: var(--color-warning-subtle);
+  border: 1px solid var(--color-warning-border);
   font-size: var(--font-size-sm);
 
   &__icon {
@@ -98,16 +98,18 @@
     background: var(--glass-bg);
     color: var(--text-secondary);
     cursor: pointer;
-    transition: all var(--duration-fast) var(--ease-default);
+    transition-property: background, border-color, box-shadow, color, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-default);
     padding: 0;
 
     &:hover {
-      color: var(--color-primary);
+      color: var(--color-primary-fg);
       border-color: var(--color-primary);
     }
 
     &--danger:hover {
-      color: var(--color-error);
+      color: var(--color-error-text);
       border-color: var(--color-error);
     }
   }

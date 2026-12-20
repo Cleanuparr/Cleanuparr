@@ -4,6 +4,8 @@
 // Usage: @use 'settings-layout' as *;
 // =============================================================================
 
+@use 'responsive' as *;
+
 // Apply to :host of settings page components to center the full page
 @mixin settings-page {
   display: block;
@@ -16,19 +18,17 @@
   flex-direction: column;
   gap: var(--space-6);
 
-  // Staggered entrance animation for cards and accordions
+  // Short staggered entrance for cards and accordions, capped so late cards never wait
   > app-card,
   > app-accordion {
     animation: slide-up var(--duration-normal) var(--ease-default) backwards;
   }
 
-  > :nth-child(1) { animation-delay: 0ms; }
-  > :nth-child(2) { animation-delay: 80ms; }
-  > :nth-child(3) { animation-delay: 160ms; }
-  > :nth-child(4) { animation-delay: 240ms; }
-  > :nth-child(5) { animation-delay: 320ms; }
-  > :nth-child(6) { animation-delay: 400ms; }
-  > :nth-child(7) { animation-delay: 480ms; }
+  > :nth-child(2) { animation-delay: 40ms; }
+  > :nth-child(3) { animation-delay: 80ms; }
+  > :nth-child(4) { animation-delay: 120ms; }
+  > :nth-child(5) { animation-delay: 160ms; }
+  > :nth-child(n + 6) { animation-delay: 200ms; }
 }
 
 // Stacked single-column form layout (preferred for settings pages)
@@ -103,6 +103,29 @@
       z-index: -1;
     }
   }
+
+  // Phones: a solid bar the full width, so the thumb target is big and text never shows through
+  @include mobile {
+    justify-content: stretch;
+    padding: var(--space-3);
+    margin-bottom: max(0px, env(safe-area-inset-bottom));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-xl);
+    background: var(--surface-overlay, var(--glass-bg));
+    backdrop-filter: blur(var(--glass-blur-sm, 8px));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm, 8px));
+    pointer-events: auto;
+
+    > * {
+      flex: 1;
+      display: flex;
+      --btn-width: 100%;
+
+      &::before {
+        display: none;
+      }
+    }
+  }
 }
 
 @mixin form-section {
@@ -116,12 +139,21 @@
 }
 
 @mixin section-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-warning-bg);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-size: var(--font-size-sm);
   line-height: 1.5;
+
+  ng-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 16px;
+  }
 }
 
 @mixin section-hint {

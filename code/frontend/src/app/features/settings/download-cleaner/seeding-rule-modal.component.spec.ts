@@ -448,4 +448,19 @@ describe('SeedingRuleModalComponent', () => {
 
     expect(modal.hasPendingChanges()).toBe(false);
   });
+
+  it('clears touched state from an invalid save when the modal reopens', () => {
+    const { fixture, host, modal } = setup();
+
+    modal.save();
+    fixture.detectChanges();
+    expect(modal.form.name().touched()).toBe(true);
+
+    host.visible.set(false);
+    fixture.detectChanges();
+    host.visible.set(true);
+    fixture.detectChanges();
+
+    expect(modal.form.name().touched()).toBe(false);
+  });
 });

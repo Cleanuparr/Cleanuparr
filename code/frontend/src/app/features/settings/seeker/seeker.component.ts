@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked } from '@angular/core';
 import { form, applyWhen, min, max, required, validate, FormField } from '@angular/forms/signals';
 import { DatePipe } from '@angular/common';
+import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
   CardComponent, ButtonComponent, ToggleComponent,
@@ -111,7 +112,7 @@ interface InstanceState {
   imports: [
     PageHeaderComponent, CardComponent, ButtonComponent,
     ToggleComponent, SelectComponent, ChipInputComponent, NumberInputComponent, TimeInputComponent,
-    EmptyStateComponent, LoadingStateComponent, BadgeComponent, NewBadgeComponent, DatePipe, FormField,
+    EmptyStateComponent, LoadingStateComponent, BadgeComponent, NewBadgeComponent, DatePipe, FormField, NgIcon,
   ],
   templateUrl: './seeker.component.html',
   styleUrl: './seeker.component.scss',

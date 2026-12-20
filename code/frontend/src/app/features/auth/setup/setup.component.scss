@@ -42,18 +42,20 @@
   justify-content: center;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--neutral-subtle);
   color: var(--text-tertiary);
-  transition: all var(--duration-normal) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-normal);
+  transition-timing-function: var(--ease-default);
 
   .step-group.active & {
     background: rgba(var(--accent-rgb), 0.15);
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.25);
   }
 
   .step-group.completed & {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: #ffffff;
     box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35);
   }
@@ -65,7 +67,7 @@
   transition: color var(--duration-normal) var(--ease-default);
 
   .step-group.active & {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
   }
 
   .step-group.completed & {
@@ -76,7 +78,7 @@
 .step-connector {
   width: 48px;
   height: 2px;
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--neutral-subtle);
   margin-top: 13px; // center vertically with 28px marker
   transition: background var(--duration-normal) var(--ease-default);
 
@@ -115,15 +117,15 @@
 }
 
 .success-text {
-  color: var(--color-success);
+  color: var(--color-success-text);
   display: flex;
   align-items: center;
   gap: var(--space-1);
 }
 
 .error-message {
-  background: rgba(var(--color-error-rgb), 0.1);
-  color: var(--color-error);
+  background: var(--color-error-subtle);
+  color: var(--color-error-text);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -139,7 +141,7 @@
 
 .field-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
   margin-top: calc(-1 * var(--space-2));
 }
 
@@ -164,7 +166,7 @@
   &__bar {
     flex: 1;
     height: 4px;
-    background: rgba(148, 163, 184, 0.15);
+    background: var(--neutral-subtle);
     border-radius: var(--radius-full);
     overflow: hidden;
   }
@@ -198,15 +200,15 @@
     min-width: 52px;
 
     &--weak {
-      color: var(--color-error);
+      color: var(--color-error-text);
     }
 
     &--medium {
-      color: var(--color-warning);
+      color: var(--color-warning-text);
     }
 
     &--strong {
-      color: var(--color-success);
+      color: var(--color-success-text);
     }
   }
 }
@@ -335,7 +337,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
+  transition-property: background, border-color, box-shadow, color, opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
   margin-bottom: var(--space-4);
 
   &:hover:not(:disabled) {
@@ -362,7 +366,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-success);
+  color: var(--color-success-text);
   font-size: var(--font-size-sm);
   margin-bottom: var(--space-4);
 }

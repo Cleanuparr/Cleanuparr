@@ -11,7 +11,7 @@
     @if (title()) {
       <header class="drawer__header">
         <h2 [id]="titleId" class="drawer__title">{{ title() }}</h2>
-        <button class="drawer__close" type="button" (click)="close()" aria-label="Close">&times;</button>
+        <button class="drawer__close" type="button" (click)="close()" aria-label="Close"><ng-icon name="tablerX" /></button>
       </header>
     }
     <div class="drawer__body">

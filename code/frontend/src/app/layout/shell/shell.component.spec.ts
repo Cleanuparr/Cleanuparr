@@ -5,6 +5,8 @@ import { AuthService } from '@core/auth/auth.service';
 import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { OverlayStackService } from '@core/services/overlay-stack.service';
+import { SystemStatusService } from '@core/services/system-status.service';
+import { ToastService } from '@core/services/toast.service';
 import { ShellComponent } from './shell.component';
 
 interface Harness {
@@ -42,6 +44,7 @@ describe('ShellComponent', () => {
         },
         { provide: AuthService, useValue: { logout: () => undefined } },
         { provide: FeatureBadgeService, useValue: { init: () => hubCalls.push('badges') } },
+        { provide: SystemStatusService, useValue: { dryRun: signal(false) } },
       ],
     });
 
@@ -53,6 +56,17 @@ describe('ShellComponent', () => {
   function backdrop(fixture: ComponentFixture<ShellComponent>): HTMLElement | null {
     return fixture.nativeElement.querySelector('.shell__backdrop') as HTMLElement | null;
   }
+
+  it('moves focus to the main content from the skip link', () => {
+    const { fixture } = setup();
+    document.body.appendChild(fixture.nativeElement);
+
+    const skip: HTMLButtonElement = fixture.nativeElement.querySelector('.skip-link');
+    skip.click();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#main-content'));
+    fixture.nativeElement.remove();
+  });
 
   it('opens the mobile menu on toggle and closes it from the backdrop', () => {
     const { fixture } = setup(600);
@@ -169,5 +183,15 @@ describe('ShellComponent', () => {
 
     fixture.destroy();
     expect(hubCalls).toContain('stop');
+  });
+
+  it('clears toasts when the signed-in shell goes away', () => {
+    const { fixture } = setup();
+    const toast = TestBed.inject(ToastService);
+    toast.error('Connection test failed');
+
+    fixture.destroy();
+
+    expect(toast.toasts()).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 <app-modal [title]="rule() ? 'Edit Seeding Rule' : 'Add Seeding Rule'" [(visible)]="visible" size="lg">
   <div class="form-grid">
     <app-input label="Rule Name" placeholder="My TV rule" [formField]="form.name"
-      [error]="form.name().errors()[0]?.message"
+      [error]="form.name().touched() ? form.name().errors()[0]?.message : undefined"
       hint="A descriptive label for this rule"
       helpKey="download-cleaner:name" />
     @if (!restrictedSeedingClient()) {
@@ -11,7 +11,7 @@
     }
     <app-chip-input class="full-width" label="Categories" placeholder="Add category..."
       [formField]="form.categories"
-      [error]="form.categories().errors()[0]?.message"
+      [error]="form.categories().touched() ? form.categories().errors()[0]?.message : undefined"
       hint="One or more download client categories this rule applies to (e.g. tv-sonarr, radarr)"
       helpKey="download-cleaner:categories" #ruleChipInput />
     @if (!restrictedSeedingClient()) {
@@ -69,7 +69,7 @@
   </div>
   <div modal-footer>
     <app-button variant="secondary" (clicked)="visible.set(false)">Cancel</app-button>
-    <app-button variant="primary" [loading]="saving()" [disabled]="form().invalid() || hasUncommittedInputs()" (clicked)="save()">
+    <app-button variant="primary" [loading]="saving()" [disabled]="hasUncommittedInputs()" (clicked)="save()">
       {{ rule() ? 'Update' : 'Create' }}
     </app-button>
   </div>

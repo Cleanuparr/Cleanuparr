@@ -1,3 +1,5 @@
+@use 'responsive' as *;
+
 .stats {
   display: flex;
   flex-direction: column;
@@ -19,7 +21,16 @@
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   cursor: pointer;
+  position: relative;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+
+  @include touch {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px -6px;
+    }
+  }
 
   &:hover {
     color: var(--text-secondary);
@@ -27,7 +38,7 @@
   }
 
   &--active {
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     background: var(--glass-bg);
     border-color: var(--glass-border);
   }
@@ -50,14 +61,14 @@
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  background: var(--glass-bg);
+  background: var(--surface-inset);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: var(--glass-bg-hover);
+    background: var(--surface-inset-hover);
     transform: translateY(-1px);
   }
 
@@ -71,11 +82,24 @@
   }
 
   // Tone drives the value color and the active outline
-  &[data-tone='removed'] { --tone-color: var(--color-primary); }
-  &[data-tone='recovered'] { --tone-color: var(--color-success); }
-  &[data-tone='issued'] { --tone-color: var(--color-warning); }
-  &[data-tone='malware'] { --tone-color: var(--color-error); }
+  &[data-tone='removed'] { --tone-color: var(--outcome-removed); }
+  &[data-tone='recovered'] { --tone-color: var(--outcome-recovered); }
+  &[data-tone='issued'] { --tone-color: var(--outcome-struck); }
+  &[data-tone='malware'] { --tone-color: var(--outcome-blocked); }
   &[data-tone='jobs'] { --tone-color: var(--text-tertiary); }
+}
+
+.stats__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stats__glyph {
+  font-size: var(--icon-lg);
+  color: var(--tone-color, var(--text-tertiary));
+  opacity: 0.85;
 }
 
 .stats__value {
@@ -107,7 +131,9 @@
 }
 
 .stats__spark {
-  min-height: 140px;
+  &:not(:has(.stats__spark-empty)) {
+    min-height: 140px;
+  }
 
   --vis-axis-tick-label-color: var(--text-tertiary);
   --vis-axis-tick-label-font-size: var(--font-size-xs);
@@ -145,7 +171,7 @@
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-size-xs);
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);

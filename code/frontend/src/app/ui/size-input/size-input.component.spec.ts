@@ -124,4 +124,16 @@ describe('SizeInputComponent', () => {
     expect(host.emissions).toEqual(['5MB', '5GB']);
     expect(host.size()).toBe('5GB');
   });
+
+  it('renders the error message and links it to the input', () => {
+    const fixture = setup('5MB');
+    fixture.componentRef.setInput('error', 'Too big');
+    fixture.detectChanges();
+
+    const error: HTMLElement = fixture.nativeElement.querySelector('.size-error');
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('.size-field');
+
+    expect(error.textContent).toContain('Too big');
+    expect(input.getAttribute('aria-describedby')).toBe(error.id);
+  });
 });

@@ -21,18 +21,26 @@
         [(value)]="selectedType"
         (valueChange)="onFilterChange()"
       />
-      <app-input
-        placeholder="From date"
-        type="datetime-local"
-        [(value)]="fromDate"
-        (blurred)="onFilterChange()"
+      <app-select
+        placeholder="Any time"
+        [options]="timeRangeOptions"
+        [(value)]="timeRange"
+        (valueChange)="onTimeRangeChange()"
       />
-      <app-input
-        placeholder="To date"
-        type="datetime-local"
-        [(value)]="toDate"
-        (blurred)="onFilterChange()"
-      />
+      @if (timeRange() === 'custom') {
+        <app-input
+          placeholder="From date"
+          type="datetime-local"
+          [(value)]="fromDate"
+          (blurred)="onFilterChange()"
+        />
+        <app-input
+          placeholder="To date"
+          type="datetime-local"
+          [(value)]="toDate"
+          (blurred)="onFilterChange()"
+        />
+      }
       <app-input
         placeholder="Search events..."
         type="search"
@@ -41,11 +49,11 @@
       />
     </div>
     <div class="toolbar__actions">
-      <app-button variant="ghost" size="sm" (clicked)="refresh()">
+      <app-button variant="secondary" size="md" (clicked)="refresh()">
         Refresh
       </app-button>
       <div class="export-wrapper">
-        <app-button variant="ghost" size="sm" (clicked)="showExportMenu.set(!showExportMenu())">
+        <app-button variant="secondary" size="md" (clicked)="showExportMenu.set(!showExportMenu())">
           <ng-icon name="tablerFileExport" />
           Export
         </app-button>
@@ -82,40 +90,43 @@
         <div
           class="event-row"
           [class.event-row--expanded]="expandedId() === event.id"
+          [class.event-row--fresh]="freshIds().has(event.id)"
         >
-          <div
-            class="event-row__main"
-            [class.event-row__main--expandable]="isExpandable(event)"
-            [attr.role]="isExpandable(event) ? 'button' : null"
-            [attr.tabindex]="isExpandable(event) ? 0 : null"
-            (click)="isExpandable(event) ? toggleExpand(event.id) : null"
-            (keydown.enter)="isExpandable(event) ? toggleExpand(event.id) : null"
-            (keydown.space)="isExpandable(event) ? toggleExpand(event.id) : null"
-          >
-            <button class="event-row__copy" (click)="copyEvent(event); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy event">
-              <ng-icon name="tablerCopy" />
-            </button>
-            <span class="event-row__time">{{ event.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
-            <app-badge [severity]="eventSeverity(event.severity)" size="sm">
-              {{ event.severity }}
-            </app-badge>
-            <app-badge [severity]="eventTypeSeverity(event.eventType)" size="sm">
-              {{ formatEventType(event.eventType) }}
-            </app-badge>
-            @if (event.isDryRun) {
-              <app-badge severity="accent" size="sm">Dry Run</app-badge>
-            }
-            @if (event.trackingId) {
-              <span class="event-row__tracking">{{ event.trackingId }}</span>
-            }
-            @if (isExpandable(event)) {
-              <ng-icon
-                [name]="expandedId() === event.id ? 'tablerChevronUp' : 'tablerChevronDown'"
-                class="event-row__chevron"
-              />
-            }
+          <div class="event-row__summary">
+            <div
+              class="event-row__main"
+              [class.event-row__main--expandable]="isExpandable(event)"
+              [attr.role]="isExpandable(event) ? 'button' : null"
+              [attr.tabindex]="isExpandable(event) ? 0 : null"
+              (click)="isExpandable(event) ? toggleExpand(event.id) : null"
+              (keydown.enter)="isExpandable(event) ? toggleExpand(event.id) : null"
+              (keydown.space)="isExpandable(event) ? toggleExpand(event.id) : null"
+            >
+              <button class="event-row__copy" (click)="copyEvent(event); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy event">
+                <ng-icon name="tablerCopy" />
+              </button>
+              <span class="event-row__time">{{ event.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
+              <app-badge [severity]="eventSeverity(event.severity)" size="sm">
+                {{ event.severity }}
+              </app-badge>
+              <app-badge [severity]="eventTypeSeverity(event.eventType)" size="sm">
+                {{ formatEventType(event.eventType) }}
+              </app-badge>
+              @if (event.isDryRun) {
+                <app-badge severity="accent" size="sm">Dry Run</app-badge>
+              }
+              @if (event.trackingId) {
+                <span class="event-row__tracking">{{ event.trackingId }}</span>
+              }
+              @if (isExpandable(event)) {
+                <ng-icon
+                  [name]="expandedId() === event.id ? 'tablerChevronUp' : 'tablerChevronDown'"
+                  class="event-row__chevron"
+                />
+              }
+            </div>
+            <div class="event-row__message">{{ event.message }}</div>
           </div>
-          <div class="event-row__message">{{ event.message }}</div>
 
           @if (expandedId() === event.id) {
             <div class="event-row__details">

@@ -7,21 +7,23 @@
   <!-- Toolbar -->
   <div class="toolbar" appStickyAware>
     <div class="toolbar__filters">
-      <app-select
-        placeholder="All Levels"
-        [options]="levelOptions"
-        [(value)]="selectedLevel"
-      />
-      <app-select
-        placeholder="All Categories"
-        [options]="categoryOptions()"
-        [(value)]="selectedCategory"
-      />
-      <app-select
-        placeholder="All Jobs"
-        [options]="jobNameOptions()"
-        [(value)]="selectedJobName"
-      />
+      <div id="log-filter-group" class="filter-group" [class.filter-group--open]="showFilters()">
+        <app-select
+          placeholder="All Levels"
+          [options]="levelOptions"
+          [(value)]="selectedLevel"
+        />
+        <app-select
+          placeholder="All Categories"
+          [options]="categoryOptions()"
+          [(value)]="selectedCategory"
+        />
+        <app-select
+          placeholder="All Jobs"
+          [options]="jobNameOptions()"
+          [(value)]="selectedJobName"
+        />
+      </div>
       <app-input
         placeholder="Search logs..."
         type="search"
@@ -29,31 +31,46 @@
       />
     </div>
     <div class="toolbar__actions">
-      <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true">
+      <app-button
+        class="filter-toggle"
+        variant="secondary"
+        size="md"
+        ariaControls="log-filter-group"
+        [ariaExpanded]="showFilters()"
+        (clicked)="showFilters.set(!showFilters())"
+      >
+        Filters
+        @if (activeFilterCount() > 0) {
+          <app-badge severity="primary" size="sm" [rounded]="true">{{ activeFilterCount() }}</app-badge>
+        }
+      </app-button>
+      <app-badge [severity]="connected() ? 'success' : 'error'" size="sm" [rounded]="true" [class.badge--live]="connected()">
         {{ connected() ? 'Connected' : 'Disconnected' }}
       </app-badge>
-      <app-button variant="ghost" size="sm" (clicked)="refreshLogs()">
+      <app-button variant="secondary" size="md" (clicked)="refreshLogs()">
         Refresh
       </app-button>
-      <app-button variant="ghost" size="sm" (clicked)="copyAllLogs()">
-        Copy All
-      </app-button>
-      <div class="export-wrapper">
-        <app-button variant="ghost" size="sm" (clicked)="showExportMenu.set(!showExportMenu())">
-          <ng-icon name="tablerFileExport" />
-          Export
+      <div class="export-wrapper" #actionsWrapper>
+        <app-button
+          variant="secondary"
+          size="md"
+          [ariaExpanded]="showActionsMenu()"
+          (clicked)="showActionsMenu.set(!showActionsMenu())"
+        >
+          Actions
+          <ng-icon name="tablerChevronDown" aria-hidden="true" />
         </app-button>
-        @if (showExportMenu()) {
+        @if (showActionsMenu()) {
           <div class="export-menu">
-            <button class="export-menu__item" (click)="exportLogs('json')">JSON</button>
-            <button class="export-menu__item" (click)="exportLogs('csv')">CSV</button>
-            <button class="export-menu__item" (click)="exportLogs('text')">Text</button>
+            <button class="export-menu__item" (click)="copyAllLogs()">Copy all</button>
+            <button class="export-menu__item" (click)="exportLogs('json')">Export as JSON</button>
+            <button class="export-menu__item" (click)="exportLogs('csv')">Export as CSV</button>
+            <button class="export-menu__item" (click)="exportLogs('text')">Export as text</button>
+            <hr class="export-menu__divider" />
+            <button class="export-menu__item export-menu__item--danger" (click)="clearLogs()">Clear logs</button>
           </div>
         }
       </div>
-      <app-button variant="ghost" size="sm" (clicked)="clearLogs()">
-        Clear
-      </app-button>
     </div>
   </div>
 
@@ -75,23 +92,21 @@
   <!-- Log Entries -->
   <app-card [noPadding]="true" appScrollReveal>
     <div class="log-console">
-      @for (log of filteredLogs(); track $index) {
+      @for (log of filteredLogs(); track log) {
         <div
           class="log-entry"
-          [class.log-entry--expanded]="expandedIndex() === $index"
+          [class.log-entry--expanded]="expandedLog() === log"
+          [class.log-entry--fresh]="freshLogs().has(log)"
         >
           <div
             class="log-entry__row"
             [class.log-entry__row--expandable]="isExpandable(log)"
             [attr.role]="isExpandable(log) ? 'button' : null"
             [attr.tabindex]="isExpandable(log) ? 0 : null"
-            (click)="isExpandable(log) ? toggleExpand($index) : null"
-            (keydown.enter)="isExpandable(log) ? toggleExpand($index) : null"
-            (keydown.space)="isExpandable(log) ? toggleExpand($index) : null"
+            (click)="isExpandable(log) ? toggleExpand(log) : null"
+            (keydown.enter)="isExpandable(log) ? toggleExpand(log) : null"
+            (keydown.space)="isExpandable(log) ? toggleExpand(log) : null"
           >
-            <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
-              <ng-icon name="tablerCopy" />
-            </button>
             <span class="log-entry__time">{{ log.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
             <app-badge [severity]="logSeverity(log.level)" size="sm">
               {{ logLevelLabel(log.level) }}
@@ -105,15 +120,18 @@
             @if (log.downloadClientType) {
               <app-badge severity="accent" size="sm">{{ log.downloadClientType }}</app-badge>
             }
+            <span class="log-entry__message">{{ log.message }}</span>
             @if (isExpandable(log)) {
               <ng-icon
-                [name]="expandedIndex() === $index ? 'tablerChevronUp' : 'tablerChevronDown'"
+                [name]="expandedLog() === log ? 'tablerChevronUp' : 'tablerChevronDown'"
                 class="log-entry__chevron"
               />
             }
+            <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
+              <ng-icon name="tablerCopy" />
+            </button>
           </div>
-          <div class="log-entry__message">{{ log.message }}</div>
-          @if (expandedIndex() === $index) {
+          @if (expandedLog() === log) {
             <div class="log-entry__details">
               @if (log.exception) {
                 <div class="log-entry__exception">

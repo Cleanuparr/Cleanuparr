@@ -8,6 +8,17 @@
 .form-divider { @include form-divider; }
 .form-actions { @include form-actions; }
 
+.safety-state {
+  @include section-notice;
+  background: var(--color-info-subtle);
+  color: var(--color-info-text);
+
+  &--live {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+}
+
 .purge-section {
   display: flex;
   align-items: center;

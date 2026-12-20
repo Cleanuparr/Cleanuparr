@@ -244,14 +244,14 @@ describe('ArrAppsComponent', () => {
     expect(fixture.nativeElement.querySelector('.list-header__title')).toBeNull();
   });
 
-  it('shows empty state when no apps are configured', () => {
+  it('invites connecting the first app when none are configured', () => {
     const api = createApi([
       EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG, EMPTY_CONFIG,
     ]);
     const { fixture: f } = setup(api);
 
-    expect(f.nativeElement.textContent).toContain('No media managers yet');
-    expect(f.nativeElement.textContent).toContain('Pick an app below to connect it.');
+    expect(f.nativeElement.querySelector('.list-header__title').textContent).toContain('Connect your first app');
+    expect(f.nativeElement.textContent).toContain('No media managers yet. Pick an app to connect it.');
   });
 
   it('opens add modal for selected unconfigured app type', () => {
@@ -264,6 +264,21 @@ describe('ArrAppsComponent', () => {
     expect(component.modalType()).toBe('lidarr');
     expect(component.editingInstance()).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Add Lidarr Instance');
+  });
+
+  it('does not carry errors from an invalid save into the next modal', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal('sonarr');
+    component.saveInstance();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
+
+    component.modalVisible.set(false);
+    component.openAddModal('radarr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+    expect(component.instanceForm.name().touched()).toBe(false);
   });
 
   it('sets version to first option when opening add modal', () => {
@@ -597,16 +612,22 @@ describe('ArrAppsComponent', () => {
     expect(deleteSpy).toHaveBeenCalled();
   });
 
-  it('disables save button when form has errors', () => {
-    const { fixture, component } = setup();
+  it('keeps the form quiet until the user acts, then reveals errors on Save', () => {
+    const { fixture, component, api } = setup();
 
     component.openAddModal('sonarr');
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
     const saveButton = Array.from(fixture.nativeElement.querySelectorAll('[modal-footer] button'))
-      .find((el) => (el as HTMLElement).textContent!.trim() === 'Save') as HTMLButtonElement | undefined;
-    expect(saveButton).toBeDefined();
-    expect(saveButton!.disabled).toBe(true);
+      .find((el) => (el as HTMLElement).textContent!.trim() === 'Save') as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+    saveButton.click();
+    fixture.detectChanges();
+
+    expect(api.createInstance).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.input-error').textContent).toContain('Name is required');
   });
 
   it('validates required fields', () => {

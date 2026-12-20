@@ -93,6 +93,32 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
   }
 }
 
+// Streaming row arrival: `--fresh` modifier on a row whose children form one grid row.
+// Animations are global keyframes in _animations.scss.
+@mixin live-row-arrival($columns: null) {
+  &--fresh {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation:
+      row-arrive var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1) both,
+      row-slot var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
+
+    @if $columns {
+      grid-template-columns: $columns;
+    }
+
+    > * {
+      animation: row-slot-child var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+}
+
+// Two-pixel ring for text fields, matching the ring on buttons and links
+@mixin field-focus-ring {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 // Glass input field style
 @mixin glass-input {
   background: var(--input-bg);
@@ -115,15 +141,46 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
   }
 
   &:focus {
-    outline: none;
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
                 0 0 12px rgba(var(--accent-rgb), 0.15);
-    animation: glow-breathe 3s ease-in-out infinite;
+    animation: glow-settle var(--duration-slow) var(--ease-default);
   }
 
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+}
+
+// Square icon-only close button for modals, drawers and toasts
+@mixin close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-default),
+              background var(--duration-fast) var(--ease-default);
+
+  &:hover {
+    color: var(--text-primary);
+    background: var(--glass-bg-hover);
+  }
+
+  @include glass-focus;
+
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
   }
 }

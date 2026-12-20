@@ -19,14 +19,18 @@
   text-align: center;
   z-index: var(--z-tooltip);
   pointer-events: none;
+  display: none;
   opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--duration-fast) ease, visibility var(--duration-fast) ease;
+  transition: opacity var(--duration-fast) ease, display var(--duration-fast) allow-discrete;
   box-shadow: var(--shadow-tooltip);
 
   &--visible {
+    display: block;
     opacity: 1;
-    visibility: visible;
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
   // Vertical positions (top/bottom): centered horizontally

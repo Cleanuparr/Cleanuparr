@@ -18,6 +18,8 @@ export class ButtonComponent {
   type = input<'button' | 'submit' | 'reset'>('button');
   glowing = input(false);
   ariaExpanded = input<boolean | null>(null);
+  ariaControls = input<string | null>(null);
+  ariaHasPopup = input<'menu' | null>(null);
 
   clicked = output<MouseEvent>();
 

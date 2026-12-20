@@ -19,10 +19,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1-5);
-  min-height: 38px;
+  min-height: var(--input-height);
   padding: var(--space-1) var(--space-2);
 
   &:focus-within {
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle);
   }
@@ -59,14 +60,27 @@
     background: none;
     border: none;
     color: var(--text-tertiary);
-    font-size: 14px;
+    font-size: var(--icon-sm);
     cursor: pointer;
     padding: 0;
     line-height: 1;
     margin-left: var(--space-0-5);
 
     &:hover {
-      color: var(--color-error);
+      color: var(--color-error-text);
+    }
+
+    // 20px glyph box plus 12px of reach on each side makes a 44px target
+    @include touch {
+      position: relative;
+      width: 20px;
+      height: 20px;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -12px;
+      }
     }
   }
 }
@@ -88,12 +102,22 @@
   flex-shrink: 0;
 
   &:hover {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: white;
   }
 
   @include mobile {
     display: flex;
+  }
+
+  @include touch {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px;
+    }
   }
 }
 
@@ -115,7 +139,7 @@
 
 .chip-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .chip-hint {
@@ -124,6 +148,6 @@
 }
 
 :host:focus-within .chip-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

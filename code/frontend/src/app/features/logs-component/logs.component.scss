@@ -14,6 +14,11 @@
 .toolbar {
   @include data-toolbar;
 
+  // Phone-only control that reveals the three selects
+  .filter-toggle {
+    display: none;
+  }
+
   &__filters {
     app-input {
       flex: 1;
@@ -21,6 +26,11 @@
       max-width: 400px;
     }
   }
+}
+
+// Keeps the selects in the filter row on wide screens
+.filter-group {
+  display: contents;
 }
 
 .log-count {
@@ -40,12 +50,16 @@
   transition: background var(--duration-fast) var(--ease-default);
   position: relative;
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 37px;
 
   @include glow-rail;
 
   &:hover {
     background: var(--glass-bg);
   }
+
+  @include live-row-arrival;
 
   &--expanded {
     background: var(--glass-bg);
@@ -54,8 +68,9 @@
   &__row {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-4);
     min-height: 36px;
 
     &--expandable {
@@ -70,8 +85,9 @@
   }
 
   &__message {
+    flex: 1 1 18rem;
+    min-width: 0;
     color: var(--text-secondary);
-    padding: 0 var(--space-4) var(--space-2);
     overflow-wrap: anywhere;
   }
 
@@ -82,17 +98,30 @@
     cursor: pointer;
     padding: var(--space-1);
     border-radius: var(--radius-sm);
-    font-size: 16px;
+    font-size: var(--icon-md);
     flex-shrink: 0;
+    margin-left: auto;
     transition: color var(--duration-fast) var(--ease-default);
+
+    // The tap area grows without growing the row
+    @include touch {
+      min-width: 44px;
+      min-height: 44px;
+      margin-block: -10px;
+    }
 
     &:hover {
       color: var(--text-primary);
     }
   }
 
+  // The chevron already pushes right, so the copy button follows it
+  &__chevron + &__copy {
+    margin-left: var(--space-2);
+  }
+
   &__chevron {
-    font-size: 14px;
+    font-size: var(--icon-sm);
     color: var(--text-tertiary);
     flex-shrink: 0;
     margin-left: auto;
@@ -135,7 +164,7 @@
     overflow-x: auto;
     white-space: pre-wrap;
     word-break: break-all;
-    color: var(--color-error);
+    color: var(--color-error-text);
     font-size: var(--font-size-xs);
     max-height: 300px;
     overflow-y: auto;
@@ -150,7 +179,7 @@
   &__run-id {
     background: none;
     border: none;
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
     cursor: pointer;
@@ -175,7 +204,7 @@
   border: 1px solid rgba(var(--accent-rgb), 0.2);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
 }
 
 // Export dropdown
@@ -193,8 +222,15 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   padding: var(--space-1);
-  min-width: 100px;
+  min-width: 160px;
   animation: fade-in var(--duration-fast) var(--ease-default);
+
+  &__divider {
+    height: 1px;
+    margin: var(--space-1) 0;
+    border: none;
+    background: var(--divider);
+  }
 
   &__item {
     display: block;
@@ -214,6 +250,15 @@
       color: var(--text-primary);
     }
   }
+
+  &__item--danger {
+    color: var(--color-error-text);
+
+    &:hover {
+      background: var(--color-error-subtle);
+      color: var(--color-error-text);
+    }
+  }
 }
 
 // Tablet responsiveness
@@ -231,6 +276,48 @@
 
 // Mobile responsiveness
 @include mobile {
+  .toolbar .filter-toggle {
+    display: inline-flex;
+  }
+
+  // Status on its own line, then the three buttons share one row
+  .toolbar__actions {
+    flex: 1 1 100%;
+
+    app-badge {
+      order: -1;
+      flex-basis: 100%;
+    }
+
+    > app-button,
+    > .export-wrapper {
+      flex: 1;
+    }
+
+    .export-wrapper app-button {
+      --btn-width: 100%;
+    }
+
+    > app-button {
+      --btn-width: 100%;
+    }
+  }
+
+  .filter-group {
+    display: none;
+
+    &--open {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      flex: 1 1 100%;
+
+      app-select {
+        width: 100%;
+      }
+    }
+  }
+
   .toolbar__filters {
     app-input {
       min-width: 0;
@@ -244,4 +331,11 @@
     padding: var(--space-2) var(--space-3);
   }
 
+  // Timestamp, badges and copy share the first line; the message gets its own
+  .log-entry__chevron { order: 1; }
+  .log-entry__copy { order: 2; }
+  .log-entry__message {
+    order: 3;
+    flex-basis: 100%;
+  }
 }

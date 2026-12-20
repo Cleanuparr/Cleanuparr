@@ -31,56 +31,56 @@
 
   &--primary {
     background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.1));
-    color: var(--color-primary);
+    color: var(--color-primary-fg);
     border: 1px solid rgba(var(--accent-rgb), 0.2);
   }
 
   &--success {
-    background: rgba(var(--color-success-rgb), 0.12);
-    color: var(--color-success);
-    border: 1px solid rgba(var(--color-success-rgb), 0.2);
+    background: var(--color-success-subtle);
+    color: var(--color-success-text);
+    border: 1px solid var(--color-success-border);
   }
 
   &--warning {
-    background: rgba(var(--color-warning-rgb), 0.12);
-    color: var(--color-warning);
-    border: 1px solid rgba(var(--color-warning-rgb), 0.2);
+    background: var(--color-warning-subtle);
+    color: var(--color-warning-text);
+    border: 1px solid var(--color-warning-border);
   }
 
   &--error {
-    background: rgba(var(--color-error-rgb), 0.12);
-    color: var(--color-error);
-    border: 1px solid rgba(var(--color-error-rgb), 0.2);
+    background: var(--color-error-subtle);
+    color: var(--color-error-text);
+    border: 1px solid var(--color-error-border);
   }
 
   &--info {
-    background: rgba(var(--color-info-rgb), 0.12);
-    color: var(--color-info);
-    border: 1px solid rgba(var(--color-info-rgb), 0.2);
+    background: var(--color-info-subtle);
+    color: var(--color-info-text);
+    border: 1px solid var(--color-info-border);
   }
 
   &--accent {
-    background: rgba(20, 184, 166, 0.12);
-    color: rgb(20, 184, 166);
-    border: 1px solid rgba(20, 184, 166, 0.2);
+    background: rgba(var(--badge-accent-rgb), 0.12);
+    color: rgb(var(--badge-accent-rgb));
+    border: 1px solid rgba(var(--badge-accent-rgb), 0.2);
   }
 
   &--whisparr {
-    background: rgba(255, 105, 180, 0.12);
-    color: rgb(255, 105, 180);
-    border: 1px solid rgba(255, 105, 180, 0.2);
+    background: rgba(var(--badge-whisparr-rgb), 0.12);
+    color: rgb(var(--badge-whisparr-rgb));
+    border: 1px solid rgba(var(--badge-whisparr-rgb), 0.2);
   }
 
   &--lidarr {
-    background: rgba(0, 146, 82, 0.12);
-    color: rgb(0, 146, 82);
-    border: 1px solid rgba(0, 146, 82, 0.2);
+    background: rgba(var(--badge-lidarr-rgb), 0.12);
+    color: rgb(var(--badge-lidarr-rgb));
+    border: 1px solid rgba(var(--badge-lidarr-rgb), 0.2);
   }
 
   &--chaptarr {
-    background: rgba(185, 28, 28, 0.12);
-    color: rgb(185, 28, 28);
-    border: 1px solid rgba(185, 28, 28, 0.2);
+    background: rgba(var(--badge-chaptarr-rgb), 0.12);
+    color: rgb(var(--badge-chaptarr-rgb));
+    border: 1px solid rgba(var(--badge-chaptarr-rgb), 0.2);
   }
 
   &--sportarr {
@@ -109,9 +109,9 @@
       flex-shrink: 0;
     }
   }
+}
 
-  // Pulse the dot on rounded (live) badges
-  &--rounded::before {
-    animation: badge-pulse 2s ease-in-out infinite;
-  }
+// Only a badge marked live (class badge--live on the host) pulses its dot
+:host(.badge--live) .badge::before {
+  animation: badge-pulse 2s ease-in-out infinite;
 }

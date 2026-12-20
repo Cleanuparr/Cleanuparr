@@ -225,7 +225,25 @@ describe('DownloadClientsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No download clients');
   });
 
-  it('opens a blank add modal and blocks saving until name and host are filled in', () => {
+  it('puts the only add button inside the empty state', () => {
+    const { fixture } = setup(createApi({ clients: [] }));
+    const buttons = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-button button'));
+
+    expect(buttons.map((b) => b.textContent!.trim())).toEqual(['Add Client']);
+    expect(fixture.nativeElement.querySelector('app-empty-state app-button')).not.toBeNull();
+  });
+
+  it('opens the add modal from the empty state button', () => {
+  const { fixture, component } = setup(createApi({ clients: [] }));
+
+  fixture.nativeElement.querySelector('app-empty-state app-button button').click();
+  fixture.detectChanges();
+
+  expect(component.modalVisible()).toBe(true);
+  expect(component.editingClient()).toBeNull();
+});
+
+it('opens a blank add modal and blocks saving until name and host are filled in', () => {
     const { fixture, component, api } = setup();
 
     component.openAddModal();
@@ -254,15 +272,37 @@ describe('DownloadClientsComponent', () => {
     expect(component.clientForm.name().errors()[0].message).toBe('Name is required');
     expect(component.clientForm.host().errors()[0].message).toBe('Host is required');
 
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
     component.saveClient();
+    fixture.detectChanges();
     expect(api.create).not.toHaveBeenCalled();
     expect(component.saving()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.input-error').textContent).toContain('Name is required');
 
     component.clientForm.name().value.set('New client');
     component.clientForm.host().value.set('http://localhost:8080');
     fixture.detectChanges();
 
     expect(component.hasModalErrors()).toBe(false);
+  });
+
+  it('does not carry errors from an invalid save into the next modal', () => {
+    const { fixture, component } = setup();
+
+    component.openAddModal();
+    component.saveClient();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
+
+    component.modalVisible.set(false);
+    component.openAddModal();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).toBeNull();
+
+    component.saveClient();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.input-error')).not.toBeNull();
   });
 
   it('hides the username field and clears the username when switching to Deluge', () => {

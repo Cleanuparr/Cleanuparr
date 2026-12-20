@@ -16,11 +16,19 @@
   display: flex;
   align-items: center;
   @include glass-input;
-  height: 38px;
+  height: var(--input-height);
   padding: 0;
   overflow: hidden;
 
+  &:has(.size-field--error),
+  &:has(.size-field--error):hover:not(:focus-within),
+  &:has(.size-field--error):focus-within {
+    border-color: var(--color-error);
+    outline-color: var(--color-error);
+  }
+
   &:focus-within {
+    @include field-focus-ring;
     border-color: var(--input-border-focus);
     box-shadow: 0 0 0 3px var(--color-primary-subtle),
                 0 0 12px rgba(var(--accent-rgb), 0.15);
@@ -49,9 +57,6 @@
     color: var(--input-placeholder);
   }
 
-  &--error {
-    border-color: var(--color-error) !important;
-  }
 }
 
 .size-units {
@@ -89,7 +94,7 @@
   }
 
   &--active {
-    background: var(--color-primary);
+    background: var(--color-primary-solid);
     color: #fff;
   }
 
@@ -101,7 +106,7 @@
 
 .size-error {
   font-size: var(--font-size-xs);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .size-hint {
@@ -110,6 +115,6 @@
 }
 
 :host:focus-within .size-label {
-  color: var(--color-primary);
+  color: var(--color-primary-fg);
   transition: color var(--duration-fast) var(--ease-default);
 }

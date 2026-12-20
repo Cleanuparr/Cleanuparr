@@ -12,27 +12,19 @@
   transition: transform var(--duration-fast) var(--ease-default),
               box-shadow var(--duration-fast) var(--ease-default);
 
-  // Hover lift effect with inner glow
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--glass-shadow), 0 8px 24px rgba(var(--accent-rgb), 0.08),
-                inset 0 0 30px rgba(var(--accent-rgb), 0.03);
-
-    &::before {
-      opacity: 0.7;
-    }
-
-    &::after {
-      background-position: 80% 0;
-    }
-  }
-
   &--elevated {
     @include glass('elevated');
   }
 
+  // Only a card that acts like a control lifts on hover
   &--interactive {
     @include glass-interactive;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--glass-shadow), 0 8px 24px rgba(var(--accent-rgb), 0.08),
+                  inset 0 0 30px rgba(var(--accent-rgb), 0.03);
+    }
   }
 
   &--no-padding {
@@ -43,11 +35,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
     margin-bottom: var(--space-4);
   }
 
+  // Actions drop below the title when the title would shrink under ~14rem
   &__header-text {
+    flex: 1 1 14rem;
     min-width: 0;
   }
 
