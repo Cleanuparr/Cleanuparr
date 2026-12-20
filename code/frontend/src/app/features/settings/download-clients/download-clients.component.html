@@ -108,7 +108,7 @@
     <app-input label="URL Base" placeholder="/api/v2" [formField]="clientForm.urlBase"
       [hint]="urlBaseHint()"
       helpKey="download-client:urlBase" />
-    @if (isRTorrent()) {
+    @if (supportsFloodTags()) {
       <app-toggle label="Flood tags" [formField]="clientForm.useFloodTags"
         hint="Enable when Flood manages this rTorrent. Reads labels as Flood tag lists and appends tags instead of replacing them."
         helpKey="download-client:useFloodTags"

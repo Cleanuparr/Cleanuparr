@@ -543,7 +543,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         public override Task<DownloadCheckResult> ShouldRemoveFromArrQueueAsync(
             string downloadId, IReadOnlyList<string> ignoredDownloads) => throw new NotSupportedException();
 
-        protected override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
+        public override Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
             throw new NotSupportedException();
 
         public override Task CreateCategoryAsync(string name) => throw new NotSupportedException();

@@ -129,6 +129,7 @@ const TYPES: DownloadClientTypesResponse = {
         DownloadClientCapability.SeedingCleanup, DownloadClientCapability.TagFiltering,
         DownloadClientCapability.SeedersFiltering, DownloadClientCapability.DeadTorrent,
         DownloadClientCapability.IgnoreSeeders, DownloadClientCapability.OrphanClaims, DownloadClientCapability.Unlinked,
+        DownloadClientCapability.Tagging,
       ],
     },
     {
@@ -310,6 +311,7 @@ describe('DownloadCleanerComponent', () => {
 
     expect(component.isSelectedClientQBittorrent()).toBe(true);
     expect(component.isTagFilterableClient()).toBe(true);
+    expect(component.isTaggingCapableClient()).toBe(true);
     expect(component.isSeedersFilterableClient()).toBe(true);
     expect(component.isDeadTorrentCapableClient()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Dead Torrents');
@@ -319,6 +321,7 @@ describe('DownloadCleanerComponent', () => {
 
     expect(component.isSelectedClientQBittorrent()).toBe(false);
     expect(component.isTagFilterableClient()).toBe(false);
+    expect(component.isTaggingCapableClient()).toBe(false);
     expect(component.isSeedersFilterableClient()).toBe(false);
     expect(component.isDeadTorrentCapableClient()).toBe(false);
     expect(fixture.nativeElement.textContent).not.toContain('Dead Torrents');
@@ -382,6 +385,25 @@ describe('DownloadCleanerComponent', () => {
     expect(component.isIgnoreSeedersCapableClient()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Dead Torrents');
     expect(fixture.nativeElement.textContent).not.toContain('Ignore Seeders');
+  });
+
+  it('shows the unlinked use-tag toggle only for tagging-capable clients', async () => {
+    const { fixture, component } = await setup();
+
+    component.unlinkedExpanded.set(true);
+    fixture.detectChanges();
+    expect(component.isTaggingCapableClient()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Use Tag Instead');
+
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    component.unlinkedExpanded.set(true);
+    component.unlinkedModel.update((m) => ({ ...m, enabled: true }));
+    fixture.detectChanges();
+
+    expect(component.isTaggingCapableClient()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Unlinked Categories');
+    expect(fixture.nativeElement.textContent).not.toContain('Use Tag Instead');
   });
 
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {

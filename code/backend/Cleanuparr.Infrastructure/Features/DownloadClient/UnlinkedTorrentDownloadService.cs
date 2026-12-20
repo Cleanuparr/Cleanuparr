@@ -137,8 +137,7 @@ public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, I
         return (false, false);
     }
 
-    /// <inheritdoc cref="IUnlinkedCapable.ChangeTorrentCategoryAsync"/>
-    public async Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    private async Task ChangeTorrentCategoryAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
         ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
@@ -157,23 +156,11 @@ public abstract class UnlinkedTorrentDownloadService : TorrentDownloadService, I
         }
     }
 
-    /// <summary>
-    /// Clients without tags fall back to a category change when asked for a tag.
-    /// </summary>
-    protected virtual bool SupportsTags => false;
+    private bool ShouldUseTag(bool useTag) => this is IFloodTagsCapable { UsesFloodTags: true } || (useTag && this is ITaggingCapable);
 
-    /// <summary>
-    /// Whether a category change always adds a tag, whatever the "use tag" setting says.
-    /// </summary>
-    protected virtual bool AlwaysUsesTags => false;
+    /// <inheritdoc cref="ICategoryChangeCapable.ChangeCategoryInClientAsync"/>
+    public abstract Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
 
-    private bool ShouldUseTag(bool useTag) => AlwaysUsesTags || (useTag && SupportsTags);
-
-    /// <summary>
-    /// Applies the category, or the tag when <paramref name="useTag"/> is set, in the client.
-    /// </summary>
-    protected abstract Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag);
-
-    /// <inheritdoc cref="IUnlinkedCapable.CreateCategoryAsync"/>
+    /// <inheritdoc cref="ICategoryChangeCapable.CreateCategoryAsync"/>
     public abstract Task CreateCategoryAsync(string name);
 }

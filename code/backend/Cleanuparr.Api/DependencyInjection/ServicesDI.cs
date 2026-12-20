@@ -69,6 +69,7 @@ public static class ServicesDI
             .AddScoped<DownloadCleaner>()
             .AddScoped<ISeedingRulesCleanupService, SeedingRulesCleanupService>()
             .AddScoped<IUnlinkedDownloadsService, UnlinkedDownloadsService>()
+            .AddScoped<ICategoryChangeService, CategoryChangeService>()
             .AddScoped<IDeadTorrentService, DeadTorrentService>()
             .AddScoped<IOrphanedFilesCleanupService, OrphanedFilesCleanupService>()
             .AddScoped<Seeker>()

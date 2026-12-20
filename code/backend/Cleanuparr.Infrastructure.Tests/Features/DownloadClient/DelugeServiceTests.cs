@@ -591,14 +591,14 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
         }
     }
 
-    public class ChangeTorrentCategoryAsync_Tests : DelugeServiceTests
+    public class ChangeCategoryInClientAsync_Tests : DelugeServiceTests
     {
-        public ChangeTorrentCategoryAsync_Tests(DelugeServiceFixture fixture) : base(fixture)
+        public ChangeCategoryInClientAsync_Tests(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task UseTagFalse_ChangesLabel_PublishesCategoryEvent_UpdatesTorrentCategory()
+        public async Task UseTagFalse_ChangesLabel()
         {
             var sut = _fixture.CreateSut();
             var torrent = new DelugeItemWrapper(new DownloadStatus
@@ -610,11 +610,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 DownloadLocation = "/downloads"
             });
 
-            await sut.ChangeTorrentCategoryAsync(torrent, "target", false);
+            await sut.ChangeCategoryInClientAsync(torrent, "target", false);
 
             await _fixture.ClientWrapper.Received(1).SetTorrentLabel("hash1", "target");
-            await _fixture.EventPublisher.Received(1).PublishCategoryChanged("movies", "target", false);
-            torrent.Category.ShouldBe("target");
         }
 
         [Fact]
@@ -630,35 +628,9 @@ public class DelugeServiceTests : IClassFixture<DelugeServiceFixture>
                 DownloadLocation = "/downloads"
             });
 
-            await sut.ChangeTorrentCategoryAsync(torrent, "target", true);
+            await sut.ChangeCategoryInClientAsync(torrent, "target", true);
 
             await _fixture.ClientWrapper.Received(1).SetTorrentLabel("hash1", "target");
-            await _fixture.EventPublisher.Received(1).PublishCategoryChanged("movies", "target", false);
-            torrent.Category.ShouldBe("target");
-        }
-
-        [Fact]
-        public async Task DryRun_SkipsLabelChange_ButStillPublishesEventAndUpdatesCategory()
-        {
-            var sut = _fixture.CreateSut();
-            var torrent = new DelugeItemWrapper(new DownloadStatus
-            {
-                Hash = "hash1",
-                Name = "Test",
-                Label = "movies",
-                Trackers = new List<Tracker>(),
-                DownloadLocation = "/downloads"
-            });
-
-            _fixture.DryRunInterceptor
-                .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
-                .Returns(Task.CompletedTask);
-
-            await sut.ChangeTorrentCategoryAsync(torrent, "target", false);
-
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentLabel(Arg.Any<string>(), Arg.Any<string>());
-            await _fixture.EventPublisher.Received(1).PublishCategoryChanged("movies", "target", false);
-            torrent.Category.ShouldBe("target");
         }
     }
 
