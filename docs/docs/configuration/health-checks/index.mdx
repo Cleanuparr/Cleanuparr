@@ -123,6 +123,32 @@ File write tests are not performed during health checks to avoid creating tempor
 
 <div className={styles.section}>
 
+<SectionTitle>Service Monitoring</SectionTitle>
+
+<ConfigSection
+  title="Media Managers and Download Clients"
+>
+
+Every 5 minutes Cleanuparr checks each enabled media manager and download client.
+One that fails its check shows an **Unreachable** badge in its settings list, and the dashboard shows a warning that names it.
+
+You can send a notification when a media manager or download client goes down and when it recovers.
+See [Arr Unreachable](../notifications#arr-unreachable) and [Download Client Unreachable](../notifications#download-client-unreachable).
+
+To run the check right away, call:
+
+```bash
+curl -X POST http://localhost:11011/api/health/check-all
+```
+
+The response contains the result for every enabled download client and media manager.
+
+</ConfigSection>
+
+</div>
+
+<div className={styles.section}>
+
 <SectionTitle icon="brand-docker">Environment Variables</SectionTitle>
 
 <ConfigSection

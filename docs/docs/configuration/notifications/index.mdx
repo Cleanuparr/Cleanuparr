@@ -143,6 +143,57 @@ The first scan can move many entries at once.
 </ConfigSection>
 
 <ConfigSection
+  title="Arr Unreachable"
+  icon="link-off"
+>
+
+**Triggered When**: The health check, which runs every 5 minutes, cannot reach an enabled media manager.
+
+You get a second notification when the media manager recovers.
+
+Fields: name, type, URL, error and last checked.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Download Client Unreachable"
+  icon="link-off"
+>
+
+**Triggered When**: The health check, which runs every 5 minutes, cannot reach an enabled download client.
+
+You get a second notification when the download client recovers.
+
+Fields: name, type, URL, error and last checked.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Update Available"
+  icon="bell"
+>
+
+**Triggered When**: A newer Cleanuparr version is released.
+
+Requires [Status Check](../general#status-check) to be enabled.
+You get one notification per new version.
+
+Fields: current version, latest version and release URL.
+
+</ConfigSection>
+
+<ConfigSection
+  title="App Updated"
+  icon="sparkles"
+>
+
+**Triggered When**: Cleanuparr starts for the first time on a new version.
+
+Fields: previous version and new version.
+
+</ConfigSection>
+
+<ConfigSection
   title="Search Triggered"
   icon="search"
 >

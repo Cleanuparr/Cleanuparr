@@ -141,6 +141,10 @@ Every payload carries every key.
 | `seekerCycleCompleted` | The Seeker has searched every eligible item on an instance once. |
 | `orphanedFileMoved` | Download Cleaner moves an orphaned entry to the orphaned directory. |
 | `orphanedFilePurged` | Download Cleaner deletes an entry from the orphaned directory. |
+| `arrUnreachable` | A media manager fails its health check, or recovers from it. |
+| `downloadClientUnreachable` | A download client fails its health check, or recovers from it. |
+| `updateAvailable` | A newer Cleanuparr version is released. |
+| `appUpdated` | Cleanuparr starts for the first time on a new version. |
 
 **Data keys per event**
 
@@ -322,6 +326,40 @@ See [Seeker Cycle Completed](./index.mdx#seeker-cycle-completed) for when the nu
 | `path` | `/downloads/orphaned/Some.Show.S01E02` | The deleted path. |
 | `purgeAfterHours` | `720` | The client's Purge Orphaned After setting. |
 | `url` | `http://qbittorrent:8080/` | The download client. |
+
+**Arr unreachable and download client unreachable**
+
+`eventType`: `arrUnreachable` or `downloadClientUnreachable`.
+The same event type covers the recovery notification.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `name` | `Sonarr 4K` | The instance or client name. |
+| `type` | `Sonarr` | The application, such as `Sonarr` or `qBittorrent`. |
+| `url` | `http://sonarr:8989/` | The instance or client. |
+| `error` | `Connection refused` | The failure reason. |
+| `lastChecked` | `2026-10-28T12:00:00.0000000+00:00` | Time of the health check. |
+
+See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreachable](./index.mdx#download-client-unreachable).
+
+**Update available**
+
+`eventType`: `updateAvailable`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `currentVersion` | `2.10.0` | The running version. |
+| `latestVersion` | `2.11.0` | The newest release. |
+| `releaseUrl` | `https://github.com/Cleanuparr/Cleanuparr/releases/2.11.0` | The release page. |
+
+**App updated**
+
+`eventType`: `appUpdated`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `previousVersion` | `2.10.0` | The version that ran before. |
+| `newVersion` | `2.11.0` | The version that started now. |
 
 </ConfigSection>
 
