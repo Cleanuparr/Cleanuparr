@@ -28,7 +28,7 @@
       helpKey="queue-cleaner:slowRule.completionRange" />
     <app-number-input label="Max Completion %" [formField]="form.maxCompletion" suffix="%"
       hint="Apply the rule up to and including this completion percentage"
-      [error]="form.maxCompletion().touched() ? form.maxCompletion().errors()[0]?.message : undefined"
+      [error]="completionError()"
       helpKey="queue-cleaner:slowRule.completionRange" />
     <app-size-input label="Ignore Above Size" [units]="sizeUnitsLarge" [formField]="form.ignoreAboveSize"
       placeholder="e.g. 25"
