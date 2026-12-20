@@ -280,4 +280,17 @@ describe('NumberInputComponent', () => {
 
     expect(fixture.componentInstance.form.count().touched()).toBe(true);
   });
+
+  it('marks its form field touched when a step button is clicked', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const decrease: HTMLButtonElement = fixture.nativeElement.querySelector('.number-btn[aria-label="Decrease"]');
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(false);
+
+    decrease.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.count().touched()).toBe(true);
+  });
 });

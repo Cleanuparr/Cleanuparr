@@ -91,7 +91,10 @@ export class NumberInputComponent {
   decrement(): void { this.applyStep(-1); }
 
   private applyStep(direction: 1 | -1): void {
-    if (this.disabled()) return;
+    if (this.disabled()) {
+      return;
+    }
+    this.touch.emit();
     const current = this.value() ?? 0;
     const off = this.offValue();
     if (off != null && direction === 1 && current === off) {
