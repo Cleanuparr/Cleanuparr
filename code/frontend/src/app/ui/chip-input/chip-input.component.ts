@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, model, signal, computed, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, model, output, signal, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import { DocumentationService } from '@core/services/documentation.service';
@@ -29,6 +29,8 @@ export class ChipInputComponent {
   hint = input<string>();
   helpKey = input<string>();
   value = model<string[]>([]);
+  /** Signal Forms listens to this to flip the field's touched state. */
+  touch = output<void>();
 
   readonly inputValue = signal('');
   readonly touched = signal(false);
@@ -65,6 +67,7 @@ export class ChipInputComponent {
 
   onBlur(): void {
     this.touched.set(true);
+    this.touch.emit();
   }
 
   addItem(item: string): void {

@@ -35,6 +35,8 @@ export class NumberInputComponent {
   value = model<number | null>(null);
 
   blurred = output<FocusEvent>();
+  /** Signal Forms listens to this to flip the field's touched state. */
+  touch = output<void>();
 
   onInput(event: Event): void {
     const target = event.target as HTMLInputElement;
@@ -63,6 +65,7 @@ export class NumberInputComponent {
       }
     }
     this.blurred.emit(event);
+    this.touch.emit();
   }
 
   /** Pulls a value sitting in the unusable gap onto whichever edge is closer. */
