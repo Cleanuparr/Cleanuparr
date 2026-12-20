@@ -1,5 +1,6 @@
 ﻿using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Jobs;
@@ -1262,5 +1263,26 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(second).ShouldBeFalse();
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to publish orphaned entry purged event").ShouldBeTrue();
         _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FailedPurge_LogsErrorAndPublishesNothing()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
+        _fixture.DryRunInterceptor.When(x => x.Intercept(Arg.Any<Action>(), Arg.Is<string?>(e => e != null && e.Contains("DeleteOrphanedEntry"))))
+            .Do(_ => throw new IOException("read-only"));
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        Directory.CreateDirectory(orphanedDir);
+        string aged = Path.Combine(orphanedDir, "aged.bin");
+        File.WriteAllText(aged, "old");
+        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
+
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeTrue();
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
     }
 }
