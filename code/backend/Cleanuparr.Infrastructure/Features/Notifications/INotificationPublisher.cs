@@ -23,6 +23,10 @@ public interface INotificationPublisher
 
     Task NotifySearchItemGrabbed(string itemTitle, List<string> grabbedItems, InstanceType instanceType, string instanceUrl);
 
+    Task NotifyOrphanedFileMoved(string sourcePath, string destinationPath);
+
+    Task NotifyOrphanedFilePurged(string path, int purgeAfterHours);
+
     /// <summary>
     /// Reports that Seeker searched every eligible item of an arr instance once.
     /// </summary>

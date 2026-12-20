@@ -597,6 +597,90 @@ public class EventPublisherTests : IDisposable
 
     #endregion
 
+    #region PublishOrphanedFile Tests
+
+    [Fact]
+    public async Task PublishOrphanedFileMoved_SavesEventWithPathsAndClientContext()
+    {
+        // Arrange
+        Guid clientId = Guid.NewGuid();
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientId, clientId);
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientName, "qBit");
+
+        // Act
+        await _publisher.PublishOrphanedFileMoved("/data/Movie", "/orphaned/Movie_1");
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.OrphanedFileMoved);
+        savedEvent.Severity.ShouldBe(EventSeverity.Important);
+        savedEvent.Message.ShouldBe("Moved orphaned entry to the orphaned directory");
+        savedEvent.ItemTitle.ShouldBe("Movie");
+        savedEvent.OrphanedSourcePath.ShouldBe("/data/Movie");
+        savedEvent.OrphanedDestinationPath.ShouldBe("/orphaned/Movie_1");
+        savedEvent.DownloadClientId.ShouldBe(clientId);
+        savedEvent.DownloadClientName.ShouldBe("qBit");
+        await _notificationPublisher.Received(1).NotifyOrphanedFileMoved("/data/Movie", "/orphaned/Movie_1");
+    }
+
+    [Fact]
+    public async Task PublishOrphanedFileMoved_WhenDryRunEnabled_SetsIsDryRunTrue()
+    {
+        // Arrange
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+
+        // Act
+        await _publisher.PublishOrphanedFileMoved("/data/Movie", "/orphaned/Movie");
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.IsDryRun.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task PublishOrphanedFilePurged_SavesEventWithPathAndClientContext()
+    {
+        // Arrange
+        Guid clientId = Guid.NewGuid();
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientId, clientId);
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientName, "qBit");
+
+        // Act
+        await _publisher.PublishOrphanedFilePurged("/orphaned/Movie", 72);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.OrphanedFilePurged);
+        savedEvent.Severity.ShouldBe(EventSeverity.Important);
+        savedEvent.Message.ShouldBe("Purged orphaned entry older than 72h");
+        savedEvent.ItemTitle.ShouldBe("Movie");
+        savedEvent.OrphanedSourcePath.ShouldBe("/orphaned/Movie");
+        savedEvent.OrphanedDestinationPath.ShouldBeNull();
+        savedEvent.DownloadClientId.ShouldBe(clientId);
+        savedEvent.DownloadClientName.ShouldBe("qBit");
+        await _notificationPublisher.Received(1).NotifyOrphanedFilePurged("/orphaned/Movie", 72);
+    }
+
+    [Fact]
+    public async Task PublishOrphanedFilePurged_WhenDryRunEnabled_SetsIsDryRunTrue()
+    {
+        // Arrange
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+
+        // Act
+        await _publisher.PublishOrphanedFilePurged("/orphaned/Movie", 72);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.IsDryRun.ShouldBeTrue();
+    }
+
+    #endregion
+
     #region PublishDownloadStopped Tests
 
     [Fact]

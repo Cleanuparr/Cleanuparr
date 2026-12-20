@@ -25,4 +25,8 @@ public record NotificationEventFlags
     public bool OnErroredStrike { get; init; }
 
     public bool OnSeekerCycleCompleted { get; init; }
+
+    public bool OnOrphanedFileMoved { get; init; }
+
+    public bool OnOrphanedFilePurged { get; init; }
 }

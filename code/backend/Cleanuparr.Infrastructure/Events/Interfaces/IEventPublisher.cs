@@ -78,6 +78,16 @@ public interface IEventPublisher
     Task PublishSearchStarted(Guid eventId);
 
     /// <summary>
+    /// Records an orphaned entry moved to the orphaned directory and notifies about it
+    /// </summary>
+    Task PublishOrphanedFileMoved(string sourcePath, string destinationPath);
+
+    /// <summary>
+    /// Records an orphaned entry deleted after the purge window and notifies about it
+    /// </summary>
+    Task PublishOrphanedFilePurged(string path, int purgeAfterHours);
+
+    /// <summary>
     /// Records the first completion of a Seeker cycle and notifies about it. Later completions of the same cycle are ignored.
     /// </summary>
     Task PublishSeekerCycleCompleted(SeekerCycle cycle, string instanceName);
