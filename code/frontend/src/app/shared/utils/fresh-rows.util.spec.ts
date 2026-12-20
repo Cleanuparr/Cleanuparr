@@ -43,6 +43,8 @@ describe('freshRowKeys', () => {
     fresh();
 
     items.set(['b', 'a']);
+    expect(fresh().size).toBe(0);
+
     items.set(['b', 'a', 'c']);
 
     expect([...fresh()]).toEqual(['c']);
