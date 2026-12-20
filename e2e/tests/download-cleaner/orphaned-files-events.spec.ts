@@ -53,6 +53,11 @@ function backdate(path: string, hoursAgo: number): void {
   }
 }
 
+// Events outlive a retry, so each attempt needs a name no earlier attempt recorded.
+function attemptName(base: string): string {
+  return `${base}-${Date.now()}.bin`;
+}
+
 function writeOrphanFile(dir: string, name: string): string {
   mkdirShared(dir);
   const path = join(dir, name);
@@ -192,7 +197,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
   test('moving an orphan records one event and sends one notification', async () => {
     test.setTimeout(90_000);
 
-    const name = 'moved-event.bin';
+    const name = attemptName('moved-event');
     const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
     await configure(null);
 
@@ -214,7 +219,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
   test('purging an aged entry records one event and sends one notification', async () => {
     test.setTimeout(90_000);
 
-    const name = 'purged-event.bin';
+    const name = attemptName('purged-event');
     const aged = writeOrphanFile(HOST_ORPHANED_DIR, name);
     backdate(aged, 25);
     await configure(24);
@@ -242,7 +247,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
     test('records a dry run event without moving the file or notifying', async () => {
       test.setTimeout(90_000);
 
-      const name = 'dry-run-event.bin';
+      const name = attemptName('dry-run-event');
       const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
       const current = await getGeneralConfig(token);
       await updateGeneralConfig(token, { ...current, dryRun: true });
@@ -263,7 +268,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
     test('records a dry run purge event and keeps the aged entry', async () => {
       test.setTimeout(90_000);
 
-      const name = 'dry-run-purge-event.bin';
+      const name = attemptName('dry-run-purge-event');
       const aged = writeOrphanFile(HOST_ORPHANED_DIR, name);
       backdate(aged, 25);
       const current = await getGeneralConfig(token);
