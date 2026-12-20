@@ -12,7 +12,7 @@ interface Harness {
   preference: WritableSignal<ThemePreference>;
   theme: WritableSignal<Theme>;
   cycleTheme: () => void;
-  dryRun: WritableSignal<boolean>;
+  dryRun: WritableSignal<boolean | null>;
 }
 
 describe('ToolbarComponent', () => {
@@ -20,7 +20,7 @@ describe('ToolbarComponent', () => {
     const preference = signal<ThemePreference>('dark');
     const theme = signal<Theme>('dark');
     const cycleTheme = vi.fn();
-    const dryRun = signal(false);
+    const dryRun = signal<boolean | null>(false);
 
     TestBed.configureTestingModule({
       providers: [
@@ -111,5 +111,13 @@ describe('ToolbarComponent', () => {
 
     expect(chip()!.textContent).toContain('Dry run');
     expect(chip()!.getAttribute('href')).toBe('/settings/general');
+  });
+
+  it('hides the dry run chip while the mode is unknown', () => {
+    const { fixture, dryRun } = setup();
+    dryRun.set(null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.toolbar__dry-run')).toBeNull();
   });
 });

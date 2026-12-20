@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
@@ -17,7 +17,8 @@ export class SystemStatusService {
     stream: () => this.generalConfigApi.get(),
   });
 
-  readonly dryRun = computed(() => (this.config.hasValue() ? this.config.value().dryRun : false));
+  /** Null while the config is loading or unreadable, so an unknown mode never reads as "dry run off". */
+  readonly dryRun = computed<boolean | null>(() => (this.config.hasValue() ? this.config.value().dryRun : null));
 
   /** Null until the job list arrives, so a slow connection never reads as "nothing enabled". */
   readonly cleaningEnabled = computed<boolean | null>(() => {
@@ -27,6 +28,19 @@ export class SystemStatusService {
     }
     return jobs.some((job) => RUNNABLE_STATUSES.has(matchEnum(JobStatus, job.status)));
   });
+
+  constructor() {
+    let connectedBefore = false;
+    effect(() => {
+      if (!this.hub.isConnected()) {
+        return;
+      }
+      if (connectedBefore) {
+        untracked(() => this.config.reload());
+      }
+      connectedBefore = true;
+    });
+  }
 
   refresh(): void {
     this.config.reload();

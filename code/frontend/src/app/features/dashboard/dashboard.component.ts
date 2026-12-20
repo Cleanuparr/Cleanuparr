@@ -145,10 +145,18 @@ export class DashboardComponent {
         link: null,
       };
     }
-    if (this.systemStatus.cleaningEnabled() === false) {
+    const cleaning = this.systemStatus.cleaningEnabled();
+    if (cleaning === null) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Checking cleaner status...', link: null };
+    }
+    if (cleaning === false) {
       return { tone: 'attention', icon: 'tablerAlertTriangle', text: 'No cleaning jobs are enabled. Nothing is being checked.', link: { route: '/settings/queue-cleaner', label: 'Set up Queue Cleaner' } };
     }
-    if (this.systemStatus.dryRun()) {
+    const dryRun = this.systemStatus.dryRun();
+    if (dryRun === null) {
+      return { tone: 'neutral', icon: 'tablerRefresh', text: 'Checking dry run status...', link: null };
+    }
+    if (dryRun) {
       return { tone: 'neutral', icon: 'tablerFlask', text: 'Dry run is on. Cleanuparr is watching but deleting nothing.', link: null };
     }
     return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.', link: null };

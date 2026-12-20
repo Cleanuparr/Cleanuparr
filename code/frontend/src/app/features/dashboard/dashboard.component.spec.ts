@@ -93,6 +93,7 @@ describe('DashboardComponent', () => {
     cfScoreStatsError?: ApiError;
     cfScoreUpgradesError?: ApiError;
     dryRun?: boolean;
+    configError?: ApiError;
     jobs?: { jobType: string; status: string }[];
   } = {}): Harness {
     localStorage.clear();
@@ -117,7 +118,7 @@ describe('DashboardComponent', () => {
           provide: AppHubService,
           useValue: {
             isConnected: signal(true),
-            jobs: signal(options.jobs ?? []),
+            jobs: signal(options.jobs ?? [{ jobType: 'QueueCleaner', status: 'Scheduled' }]),
             logs: signal([]),
             events: signal([]),
             strikes: signal([]),
@@ -176,7 +177,12 @@ describe('DashboardComponent', () => {
         },
         {
           provide: GeneralConfigApi,
-          useValue: { get: () => of({ displaySupportBanner: false, dryRun: options.dryRun ?? false } as GeneralConfig) },
+          useValue: {
+            get: () =>
+              options.configError
+                ? throwError(() => options.configError)
+                : of({ displaySupportBanner: false, dryRun: options.dryRun ?? false } as GeneralConfig),
+          },
         },
         {
           provide: CfScoreApi,
@@ -266,6 +272,31 @@ describe('DashboardComponent', () => {
     expect(line.textContent).toContain('No cleaning jobs are enabled');
     const link: HTMLAnchorElement = line.querySelector('.status-line__link')!;
     expect(link.getAttribute('href')).toBe('/settings/queue-cleaner');
+  });
+
+  it('shows a neutral line until the job list arrives', () => {
+    const { fixture } = setup({ jobs: [] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking cleaner status');
+    expect(line.textContent).not.toContain('protecting');
+  });
+
+  it('warns when the only cleaning job is paused', () => {
+    const { fixture } = setup({ jobs: [{ jobType: 'QueueCleaner', status: 'Paused' }] });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('attention');
+    expect(line.textContent).toContain('No cleaning jobs');
+  });
+
+  it('shows a neutral line when the dry run setting cannot be read', () => {
+    const { fixture } = setup({ configError: { message: 'down' } as ApiError });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking dry run status');
   });
 
   it('keeps the healthy line once a cleaning job is scheduled', () => {

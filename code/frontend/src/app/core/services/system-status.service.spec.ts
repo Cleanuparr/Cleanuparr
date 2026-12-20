@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { JobInfo } from '@core/models/job.models';
@@ -11,21 +11,59 @@ function job(jobType: string, status: string): JobInfo {
 }
 
 describe('SystemStatusService', () => {
-  function setup(dryRun: boolean): { service: SystemStatusService; jobs: WritableSignal<JobInfo[]> } {
+  interface Harness {
+    service: SystemStatusService;
+    jobs: WritableSignal<JobInfo[]>;
+    connected: WritableSignal<boolean>;
+    get: ReturnType<typeof vi.fn>;
+  }
+
+  function setup(dryRun: boolean, get = vi.fn(() => of({ dryRun }))): Harness {
     const jobs = signal<JobInfo[]>([]);
+    const connected = signal(false);
     TestBed.configureTestingModule({
       providers: [
-        { provide: GeneralConfigApi, useValue: { get: () => of({ dryRun }) } },
-        { provide: AppHubService, useValue: { jobs } },
+        { provide: GeneralConfigApi, useValue: { get } },
+        { provide: AppHubService, useValue: { jobs, isConnected: connected } },
       ],
     });
     const service = TestBed.inject(SystemStatusService);
     TestBed.tick();
-    return { service, jobs };
+    return { service, jobs, connected, get };
   }
 
   it('reads dry run from the general config', () => {
     expect(setup(true).service.dryRun()).toBe(true);
+  });
+
+  it('reports dry run as unknown when the config read fails', () => {
+    const { service } = setup(false, vi.fn(() => throwError(() => new Error('down'))));
+
+    expect(service.dryRun()).toBeNull();
+  });
+
+  it('reloads the config when the hub reconnects', () => {
+    const { service, connected, get } = setup(false);
+    connected.set(true);
+    TestBed.tick();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    get.mockReturnValue(of({ dryRun: true }));
+    connected.set(false);
+    TestBed.tick();
+    connected.set(true);
+    TestBed.tick();
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.dryRun()).toBe(true);
+  });
+
+  it('refetches the config on refresh', () => {
+    const { service, get } = setup(false);
+    service.refresh();
+    TestBed.tick();
+
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('reports unknown until the job list arrives', () => {
