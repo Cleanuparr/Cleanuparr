@@ -23,7 +23,8 @@
 
   &:has(.number-field--error),
   &:has(.number-field--error):hover:not(:focus-within),
-  &:has(.number-field--error):focus-within {
+  &:has(.number-field--error):focus-within,
+  &:has(.number-field--error):focus-within:hover {
     border-color: var(--color-error);
     outline-color: var(--color-error);
   }
