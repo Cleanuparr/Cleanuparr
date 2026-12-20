@@ -12,6 +12,13 @@
   }
 </output>
 
+@if (unhealthyNames().length > 0) {
+  <output class="status-line health-warning" data-tone="attention">
+    <ng-icon name="tablerAlertTriangle" class="status-line__icon" aria-hidden="true" />
+    <span>Unreachable: {{ unhealthyNames().join(', ') }}</span>
+  </output>
+}
+
 <!-- Action Required Banner -->
 @if (currentManualEvent(); as event) {
   <div class="manual-event" [class]="manualEventSeverityClass(event.severity)">
@@ -337,8 +344,14 @@
                       <app-badge [severity]="jobStatusSeverity(job.status)" size="sm">
                         {{ job.status }}
                       </app-badge>
+                      @if (job.lastRunStatus === 'Failed') {
+                        <app-badge severity="error" size="sm">Last run failed</app-badge>
+                      }
                     </div>
                     <div class="jobs-table__details">
+                      @if (job.lastRunStatus === 'Failed' && job.lastRunError) {
+                        <span class="jobs-table__error">{{ job.lastRunError }}</span>
+                      }
                       @if (job.nextRunTime) {
                         <span class="jobs-table__next">Next: {{ job.nextRunTime | date:'HH:mm:ss' }}</span>
                       }

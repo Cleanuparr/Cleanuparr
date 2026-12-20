@@ -170,6 +170,14 @@ export class DashboardComponent {
     return { tone: 'good', icon: OUTCOMES.kept.icon, text: 'Cleanuparr is protecting your library. Nothing needs you.', link: null };
   });
 
+  readonly unhealthyNames = computed(() => {
+    const { clients, arrs } = this.hub.health();
+    return [
+      ...Object.values(arrs).filter((a) => !a.isHealthy).map((a) => a.instanceName),
+      ...Object.values(clients).filter((c) => !c.isHealthy).map((c) => c.clientName),
+    ];
+  });
+
   readonly currentManualEvent = computed(() => {
     const events = this.unresolvedManualEvents();
     const idx = this.manualEventIndex();
