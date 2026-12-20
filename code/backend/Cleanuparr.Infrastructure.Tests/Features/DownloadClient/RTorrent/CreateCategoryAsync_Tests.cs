@@ -1,3 +1,5 @@
+using NSubstitute;
+using Shouldly;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.RTorrent;
@@ -17,9 +19,7 @@ public class CreateCategoryAsync_Tests : RTorrentServiceDCTests
         // Act
         await sut.CreateCategoryAsync("test-category");
 
-        // Assert - no client calls should be made
-        // (NSubstitute has no direct equivalent of VerifyNoOtherCalls, but since no setups
-        // were made, any unexpected call would return default values - the test passes by
-        // verifying no specific interactions occurred)
+        // Assert
+        _fixture.ClientWrapper.ReceivedCalls().ShouldBeEmpty();
     }
 }

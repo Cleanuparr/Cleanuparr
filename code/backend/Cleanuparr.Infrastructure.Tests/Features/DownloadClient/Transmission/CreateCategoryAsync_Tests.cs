@@ -1,4 +1,5 @@
 using NSubstitute;
+using Shouldly;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Transmission;
@@ -18,10 +19,7 @@ public class CreateCategoryAsync_Tests : TransmissionServiceDCTests
         // Act
         await sut.CreateCategoryAsync("new-category");
 
-        // Assert - no exceptions thrown, no client calls made
-        _fixture.ClientWrapper.ReceivedCalls().ToList().ForEach(call =>
-        {
-            // Allow any calls that were set up, just verify no unexpected calls
-        });
+        // Assert
+        _fixture.ClientWrapper.ReceivedCalls().ShouldBeEmpty();
     }
 }

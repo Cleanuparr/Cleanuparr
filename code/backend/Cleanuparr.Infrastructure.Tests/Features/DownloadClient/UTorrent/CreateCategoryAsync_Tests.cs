@@ -1,3 +1,5 @@
+using NSubstitute;
+using Shouldly;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.UTorrent;
@@ -17,6 +19,7 @@ public class CreateCategoryAsync_Tests : UTorrentServiceDCTests
         // Act
         await sut.CreateCategoryAsync("new-category");
 
-        // Assert - no exceptions thrown, no client calls made
+        // Assert
+        _fixture.ClientWrapper.ReceivedCalls().ShouldBeEmpty();
     }
 }
