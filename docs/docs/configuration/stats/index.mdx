@@ -402,7 +402,7 @@ Scheduled job run outcomes in the timeframe. Job runs are recorded regardless of
 
 Current health of all configured download clients and arr instances.
 
-- **downloadClients**: Health of each enabled download client. `responseTimeMs` is `null` when unavailable.
+- **downloadClients**: Health of each enabled download client. `responseTimeMs` is `0` when the check errors before a response arrives.
 - **arrInstances**: Health of each enabled instance, for every supported application: Sonarr, Radarr, Lidarr, Readarr, Chaptarr, Whisparr, Sportarr and LazyLibrarian.
 
 <Important>
