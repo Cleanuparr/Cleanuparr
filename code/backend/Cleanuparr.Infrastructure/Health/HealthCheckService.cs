@@ -26,6 +26,11 @@ public class HealthCheckService : IHealthCheckService
     public event EventHandler<ClientHealthChangedEventArgs>? ClientHealthChanged;
 
     /// <summary>
+    /// Occurs when an arr instance's health status changes
+    /// </summary>
+    public event EventHandler<ArrInstanceHealthChangedEventArgs>? ArrInstanceHealthChanged;
+
+    /// <summary>
     /// Occurs when a client is no longer covered by the health sweep
     /// </summary>
     public event EventHandler<ClientHealthRemovedEventArgs>? ClientHealthRemoved;
@@ -177,6 +182,9 @@ public class HealthCheckService : IHealthCheckService
     {
         _logger.LogDebug("Checking health for arr instance {InstanceId}", instanceId);
 
+        string instanceName = string.Empty;
+        InstanceType instanceType = default;
+
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -193,6 +201,12 @@ public class HealthCheckService : IHealthCheckService
                 Instance = config.Instances.First(i => i.Id == instanceId),
                 Config = config
             };
+
+            if (arrInstance is not null)
+            {
+                instanceName = arrInstance.Instance.Name;
+                instanceType = arrInstance.Config.Type;
+            }
 
             if (arrInstance is null)
             {
@@ -232,6 +246,8 @@ public class HealthCheckService : IHealthCheckService
             var status = new ArrHealthStatus
             {
                 InstanceId = instanceId,
+                InstanceName = instanceName,
+                InstanceType = instanceType,
                 IsHealthy = false,
                 LastChecked = _timeProvider.GetUtcNow(),
                 ErrorMessage = $"Error: {ex.Message}"
@@ -433,6 +449,11 @@ public class HealthCheckService : IHealthCheckService
                 newStatus.InstanceId,
                 newStatus.InstanceName,
                 newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+
+            ArrInstanceHealthChanged?.Invoke(this, new ArrInstanceHealthChangedEventArgs(
+                newStatus.InstanceId,
+                newStatus,
+                previousStatus));
         }
     }
 

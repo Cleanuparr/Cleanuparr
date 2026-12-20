@@ -474,6 +474,119 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Error: api key rejected");
+        status.InstanceName.ShouldBe("main");
+        status.InstanceType.ShouldBe(InstanceType.Radarr);
+    }
+
+    #endregion
+
+    #region Arr health events
+
+    [Fact]
+    public async Task A_first_unhealthy_arr_check_counts_as_a_degradation()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeTrue();
+        single.IsRecovered.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_first_healthy_arr_check_is_neither_degraded_nor_recovered()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Going_from_healthy_to_unhealthy_raises_an_arr_degradation()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        raised.ShouldHaveSingleItem().IsDegraded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Going_from_unhealthy_to_healthy_raises_an_arr_recovery()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        _instanceHealthChecker
+            .CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>())
+            .Returns(Task.CompletedTask);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.IsDegraded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_arr_that_stays_unhealthy_raises_nothing()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_failed_arr_check_carries_the_instance_name_and_type()
+    {
+        SeedArr(InstanceType.Radarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckAllArrInstancesHealthAsync();
+
+        ArrHealthStatus status = raised.ShouldHaveSingleItem().Status;
+        status.InstanceName.ShouldBe("main");
+        status.InstanceType.ShouldBe(InstanceType.Radarr);
+        status.ErrorMessage.ShouldBe("Error: down");
     }
 
     #endregion
