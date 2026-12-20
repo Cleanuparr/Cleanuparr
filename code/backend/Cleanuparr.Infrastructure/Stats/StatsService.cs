@@ -276,6 +276,17 @@ public class StatsService : IStatsService
             })
             .ToListAsync();
 
+        // Unfinished runs have no status yet, so they never mask the previous outcome.
+        var latestRuns = (await _eventsContext.JobRuns
+            .Where(j => j.StartedAt >= cutoff && j.Status != null)
+            .GroupBy(j => j.Type)
+            .Select(g => g
+                .OrderByDescending(j => j.StartedAt)
+                .Select(j => new { j.Type, j.Status, j.ErrorMessage })
+                .First())
+            .ToListAsync())
+            .ToDictionary(r => r.Type);
+
         Dictionary<string, JobTypeV2Stats> byType = jobRuns.ToDictionary(
             j => j.Type.ToString(),
             j => new JobTypeV2Stats
@@ -284,6 +295,8 @@ public class StatsService : IStatsService
                 Completed = j.Completed,
                 Failed = j.Failed,
                 LastRunAt = j.LastRunAt,
+                LastRunStatus = latestRuns.GetValueOrDefault(j.Type)?.Status,
+                LastRunError = latestRuns.GetValueOrDefault(j.Type)?.ErrorMessage,
             });
 
         var allJobs = await _jobManagementService.GetAllJobs();
