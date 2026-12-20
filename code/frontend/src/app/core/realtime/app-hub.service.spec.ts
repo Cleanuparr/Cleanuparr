@@ -635,6 +635,48 @@ describe('AppHubService', () => {
     });
   });
 
+  describe('health', () => {
+    const client = (id: string, isHealthy: boolean) => ({
+      clientId: id, clientName: `client-${id}`, isHealthy, lastChecked: '2026-01-01T00:00:00Z', errorMessage: null,
+    });
+    const arr = (id: string, isHealthy: boolean) => ({
+      instanceId: id, instanceName: `arr-${id}`, instanceType: 'Sonarr', isHealthy,
+      lastChecked: '2026-01-01T00:00:00Z', errorMessage: isHealthy ? null : 'down',
+    });
+
+    it('replaces the health map on a snapshot', async () => {
+      const { service } = await connected();
+      emit('HealthSnapshot', { clients: { c1: client('c1', true) }, arrs: { a1: arr('a1', false) } });
+
+      emit('HealthSnapshot', { clients: {}, arrs: { a2: arr('a2', true) } });
+
+      expect(service.clientHealth('c1')).toBeUndefined();
+      expect(service.arrHealth('a1')).toBeUndefined();
+      expect(service.arrHealth('a2')?.isHealthy).toBe(true);
+    });
+
+    it('updates a single client or arr instance on change', async () => {
+      const { service } = await connected();
+      emit('HealthSnapshot', { clients: { c1: client('c1', true) }, arrs: { a1: arr('a1', true) } });
+
+      emit('HealthStatusChanged', client('c1', false));
+      emit('ArrHealthStatusChanged', arr('a1', false));
+
+      expect(service.clientHealth('c1')?.isHealthy).toBe(false);
+      expect(service.arrHealth('a1')?.errorMessage).toBe('down');
+    });
+
+    it('drops a removed client or arr instance', async () => {
+      const { service } = await connected();
+      emit('HealthSnapshot', { clients: { c1: client('c1', false) }, arrs: { a1: arr('a1', false) } });
+
+      emit('ClientRemoved', 'c1');
+      emit('ArrInstanceRemoved', 'a1');
+
+      expect(service.health()).toEqual({ clients: {}, arrs: {} });
+    });
+  });
+
   describe('refresh signals', () => {
     it('bumps the custom format scores version on every notification', async () => {
       const { service } = await connected();

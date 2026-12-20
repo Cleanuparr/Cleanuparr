@@ -4,11 +4,13 @@ import { form, required, disabled, validate, FormField } from '@angular/forms/si
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
   CardComponent, ButtonComponent, InputComponent, ToggleComponent,
-  SelectComponent, ModalComponent, EmptyStateComponent, BadgeComponent, LoadingStateComponent,
+  SelectComponent, ModalComponent, EmptyStateComponent, BadgeComponent, LoadingStateComponent, TooltipComponent,
   type SelectOption,
 } from '@ui';
 import { DownloadClientApi, indexClientTypes } from '@core/api/download-client.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { AppHubService } from '@core/realtime/app-hub.service';
+import { ClientHealthStatus } from '@core/models/health.models';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import {
@@ -74,7 +76,7 @@ interface DownloadClientFormModel {
   imports: [
     PageHeaderComponent, CardComponent, ButtonComponent, InputComponent,
     ToggleComponent, SelectComponent, ModalComponent, EmptyStateComponent,
-    BadgeComponent, LoadingStateComponent, FormField,
+    BadgeComponent, LoadingStateComponent, TooltipComponent, FormField,
   ],
   templateUrl: './download-clients.component.html',
   styleUrl: './download-clients.component.scss',
@@ -84,6 +86,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
   private readonly api = inject(DownloadClientApi);
   private readonly toast = inject(ToastService);
   private readonly confirmService = inject(ConfirmService);
+  private readonly hub = inject(AppHubService);
 
   private readonly settings = createSettingsResource({
     load: () => forkJoin({ config: this.api.getConfig(), types: this.api.getTypes() }),
@@ -110,6 +113,11 @@ export class DownloadClientsComponent implements HasPendingChanges {
   readonly clients = computed(() =>
     this.loadResource.hasValue() ? (this.loadResource.value().config.clients ?? []) : [],
   );
+
+  unhealthy(id: string): ClientHealthStatus | undefined {
+    const status = this.hub.clientHealth(id);
+    return status?.isHealthy === false ? status : undefined;
+  }
 
   // Modal
   readonly modalVisible = signal(false);

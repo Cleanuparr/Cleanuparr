@@ -5,6 +5,7 @@ import { LogEntry } from '@core/models/signalr.models';
 import { AppEvent, ManualEvent } from '@core/models/event.models';
 import { JobInfo } from '@core/models/job.models';
 import { AppStatus } from '@core/models/app-status.model';
+import { ArrHealthStatus, ClientHealthStatus, HealthSnapshot } from '@core/models/health.models';
 import { RecentStrike } from '@core/models/strike.models';
 import { ApplicationPathService } from '@core/services/base-path.service';
 import { AuthService, REFRESH_TOKEN_KEY } from '@core/auth/auth.service';
@@ -29,6 +30,7 @@ export class AppHubService implements OnDestroy {
   private readonly _strikes = signal<RecentStrike[]>([]);
   private readonly _jobs = signal<JobInfo[]>([]);
   private readonly _appStatus = signal<AppStatus | null>(null);
+  private readonly _health = signal<HealthSnapshot>({ clients: {}, arrs: {} });
   private readonly _cfScoresVersion = signal(0);
   private readonly _searchStatsVersion = signal(0);
 
@@ -38,6 +40,7 @@ export class AppHubService implements OnDestroy {
   readonly strikes = this._strikes.asReadonly();
   readonly jobs = this._jobs.asReadonly();
   readonly appStatus = this._appStatus.asReadonly();
+  readonly health = this._health.asReadonly();
   readonly cfScoresVersion = this._cfScoresVersion.asReadonly();
   readonly searchStatsVersion = this._searchStatsVersion.asReadonly();
 
@@ -190,6 +193,34 @@ export class AppHubService implements OnDestroy {
       this._appStatus.set(status);
     });
 
+    connection.on('HealthSnapshot', (snapshot: HealthSnapshot) => {
+      this._health.set({ clients: snapshot.clients ?? {}, arrs: snapshot.arrs ?? {} });
+    });
+
+    connection.on('HealthStatusChanged', (status: ClientHealthStatus) => {
+      this._health.update((h) => ({ ...h, clients: { ...h.clients, [status.clientId]: status } }));
+    });
+
+    connection.on('ArrHealthStatusChanged', (status: ArrHealthStatus) => {
+      this._health.update((h) => ({ ...h, arrs: { ...h.arrs, [status.instanceId]: status } }));
+    });
+
+    connection.on('ClientRemoved', (clientId: string) => {
+      this._health.update((h) => {
+        const clients = { ...h.clients };
+        delete clients[clientId];
+        return { ...h, clients };
+      });
+    });
+
+    connection.on('ArrInstanceRemoved', (instanceId: string) => {
+      this._health.update((h) => {
+        const arrs = { ...h.arrs };
+        delete arrs[instanceId];
+        return { ...h, arrs };
+      });
+    });
+
     // CF scores refresh
     connection.on('CfScoresUpdated', () => {
       this._cfScoresVersion.update(v => v + 1);
@@ -206,6 +237,14 @@ export class AppHubService implements OnDestroy {
     this.requestRecentEvents();
     this.requestRecentStrikes();
     this.requestJobStatus();
+  }
+
+  clientHealth(id: string): ClientHealthStatus | undefined {
+    return this._health().clients[id];
+  }
+
+  arrHealth(id: string): ArrHealthStatus | undefined {
+    return this._health().arrs[id];
   }
 
   requestRecentLogs(): void {
