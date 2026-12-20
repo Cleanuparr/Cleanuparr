@@ -97,4 +97,13 @@ describe('DialogFocusDirective', () => {
 
     expect(document.activeElement).toBe(outside);
   });
+
+  it('does not refocus a previous element that left the DOM before close', async () => {
+    const fixture = await setup();
+    outside.remove();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+
+    expect(document.activeElement).not.toBe(outside);
+  });
 });
