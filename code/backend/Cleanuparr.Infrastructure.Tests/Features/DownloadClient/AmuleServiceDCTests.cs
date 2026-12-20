@@ -226,43 +226,38 @@ public class AmuleServiceDCTests : IDisposable
     }
 
     [Fact]
-    public async Task GetClaimedPaths_ClaimsTheDirectoryTheFileAndTheAmuleDirectories()
+    public async Task GetClientClaimedPaths_ClaimsTheAmuleDirectories()
     {
         ArrangePreferences();
 
-        IReadOnlyList<string> claimed = await _fixture.CreateSut().GetClaimedPathsAsync([Finished()]);
+        IReadOnlyList<string> claimed = await _fixture.CreateSut().GetClientClaimedPathsAsync([Finished()]);
 
-        claimed.ShouldBe(
-            ["/downloads/incoming/radarr", "/downloads/incoming/radarr/Movie.mkv", "/downloads/temp", "/downloads/incoming"],
-            ignoreOrder: true);
+        claimed.ShouldBe(["/downloads/temp", "/downloads/incoming"], ignoreOrder: true);
     }
 
     [Fact]
-    public async Task GetClaimedPaths_ItemWithoutSavePath_ClaimsOnlyTheAmuleDirectories()
+    public async Task GetRelativeFilePaths_ReturnsEmpty_SoTheNameStandsInForTheFile()
     {
-        ArrangePreferences();
-        AmuleItemWrapper noPath = new(AmuleTestData.Download(), "", "");
-
-        (await _fixture.CreateSut().GetClaimedPathsAsync([noPath])).ShouldBe(["/downloads/temp", "/downloads/incoming"], ignoreOrder: true);
+        (await _fixture.CreateSut().GetRelativeFilePathsAsync(Finished())).ShouldBeEmpty();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("  ")]
-    public async Task GetClaimedPaths_NoTempPath_Throws(string? tempPath)
+    public async Task GetClientClaimedPaths_NoTempPath_Throws(string? tempPath)
     {
         ArrangePreferences(tempPath);
 
-        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().GetClaimedPathsAsync([Finished()]));
+        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().GetClientClaimedPathsAsync([Finished()]));
     }
 
     [Fact]
-    public async Task GetClaimedPaths_NoPreferences_Throws()
+    public async Task GetClientClaimedPaths_NoPreferences_Throws()
     {
         _fixture.ClientWrapper.GetPreferencesAsync().Returns((AmulePreferencesResponse?)null);
 
-        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().GetClaimedPathsAsync([Finished()]));
+        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().GetClientClaimedPathsAsync([Finished()]));
     }
 
     #endregion

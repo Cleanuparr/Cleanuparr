@@ -46,17 +46,16 @@ public partial class UTorrentService
     }
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, async torrent =>
+    public async Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
+    {
+        if (string.IsNullOrEmpty(item.DownloadId))
         {
-            if (string.IsNullOrEmpty(torrent.DownloadId))
-            {
-                return [];
-            }
+            return [];
+        }
 
-            List<UTorrentFile>? files = await _client.GetTorrentFilesAsync(torrent.DownloadId);
-            return files?.Select(f => f.Name).Where(name => !string.IsNullOrEmpty(name)).ToList() ?? [];
-        });
+        List<UTorrentFile>? files = await _client.GetTorrentFilesAsync(item.DownloadId);
+        return files?.Select(f => f.Name).Where(name => !string.IsNullOrEmpty(name)).ToList() ?? [];
+    }
 
     /// <inheritdoc/>
     public override async Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)

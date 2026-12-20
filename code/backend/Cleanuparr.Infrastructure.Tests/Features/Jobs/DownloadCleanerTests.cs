@@ -166,7 +166,7 @@ public class DownloadCleanerTests : IDisposable
         mockDownloadService.LoginAsync().Returns(Task.CompletedTask);
         mockDownloadService.GetSeedingDownloads().Returns([]);
         mockDownloadService.GetAllDownloadsLite().Returns([]);
-        mockDownloadService.GetClaimedPathsAsync(Arg.Any<IReadOnlyList<ITorrentItemWrapper>>())
+        mockDownloadService.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
             .Returns(Task.FromResult<IReadOnlyList<string>>([]));
 
         _fixture.DownloadServiceFactory

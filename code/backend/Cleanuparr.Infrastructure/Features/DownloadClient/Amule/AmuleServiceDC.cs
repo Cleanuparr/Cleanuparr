@@ -78,9 +78,15 @@ public partial class AmuleService
     /// <inheritdoc/>
     /// <remarks>
     /// An aMule download is one file named after the download, so the name stands in for a file list.
-    /// aMule keeps partial files in its temp directory, which no download item points at, so that directory is claimed too.
     /// </remarks>
-    public override async Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads)
+    public Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item) =>
+        Task.FromResult<IReadOnlyCollection<string>>([]);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// aMule keeps partial files in its temp directory, which no download item points at, so that directory is claimed.
+    /// </remarks>
+    public async Task<IReadOnlyList<string>> GetClientClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads)
     {
         AmuleDirectoriesPreferences? directories = (await _client.GetPreferencesAsync())?.Directories;
 
@@ -89,8 +95,7 @@ public partial class AmuleService
             throw new AmuleClientException("aMule reported no temp directory, so its partial files cannot be claimed");
         }
 
-        List<string> claimed = (await BuildClaimedPathsAsync(downloads, _ => Task.FromResult<IReadOnlyCollection<string>>([]))).ToList();
-        claimed.Add(RemapAndTrim(directories.TempPath));
+        List<string> claimed = [RemapAndTrim(directories.TempPath)];
 
         if (!string.IsNullOrWhiteSpace(directories.IncomingPath))
         {

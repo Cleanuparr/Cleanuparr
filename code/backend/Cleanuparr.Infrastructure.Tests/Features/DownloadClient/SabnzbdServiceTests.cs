@@ -200,9 +200,9 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
         }
     }
 
-    public class GetClaimedPathsAsync_Scenarios : SabnzbdServiceTests
+    public class GetClientClaimedPathsAsync_Scenarios : SabnzbdServiceTests
     {
-        public GetClaimedPathsAsync_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)
+        public GetClientClaimedPathsAsync_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -212,7 +212,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             var sut = _fixture.CreateSut();
             var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Test", Status = "Completed", Storage = "/downloads/complete/Test" });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+            IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
             claimed.ShouldContain("/downloads/complete/Test");
         }
@@ -240,7 +240,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 var sut = _fixture.CreateSut(config);
                 var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Test", Status = "Completed", Storage = "/downloads/complete/Test" });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(Path.Combine(targetRoot, "complete", "Test"));
             }
@@ -267,7 +267,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetCompleteDirAsync().Returns(completeDir);
                 var item = new SabnzbdItemWrapper(new SabnzbdQueueSlot { NzoId = "nzo2", Filename = "Downloading.Release", Status = "Downloading", Mb = 100, MbLeft = 50 });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(downloadDir);
                 claimed.ShouldContain(jobFolder);
@@ -295,7 +295,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetDownloadDirAsync().Returns(downloadDir);
                 var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Test", Status = "Completed", Storage = "/downloads/complete/Test" });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldNotContain(Path.Combine(downloadDir, "Leftover.Release"));
             }
@@ -319,7 +319,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetDownloadDirAsync().Returns(downloadDir);
                 var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Extracting.Release", Status = "Extracting" });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(jobFolder);
             }
@@ -342,7 +342,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetDownloadDirAsync().Returns(downloadDir);
                 var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Test", Status = "Completed", Storage = "/downloads/complete/Test" });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldNotContain(Path.Combine(downloadDir, "Leftover.Release"));
             }
@@ -359,7 +359,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetDownloadDirAsync().Returns("/does/not/exist/on/disk");
             var item = new SabnzbdItemWrapper(new SabnzbdQueueSlot { NzoId = "nzo2", Filename = "Downloading.Release", Status = "Downloading", Mb = 100, MbLeft = 50 });
 
-            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClaimedPathsAsync([item]));
+            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClientClaimedPathsAsync([item]));
         }
 
         [Fact]
@@ -369,7 +369,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetDownloadDirAsync().Returns((string?)null);
             var item = new SabnzbdItemWrapper(new SabnzbdQueueSlot { NzoId = "nzo2", Filename = "Downloading.Release", Status = "Downloading", Mb = 100, MbLeft = 50 });
 
-            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClaimedPathsAsync([item]));
+            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClientClaimedPathsAsync([item]));
         }
 
         [Fact]
@@ -379,7 +379,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetDownloadDirAsync().Returns("incomplete");
             var item = new SabnzbdItemWrapper(new SabnzbdQueueSlot { NzoId = "nzo2", Filename = "Downloading.Release", Status = "Downloading", Mb = 100, MbLeft = 50 });
 
-            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClaimedPathsAsync([item]));
+            await Should.ThrowAsync<InvalidOperationException>(() => sut.GetClientClaimedPathsAsync([item]));
         }
 
         [Fact]
@@ -391,7 +391,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetCompleteDirAsync().Returns("/does/not/exist/on/disk");
             var item = new SabnzbdItemWrapper(new SabnzbdHistorySlot { NzoId = "nzo1", Name = "Test", Status = "Completed", Storage = "/downloads/complete/Test" });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+            IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
             claimed.ShouldContain("/downloads/complete/Test");
             claimed.ShouldNotContain("/does/not/exist/on/disk");
@@ -411,7 +411,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetDownloadDirAsync().Returns(downloadDir);
                 _fixture.ClientWrapper.GetCompleteDirAsync().Returns(completeDir);
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([]);
 
                 claimed.ShouldContain(downloadDir);
                 claimed.ShouldContain(completeDir);
@@ -451,7 +451,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 _fixture.ClientWrapper.GetDownloadDirAsync().Returns("D:\\incomplete");
                 var item = new SabnzbdItemWrapper(new SabnzbdQueueSlot { NzoId = "nzo2", Filename = "Downloading.Release", Status = "Downloading", Mb = 100, MbLeft = 50 });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(jobFolder);
             }
@@ -489,7 +489,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                     NzoId = "nzo1", Name = "Job", Status = "Completed", Storage = "/downloads/complete/tv/Job"
                 });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(Path.Combine(targetRoot, "complete", "tv", "Job"));
                 claimed.ShouldNotContain(Path.Combine(targetRoot, "complete", "tv"));
@@ -529,7 +529,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                     NzoId = "nzo1", Name = "Job", Status = "Completed", Storage = "/downloads/complete/Job/file.mkv"
                 });
 
-                IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+                IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
                 claimed.ShouldContain(Path.Combine(targetRoot, "complete", "Job", "file.mkv"));
                 claimed.ShouldNotContain(Path.Combine(targetRoot, "complete", "Job"));
@@ -550,7 +550,7 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 NzoId = "nzo1", Name = "Job", Status = "Completed", Storage = "/data/tv/Job"
             });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync([item]);
+            IReadOnlyList<string> claimed = await sut.GetClientClaimedPathsAsync([item]);
 
             claimed.ShouldContain("/data/tv/Job");
         }

@@ -45,25 +45,24 @@ public partial class DelugeService
     }
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<string>> GetClaimedPathsAsync(IReadOnlyList<IDownloadItem> downloads) =>
-        BuildClaimedPathsAsync(downloads, async torrent =>
+    public async Task<IReadOnlyCollection<string>> GetRelativeFilePathsAsync(IDownloadItem item)
+    {
+        if (string.IsNullOrEmpty(item.DownloadId))
         {
-            if (string.IsNullOrEmpty(torrent.DownloadId))
-            {
-                return [];
-            }
+            return [];
+        }
 
-            DelugeContents? contents = await _client.GetTorrentFiles(torrent.DownloadId);
-            List<string> relativePaths = [];
-            ProcessFiles(contents?.Contents, (_, file) =>
+        DelugeContents? contents = await _client.GetTorrentFiles(item.DownloadId);
+        List<string> relativePaths = [];
+        ProcessFiles(contents?.Contents, (_, file) =>
+        {
+            if (!string.IsNullOrEmpty(file.Path))
             {
-                if (!string.IsNullOrEmpty(file.Path))
-                {
-                    relativePaths.Add(file.Path);
-                }
-            });
-            return relativePaths;
+                relativePaths.Add(file.Path);
+            }
         });
+        return relativePaths;
+    }
 
     /// <inheritdoc/>
     public override async Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)

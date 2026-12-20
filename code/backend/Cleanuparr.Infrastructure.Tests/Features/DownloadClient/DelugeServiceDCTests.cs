@@ -579,14 +579,14 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
         }
     }
 
-    public class GetClaimedPaths_Tests : DelugeServiceDCTests
+    public class GetRelativeFilePaths_Tests : DelugeServiceDCTests
     {
-        public GetClaimedPaths_Tests(DelugeServiceFixture fixture) : base(fixture)
+        public GetRelativeFilePaths_Tests(DelugeServiceFixture fixture) : base(fixture)
         {
         }
 
         [Fact]
-        public async Task DerivesRootFromFetchedFiles_SharedFolderDedupes()
+        public async Task ReturnsFilePathsFromFetchedFiles()
         {
             var sut = _fixture.CreateSut();
             var wrapper = new DelugeItemWrapper(new DownloadStatus
@@ -607,11 +607,47 @@ public class DelugeServiceDCTests : IClassFixture<DelugeServiceFixture>
                     }
                 });
 
-            IReadOnlyList<string> claimed = await sut.GetClaimedPathsAsync(new Domain.Entities.ITorrentItemWrapper[] { wrapper });
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
 
-            claimed.ShouldContain("/downloads/show");
-            claimed.Count(p => p == "/downloads/show").ShouldBe(1);
-            claimed.ShouldNotContain("/downloads/Renamed Display");
+            files.ShouldBe(["show/file1.mkv", "show/file2.mkv"], ignoreOrder: true);
+        }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenClientReturnsNull()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new DelugeItemWrapper(new DownloadStatus
+            {
+                Hash = "hash1",
+                Name = "some-show",
+                Trackers = new List<Tracker>(),
+                DownloadLocation = "/downloads"
+            });
+            _fixture.ClientWrapper
+                .GetTorrentFiles("hash1")
+                .Returns((DelugeContents?)null);
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ReturnsEmpty_WhenDownloadIdIsMissing()
+        {
+            var sut = _fixture.CreateSut();
+            var wrapper = new DelugeItemWrapper(new DownloadStatus
+            {
+                Hash = "",
+                Name = "some-show",
+                Trackers = new List<Tracker>(),
+                DownloadLocation = "/downloads"
+            });
+
+            IReadOnlyCollection<string> files = await sut.GetRelativeFilePathsAsync(wrapper);
+
+            files.ShouldBeEmpty();
+            await _fixture.ClientWrapper.DidNotReceive().GetTorrentFiles(Arg.Any<string>());
         }
     }
 }
