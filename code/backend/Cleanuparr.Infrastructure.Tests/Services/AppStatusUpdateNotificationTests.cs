@@ -122,11 +122,13 @@ public sealed class AppStatusUpdateNotificationTests : IDisposable
     }
 
     /// <summary>
-    /// Runs the service until it has requested the status the given number of times.
-    /// The next request starts only after the previous refresh finished, so the last one proves the rest completed.
+    /// Runs the service until the given number of refreshes completed.
+    /// A request starts only after the previous refresh finished, so one extra request proves completion.
     /// </summary>
-    private async Task RunRefreshesAsync(int requests)
+    private async Task RunRefreshesAsync(int refreshes)
     {
+        int requests = refreshes + 1;
+
         using AppStatusRefreshService service = new(
             NullLogger<AppStatusRefreshService>.Instance,
             Substitute.For<IStatusNotifier>(),
@@ -145,9 +147,6 @@ public sealed class AppStatusUpdateNotificationTests : IDisposable
         }
 
         _httpHandler.CapturedRequests.Count.ShouldBe(requests);
-
-        // the last refresh may still be persisting
-        await Task.Delay(200);
         await service.StopAsync(CancellationToken.None);
     }
 
