@@ -1,3 +1,4 @@
+import { effect, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from './toast.service';
 
@@ -104,6 +105,31 @@ describe('ToastService', () => {
 
     expect(toasts.toasts().map((t) => t.message)).toEqual(['Save failed']);
     expect(toasts.dismissing().size).toBe(0);
+  });
+
+  it('does not re-show a dismissed error raised from an effect', () => {
+    const toasts = setup();
+    const attempt = signal(0);
+
+    TestBed.runInInjectionContext(() => {
+      effect(() => {
+        attempt();
+        toasts.error('E');
+      });
+    });
+    TestBed.tick();
+    vi.advanceTimersByTime(1000);
+    attempt.set(1);
+    TestBed.tick();
+
+    expect(toasts.toasts()).toHaveLength(1);
+
+    vi.advanceTimersByTime(1000);
+    toasts.beginDismiss(toasts.toasts()[0].id);
+    TestBed.tick();
+    vi.advanceTimersByTime(300);
+
+    expect(toasts.toasts()).toEqual([]);
   });
 
   it('still drops a repeated sticky error that is not being dismissed', () => {

@@ -1,4 +1,4 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, untracked } from '@angular/core';
 
 export type ToastSeverity = 'success' | 'error' | 'warning' | 'info';
 
@@ -37,10 +37,13 @@ export class ToastService {
     this.lastMessageTime = now;
 
     // A sticky toast never expires, so an identical repeat would only pile up
-    const dismissing = this._dismissing();
+    // Untracked: an effect calling show() must not re-run when its toast is dismissed
+    const dismissing = untracked(() => this._dismissing());
     if (
       duration === 0 &&
-      this._toasts().some((t) => t.severity === severity && t.message === message && !dismissing.has(t.id))
+      untracked(() => this._toasts()).some(
+        (t) => t.severity === severity && t.message === message && !dismissing.has(t.id),
+      )
     ) {
       return;
     }
