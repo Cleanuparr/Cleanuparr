@@ -44,8 +44,9 @@ public class ApiKeyAuthScenarios : QBitServiceTests
         );
 
         // Assert
-        httpClient.DefaultRequestHeaders.Authorization?.Scheme.ShouldBe("Bearer");
-        httpClient.DefaultRequestHeaders.Authorization?.Parameter.ShouldBe(config.ApiKey);
+        httpClient.DefaultRequestHeaders.Authorization.ShouldNotBeNull();
+        httpClient.DefaultRequestHeaders.Authorization.Scheme.ShouldBe("Bearer");
+        httpClient.DefaultRequestHeaders.Authorization.Parameter.ShouldBe(config.ApiKey);
     }
 
     [Fact]
