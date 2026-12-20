@@ -43,6 +43,7 @@ public sealed class GenericJob<T> : IJob
         Guid jobRunId = Guid.CreateVersion7();
         JobType jobType = Enum.Parse<JobType>(typeof(T).Name);
         JobRunStatus? status = null;
+        string? errorMessage = null;
         bool trackedDryRun = false;
 
         try
@@ -75,12 +76,12 @@ public sealed class GenericJob<T> : IJob
             await handler.ExecuteAsync(context.CancellationToken);
 
             status = JobRunStatus.Completed;
-            await BroadcastJobStatus(hubContext, jobManagementService, jobType, true);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "{name} failed", typeof(T).Name);
             status = JobRunStatus.Failed;
+            errorMessage = ex.Message;
         }
         finally
         {
@@ -97,7 +98,15 @@ public sealed class GenericJob<T> : IJob
             {
                 jobRun.CompletedAt = _timeProvider.GetUtcNow();
                 jobRun.Status = status;
+                jobRun.ErrorMessage = errorMessage;
                 await eventsContext.SaveChangesAsync();
+
+                // Broadcast after the save so the payload carries this run's outcome.
+                await BroadcastJobStatus(
+                    finalScope.ServiceProvider.GetRequiredService<IHubContext<AppHub>>(),
+                    finalScope.ServiceProvider.GetRequiredService<IJobManagementService>(),
+                    jobType,
+                    true);
             }
         }
     }

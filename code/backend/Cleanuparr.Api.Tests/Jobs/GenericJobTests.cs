@@ -30,6 +30,7 @@ public sealed class GenericJobTests : IDisposable
     private readonly DryRunActivity _dryRunActivity;
     private readonly ServiceProvider _serviceProvider;
     private readonly Seeker _handler = new();
+    private readonly IClientProxy _clientProxy = Substitute.For<IClientProxy>();
 
     public GenericJobTests()
     {
@@ -40,9 +41,14 @@ public sealed class GenericJobTests : IDisposable
         IJobManagementService jobManagementService = Substitute.For<IJobManagementService>();
         jobManagementService.GetJob(Arg.Any<JobType>()).Returns(new JobInfo { JobType = nameof(JobType.Seeker) });
 
+        IHubClients hubClients = Substitute.For<IHubClients>();
+        hubClients.All.Returns(_clientProxy);
+        IHubContext<AppHub> hubContext = Substitute.For<IHubContext<AppHub>>();
+        hubContext.Clients.Returns(hubClients);
+
         ServiceCollection services = new();
         services.AddSingleton(_eventsContext);
-        services.AddSingleton(Substitute.For<IHubContext<AppHub>>());
+        services.AddSingleton(hubContext);
         services.AddSingleton(jobManagementService);
         services.AddSingleton(_handler);
         services.AddScoped<IDryRunInterceptor>(_ =>
@@ -86,6 +92,27 @@ public sealed class GenericJobTests : IDisposable
         JobRun run = await _eventsContext.JobRuns.SingleAsync();
         run.Status.ShouldBe(JobRunStatus.Failed);
         run.CompletedAt!.Value.ShouldBe(Now);
+        run.ErrorMessage.ShouldBe("handler exploded");
+    }
+
+    [Fact]
+    public async Task Execute_WhenTheHandlerThrows_BroadcastsTheFinishedStatus()
+    {
+        _handler.Throw = new InvalidOperationException("handler exploded");
+
+        await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
+
+        // One broadcast when the run starts, one when it finishes.
+        await _clientProxy.Received(2).SendCoreAsync("JobStatusUpdate", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Execute_WhenTheHandlerSucceeds_LeavesErrorMessageEmpty()
+    {
+        await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
+
+        JobRun run = await _eventsContext.JobRuns.SingleAsync();
+        run.ErrorMessage.ShouldBeNull();
     }
 
     [Fact]
