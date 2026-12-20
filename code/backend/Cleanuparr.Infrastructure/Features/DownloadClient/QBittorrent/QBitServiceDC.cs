@@ -80,7 +80,7 @@ public partial class QBitService
             .ToList();
 
     /// <inheritdoc/>
-    public override List<ITorrentItemWrapper>? FilterDownloadsToChangeCategoryAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)
+    public List<ITorrentItemWrapper>? FilterDownloadsToChangeCategory(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)
     {
         return downloads
             ?.Where(x => !string.IsNullOrEmpty(x.DownloadId))
@@ -116,7 +116,8 @@ public partial class QBitService
         await _client.ResumeAsync([item.DownloadId]);
     }
 
-    public override async Task CreateCategoryAsync(string name)
+    /// <inheritdoc/>
+    public async Task CreateCategoryAsync(string name)
     {
         IReadOnlyDictionary<string, Category>? existingCategories = await _client.GetCategoriesAsync();
 
@@ -131,7 +132,7 @@ public partial class QBitService
     }
 
     /// <inheritdoc/>
-    protected override async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
+    public async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         QBitItemWrapper qBitTorrent = (QBitItemWrapper)torrent;
         IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(qBitTorrent.DownloadId);
@@ -168,7 +169,7 @@ public partial class QBitService
     }
 
     /// <inheritdoc/>
-    public override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    public async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         await ChangeCategory(torrent.DownloadId, targetCategory, useTag);
 

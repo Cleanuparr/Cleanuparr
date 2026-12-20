@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using NSubstitute;
@@ -848,9 +849,9 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
         }
     }
 
-    public class FilterDownloadsToChangeCategoryAsync_Tests : QBitServiceDCTests
+    public class FilterDownloadsToChangeCategory_Tests : QBitServiceDCTests
     {
-        public FilterDownloadsToChangeCategoryAsync_Tests(QBitServiceFixture fixture) : base(fixture)
+        public FilterDownloadsToChangeCategory_Tests(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -878,7 +879,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            var result = sut.FilterDownloadsToChangeCategory(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -907,7 +908,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            var result = sut.FilterDownloadsToChangeCategory(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -933,7 +934,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            var result = sut.FilterDownloadsToChangeCategory(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -960,7 +961,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, unlinkedConfig);
+            var result = sut.FilterDownloadsToChangeCategory(downloads, unlinkedConfig);
 
             // Assert
             result.ShouldNotBeNull();
@@ -980,7 +981,7 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
             };
 
             // Act
-            var result = sut.FilterDownloadsToChangeCategoryAsync(downloads, new UnlinkedConfig { Categories = ["movies"] });
+            var result = sut.FilterDownloadsToChangeCategory(downloads, new UnlinkedConfig { Categories = ["movies"] });
 
             // Assert
             result.ShouldNotBeNull();
@@ -1330,321 +1331,37 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
         }
     }
 
-    public class ChangeCategoryForNoHardLinksAsync_Tests : QBitServiceDCTests
+    public class GetHardLinkScanItemsAsync_Tests : QBitServiceDCTests
     {
-        public ChangeCategoryForNoHardLinksAsync_Tests(QBitServiceFixture fixture) : base(fixture)
+        public GetHardLinkScanItemsAsync_Tests(QBitServiceFixture fixture) : base(fixture)
         {
         }
 
+        private static QBitItemWrapper CreateWrapper() =>
+            new(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false);
+
         [Fact]
-        public async Task NullDownloads_DoesNothing()
+        public async Task NoFiles_ReturnsNull()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(null, unlinkedConfig);
-
-            // Assert - no exceptions thrown
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task EmptyDownloads_DoesNothing()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(new List<Domain.Entities.ITorrentItemWrapper>(), unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingHash_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingName_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task MissingCategory_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task NoFiles_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentContentsAsync("hash1")
                 .Returns((IReadOnlyList<TorrentContent>?)null);
 
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = await sut.GetHardLinkScanItemsAsync(CreateWrapper());
 
             // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
+            result.ShouldBeNull();
         }
 
         [Fact]
-        public async Task NoHardlinks_ChangesCategory()
+        public async Task MapsPriorityToAction_AndCombinesSavePathWithFileName()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), "unlinked");
-        }
-
-        [Fact]
-        public async Task NoHardlinks_TagMode_AddsTag()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = true,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.Received(1)
-                .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), "unlinked");
-            await _fixture.ClientWrapper.DidNotReceive()
-                .SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task HasHardlinks_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(2); // Has hardlinks
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task FileNotFound_SkipsTorrent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(-1); // Error
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task SkippedFiles_IgnoredInCheck()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentContentsAsync("hash1")
@@ -1654,122 +1371,38 @@ public class QBitServiceDCTests : IClassFixture<QBitServiceFixture>
                     new TorrentContent { Index = 1, Name = "file2.mkv", Priority = TorrentContentPriority.Normal }
                 });
 
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = (await sut.GetHardLinkScanItemsAsync(CreateWrapper()))?.ToList();
 
             // Assert
-            _fixture.HardLinkFileService.Received(1)
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()); // Only called for file2.mkv
+            result.ShouldNotBeNull();
+            result.Count.ShouldBe(2);
+            result[0].Action.ShouldBe(HardLinkScanAction.SkipUnwanted);
+            result[1].Action.ShouldBe(HardLinkScanAction.CheckHardLinks);
+            result[1].FilePath.ShouldBe(string.Join(Path.DirectorySeparatorChar, Path.Combine("/downloads", "file2.mkv").Split('\\', '/')));
         }
 
         [Fact]
-        public async Task FileWithNullIndex_SkipsTorrent()
+        public async Task FileWithNullIndex_TreatsTorrentAsLinked()
         {
             // Arrange
             var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
 
             _fixture.ClientWrapper
                 .GetTorrentContentsAsync("hash1")
                 .Returns(new[]
                 {
-                    new TorrentContent { Index = null, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
+                    new TorrentContent { Index = null, Name = "file1.mkv", Priority = TorrentContentPriority.Normal },
+                    new TorrentContent { Index = 1, Name = "file2.mkv", Priority = TorrentContentPriority.Normal }
                 });
 
             // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
+            var result = (await sut.GetHardLinkScanItemsAsync(CreateWrapper()))?.ToList();
 
             // Assert
-            await _fixture.ClientWrapper.DidNotReceive().SetTorrentCategoryAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>());
-        }
-
-        [Fact]
-        public async Task PublishesCategoryChangedEvent()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = false,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert - EventPublisher is not mocked, so we just verify the method completed
-            await _fixture.ClientWrapper.Received(1)
-                .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), "unlinked");
-        }
-
-        [Fact]
-        public async Task PublishesCategoryChangedEvent_WithTagFlag()
-        {
-            // Arrange
-            var sut = _fixture.CreateSut();
-
-            var unlinkedConfig = new UnlinkedConfig
-            {
-                Id = Guid.NewGuid(),
-                UseTag = true,
-                TargetCategory = "unlinked"
-            };
-
-            var downloads = new List<Domain.Entities.ITorrentItemWrapper>
-            {
-                new QBitItemWrapper(new TorrentInfo { Hash = "hash1", Name = "Test", Category = "movies", SavePath = "/downloads" }, Array.Empty<TorrentTracker>(), false)
-            };
-
-            _fixture.ClientWrapper
-                .GetTorrentContentsAsync("hash1")
-                .Returns(new[]
-                {
-                    new TorrentContent { Index = 0, Name = "file1.mkv", Priority = TorrentContentPriority.Normal }
-                });
-
-            _fixture.HardLinkFileService
-                .GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>())
-                .Returns(0);
-
-            // Act
-            await sut.ChangeCategoryForNoHardLinksAsync(downloads, unlinkedConfig);
-
-            // Assert - EventPublisher is not mocked, so we just verify the method completed
-            await _fixture.ClientWrapper.Received(1)
-                .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains("hash1")), "unlinked");
+            result.ShouldNotBeNull();
+            result.ShouldHaveSingleItem();
+            result[0].Action.ShouldBe(HardLinkScanAction.TreatAsLinked);
         }
     }
 

@@ -53,7 +53,7 @@ public partial class TransmissionService
         });
 
     /// <inheritdoc/>
-    public override List<ITorrentItemWrapper>? FilterDownloadsToChangeCategoryAsync(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)
+    public List<ITorrentItemWrapper>? FilterDownloadsToChangeCategory(List<ITorrentItemWrapper>? downloads, UnlinkedConfig unlinkedConfig)
     {
         return downloads
             ?.Where(x => !string.IsNullOrEmpty(x.DownloadId))
@@ -92,13 +92,14 @@ public partial class TransmissionService
         await _client.TorrentStartAsync([transmissionTorrent.Info.Id]);
     }
 
-    public override async Task CreateCategoryAsync(string name)
+    /// <inheritdoc/>
+    public async Task CreateCategoryAsync(string name)
     {
         await Task.CompletedTask;
     }
 
     /// <inheritdoc/>
-    protected override Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
+    public Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         TransmissionItemWrapper transmissionTorrent = (TransmissionItemWrapper)torrent;
 
@@ -138,7 +139,7 @@ public partial class TransmissionService
     }
 
     /// <inheritdoc/>
-    public override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    public async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         TransmissionItemWrapper transmissionTorrent = (TransmissionItemWrapper)torrent;
 

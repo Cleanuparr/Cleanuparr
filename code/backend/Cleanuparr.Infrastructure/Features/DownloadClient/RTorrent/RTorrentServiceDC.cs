@@ -107,13 +107,14 @@ public partial class RTorrentService
     /// rTorrent doesn't have native category management. Labels are stored in d.custom1
     /// and are created implicitly when set. This is a no-op.
     /// </summary>
-    public override Task CreateCategoryAsync(string name)
+    /// <inheritdoc/>
+    public Task CreateCategoryAsync(string name)
     {
         return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
-    protected override async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
+    public async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         RTorrentItemWrapper rTorrent = (RTorrentItemWrapper)torrent;
         List<RTorrentFile> files;
@@ -149,7 +150,7 @@ public partial class RTorrentService
     public bool UsesFloodTags => _downloadClientConfig.UseFloodTags;
 
     /// <inheritdoc/>
-    public override async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
+    public async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         if (!_downloadClientConfig.UseFloodTags)
         {
