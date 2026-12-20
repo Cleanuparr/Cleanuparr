@@ -266,6 +266,9 @@ When enabled, the source files will be deleted from disk when the torrent is rem
   All Orphaned Files settings are configured per download client in the <strong>Orphaned Files</strong> accordion inside the per-client section.
 </p>
 
+Each move and purge shows on the Events page and can send a notification.
+See [Orphaned File Moved](../notifications#orphaned-file-moved) and [Orphaned File Purged](../notifications#orphaned-file-purged).
+
 <Note>
 To decide what is orphaned, Cleanuparr compares the scan directories against the save paths of active torrents. If the download client and Cleanuparr see those files at different paths (common in Docker), configure the path mapping per client under **Download Client → Download Directory Source and Target**, otherwise files still in use may be flagged as orphaned.
 </Note>

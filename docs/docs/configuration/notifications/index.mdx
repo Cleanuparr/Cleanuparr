@@ -122,6 +122,27 @@ The torrent stays in the download client and its files stay on disk.
 </ConfigSection>
 
 <ConfigSection
+  title="Orphaned File Moved"
+  icon="folder-symlink"
+>
+
+**Triggered When**: Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
+
+You get one notification per entry.
+The first scan can move many entries at once.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Orphaned File Purged"
+  icon="trash"
+>
+
+**Triggered When**: Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
+
+</ConfigSection>
+
+<ConfigSection
   title="Search Triggered"
   icon="search"
 >
