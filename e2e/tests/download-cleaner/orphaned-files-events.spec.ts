@@ -259,5 +259,22 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
       await new Promise((r) => setTimeout(r, 5_000));
       expect(await notify.findRequests({ method: 'POST' })).toHaveLength(0);
     });
+
+    test('records a dry run purge event and keeps the aged entry', async () => {
+      test.setTimeout(90_000);
+
+      const name = 'dry-run-purge-event.bin';
+      const aged = writeOrphanFile(HOST_ORPHANED_DIR, name);
+      backdate(aged, 25);
+      const current = await getGeneralConfig(token);
+      await updateGeneralConfig(token, { ...current, dryRun: true });
+      await configure(24);
+
+      await trigger();
+      const events = await waitForEvents('OrphanedFilePurged', name);
+
+      expect(events[0]).toMatchObject({ itemTitle: name, isDryRun: true });
+      expect(existsSync(aged)).toBe(true);
+    });
   });
 });
