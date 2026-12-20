@@ -233,7 +233,17 @@ describe('DownloadClientsComponent', () => {
     expect(fixture.nativeElement.querySelector('app-empty-state app-button')).not.toBeNull();
   });
 
-  it('opens a blank add modal and blocks saving until name and host are filled in', () => {
+  it('opens the add modal from the empty state button', () => {
+  const { fixture, component } = setup(createApi({ clients: [] }));
+
+  fixture.nativeElement.querySelector('app-empty-state app-button button').click();
+  fixture.detectChanges();
+
+  expect(component.modalVisible()).toBe(true);
+  expect(component.editingClient()).toBeNull();
+});
+
+it('opens a blank add modal and blocks saving until name and host are filled in', () => {
     const { fixture, component, api } = setup();
 
     component.openAddModal();
