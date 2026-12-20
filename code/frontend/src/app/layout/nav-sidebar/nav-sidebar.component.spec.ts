@@ -116,6 +116,21 @@ describe('NavSidebarComponent', () => {
     expect(link(fixture, ROUTES.dashboard)).not.toBeNull();
   });
 
+  it('flips aria-expanded on the Settings toggle when clicked', () => {
+    const { fixture } = setup();
+    const toggle = (): HTMLButtonElement => fixture.nativeElement.querySelector('.sidebar__section-toggle');
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('announces a nav click only on mobile and signs the user out on request', () => {
     const { fixture, logouts } = setup();
     let clicks = 0;
