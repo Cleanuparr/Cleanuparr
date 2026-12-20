@@ -78,6 +78,12 @@ export class GeneralSettingsComponent implements HasPendingChanges {
   private readonly confirmService = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
 
+  /** The toggle differs from the mode the server runs with until the save succeeds. */
+  readonly dryRunPending = computed(() => {
+    const saved = this.systemStatus.dryRun();
+    return saved !== null && this.genForm.dryRun().value() !== saved;
+  });
+
   private readonly settings = createSettingsResource({
     load: () => this.api.get(),
     errorMessage: 'Failed to load general settings',

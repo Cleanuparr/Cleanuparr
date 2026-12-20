@@ -22,14 +22,17 @@
       <app-toggle label="Dry Run Mode" [formField]="genForm.dryRun"
         hint="Log what Cleanuparr would do without doing it"
         helpKey="general:dryRun" />
-      <div class="safety-state" [class.safety-state--live]="!genForm.dryRun().value()" role="status">
+      <output class="safety-state" [class.safety-state--live]="!genForm.dryRun().value()">
         <ng-icon [name]="genForm.dryRun().value() ? 'tablerFlask' : 'tablerAlertTriangle'" aria-hidden="true" />
         @if (genForm.dryRun().value()) {
           <span>Dry run is on. Nothing is removed. Turn it off once the logs look right.</span>
         } @else {
           <span>Dry run is off. Cleanuparr removes downloads for real when a rule matches.</span>
         }
-      </div>
+        @if (dryRunPending()) {
+          <span>Takes effect when you save.</span>
+        }
+      </output>
     </div>
   </app-card>
 

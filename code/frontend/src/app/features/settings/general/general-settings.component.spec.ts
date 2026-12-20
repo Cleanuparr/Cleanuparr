@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -72,7 +73,7 @@ describe('GeneralSettingsComponent', () => {
     TestBed.inject(ConfirmService).state.set(null);
   });
 
-  const systemStatus = { refresh: vi.fn() };
+  const systemStatus = { refresh: vi.fn(), dryRun: signal<boolean | null>(true) };
 
   function setup(config: GeneralConfig = CONFIG, api?: ReturnType<typeof createApi>): Setup {
     if (!api) {
@@ -384,5 +385,17 @@ describe('GeneralSettingsComponent', () => {
 
     expect(note().textContent).toContain('removes downloads for real');
     expect(note().classList).toContain('safety-state--live');
+  });
+
+  it('marks an unsaved dry run change as pending', () => {
+    const { fixture, component } = setup();
+    const note = (): HTMLElement => fixture.nativeElement.querySelector('.safety-state');
+
+    expect(note().textContent).not.toContain('Takes effect when you save');
+
+    component.genForm.dryRun().value.set(false);
+    fixture.detectChanges();
+
+    expect(note().textContent).toContain('Takes effect when you save');
   });
 });
