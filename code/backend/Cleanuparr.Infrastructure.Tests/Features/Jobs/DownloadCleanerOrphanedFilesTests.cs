@@ -1195,7 +1195,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(Path.Combine(orphanedDir, "b.mkv")).ShouldBeTrue();
         await _fixture.EventPublisher.Received(2).PublishOrphanedFileMoved(Arg.Any<string>(), Arg.Any<string>());
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to publish orphaned entry moved event").ShouldBeTrue();
-        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
     }
 
     [Fact]
@@ -1262,7 +1262,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(first).ShouldBeFalse();
         File.Exists(second).ShouldBeFalse();
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to publish orphaned entry purged event").ShouldBeTrue();
-        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeTrue();
     }
 
     [Fact]
