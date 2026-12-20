@@ -138,6 +138,7 @@ Every payload carries every key.
 | `categoryChanged` | Download Cleaner changes a category or adds a tag. |
 | `searchTriggered` | The Seeker triggers a search. |
 | `searchItemGrabbed` | A search grabs a download. |
+| `seekerCycleCompleted` | The Seeker has searched every eligible item on an instance once. |
 | `orphanedFileMoved` | Download Cleaner moves an orphaned entry to the orphaned directory. |
 | `orphanedFilePurged` | Download Cleaner deletes an entry from the orphaned directory. |
 
@@ -276,6 +277,25 @@ The `title` reason is `None`, `MaxRatioReached` or `MaxSeedTimeReached`.
 | `grabbed` | `Some.Show.S01E02.1080p.WEB-DL, Some.Show.S01E02.720p.HDTV` | Grabbed releases, joined with `, `. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
 | `url` | `http://sonarr:8989/` | The arr instance. |
+
+**Seeker cycle completed**
+
+`eventType`: `seekerCycleCompleted`. `severity`: `information`.
+`title`: `Seeker cycle completed`.
+`description`: `Searched every eligible item on <instance> once`.
+`image`: `null`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `instance` | `Sonarr 4K` | The instance name. |
+| `instanceType` | `Sonarr` | Same values as strikes. |
+| `url` | `http://sonarr:8989/` | The arr instance. |
+| `duration` | `2d 5h` | How long the cycle took. `<days>d <hours>h` from one day up, `<hours>h <minutes>m` below. |
+| `searched` | `120` | Searches the cycle triggered. |
+| `grabbed` | `14` | Searches that grabbed a release. |
+| `upgradesGrabbed` | `3` | Grabs that were upgrades. |
+
+See [Seeker Cycle Completed](./index.mdx#seeker-cycle-completed) for when the numbers are final.
 
 **Orphaned file moved**
 
