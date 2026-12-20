@@ -628,7 +628,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -656,7 +656,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .SetFilePriorityAsync(hash, 0, 0)
                 .ThrowsAsync(new HttpRequestException("rejected"));
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -687,7 +687,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -718,7 +718,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -742,7 +742,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -770,7 +770,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.EndsWith("movie.mkv")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
@@ -786,7 +786,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
 
             StubClient(hash, [new RTorrentFile { Index = 0, Path = "installer.exe", Priority = 1 }], isPrivate: true);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeTrue();
@@ -818,7 +818,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
                 .Returns(Task.CompletedTask);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeTrue();
@@ -850,7 +850,7 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Is<string>(name => name.StartsWith("malware")), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(false);
 
-            BlockFilesResult result = await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             result.ShouldRemove.ShouldBeFalse();
 
@@ -872,11 +872,90 @@ public class RTorrentServiceTests : IClassFixture<RTorrentServiceFixture>
                 .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
                 .Returns(true);
 
-            await sut.BlockUnwantedFilesAsync(hash, Array.Empty<string>());
+            await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 
             _fixture.FilenameEvaluator
                 .Received(1)
                 .IsValid("Episode.01.mkv", Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+        }
+
+        [Fact]
+        public async Task TorrentNotFound_ReturnsNotFound()
+        {
+            const string hash = "NOT-FOUND-HASH";
+            RTorrentService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            _fixture.ClientWrapper.GetTorrentAsync(hash).Returns((RTorrentTorrent?)null);
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+            result.Found.ShouldBeFalse();
+            result.ShouldRemove.ShouldBeFalse();
+
+            await _fixture.ClientWrapper
+                .DidNotReceive()
+                .GetTorrentFilesAsync(Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task IgnoredDownload_SkipsFileCheck()
+        {
+            const string hash = "IGNORED-HASH";
+            RTorrentService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, [new RTorrentFile { Index = 0, Path = "malware.exe", Priority = 1 }]);
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, [hash]);
+
+            result.Found.ShouldBeTrue();
+            result.ShouldRemove.ShouldBeFalse();
+
+            await _fixture.ClientWrapper
+                .DidNotReceive()
+                .GetTorrentFilesAsync(Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task GetTorrentFilesThrows_LeavesVerdictOpen()
+        {
+            const string hash = "FILES-THROW-HASH";
+            RTorrentService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, []);
+            _fixture.ClientWrapper
+                .GetTorrentFilesAsync(hash)
+                .ThrowsAsync(new InvalidOperationException("files failed"));
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+            result.Found.ShouldBeTrue();
+            result.ShouldRemove.ShouldBeFalse();
+
+            _fixture.FilenameEvaluator
+                .DidNotReceive()
+                .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
+        }
+
+        [Fact]
+        public async Task NoFiles_SkipsFileCheck()
+        {
+            const string hash = "NO-FILES-HASH";
+            RTorrentService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, []);
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+            result.Found.ShouldBeTrue();
+            result.ShouldRemove.ShouldBeFalse();
+
+            _fixture.FilenameEvaluator
+                .DidNotReceive()
+                .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>());
         }
     }
 }

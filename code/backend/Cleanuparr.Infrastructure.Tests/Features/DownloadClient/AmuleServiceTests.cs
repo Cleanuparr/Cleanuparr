@@ -312,7 +312,7 @@ public class AmuleServiceTests : IDisposable
     {
         ArrangeDownloads();
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, []);
 
         result.Found.ShouldBeFalse();
         result.ShouldRemove.ShouldBeFalse();
@@ -326,7 +326,7 @@ public class AmuleServiceTests : IDisposable
         SetMalwareBlockerContext();
         ArrangeNameIsBlocked(false);
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, []);
 
         result.Found.ShouldBeTrue();
         result.Item!.Name.ShouldBe("Shared.Movie.2020.mkv");
@@ -340,7 +340,7 @@ public class AmuleServiceTests : IDisposable
         SetMalwareBlockerContext();
         ArrangeNameIsBlocked(true);
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, ["default"]);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, ["default"]);
 
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
@@ -354,7 +354,7 @@ public class AmuleServiceTests : IDisposable
         SetMalwareBlockerContext();
         ArrangeNameIsBlocked(true);
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, []);
 
         result.Found.ShouldBeTrue();
         result.IsPrivate.ShouldBeFalse();
@@ -370,7 +370,7 @@ public class AmuleServiceTests : IDisposable
         SetMalwareBlockerContext(new ContentBlockerConfig { DeleteIfAnyFileBlocked = true });
         ArrangeNameIsBlocked(true);
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, []);
 
         result.ShouldRemove.ShouldBeTrue();
         result.DeleteReason.ShouldBe(DeleteReason.AtLeastOneFileBlocked);
@@ -383,7 +383,7 @@ public class AmuleServiceTests : IDisposable
         SetMalwareBlockerContext();
         ArrangeNameIsBlocked(false);
 
-        BlockFilesResult result = await _fixture.CreateSut().BlockUnwantedFilesAsync(AmuleTestData.Hash, []);
+        BlockFilesResult result = await _fixture.BlockFilesAsync(_fixture.CreateSut(), AmuleTestData.Hash, []);
 
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
