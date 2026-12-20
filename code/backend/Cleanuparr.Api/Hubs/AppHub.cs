@@ -1,6 +1,8 @@
+using Cleanuparr.Api.Contracts.Responses;
 using Cleanuparr.Api.Features.Events.Contracts.Responses;
 using Cleanuparr.Api.Features.Logging.Contracts.Responses;
 using Cleanuparr.Api.Features.Strikes.Contracts.Responses;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Logging;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services;
@@ -22,9 +24,16 @@ public class AppHub : Hub
     private readonly IJobManagementService _jobManagementService;
     private readonly RealtimeLogSink _logSink;
     private readonly AppStatusSnapshot _statusSnapshot;
+    private readonly IHealthCheckService _healthCheckService;
 
-    public AppHub(EventsContext context, ILogger<AppHub> logger, AppStatusSnapshot statusSnapshot, IJobManagementService jobManagementService)
+    public AppHub(
+        EventsContext context,
+        ILogger<AppHub> logger,
+        AppStatusSnapshot statusSnapshot,
+        IJobManagementService jobManagementService,
+        IHealthCheckService healthCheckService)
     {
+        _healthCheckService = healthCheckService;
         _context = context;
         _logger = logger;
         _statusSnapshot = statusSnapshot;
@@ -141,6 +150,10 @@ public class AppHub : Hub
         {
             await Clients.Caller.SendAsync("AppStatusUpdated", status);
         }
+
+        await Clients.Caller.SendAsync("HealthSnapshot", new HealthSnapshotResponse(
+            _healthCheckService.GetAllClientHealth(),
+            _healthCheckService.GetAllArrInstanceHealth()));
 
         await base.OnConnectedAsync();
     }

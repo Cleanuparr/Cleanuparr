@@ -2,6 +2,7 @@ using System.Text.Json;
 using Cleanuparr.Api.Features.Events.Contracts.Responses;
 using Cleanuparr.Api.Features.Logging.Contracts.Responses;
 using Cleanuparr.Api.Features.Strikes.Contracts.Responses;
+using Cleanuparr.Api.Contracts.Responses;
 using Cleanuparr.Api.Hubs;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
@@ -288,5 +289,22 @@ public class HubNotifierContractTests
         method.ShouldBe("ArrInstanceRemoved");
         payload.ShouldBe(instanceId);
         ResponseContract.Payload(payload!).ValueKind.ShouldBe(JsonValueKind.String);
+    }
+
+    [Fact]
+    public void HealthSnapshot_KeysEachMapByIdAndWritesEnumsAsStrings()
+    {
+        Guid instanceId = Guid.NewGuid();
+        HealthSnapshotResponse snapshot = new(
+            new Dictionary<Guid, HealthStatus>(),
+            new Dictionary<Guid, ArrHealthStatus>
+            {
+                [instanceId] = new() { InstanceId = instanceId, InstanceType = InstanceType.Radarr },
+            });
+
+        JsonElement payload = ResponseContract.Payload(snapshot);
+
+        ResponseContract.Keys(payload).ShouldBe(["arrs", "clients"]);
+        payload.GetProperty("arrs").GetProperty(instanceId.ToString()).GetProperty("instanceType").GetString().ShouldBe("Radarr");
     }
 }
