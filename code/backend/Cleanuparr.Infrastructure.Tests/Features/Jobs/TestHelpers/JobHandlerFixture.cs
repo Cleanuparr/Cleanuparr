@@ -11,6 +11,7 @@ using Cleanuparr.Infrastructure.Features.Jobs;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Interceptors;
+using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -47,6 +48,7 @@ public class JobHandlerFixture : IDisposable
     public IUnlinkedDownloadsService UnlinkedService { get; private set; }
     public IDeadTorrentService DeadTorrentService { get; private set; }
     public IOrphanedFilesCleanupService OrphanedFilesService { get; private set; }
+    public ISeedingRuleEvaluator SeedingRuleEvaluator { get; private set; }
     public ILogger<SeedingRulesCleanupService> SeedingRulesLogger { get; private set; }
     public ILogger<UnlinkedDownloadsService> UnlinkedLogger { get; private set; }
     public ILogger<OrphanedFilesCleanupService> OrphanedFilesLogger { get; private set; }
@@ -89,7 +91,14 @@ public class JobHandlerFixture : IDisposable
         SeedingRulesLogger = Substitute.For<ILogger<SeedingRulesCleanupService>>();
         UnlinkedLogger = Substitute.For<ILogger<UnlinkedDownloadsService>>();
         OrphanedFilesLogger = Substitute.For<ILogger<OrphanedFilesCleanupService>>();
-        SeedingRulesService = new SeedingRulesCleanupService(SeedingRulesLogger, DataContext);
+        SeedingRuleEvaluator = Substitute.For<ISeedingRuleEvaluator>();
+        SeedingRulesService = new SeedingRulesCleanupService(
+            SeedingRulesLogger,
+            DataContext,
+            SeedingRuleEvaluator,
+            DryRunInterceptor,
+            EventPublisher,
+            TimeProvider);
         UnlinkedService = new UnlinkedDownloadsService(
             UnlinkedLogger,
             DataContext,
