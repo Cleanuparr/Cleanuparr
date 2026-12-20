@@ -1370,6 +1370,14 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("boolean")
                         .HasColumnName("on_force_imported");
 
+                    b.Property<bool>("OnOrphanedFileMoved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_orphaned_file_moved");
+
+                    b.Property<bool>("OnOrphanedFilePurged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_orphaned_file_purged");
+
                     b.Property<bool>("OnQueueItemDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("on_queue_item_deleted");

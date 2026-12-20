@@ -116,6 +116,16 @@ public class AppEvent
     public CleanReason? CleanReason { get; set; }
 
     /// <summary>
+    /// Original path of the entry (OrphanedFileMoved events), or its path in the orphaned directory (OrphanedFilePurged events)
+    /// </summary>
+    public string? OrphanedSourcePath { get; set; }
+
+    /// <summary>
+    /// Final path inside the orphaned directory, including any timestamp suffix (OrphanedFileMoved events)
+    /// </summary>
+    public string? OrphanedDestinationPath { get; set; }
+
+    /// <summary>
     /// Category of the cleaned download (DownloadCleaned events)
     /// </summary>
     [MaxLength(200)]

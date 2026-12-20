@@ -15,5 +15,7 @@ public enum NotificationEventType
     DownloadStopped,
     ForceImported,
     ErroredStrike,
-    SeekerCycleCompleted
+    SeekerCycleCompleted,
+    OrphanedFileMoved,
+    OrphanedFilePurged
 }

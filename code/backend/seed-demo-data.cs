@@ -379,6 +379,8 @@ NotificationConfig MakeNotificationConfig(string name, NotificationProviderType 
     OnDownloadCleaned = true,
     OnSearchItemGrabbed = rng.Next(2) == 0,
     OnSeekerCycleCompleted = rng.Next(2) == 0,
+    OnOrphanedFileMoved = rng.Next(2) == 0,
+    OnOrphanedFilePurged = rng.Next(2) == 0,
     OnCategoryChanged = rng.Next(2) == 0,
 };
 
