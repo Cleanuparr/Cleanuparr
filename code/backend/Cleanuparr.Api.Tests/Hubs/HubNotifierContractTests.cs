@@ -196,7 +196,7 @@ public class HubNotifierContractTests
     [InlineData("ClientRecovered")]
     public async Task HealthMessages_CarryTheDocumentedKeys(string expectedMethod)
     {
-        HealthNotifier notifier = new(_healthHub.Context);
+        HealthNotifier notifier = new(_appHub.Context, _healthHub.Context);
         HealthStatus status = new()
         {
             ClientId = Guid.NewGuid(),
@@ -227,6 +227,39 @@ public class HubNotifierContractTests
             "lastChecked",
             "responseTime",
         ]);
+        _appHub.Single().Method.ShouldBe(expectedMethod);
+    }
+
+    [Fact]
+    public async Task NotifyArrHealthChangedAsync_SendsToBothHubsWithTheDocumentedKeys()
+    {
+        ArrHealthStatus status = new()
+        {
+            InstanceId = Guid.NewGuid(),
+            InstanceName = "main",
+            InstanceType = InstanceType.Sonarr,
+            IsHealthy = false,
+            LastChecked = DateTimeOffset.UnixEpoch,
+            ErrorMessage = "Error: refused",
+        };
+
+        await new HealthNotifier(_appHub.Context, _healthHub.Context).NotifyArrHealthChangedAsync(status);
+
+        foreach ((string method, object? payload) in new[] { _appHub.Single(), _healthHub.Single() })
+        {
+            method.ShouldBe("ArrHealthStatusChanged");
+            payload.ShouldBeOfType<ArrHealthStatus>();
+            ResponseContract.Keys(ResponseContract.Payload(payload)).ShouldBe(
+            [
+                "errorMessage",
+                "instanceId",
+                "instanceName",
+                "instanceType",
+                "isHealthy",
+                "lastChecked",
+            ]);
+            ResponseContract.Payload(payload).GetProperty("instanceType").GetString().ShouldBe("Sonarr");
+        }
     }
 
     [Fact]
@@ -234,7 +267,7 @@ public class HubNotifierContractTests
     {
         Guid clientId = Guid.NewGuid();
 
-        await new HealthNotifier(_healthHub.Context).NotifyClientRemovedAsync(clientId);
+        await new HealthNotifier(_appHub.Context, _healthHub.Context).NotifyClientRemovedAsync(clientId);
 
         (string method, object? payload) = _healthHub.Single();
 
@@ -248,7 +281,7 @@ public class HubNotifierContractTests
     {
         Guid instanceId = Guid.NewGuid();
 
-        await new HealthNotifier(_healthHub.Context).NotifyArrInstanceRemovedAsync(instanceId);
+        await new HealthNotifier(_appHub.Context, _healthHub.Context).NotifyArrInstanceRemovedAsync(instanceId);
 
         (string method, object? payload) = _healthHub.Single();
 

@@ -36,6 +36,7 @@ public class HealthStatusBroadcaster : IHostedService
         
         // Subscribe to health status change events
         _healthCheckService.ClientHealthChanged += OnClientHealthChanged;
+        _healthCheckService.ArrInstanceHealthChanged += OnArrInstanceHealthChanged;
         _healthCheckService.ClientHealthRemoved += OnClientHealthRemoved;
         _healthCheckService.ArrInstanceHealthRemoved += OnArrInstanceHealthRemoved;
         
@@ -49,12 +50,27 @@ public class HealthStatusBroadcaster : IHostedService
         
         // Unsubscribe from health status change events
         _healthCheckService.ClientHealthChanged -= OnClientHealthChanged;
+        _healthCheckService.ArrInstanceHealthChanged -= OnArrInstanceHealthChanged;
         _healthCheckService.ClientHealthRemoved -= OnClientHealthRemoved;
         _healthCheckService.ArrInstanceHealthRemoved -= OnArrInstanceHealthRemoved;
         
         return Task.CompletedTask;
     }
     
+    private async void OnArrInstanceHealthChanged(object? sender, ArrInstanceHealthChangedEventArgs e)
+    {
+        try
+        {
+            _logger.LogDebug("Broadcasting health status change for arr instance {InstanceId}", e.InstanceId);
+
+            await _healthNotifier.NotifyArrHealthChangedAsync(e.Status);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting health status change for arr instance {InstanceId}", e.InstanceId);
+        }
+    }
+
     private async void OnArrInstanceHealthRemoved(object? sender, ArrInstanceHealthRemovedEventArgs e)
     {
         try

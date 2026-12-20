@@ -124,6 +124,34 @@ public sealed class HealthStatusBroadcasterTests
         await _healthNotifier.DidNotReceive().NotifyHealthStatusChangedAsync(Arg.Any<HealthStatus>());
     }
 
+    [Fact]
+    public async Task An_arr_health_change_is_broadcast_to_every_connection()
+    {
+        ArrHealthStatus status = new() { InstanceId = Guid.NewGuid(), InstanceName = "main", IsHealthy = false };
+
+        HealthStatusBroadcaster broadcaster = BuildBroadcaster();
+        await broadcaster.StartAsync(CancellationToken.None);
+
+        _healthCheckService.ArrInstanceHealthChanged +=
+            Raise.EventWith(new ArrInstanceHealthChangedEventArgs(status.InstanceId, status, previousStatus: null));
+
+        await _healthNotifier.Received(1).NotifyArrHealthChangedAsync(status);
+    }
+
+    [Fact]
+    public async Task Stopping_unsubscribes_from_arr_health_changes()
+    {
+        HealthStatusBroadcaster broadcaster = BuildBroadcaster();
+        await broadcaster.StartAsync(CancellationToken.None);
+        await broadcaster.StopAsync(CancellationToken.None);
+
+        ArrHealthStatus status = new() { InstanceId = Guid.NewGuid(), IsHealthy = false };
+        _healthCheckService.ArrInstanceHealthChanged +=
+            Raise.EventWith(new ArrInstanceHealthChangedEventArgs(status.InstanceId, status, previousStatus: null));
+
+        await _healthNotifier.DidNotReceive().NotifyArrHealthChangedAsync(Arg.Any<ArrHealthStatus>());
+    }
+
     private static HealthStatus BuildStatus(bool isHealthy) => new()
     {
         ClientId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
