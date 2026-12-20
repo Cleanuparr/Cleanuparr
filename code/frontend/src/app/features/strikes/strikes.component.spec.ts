@@ -75,7 +75,7 @@ describe('StrikesComponent', () => {
     localStorage.clear();
   });
 
-  function setup(options: { confirmed?: boolean; storedPageSize?: string; totalCount?: number; strikesLoadFails?: boolean; deleteStrikesFails?: boolean } = {}): Harness {
+  function setup(options: { confirmed?: boolean; storedPageSize?: string; totalCount?: number; strikesLoadFails?: boolean; deleteStrikesFails?: boolean; firstRemoved?: boolean } = {}): Harness {
     localStorage.clear();
     if (options.storedPageSize !== undefined) {
       localStorage.setItem(PAGE_SIZE_KEY, options.storedPageSize);
@@ -97,7 +97,7 @@ describe('StrikesComponent', () => {
                 return throwError(() => new ApiError('failed to fetch strikes'));
               }
               return of({
-                items: ITEMS,
+                items: options.firstRemoved ? [{ ...ITEMS[0], isRemoved: true }, ITEMS[1]] : ITEMS,
                 page: filter.page ?? 1,
                 pageSize: filter.pageSize ?? 50,
                 totalCount: options.totalCount ?? ITEMS.length,
@@ -133,6 +133,22 @@ describe('StrikesComponent', () => {
   function lastFilter(filters: StrikeFilter[]): StrikeFilter {
     return filters[filters.length - 1];
   }
+
+  it('shows the Removed badge only on removed items', () => {
+    const { fixture } = setup({ firstRemoved: true });
+    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.strike-row__title'));
+    const badges = Array.from(fixture.nativeElement.querySelectorAll('app-badge')).map((b) => (b as HTMLElement).textContent!.trim());
+
+    expect(rows).toHaveLength(2);
+    expect(badges.filter((b) => b === 'Removed')).toHaveLength(1);
+  });
+
+  it('shows no Removed badge for items still present', () => {
+    const { fixture } = setup();
+    const badges = Array.from(fixture.nativeElement.querySelectorAll('app-badge')).map((b) => (b as HTMLElement).textContent!.trim());
+
+    expect(badges).not.toContain('Removed');
+  });
 
   it('sends only the populated filters to the api', () => {
     const { fixture, filters } = setup();
