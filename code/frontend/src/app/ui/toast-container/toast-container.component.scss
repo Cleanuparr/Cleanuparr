@@ -12,6 +12,11 @@
   gap: var(--space-2);
   max-width: var(--toast-max-width);
   width: calc(100% - var(--space-4) * 2);
+  max-height: calc(100dvh - var(--toolbar-height) - var(--space-6));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1);
   pointer-events: none;
 
   @include mobile {
@@ -21,6 +26,7 @@
     left: var(--space-3);
     width: auto;
     max-width: none;
+    max-height: calc(100dvh - var(--space-6));
     flex-direction: column-reverse;
   }
 }
