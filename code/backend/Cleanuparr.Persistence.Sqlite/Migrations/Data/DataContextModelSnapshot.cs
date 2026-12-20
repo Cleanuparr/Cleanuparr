@@ -844,6 +844,14 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("TEXT")
                         .HasColumnName("ignored_downloads");
 
+                    b.Property<string>("LastNotifiedUpdateVersion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_notified_update_version");
+
+                    b.Property<string>("LastRunVersion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_run_version");
+
                     b.Property<bool>("StatusCheckEnabled")
                         .HasColumnType("INTEGER")
                         .HasColumnName("status_check_enabled");
@@ -1341,6 +1349,14 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<bool>("OnAppUpdated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_app_updated");
+
+                    b.Property<bool>("OnArrUnreachable")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_arr_unreachable");
+
                     b.Property<bool>("OnCategoryChanged")
                         .HasColumnType("INTEGER")
                         .HasColumnName("on_category_changed");
@@ -1348,6 +1364,10 @@ namespace Cleanuparr.Persistence.Migrations.Data
                     b.Property<bool>("OnDownloadCleaned")
                         .HasColumnType("INTEGER")
                         .HasColumnName("on_download_cleaned");
+
+                    b.Property<bool>("OnDownloadClientUnreachable")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_download_client_unreachable");
 
                     b.Property<bool>("OnDownloadStopped")
                         .HasColumnType("INTEGER")
@@ -1396,6 +1416,10 @@ namespace Cleanuparr.Persistence.Migrations.Data
                     b.Property<bool>("OnStalledStrike")
                         .HasColumnType("INTEGER")
                         .HasColumnName("on_stalled_strike");
+
+                    b.Property<bool>("OnUpdateAvailable")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_update_available");
 
                     b.Property<string>("Type")
                         .IsRequired()

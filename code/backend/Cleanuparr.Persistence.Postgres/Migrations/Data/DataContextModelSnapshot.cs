@@ -850,6 +850,14 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("text[]")
                         .HasColumnName("ignored_downloads");
 
+                    b.Property<string>("LastNotifiedUpdateVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("last_notified_update_version");
+
+                    b.Property<string>("LastRunVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("last_run_version");
+
                     b.Property<bool>("StatusCheckEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("status_check_enabled");
@@ -1346,6 +1354,14 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<bool>("OnAppUpdated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_app_updated");
+
+                    b.Property<bool>("OnArrUnreachable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_arr_unreachable");
+
                     b.Property<bool>("OnCategoryChanged")
                         .HasColumnType("boolean")
                         .HasColumnName("on_category_changed");
@@ -1353,6 +1369,10 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                     b.Property<bool>("OnDownloadCleaned")
                         .HasColumnType("boolean")
                         .HasColumnName("on_download_cleaned");
+
+                    b.Property<bool>("OnDownloadClientUnreachable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_download_client_unreachable");
 
                     b.Property<bool>("OnDownloadStopped")
                         .HasColumnType("boolean")
@@ -1401,6 +1421,10 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                     b.Property<bool>("OnStalledStrike")
                         .HasColumnType("boolean")
                         .HasColumnName("on_stalled_strike");
+
+                    b.Property<bool>("OnUpdateAvailable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_update_available");
 
                     b.Property<string>("Type")
                         .IsRequired()
