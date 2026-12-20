@@ -3,7 +3,7 @@ vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.st
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { EventsApi } from '@core/api/events.api';
 import { JobsApi } from '@core/api/jobs.api';
@@ -100,6 +100,7 @@ describe('DashboardComponent', () => {
     jobs?: { jobType: string; status: string }[];
     displaySupportBanner?: boolean;
     connected?: boolean;
+    manualEventsPending?: Subject<unknown>;
   } = {}): Harness {
     localStorage.clear();
     if (options.storedOrder !== undefined) {
@@ -143,6 +144,9 @@ describe('DashboardComponent', () => {
               requests.push(filter);
               getManualEventsCallCount += 1;
               const shouldFail = options.manualEventsError && (!options.manualEventsErrorFromCall || getManualEventsCallCount >= options.manualEventsErrorFromCall);
+              if (options.manualEventsPending) {
+                return options.manualEventsPending;
+              }
               if (shouldFail) {
                 return throwError(() => options.manualEventsError);
               }
@@ -313,6 +317,21 @@ describe('DashboardComponent', () => {
     expect(line.getAttribute('data-tone')).toBe('attention');
     expect(line.textContent).toContain('Could not load pending actions');
     expect(line.textContent).not.toContain('Nothing needs you');
+  });
+
+  it('does not report nothing pending before the backlog arrives', () => {
+    const manualEventsPending = new Subject<unknown>();
+    const { fixture } = setup({ manualEventsPending });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Checking pending actions...');
+    expect(line.textContent).not.toContain('Nothing needs you');
+
+    manualEventsPending.next({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(line.textContent).toContain('Nothing needs you');
   });
 
   it('keeps the healthy line once a cleaning job is scheduled', () => {
