@@ -362,7 +362,7 @@ public class NotificationPublisherTests
         m.Context.Description.ShouldBe("Main Sonarr");
         m.Context.Severity.ShouldBe(EventSeverity.Warning);
         m.Context.Data["Instance"].ShouldBe("Main Sonarr");
-        m.Context.Data["Type"].ShouldBe("Sonarr");
+        m.Context.Data["Instance type"].ShouldBe("Sonarr");
         m.Context.Data["Error"].ShouldBe("Connection refused");
         m.Context.Data["Last checked"].ShouldBe("2026-12-20 10:00:00Z");
     }
@@ -411,7 +411,7 @@ public class NotificationPublisherTests
         m.Context.Description.ShouldBe("Main qBit");
         m.Context.Severity.ShouldBe(EventSeverity.Warning);
         m.Context.Data["Client"].ShouldBe("Main qBit");
-        m.Context.Data["Type"].ShouldBe("qBittorrent");
+        m.Context.Data["Client type"].ShouldBe("qBittorrent");
         m.Context.Data["Error"].ShouldBe("Timed out");
     }
 

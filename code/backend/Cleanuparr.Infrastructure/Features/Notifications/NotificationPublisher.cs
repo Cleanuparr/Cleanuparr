@@ -551,7 +551,7 @@ public class NotificationPublisher : INotificationPublisher
         Dictionary<string, string> data = new()
         {
             ["Instance"] = status.InstanceName,
-            ["Type"] = status.InstanceType.ToString(),
+            ["Instance type"] = status.InstanceType.ToString(),
             ["Last checked"] = status.LastChecked.ToString("u", CultureInfo.InvariantCulture),
         };
 
@@ -575,7 +575,7 @@ public class NotificationPublisher : INotificationPublisher
         Dictionary<string, string> data = new()
         {
             ["Client"] = status.ClientName,
-            ["Type"] = status.ClientTypeName.ToString(),
+            ["Client type"] = status.ClientTypeName.ToString(),
             ["Last checked"] = status.LastChecked.ToString("u", CultureInfo.InvariantCulture),
         };
 
