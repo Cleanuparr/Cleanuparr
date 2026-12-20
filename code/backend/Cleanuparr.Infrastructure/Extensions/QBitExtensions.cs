@@ -14,7 +14,7 @@ public static class QBitExtensions
                 return true;
             }
             
-            if (download.Category.Equals(value, StringComparison.InvariantCultureIgnoreCase))
+            if (download.Category?.Equals(value, StringComparison.InvariantCultureIgnoreCase) is true)
             {
                 return true;
             }

@@ -873,6 +873,50 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
         }
 
         [Fact]
+        public async Task IgnoredDownload_ReportsFoundAndNotRemoved()
+        {
+            const string hash = "ignored-hash";
+            const string ignoredCategory = "ignored-category";
+            QBitService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, [new TorrentContent { Name = "malware.exe", Index = 0, Priority = TorrentContentPriority.Normal }], isPrivate: true);
+            _fixture.ClientWrapper
+                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+                .Returns(new[] { new TorrentInfo { Hash = hash, Name = "Malware Torrent", Category = ignoredCategory, Tags = [] } });
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, [ignoredCategory]);
+
+            result.Found.ShouldBeTrue();
+            result.IsPrivate.ShouldBeTrue();
+            result.Item.ShouldNotBeNull();
+            result.ShouldRemove.ShouldBeFalse();
+            await _fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(hash);
+        }
+
+        [Fact]
+        public async Task NullCategory_WithIgnoredList_DoesNotThrowAndScansFiles()
+        {
+            const string hash = "null-category-hash";
+            QBitService sut = _fixture.CreateSut();
+            SetMalwareBlockerContext();
+
+            StubClient(hash, [new TorrentContent { Name = "movie.mkv", Index = 0, Priority = TorrentContentPriority.Normal }]);
+            _fixture.ClientWrapper
+                .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+                .Returns(new[] { new TorrentInfo { Hash = hash, Name = "Movie", Category = null, Tags = [] } });
+            _fixture.FilenameEvaluator
+                .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+                .Returns(true);
+
+            BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, ["ignored-category"]);
+
+            result.Found.ShouldBeTrue();
+            result.ShouldRemove.ShouldBeFalse();
+            await _fixture.ClientWrapper.Received(1).GetTorrentContentsAsync(hash);
+        }
+
+        [Fact]
         public async Task IgnorePrivate_PrivateTorrent_SkipsFileCheck()
         {
             const string hash = "private-hash";
