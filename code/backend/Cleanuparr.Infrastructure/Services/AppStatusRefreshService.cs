@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Cleanuparr.Domain.Entities.AppStatus;
+using Cleanuparr.Infrastructure.Features.Notifications;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Persistence;
@@ -97,6 +98,7 @@ public sealed class AppStatusRefreshService : BackgroundService
             if (_snapshot.UpdateLatestVersion(latest, out var status))
             {
                 await BroadcastAsync(status, cancellationToken);
+                await NotifyUpdateAvailableAsync(status, cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -111,6 +113,33 @@ public sealed class AppStatusRefreshService : BackgroundService
                 await BroadcastAsync(status, cancellationToken);
             }
         }
+    }
+
+    private async Task NotifyUpdateAvailableAsync(AppStatus status, CancellationToken cancellationToken)
+    {
+        // Same rule as the sidebar link: any difference counts as an update
+        if (string.IsNullOrEmpty(status.CurrentVersion) ||
+            string.IsNullOrEmpty(status.LatestVersion) ||
+            status.CurrentVersion == status.LatestVersion)
+        {
+            return;
+        }
+
+        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+        await using DataContext dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
+
+        GeneralConfig config = await dataContext.GeneralConfigs.FirstAsync(cancellationToken);
+
+        if (config.LastNotifiedUpdateVersion == status.LatestVersion)
+        {
+            return;
+        }
+
+        INotificationPublisher publisher = scope.ServiceProvider.GetRequiredService<INotificationPublisher>();
+        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion);
+
+        config.LastNotifiedUpdateVersion = status.LatestVersion;
+        await dataContext.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<bool> IsStatusCheckEnabledAsync(CancellationToken cancellationToken)
