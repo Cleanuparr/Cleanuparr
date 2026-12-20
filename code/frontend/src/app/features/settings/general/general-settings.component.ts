@@ -78,9 +78,11 @@ export class GeneralSettingsComponent implements HasPendingChanges {
   private readonly confirmService = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
 
+  private readonly savedDryRun = signal<boolean | null>(null);
+
   /** The toggle differs from the mode the server runs with until the save succeeds. */
   readonly dryRunPending = computed(() => {
-    const saved = this.systemStatus.dryRun();
+    const saved = this.savedDryRun();
     return saved !== null && this.genForm.dryRun().value() !== saved;
   });
 
@@ -194,6 +196,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
         return;
       }
       untracked(() => {
+        this.savedDryRun.set(config.dryRun);
         this.model.set({
           displaySupportBanner: config.displaySupportBanner,
           dryRun: config.dryRun,
@@ -266,6 +269,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
       successMessage: 'General settings saved',
       onSaved: () => {
         this.dirtyTracker.markSaved(m);
+        this.savedDryRun.set(m.dryRun);
         this.systemStatus.refresh();
       },
     });

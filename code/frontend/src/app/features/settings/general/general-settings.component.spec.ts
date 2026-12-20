@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -73,7 +72,7 @@ describe('GeneralSettingsComponent', () => {
     TestBed.inject(ConfirmService).state.set(null);
   });
 
-  const systemStatus = { refresh: vi.fn(), dryRun: signal<boolean | null>(true) };
+  const systemStatus = { refresh: vi.fn() };
 
   function setup(config: GeneralConfig = CONFIG, api?: ReturnType<typeof createApi>): Setup {
     if (!api) {
@@ -397,5 +396,20 @@ describe('GeneralSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(note().textContent).toContain('Takes effect when you save');
+  });
+
+  it('uses the loaded dry run value as the pending baseline', () => {
+    const { fixture, component } = setup(SPARSE_CONFIG);
+    const note = (): HTMLElement => fixture.nativeElement.querySelector('.safety-state');
+
+    component.genForm.dryRun().value.set(true);
+    fixture.detectChanges();
+
+    expect(note().textContent).toContain('Takes effect when you save');
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(note().textContent).not.toContain('Takes effect when you save');
   });
 });
