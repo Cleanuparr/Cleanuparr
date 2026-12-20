@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, model, signal, computed, ElementRef, inject, HostListener } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, model, signal, computed, effect, untracked, ElementRef, inject, HostListener } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import { DocumentationService } from '@core/services/documentation.service';
@@ -50,6 +50,16 @@ export class SelectComponent {
   private typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly el = inject(ElementRef);
+
+  constructor() {
+    // Live option lists can shrink while open; keep the active option pointing at a real one.
+    effect(() => {
+      const count = this.options().length;
+      if (untracked(() => this.isOpen() && this.activeIndex() >= count)) {
+        this.activeIndex.set(this.step(count, -1));
+      }
+    });
+  }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {

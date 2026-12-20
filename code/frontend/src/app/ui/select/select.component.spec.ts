@@ -11,10 +11,10 @@ const OPTIONS: SelectOption[] = [
 
 @Component({
   imports: [SelectComponent],
-  template: `<app-select label="Fruit" [options]="options" [(value)]="value" error="Nope" />`,
+  template: `<app-select label="Fruit" [options]="options()" [(value)]="value" error="Nope" />`,
 })
 class HostComponent {
-  readonly options = OPTIONS;
+  readonly options = signal(OPTIONS);
   readonly value = signal<unknown>('apple');
 }
 
@@ -91,5 +91,20 @@ describe('SelectComponent keyboard', () => {
 
     expect(trigger().getAttribute('aria-invalid')).toBe('true');
     expect(trigger().getAttribute('aria-describedby')).toBe(error.id);
+  });
+
+  it('moves the active option back into range when the options shrink while open', () => {
+    press('ArrowDown');
+    press('End');
+    fixture.componentInstance.options.set(OPTIONS.slice(0, 3));
+    fixture.detectChanges();
+
+    expect(activeLabel()).toBe('Cherry');
+    const active = trigger().getAttribute('aria-activedescendant')!;
+    expect(fixture.nativeElement.querySelector(`#${active}`)).not.toBeNull();
+
+    press('Enter');
+
+    expect(fixture.componentInstance.value()).toBe('cherry');
   });
 });
