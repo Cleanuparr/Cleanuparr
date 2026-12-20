@@ -1,4 +1,5 @@
 ﻿using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Health;
 
 namespace Cleanuparr.Infrastructure.Features.Notifications;
 
@@ -32,6 +33,36 @@ public interface INotificationPublisher
     /// Reports that Download Cleaner deleted an orphaned entry older than <paramref name="purgeAfterHours"/> hours.
     /// </summary>
     Task NotifyOrphanedFilePurged(string path, int purgeAfterHours);
+
+    /// <summary>
+    /// Reports that a media manager instance stopped answering health checks.
+    /// </summary>
+    Task NotifyArrUnreachable(ArrHealthStatus status);
+
+    /// <summary>
+    /// Reports that a media manager instance answers health checks again.
+    /// </summary>
+    Task NotifyArrRecovered(ArrHealthStatus status);
+
+    /// <summary>
+    /// Reports that a download client stopped answering health checks.
+    /// </summary>
+    Task NotifyDownloadClientUnreachable(HealthStatus status);
+
+    /// <summary>
+    /// Reports that a download client answers health checks again.
+    /// </summary>
+    Task NotifyDownloadClientRecovered(HealthStatus status);
+
+    /// <summary>
+    /// Reports that a newer release than <paramref name="currentVersion"/> exists.
+    /// </summary>
+    Task NotifyUpdateAvailable(string currentVersion, string latestVersion);
+
+    /// <summary>
+    /// Reports that the app started on a different version than its previous run.
+    /// </summary>
+    Task NotifyAppUpdated(string previousVersion, string currentVersion);
 
     /// <summary>
     /// Reports that Seeker searched every eligible item of an arr instance once.

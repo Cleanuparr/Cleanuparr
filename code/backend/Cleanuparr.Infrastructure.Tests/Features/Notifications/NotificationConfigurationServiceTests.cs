@@ -184,6 +184,10 @@ public class NotificationConfigurationServiceTests : IDisposable
     [InlineData(NotificationEventType.SeekerCycleCompleted)]
     [InlineData(NotificationEventType.OrphanedFileMoved)]
     [InlineData(NotificationEventType.OrphanedFilePurged)]
+    [InlineData(NotificationEventType.ArrUnreachable)]
+    [InlineData(NotificationEventType.DownloadClientUnreachable)]
+    [InlineData(NotificationEventType.UpdateAvailable)]
+    [InlineData(NotificationEventType.AppUpdated)]
     public async Task GetProvidersForEventAsync_ReturnsProviderForCorrectEvents(NotificationEventType eventType)
     {
         // Arrange
@@ -201,6 +205,10 @@ public class NotificationConfigurationServiceTests : IDisposable
         bool onSeekerCycleCompleted = eventType == NotificationEventType.SeekerCycleCompleted;
         bool onOrphanedFileMoved = eventType == NotificationEventType.OrphanedFileMoved;
         bool onOrphanedFilePurged = eventType == NotificationEventType.OrphanedFilePurged;
+        bool onArrUnreachable = eventType == NotificationEventType.ArrUnreachable;
+        bool onDownloadClientUnreachable = eventType == NotificationEventType.DownloadClientUnreachable;
+        bool onUpdateAvailable = eventType == NotificationEventType.UpdateAvailable;
+        bool onAppUpdated = eventType == NotificationEventType.AppUpdated;
 
         var config = new NotificationConfig
         {
@@ -222,6 +230,10 @@ public class NotificationConfigurationServiceTests : IDisposable
             OnSeekerCycleCompleted = onSeekerCycleCompleted,
             OnOrphanedFileMoved = onOrphanedFileMoved,
             OnOrphanedFilePurged = onOrphanedFilePurged,
+            OnArrUnreachable = onArrUnreachable,
+            OnDownloadClientUnreachable = onDownloadClientUnreachable,
+            OnUpdateAvailable = onUpdateAvailable,
+            OnAppUpdated = onAppUpdated,
             NotifiarrConfiguration = new NotifiarrConfig
             {
                 Id = Guid.NewGuid(),

@@ -29,4 +29,12 @@ public record NotificationEventFlags
     public bool OnOrphanedFileMoved { get; init; }
 
     public bool OnOrphanedFilePurged { get; init; }
+
+    public bool OnArrUnreachable { get; init; }
+
+    public bool OnDownloadClientUnreachable { get; init; }
+
+    public bool OnUpdateAvailable { get; init; }
+
+    public bool OnAppUpdated { get; init; }
 }

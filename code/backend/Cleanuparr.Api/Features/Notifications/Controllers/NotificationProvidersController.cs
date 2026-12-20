@@ -156,7 +156,11 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnErroredStrike = request.OnErroredStrike,
                 OnSeekerCycleCompleted = request.OnSeekerCycleCompleted,
                 OnOrphanedFileMoved = request.OnOrphanedFileMoved,
-                OnOrphanedFilePurged = request.OnOrphanedFilePurged
+                OnOrphanedFilePurged = request.OnOrphanedFilePurged,
+                OnArrUnreachable = request.OnArrUnreachable,
+                OnDownloadClientUnreachable = request.OnDownloadClientUnreachable,
+                OnUpdateAvailable = request.OnUpdateAvailable,
+                OnAppUpdated = request.OnAppUpdated
             }, config);
 
             await _dataContext.NotificationConfigs.AddAsync(provider);
@@ -237,6 +241,10 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnSeekerCycleCompleted = request.OnSeekerCycleCompleted,
                 OnOrphanedFileMoved = request.OnOrphanedFileMoved,
                 OnOrphanedFilePurged = request.OnOrphanedFilePurged,
+                OnArrUnreachable = request.OnArrUnreachable,
+                OnDownloadClientUnreachable = request.OnDownloadClientUnreachable,
+                OnUpdateAvailable = request.OnUpdateAvailable,
+                OnAppUpdated = request.OnAppUpdated,
                 UpdatedAt = _timeProvider.GetUtcNow()
             }, newConfig);
 
@@ -343,7 +351,11 @@ public sealed class NotificationProvidersController : ControllerBase
                     OnErroredStrike = false,
                     OnSeekerCycleCompleted = false,
                     OnOrphanedFileMoved = false,
-                    OnOrphanedFilePurged = false
+                    OnOrphanedFilePurged = false,
+                    OnArrUnreachable = false,
+                    OnDownloadClientUnreachable = false,
+                    OnUpdateAvailable = false,
+                    OnAppUpdated = false
                 },
                 Configuration = config
             };
@@ -383,7 +395,11 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnErroredStrike = provider.OnErroredStrike,
                 OnSeekerCycleCompleted = provider.OnSeekerCycleCompleted,
                 OnOrphanedFileMoved = provider.OnOrphanedFileMoved,
-                OnOrphanedFilePurged = provider.OnOrphanedFilePurged
+                OnOrphanedFilePurged = provider.OnOrphanedFilePurged,
+                OnArrUnreachable = provider.OnArrUnreachable,
+                OnDownloadClientUnreachable = provider.OnDownloadClientUnreachable,
+                OnUpdateAvailable = provider.OnUpdateAvailable,
+                OnAppUpdated = provider.OnAppUpdated
             },
             Configuration = (object?)descriptor.GetConfig(provider) ?? new object()
         };

@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.Notifications;
 using Cleanuparr.Infrastructure.Features.Notifications.Models;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
@@ -333,6 +334,150 @@ public class NotificationPublisherTests
 
         // Assert
         _logger.HasLogContaining(LogLevel.Error, "Failed to notify orphaned file purged").ShouldBeTrue();
+    }
+
+    #endregion
+
+    #region System Health Tests
+
+    [Fact]
+    public async Task NotifyArrUnreachable_PublishesWarningWithInstanceDetails()
+    {
+        // Arrange
+        ArrHealthStatus status = new()
+        {
+            InstanceName = "Main Sonarr",
+            InstanceType = InstanceType.Sonarr,
+            LastChecked = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero),
+            ErrorMessage = "Connection refused",
+        };
+
+        // Act
+        await _publisher.NotifyArrUnreachable(status);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.ArrUnreachable);
+        m.Context.Title.ShouldBe("Media manager unreachable");
+        m.Context.Description.ShouldBe("Main Sonarr");
+        m.Context.Severity.ShouldBe(EventSeverity.Warning);
+        m.Context.Data["Instance"].ShouldBe("Main Sonarr");
+        m.Context.Data["Type"].ShouldBe("Sonarr");
+        m.Context.Data["Error"].ShouldBe("Connection refused");
+        m.Context.Data["Last checked"].ShouldBe("2026-12-20 10:00:00Z");
+    }
+
+    [Fact]
+    public async Task NotifyArrRecovered_ReusesTheUnreachableEventWithLowerSeverity()
+    {
+        // Arrange
+        ArrHealthStatus status = new()
+        {
+            InstanceName = "Main Sonarr",
+            InstanceType = InstanceType.Sonarr,
+            IsHealthy = true,
+        };
+
+        // Act
+        await _publisher.NotifyArrRecovered(status);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.ArrUnreachable);
+        m.Context.Title.ShouldBe("Media manager recovered");
+        m.Context.Severity.ShouldBe(EventSeverity.Information);
+        m.Context.Data.ShouldNotContainKey("Error");
+    }
+
+    [Fact]
+    public async Task NotifyDownloadClientUnreachable_PublishesWarningWithClientDetails()
+    {
+        // Arrange
+        HealthStatus status = new()
+        {
+            ClientName = "Main qBit",
+            ClientTypeName = DownloadClientTypeName.qBittorrent,
+            LastChecked = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero),
+            ErrorMessage = "Timed out",
+        };
+
+        // Act
+        await _publisher.NotifyDownloadClientUnreachable(status);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.DownloadClientUnreachable);
+        m.Context.Title.ShouldBe("Download client unreachable");
+        m.Context.Description.ShouldBe("Main qBit");
+        m.Context.Severity.ShouldBe(EventSeverity.Warning);
+        m.Context.Data["Client"].ShouldBe("Main qBit");
+        m.Context.Data["Type"].ShouldBe("qBittorrent");
+        m.Context.Data["Error"].ShouldBe("Timed out");
+    }
+
+    [Fact]
+    public async Task NotifyDownloadClientRecovered_ReusesTheUnreachableEventWithLowerSeverity()
+    {
+        // Arrange
+        HealthStatus status = new()
+        {
+            ClientName = "Main qBit",
+            ClientTypeName = DownloadClientTypeName.qBittorrent,
+            IsHealthy = true,
+        };
+
+        // Act
+        await _publisher.NotifyDownloadClientRecovered(status);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.DownloadClientUnreachable);
+        m.Context.Title.ShouldBe("Download client recovered");
+        m.Context.Severity.ShouldBe(EventSeverity.Information);
+        m.Context.Data.ShouldNotContainKey("Error");
+    }
+
+    [Fact]
+    public async Task NotifyUpdateAvailable_PublishesVersionsAndReleaseUrl()
+    {
+        // Act
+        await _publisher.NotifyUpdateAvailable("2.11.0", "2.12.0");
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.UpdateAvailable);
+        m.Context.Title.ShouldBe("Update available");
+        m.Context.Data["Current version"].ShouldBe("2.11.0");
+        m.Context.Data["Latest version"].ShouldBe("2.12.0");
+        m.Context.Data["Release"].ShouldBe("https://github.com/Cleanuparr/Cleanuparr/releases/2.12.0");
+    }
+
+    [Fact]
+    public async Task NotifyAppUpdated_PublishesBothVersions()
+    {
+        // Act
+        await _publisher.NotifyAppUpdated("2.11.0", "2.12.0");
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.AppUpdated);
+        m.Context.Title.ShouldBe("Cleanuparr updated");
+        m.Context.Data["Previous version"].ShouldBe("2.11.0");
+        m.Context.Data["Current version"].ShouldBe("2.12.0");
+    }
+
+    [Fact]
+    public async Task SystemNotifications_BypassTheDryRunInterceptor()
+    {
+        // Act
+        await _publisher.NotifyAppUpdated("2.11.0", "2.12.0");
+        await _publisher.NotifyUpdateAvailable("2.12.0", "2.13.0");
+        await _publisher.NotifyArrUnreachable(new ArrHealthStatus());
+        await _publisher.NotifyDownloadClientUnreachable(new HealthStatus());
+
+        // Assert
+        _notificationQueue.Reader.Count.ShouldBe(4);
+        await _dryRunInterceptor.DidNotReceiveWithAnyArgs().InterceptAsync(default!, default);
     }
 
     #endregion

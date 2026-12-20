@@ -137,6 +137,43 @@ public class NotificationProvidersControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAndUpdateNotifiarrProvider_RoundTripTheSystemHealthEvents()
+    {
+        NotificationProviderResponse created = Created(await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
+        {
+            Name = "Notifiarr",
+            ApiKey = "0123456789abcdef",
+            ChannelId = "123456789",
+            OnArrUnreachable = true,
+            OnDownloadClientUnreachable = true,
+            OnUpdateAvailable = false,
+            OnAppUpdated = false,
+        })));
+
+        created.Events.OnArrUnreachable.ShouldBeTrue();
+        created.Events.OnDownloadClientUnreachable.ShouldBeTrue();
+        created.Events.OnUpdateAvailable.ShouldBeFalse();
+        created.Events.OnAppUpdated.ShouldBeFalse();
+
+        NotificationProviderResponse updated = Updated(await _controller.UpdateProvider(NotificationProviderType.Notifiarr, created.Id,
+            ToJson(new UpdateNotifiarrProviderRequest
+            {
+                Name = "Notifiarr",
+                ApiKey = "0123456789abcdef",
+                ChannelId = "123456789",
+                OnArrUnreachable = false,
+                OnDownloadClientUnreachable = false,
+                OnUpdateAvailable = true,
+                OnAppUpdated = true,
+            })));
+
+        updated.Events.OnArrUnreachable.ShouldBeFalse();
+        updated.Events.OnDownloadClientUnreachable.ShouldBeFalse();
+        updated.Events.OnUpdateAvailable.ShouldBeTrue();
+        updated.Events.OnAppUpdated.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task CreateNotifiarrProvider_WithPlaceholderApiKey_ReturnsTheFieldSpecificMessage()
     {
         IActionResult result = await _controller.CreateProvider(NotificationProviderType.Notifiarr, ToJson(new CreateNotifiarrProviderRequest
