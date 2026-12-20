@@ -444,23 +444,28 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
             try
             {
+                string capturedPath = filePath;
                 int hours = clientConfig.PurgeAfterHours.Value;
-
-                if (Directory.Exists(filePath))
-                {
-                    Directory.Delete(filePath, recursive: true);
-                }
-                else
-                {
-                    File.Delete(filePath);
-                }
-
-                _logger.LogInformation("Purged old orphaned entry ({hours}h+) | {path}", hours, filePath);
+                _dryRunInterceptor.Intercept(() => DeleteOrphanedEntry(capturedPath, hours));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to purge orphaned entry: {path}", filePath);
             }
         }
+    }
+
+    private void DeleteOrphanedEntry(string path, int purgeAfterHours)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
+        }
+        else
+        {
+            File.Delete(path);
+        }
+
+        _logger.LogInformation("Purged old orphaned entry ({hours}h+) | {path}", purgeAfterHours, path);
     }
 }
