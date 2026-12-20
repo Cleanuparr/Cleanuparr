@@ -64,6 +64,7 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'seeker-reset-cycle' },
   { id: 'seeker-cycle-notification' },
   { id: 'orphaned-files-notifications' },
+  { id: 'system-health-notifications' },
   { id: 'seeker-eligibility-funnel' },
   { id: 'seeker-preview' },
   { id: 'seeker-sonarr-search-mode' },

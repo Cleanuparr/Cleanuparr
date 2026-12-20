@@ -285,6 +285,22 @@
           hint="Notify when an orphaned file or folder is permanently deleted"
           helpKey="notifications:onOrphanedFilePurged"
           featureId="orphaned-files-notifications" />
+        <app-toggle label="Arr Unreachable" [formField]="modalForm.onArrUnreachable"
+          hint="Notify when a media manager cannot be reached, and again when it recovers"
+          helpKey="notifications:onArrUnreachable"
+          featureId="system-health-notifications" />
+        <app-toggle label="Download Client Unreachable" [formField]="modalForm.onDownloadClientUnreachable"
+          hint="Notify when a download client cannot be reached, and again when it recovers"
+          helpKey="notifications:onDownloadClientUnreachable"
+          featureId="system-health-notifications" />
+        <app-toggle label="Update Available" [formField]="modalForm.onUpdateAvailable"
+          hint="Notify when a new version is available"
+          helpKey="notifications:onUpdateAvailable"
+          featureId="system-health-notifications" />
+        <app-toggle label="App Updated" [formField]="modalForm.onAppUpdated"
+          hint="Notify when Cleanuparr starts on a new version"
+          helpKey="notifications:onAppUpdated"
+          featureId="system-health-notifications" />
       </div>
     </div>
   </div>

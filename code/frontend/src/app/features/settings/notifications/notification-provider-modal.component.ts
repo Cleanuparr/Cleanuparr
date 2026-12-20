@@ -80,6 +80,10 @@ function createDefaultModalModel(): NotificationProviderFormModel {
     onSeekerCycleCompleted: false,
     onOrphanedFileMoved: false,
     onOrphanedFilePurged: false,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   };
 }
 
@@ -458,6 +462,10 @@ export class NotificationProviderModalComponent {
     model.onSeekerCycleCompleted = provider.events.onSeekerCycleCompleted;
     model.onOrphanedFileMoved = provider.events.onOrphanedFileMoved;
     model.onOrphanedFilePurged = provider.events.onOrphanedFilePurged;
+    model.onArrUnreachable = provider.events.onArrUnreachable;
+    model.onDownloadClientUnreachable = provider.events.onDownloadClientUnreachable;
+    model.onUpdateAvailable = provider.events.onUpdateAvailable;
+    model.onAppUpdated = provider.events.onAppUpdated;
 
     return model;
   }

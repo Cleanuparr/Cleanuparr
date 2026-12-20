@@ -23,6 +23,10 @@ export interface NotificationEventFlags {
   onSeekerCycleCompleted: boolean;
   onOrphanedFileMoved: boolean;
   onOrphanedFilePurged: boolean;
+  onArrUnreachable: boolean;
+  onDownloadClientUnreachable: boolean;
+  onUpdateAvailable: boolean;
+  onAppUpdated: boolean;
 }
 
 export interface NotificationProviderDto {

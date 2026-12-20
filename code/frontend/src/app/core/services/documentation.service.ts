@@ -166,6 +166,10 @@ export class DocumentationService {
       'onSeekerCycleCompleted': 'event-configuration',
       'onOrphanedFileMoved': 'orphaned-file-moved',
       'onOrphanedFilePurged': 'orphaned-file-purged',
+      'onArrUnreachable': 'arr-unreachable',
+      'onDownloadClientUnreachable': 'download-client-unreachable',
+      'onUpdateAvailable': 'update-available',
+      'onAppUpdated': 'app-updated',
       'includeImages': 'include-images',
     },
     'notifications/notifiarr': {

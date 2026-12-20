@@ -31,6 +31,10 @@ const DISCORD_PROVIDER: NotificationProviderDto = {
     onSeekerCycleCompleted: true,
     onOrphanedFileMoved: true,
     onOrphanedFilePurged: true,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   },
   configuration: { webhookUrl: 'https://discord.com/api/webhooks/abc' },
 };
@@ -56,6 +60,10 @@ const TELEGRAM_PROVIDER: NotificationProviderDto = {
     onSeekerCycleCompleted: false,
     onOrphanedFileMoved: false,
     onOrphanedFilePurged: false,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   },
   configuration: { botToken: 'token', chatId: '-100' },
 };

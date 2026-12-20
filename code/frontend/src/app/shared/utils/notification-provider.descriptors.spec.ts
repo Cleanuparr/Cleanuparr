@@ -72,6 +72,10 @@ function baseModel(overrides: Partial<NotificationProviderFormModel> = {}): Noti
     onSeekerCycleCompleted: false,
     onOrphanedFileMoved: false,
     onOrphanedFilePurged: false,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
     ...overrides,
   };
 }
@@ -91,6 +95,10 @@ const eventFlags = {
   onSeekerCycleCompleted: false,
   onOrphanedFileMoved: false,
   onOrphanedFilePurged: false,
+  onArrUnreachable: false,
+  onDownloadClientUnreachable: false,
+  onUpdateAvailable: false,
+  onAppUpdated: false,
 };
 
 describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
@@ -116,6 +124,19 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
 
       expect(descriptor.buildRequest(model)).toEqual(
         expect.objectContaining({ onOrphanedFileMoved: true, onOrphanedFilePurged: true }),
+      );
+    });
+
+    it('carries the system health flags into the request', () => {
+      const model = baseModel({
+        webhookUrl: 'https://discord/hook',
+        onArrUnreachable: true, onDownloadClientUnreachable: true, onUpdateAvailable: true, onAppUpdated: true,
+      });
+
+      expect(descriptor.buildRequest(model)).toEqual(
+        expect.objectContaining({
+          onArrUnreachable: true, onDownloadClientUnreachable: true, onUpdateAvailable: true, onAppUpdated: true,
+        }),
       );
     });
 

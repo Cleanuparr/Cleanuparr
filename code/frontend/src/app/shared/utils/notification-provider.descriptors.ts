@@ -110,6 +110,10 @@ function eventFlags(m: NotificationProviderFormModel): NotificationEventFlags {
     onSeekerCycleCompleted: m.onSeekerCycleCompleted,
     onOrphanedFileMoved: m.onOrphanedFileMoved,
     onOrphanedFilePurged: m.onOrphanedFilePurged,
+    onArrUnreachable: m.onArrUnreachable,
+    onDownloadClientUnreachable: m.onDownloadClientUnreachable,
+    onUpdateAvailable: m.onUpdateAvailable,
+    onAppUpdated: m.onAppUpdated,
   };
 }
 
