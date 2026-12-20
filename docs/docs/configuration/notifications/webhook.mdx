@@ -334,11 +334,16 @@ The same event type covers the recovery notification.
 
 | Key | Example | Notes |
 | --- | --- | --- |
-| `name` | `Sonarr 4K` | The instance or client name. |
-| `type` | `Sonarr` | The application, such as `Sonarr` or `qBittorrent`. |
-| `url` | `http://sonarr:8989/` | The instance or client. |
-| `error` | `Connection refused` | The failure reason. |
-| `lastChecked` | `2026-10-28T12:00:00.0000000+00:00` | Time of the health check. |
+| `instance` | `Sonarr 4K` | Arr only. The instance name. |
+| `instanceType` | `Sonarr` | Arr only. Same values as strikes. |
+| `client` | `qBittorrent 1` | Download client only. The client name. |
+| `clientType` | `qBittorrent` | Download client only. |
+| `lastChecked` | `2026-10-28 12:00:00Z` | Time of the health check, UTC. |
+| `error` | `Connection refused` | Unreachable only. Left out when the check gave no reason. |
+
+`severity` is `warning` when unreachable and `information` on recovery.
+`title` is `Media manager unreachable`, `Media manager recovered`, `Download client unreachable` or `Download client recovered`.
+`description` is the instance or client name.
 
 See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreachable](./index.mdx#download-client-unreachable).
 
@@ -350,7 +355,10 @@ See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreacha
 | --- | --- | --- |
 | `currentVersion` | `2.10.0` | The running version. |
 | `latestVersion` | `2.11.0` | The newest release. |
-| `releaseUrl` | `https://github.com/Cleanuparr/Cleanuparr/releases/2.11.0` | The release page. |
+| `release` | `https://github.com/Cleanuparr/Cleanuparr/releases/2.11.0` | The release page. |
+
+`severity`: `information`. `title`: `Update available`.
+`description`: `Cleanuparr <latest> is available`.
 
 **App updated**
 
@@ -359,7 +367,10 @@ See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreacha
 | Key | Example | Notes |
 | --- | --- | --- |
 | `previousVersion` | `2.10.0` | The version that ran before. |
-| `newVersion` | `2.11.0` | The version that started now. |
+| `currentVersion` | `2.11.0` | The version that started now. |
+
+`severity`: `information`. `title`: `Cleanuparr updated`.
+`description`: `Cleanuparr updated to <current>`.
 
 </ConfigSection>
 
