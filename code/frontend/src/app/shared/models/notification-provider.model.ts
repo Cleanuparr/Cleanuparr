@@ -21,6 +21,8 @@ export interface NotificationEventFlags {
   onForceImported: boolean;
   onErroredStrike: boolean;
   onSeekerCycleCompleted: boolean;
+  onOrphanedFileMoved: boolean;
+  onOrphanedFilePurged: boolean;
 }
 
 export interface NotificationProviderDto {

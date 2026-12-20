@@ -29,6 +29,8 @@ const DEFAULT_EVENTS = {
   onForceImported: false,
   onErroredStrike: false,
   onSeekerCycleCompleted: false,
+  onOrphanedFileMoved: false,
+  onOrphanedFilePurged: false,
 };
 
 const NTFY_PROVIDER: NotificationProviderDto = {
@@ -50,6 +52,8 @@ const NTFY_PROVIDER: NotificationProviderDto = {
     onForceImported: false,
     onErroredStrike: false,
     onSeekerCycleCompleted: false,
+    onOrphanedFileMoved: false,
+    onOrphanedFilePurged: false,
   },
   configuration: {
     serverUrl: 'https://ntfy.example.com',
@@ -921,6 +925,32 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.visible()).toBe(false);
     expect(component.saving()).toBe(false);
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Orphaned File Moved', 'onOrphanedFileMoved'],
+    ['Orphaned File Purged', 'onOrphanedFilePurged'],
+  ] as const)('renders the %s toggle and sends its value on save', (label, flag) => {
+    const { fixture, component, api } = setup({ initialType: NotificationProviderType.Discord });
+
+    const toggle = fixture.nativeElement.querySelector(
+      `.event-flags button[aria-label="${label}"]`,
+    ) as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(component.modalModel()[flag]).toBe(true);
+
+    component.modalModel.update((m) => ({ ...m, name: 'Alerts', webhookUrl: 'https://discord.com/hook' }));
+    component.saveProvider();
+    fixture.detectChanges();
+
+    expect(api.create).toHaveBeenCalledWith(
+      NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Discord],
+      expect.objectContaining({ [flag]: true }),
+    );
   });
 
   it('renders the Seeker Cycle Completed toggle and sends its value on save', () => {

@@ -29,6 +29,8 @@ const DISCORD_PROVIDER: NotificationProviderDto = {
     onForceImported: false,
     onErroredStrike: false,
     onSeekerCycleCompleted: true,
+    onOrphanedFileMoved: true,
+    onOrphanedFilePurged: true,
   },
   configuration: { webhookUrl: 'https://discord.com/api/webhooks/abc' },
 };
@@ -52,6 +54,8 @@ const TELEGRAM_PROVIDER: NotificationProviderDto = {
     onForceImported: false,
     onErroredStrike: false,
     onSeekerCycleCompleted: false,
+    onOrphanedFileMoved: false,
+    onOrphanedFilePurged: false,
   },
   configuration: { botToken: 'token', chatId: '-100' },
 };
@@ -143,7 +147,7 @@ describe('NotificationsComponent', () => {
     ]);
 
     const rows = root(fixture).querySelectorAll<HTMLElement>('.provider-row__events');
-    expect(texts(rows[0], '.event-tag')).toEqual(['Failed Import', 'Queue Deleted', 'Seeker Cycle Completed']);
+    expect(texts(rows[0], '.event-tag')).toEqual(['Failed Import', 'Queue Deleted', 'Seeker Cycle Completed', 'Orphaned File Moved', 'Orphaned File Purged']);
     expect(texts(rows[1], '.event-tag')).toEqual(['Slow']);
   });
 

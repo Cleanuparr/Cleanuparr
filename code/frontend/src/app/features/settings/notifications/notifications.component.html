@@ -73,6 +73,12 @@
           @if (provider.events.onSeekerCycleCompleted) {
             <span class="event-tag">Seeker Cycle Completed</span>
           }
+          @if (provider.events.onOrphanedFileMoved) {
+            <span class="event-tag">Orphaned File Moved</span>
+          }
+          @if (provider.events.onOrphanedFilePurged) {
+            <span class="event-tag">Orphaned File Purged</span>
+          }
         </div>
       </div>
     } @empty {

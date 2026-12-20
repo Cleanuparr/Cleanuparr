@@ -164,6 +164,8 @@ export class DocumentationService {
       'onForceImported': 'event-configuration',
       'onErroredStrike': 'event-configuration',
       'onSeekerCycleCompleted': 'event-configuration',
+      'onOrphanedFileMoved': 'orphaned-file-moved',
+      'onOrphanedFilePurged': 'orphaned-file-purged',
       'includeImages': 'include-images',
     },
     'notifications/notifiarr': {
