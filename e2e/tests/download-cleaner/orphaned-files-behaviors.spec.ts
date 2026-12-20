@@ -274,5 +274,20 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
       expect(existsSync(orphan)).toBe(true);
       expect(existsSync(join(HOST_ORPHANED_DIR, 'pretend-only.bin'))).toBe(false);
     });
+
+    test('DryRun keeps aged entries in the orphaned directory', async () => {
+      test.setTimeout(60_000);
+
+      const aged = writeOrphanFile(HOST_ORPHANED_DIR, 'aged-dry-run.bin');
+      backdateRecursive(aged, 25);
+
+      const current = await getGeneralConfig(token);
+      await updateGeneralConfig(token, { ...current, dryRun: true });
+
+      await configureOrphanedFiles({ purgeAfterHours: 24 });
+
+      await triggerAndSettle(token);
+      expect(existsSync(aged)).toBe(true);
+    });
   });
 });
