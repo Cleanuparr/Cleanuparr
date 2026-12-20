@@ -117,6 +117,14 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Events
                         .HasColumnType("character varying(200)")
                         .HasColumnName("old_category");
 
+                    b.Property<string>("OrphanedDestinationPath")
+                        .HasColumnType("text")
+                        .HasColumnName("orphaned_destination_path");
+
+                    b.Property<string>("OrphanedSourcePath")
+                        .HasColumnType("text")
+                        .HasColumnName("orphaned_source_path");
+
                     b.Property<bool?>("RemoveFromClient")
                         .HasColumnType("boolean")
                         .HasColumnName("remove_from_client");

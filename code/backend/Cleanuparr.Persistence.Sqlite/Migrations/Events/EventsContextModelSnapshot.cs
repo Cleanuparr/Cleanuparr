@@ -110,6 +110,14 @@ namespace Cleanuparr.Persistence.Migrations.Events
                         .HasColumnType("TEXT")
                         .HasColumnName("old_category");
 
+                    b.Property<string>("OrphanedDestinationPath")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("orphaned_destination_path");
+
+                    b.Property<string>("OrphanedSourcePath")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("orphaned_source_path");
+
                     b.Property<bool?>("RemoveFromClient")
                         .HasColumnType("INTEGER")
                         .HasColumnName("remove_from_client");

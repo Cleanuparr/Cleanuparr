@@ -142,6 +142,8 @@ public class EventsResponseContractTests : IDisposable
         "message",
         "newCategory",
         "oldCategory",
+        "orphanedDestinationPath",
+        "orphanedSourcePath",
         "removeFromClient",
         "searchReason",
         "searchStatus",

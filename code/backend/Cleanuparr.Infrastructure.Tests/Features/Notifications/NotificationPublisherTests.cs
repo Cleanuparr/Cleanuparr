@@ -265,6 +265,78 @@ public class NotificationPublisherTests
 
     #endregion
 
+    #region NotifyOrphanedFile Tests
+
+    [Fact]
+    public async Task NotifyOrphanedFileMoved_PublishesNotificationWithCorrectContext()
+    {
+        // Arrange
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, new Uri("https://qbit.external.com"));
+
+        // Act
+        await _publisher.NotifyOrphanedFileMoved("/data/Movie", "/orphaned/Movie_1");
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.OrphanedFileMoved);
+        m.Context.Title.ShouldBe("Moved orphaned entry");
+        m.Context.Description.ShouldBe("Movie");
+        m.Context.Data["Source"].ShouldBe("/data/Movie");
+        m.Context.Data["Destination"].ShouldBe("/orphaned/Movie_1");
+        m.Context.Data["Url"].ShouldBe("https://qbit.external.com/");
+    }
+
+    [Fact]
+    public async Task NotifyOrphanedFilePurged_PublishesNotificationWithCorrectContext()
+    {
+        // Arrange
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, new Uri("https://qbit.external.com"));
+
+        // Act
+        await _publisher.NotifyOrphanedFilePurged("/orphaned/Movie", 72);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.OrphanedFilePurged);
+        m.Context.Title.ShouldBe("Purged orphaned entry");
+        m.Context.Description.ShouldBe("Movie");
+        m.Context.Data["Path"].ShouldBe("/orphaned/Movie");
+        m.Context.Data["Purge after hours"].ShouldBe("72");
+        m.Context.Data["Url"].ShouldBe("https://qbit.external.com/");
+    }
+
+    [Fact]
+    public async Task NotifyOrphanedFileMoved_WhenExceptionOccurs_LogsError()
+    {
+        // Arrange
+        _dryRunInterceptor.InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .ThrowsAsync(new Exception("Error"));
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, new Uri("https://qbit.external.com"));
+
+        // Act
+        await _publisher.NotifyOrphanedFileMoved("/data/Movie", "/orphaned/Movie");
+
+        // Assert
+        _logger.HasLogContaining(LogLevel.Error, "Failed to notify orphaned file moved").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NotifyOrphanedFilePurged_WhenExceptionOccurs_LogsError()
+    {
+        // Arrange
+        _dryRunInterceptor.InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .ThrowsAsync(new Exception("Error"));
+        ContextProvider.Set(ContextProvider.Keys.DownloadClientUrl, new Uri("https://qbit.external.com"));
+
+        // Act
+        await _publisher.NotifyOrphanedFilePurged("/orphaned/Movie", 72);
+
+        // Assert
+        _logger.HasLogContaining(LogLevel.Error, "Failed to notify orphaned file purged").ShouldBeTrue();
+    }
+
+    #endregion
+
     #region NotifyDownloadStopped Tests
 
     [Fact]

@@ -78,6 +78,8 @@ function createDefaultModalModel(): NotificationProviderFormModel {
     onDownloadCleaned: false, onDownloadStopped: false, onCategoryChanged: false, onSearchTriggered: false, onSearchItemGrabbed: false, onForceImported: false,
     onErroredStrike: false,
     onSeekerCycleCompleted: false,
+    onOrphanedFileMoved: false,
+    onOrphanedFilePurged: false,
   };
 }
 
@@ -454,6 +456,8 @@ export class NotificationProviderModalComponent {
     model.onForceImported = provider.events.onForceImported;
     model.onErroredStrike = provider.events.onErroredStrike;
     model.onSeekerCycleCompleted = provider.events.onSeekerCycleCompleted;
+    model.onOrphanedFileMoved = provider.events.onOrphanedFileMoved;
+    model.onOrphanedFilePurged = provider.events.onOrphanedFilePurged;
 
     return model;
   }

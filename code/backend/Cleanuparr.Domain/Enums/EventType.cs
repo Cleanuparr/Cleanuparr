@@ -18,6 +18,8 @@ public enum EventType
     DownloadStopped,
     ErroredStrike,
     SeekerCycleCompleted,
+    OrphanedFileMoved,
+    OrphanedFilePurged,
 
     /// <summary>
     /// Text this build does not know.

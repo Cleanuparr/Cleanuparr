@@ -138,6 +138,9 @@ Every payload carries every key.
 | `categoryChanged` | Download Cleaner changes a category or adds a tag. |
 | `searchTriggered` | The Seeker triggers a search. |
 | `searchItemGrabbed` | A search grabs a download. |
+| `seekerCycleCompleted` | The Seeker has searched every eligible item on an instance once. |
+| `orphanedFileMoved` | Download Cleaner moves an orphaned entry to the orphaned directory. |
+| `orphanedFilePurged` | Download Cleaner deletes an entry from the orphaned directory. |
 
 **Data keys per event**
 
@@ -274,6 +277,51 @@ The `title` reason is `None`, `MaxRatioReached` or `MaxSeedTimeReached`.
 | `grabbed` | `Some.Show.S01E02.1080p.WEB-DL, Some.Show.S01E02.720p.HDTV` | Grabbed releases, joined with `, `. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
 | `url` | `http://sonarr:8989/` | The arr instance. |
+
+**Seeker cycle completed**
+
+`eventType`: `seekerCycleCompleted`. `severity`: `information`.
+`title`: `Seeker cycle completed`.
+`description`: `Searched every eligible item on <instance> once`.
+`image`: `null`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `instance` | `Sonarr 4K` | The instance name. |
+| `instanceType` | `Sonarr` | Same values as strikes. |
+| `url` | `http://sonarr:8989/` | The arr instance. |
+| `duration` | `2d 5h` | How long the cycle took. `<days>d <hours>h` from one day up, `<hours>h <minutes>m` below. |
+| `searched` | `120` | Searches the cycle triggered. |
+| `grabbed` | `14` | Searches that grabbed a release. |
+| `upgradesGrabbed` | `3` | Grabs that were upgrades. |
+
+See [Seeker Cycle Completed](./index.mdx#seeker-cycle-completed) for when the numbers are final.
+
+**Orphaned file moved**
+
+`eventType`: `orphanedFileMoved`. `severity`: `important`.
+`title`: `Moved orphaned entry`.
+`description`: the file or folder name.
+`image`: `null`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `source` | `/downloads/Some.Show.S01E02` | Path before the move. |
+| `destination` | `/downloads/orphaned/Some.Show.S01E02_20260101120000` | Path after the move. Cleanuparr adds a timestamp when the name is taken. |
+| `url` | `http://qbittorrent:8080/` | The download client. |
+
+**Orphaned file purged**
+
+`eventType`: `orphanedFilePurged`. `severity`: `important`.
+`title`: `Purged orphaned entry`.
+`description`: the file or folder name.
+`image`: `null`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `path` | `/downloads/orphaned/Some.Show.S01E02` | The deleted path. |
+| `purgeAfterHours` | `720` | The client's Purge Orphaned After setting. |
+| `url` | `http://qbittorrent:8080/` | The download client. |
 
 </ConfigSection>
 

@@ -182,6 +182,8 @@ public class NotificationConfigurationServiceTests : IDisposable
     [InlineData(NotificationEventType.ForceImported)]
     [InlineData(NotificationEventType.ErroredStrike)]
     [InlineData(NotificationEventType.SeekerCycleCompleted)]
+    [InlineData(NotificationEventType.OrphanedFileMoved)]
+    [InlineData(NotificationEventType.OrphanedFilePurged)]
     public async Task GetProvidersForEventAsync_ReturnsProviderForCorrectEvents(NotificationEventType eventType)
     {
         // Arrange
@@ -197,6 +199,8 @@ public class NotificationConfigurationServiceTests : IDisposable
         bool onForceImported = eventType == NotificationEventType.ForceImported;
         bool onErroredStrike = eventType == NotificationEventType.ErroredStrike;
         bool onSeekerCycleCompleted = eventType == NotificationEventType.SeekerCycleCompleted;
+        bool onOrphanedFileMoved = eventType == NotificationEventType.OrphanedFileMoved;
+        bool onOrphanedFilePurged = eventType == NotificationEventType.OrphanedFilePurged;
 
         var config = new NotificationConfig
         {
@@ -216,6 +220,8 @@ public class NotificationConfigurationServiceTests : IDisposable
             OnForceImported = onForceImported,
             OnErroredStrike = onErroredStrike,
             OnSeekerCycleCompleted = onSeekerCycleCompleted,
+            OnOrphanedFileMoved = onOrphanedFileMoved,
+            OnOrphanedFilePurged = onOrphanedFilePurged,
             NotifiarrConfiguration = new NotifiarrConfig
             {
                 Id = Guid.NewGuid(),

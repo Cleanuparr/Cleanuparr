@@ -45,6 +45,10 @@ public sealed record NotificationConfig
 
     public bool OnSeekerCycleCompleted { get; init; }
 
+    public bool OnOrphanedFileMoved { get; init; }
+
+    public bool OnOrphanedFilePurged { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     
     public DateTimeOffset UpdatedAt { get; init; } = DateTimeOffset.UtcNow;
@@ -95,5 +99,7 @@ public sealed record NotificationConfig
         OnSearchItemGrabbed ||
         OnForceImported ||
         OnErroredStrike ||
-        OnSeekerCycleCompleted;
+        OnSeekerCycleCompleted ||
+        OnOrphanedFileMoved ||
+        OnOrphanedFilePurged;
 }

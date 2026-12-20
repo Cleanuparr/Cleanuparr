@@ -108,6 +108,8 @@ function eventFlags(m: NotificationProviderFormModel): NotificationEventFlags {
     onForceImported: m.onForceImported,
     onErroredStrike: m.onErroredStrike,
     onSeekerCycleCompleted: m.onSeekerCycleCompleted,
+    onOrphanedFileMoved: m.onOrphanedFileMoved,
+    onOrphanedFilePurged: m.onOrphanedFilePurged,
   };
 }
 

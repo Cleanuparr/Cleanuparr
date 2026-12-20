@@ -1365,6 +1365,14 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("INTEGER")
                         .HasColumnName("on_force_imported");
 
+                    b.Property<bool>("OnOrphanedFileMoved")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_orphaned_file_moved");
+
+                    b.Property<bool>("OnOrphanedFilePurged")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("on_orphaned_file_purged");
+
                     b.Property<bool>("OnQueueItemDeleted")
                         .HasColumnType("INTEGER")
                         .HasColumnName("on_queue_item_deleted");

@@ -106,7 +106,7 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
 ```json
 {
   "events": {
-    "total": 60,
+    "total": 72,
     "byType": {
       "FailedImportStrike": 5,
       "StalledStrike": 12,
@@ -114,45 +114,53 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
       "SlowSpeedStrike": 3,
       "SlowTimeStrike": 1,
       "DeadTorrentStrike": 1,
+      "ErroredStrike": 2,
       "QueueItemDeleted": 13,
       "DownloadCleaned": 6,
       "DownloadStopped": 2,
       "CategoryChanged": 4,
       "DownloadMarkedForDeletion": 2,
       "SearchTriggered": 8,
-      "StrikeReset": 3
+      "StrikeReset": 3,
+      "ForceImported": 2,
+      "SeekerCycleCompleted": 2,
+      "OrphanedFileMoved": 3,
+      "OrphanedFilePurged": 1
     },
     "bySeverity": {
-      "Information": 30,
+      "Information": 38,
       "Warning": 20,
-      "Important": 7,
-      "Error": 3
+      "Important": 10,
+      "Error": 4
     }
   },
   "strikes": {
-    "total": 24,
+    "total": 26,
     "byType": {
       "Stalled": 12,
       "DownloadingMetadata": 2,
       "FailedImport": 5,
       "SlowSpeed": 3,
       "SlowTime": 1,
-      "DeadTorrent": 1
+      "DeadTorrent": 1,
+      "Errored": 2
     },
     "recovered": 3
   },
   "removals": {
     "total": 13,
     "byReason": {
-      "Stalled": 2,
+      "Stalled": 1,
       "FailedImport": 2,
       "DownloadingMetadata": 1,
       "SlowSpeed": 1,
       "SlowTime": 1,
       "AllFilesSkipped": 1,
       "AllFilesSkippedByQBit": 1,
-      "AllFilesBlocked": 3,
-      "AtLeastOneFileBlocked": 1
+      "AllFilesBlocked": 2,
+      "AtLeastOneFileBlocked": 1,
+      "DownloadFailed": 1,
+      "Errored": 1
     }
   },
   "cleaned": {
@@ -253,6 +261,8 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
 
 <Note>
 The example lists every possible key for each breakdown for reference. In a real response, breakdown keys (`byType`, `bySeverity`, `byReason`) are PascalCase enum names and **only entries with activity are present**. A reason or type with zero events is omitted rather than sent as `0`.
+
+An `Unknown` key counts events written by a newer version of Cleanuparr that this version cannot read.
 </Note>
 
 </ConfigSection>
@@ -279,6 +289,10 @@ The raw event audit for the timeframe. The higher-level sections (`strikes`, `re
   - `SearchTriggered`: The Seeker started a search for a missing or upgradeable item.
   - `StrikeReset`: A download recovered, so its accumulated strikes were cleared.
   - `ForceImported`: A download the *arr had blocked from importing was force-imported instead of striked.
+  - `ErroredStrike`: A strike given because the download reported an error.
+  - `SeekerCycleCompleted`: The Seeker finished a search cycle on an instance.
+  - `OrphanedFileMoved`: An orphaned file or folder was moved to the orphaned directory.
+  - `OrphanedFilePurged`: An orphaned file or folder was deleted from the orphaned directory after the purge delay.
 - **bySeverity**: Events grouped by severity. Possible severities:
   - `Information`
   - `Warning`
@@ -301,6 +315,7 @@ Strike activity in the timeframe.
   - `SlowSpeed`: Strikes for downloads staying below the minimum speed.
   - `SlowTime`: Strikes for downloads whose estimated time exceeded the maximum.
   - `DeadTorrent`: Strikes for torrents with no seeders.
+  - `Errored`: Strikes for downloads that reported an error.
 - **recovered**: Downloads that recovered and had their strikes reset.
 
 </ConfigSection>
@@ -311,7 +326,7 @@ Strike activity in the timeframe.
 
 Downloads removed from the queue in the timeframe, broken down by reason. This is the single source of truth for removals.
 
-- **total**: Total removals in the timeframe, across all reasons.
+- **total**: Total removals in the timeframe. Removals without a reason count toward the total but not toward `byReason`.
 - **byReason**: Removals grouped by reason. Possible reasons:
   - `Stalled`: Removed for being stalled (not downloading).
   - `FailedImport`: Removed for being stuck at `failed to import` in the *arrs.
@@ -323,6 +338,7 @@ Downloads removed from the queue in the timeframe, broken down by reason. This i
   - `AllFilesBlocked`: Removed because every file matched the malware blocklist.
   - `AtLeastOneFileBlocked`: Removed because at least one file matched the malware blocklist.
   - `DownloadFailed`: Removed because SABnzbd moved the job to history as `Failed`.
+  - `Errored`: Removed because the download reported an error.
 
 <Note>
 The number of **Malware blocked** can be derived from the sum of the `AllFilesBlocked` and `AtLeastOneFileBlocked`.
@@ -376,6 +392,8 @@ Scheduled job run outcomes in the timeframe. Job runs are recorded regardless of
   - `Seeker`: Searches for missing items and quality upgrades.
   - `CustomFormatScoreSyncer`: Syncs custom format scores from the *arr apps.
 
+  A scheduled job with no runs in the timeframe still appears, with zero counts and no `lastRunAt`.
+
 </ConfigSection>
 
 <ConfigSection
@@ -384,7 +402,7 @@ Scheduled job run outcomes in the timeframe. Job runs are recorded regardless of
 
 Current health of all configured download clients and arr instances.
 
-- **downloadClients**: Health of each enabled download client.
+- **downloadClients**: Health of each enabled download client. `responseTimeMs` is `0` when the check errors before a response arrives.
 - **arrInstances**: Health of each enabled instance, for every supported application: Sonarr, Radarr, Lidarr, Readarr, Chaptarr, Whisparr, Sportarr and LazyLibrarian.
 
 <Important>
@@ -418,7 +436,7 @@ Returns a bucketed time series for a single metric, useful for charts.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `metric` | string | `events` | One of `strikesIssued`, `recovered`, `removed`, `malwareBlocked`, `events` |
+| `metric` | string | `events` | One of `strikesIssued`, `recovered`, `removed`, `malwareBlocked`, `events`. An unknown value counts all events |
 | `hours` | integer | `720` | Timeframe in hours (range: 1-8760) |
 | `bucket` | string | *(auto)* | Bucket size: `hour`, `day`, `week`, `month`. When omitted, defaults to `hour` for timeframes up to 24h and `day` otherwise |
 | `includeDryRun` | boolean | `false` | When `true`, dry-run activity is included |
@@ -440,7 +458,7 @@ curl -H "X-Api-Key: YOUR_API_KEY" \
 ]
 ```
 
-- **date**: Start of the bucket (UTC). Granularity matches the requested `bucket`.
+- **date**: Start of the bucket (UTC). Granularity matches the requested `bucket`. Weeks start on Monday, and buckets with no activity appear with a `count` of `0`.
 - **count**: Count of the metric within that bucket.
 
 An unsupported `bucket` value returns `400 Bad Request`.

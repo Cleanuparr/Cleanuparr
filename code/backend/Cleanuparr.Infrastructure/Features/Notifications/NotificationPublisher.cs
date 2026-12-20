@@ -152,6 +152,32 @@ public class NotificationPublisher : INotificationPublisher
         }
     }
 
+    public virtual async Task NotifyOrphanedFileMoved(string sourcePath, string destinationPath)
+    {
+        try
+        {
+            NotificationContext context = BuildOrphanedFileMovedContext(sourcePath, destinationPath);
+            await SendNotificationAsync(NotificationEventType.OrphanedFileMoved, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify orphaned file moved");
+        }
+    }
+
+    public virtual async Task NotifyOrphanedFilePurged(string path, int purgeAfterHours)
+    {
+        try
+        {
+            NotificationContext context = BuildOrphanedFilePurgedContext(path, purgeAfterHours);
+            await SendNotificationAsync(NotificationEventType.OrphanedFilePurged, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify orphaned file purged");
+        }
+    }
+
     private async Task SendNotificationAsync(NotificationEventType eventType, NotificationContext context)
     {
         await _dryRunInterceptor.InterceptAsync(() => SendNotificationInternalAsync((eventType, context)));
@@ -391,6 +417,44 @@ public class NotificationPublisher : INotificationPublisher
                 ["Searched"] = searchedUnits.ToString(CultureInfo.InvariantCulture),
                 ["Grabbed"] = grabbedUnits.ToString(CultureInfo.InvariantCulture),
                 ["Upgrades grabbed"] = upgradesGrabbed.ToString(CultureInfo.InvariantCulture),
+            }
+        };
+    }
+
+    private static NotificationContext BuildOrphanedFileMovedContext(string sourcePath, string destinationPath)
+    {
+        Uri clientUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.DownloadClientUrl);
+
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.OrphanedFileMoved,
+            Title = "Moved orphaned entry",
+            Description = Path.GetFileName(sourcePath),
+            Severity = EventSeverity.Important,
+            Data = new Dictionary<string, string>
+            {
+                ["Source"] = sourcePath,
+                ["Destination"] = destinationPath,
+                ["Url"] = clientUrl.ToString(),
+            }
+        };
+    }
+
+    private static NotificationContext BuildOrphanedFilePurgedContext(string path, int purgeAfterHours)
+    {
+        Uri clientUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.DownloadClientUrl);
+
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.OrphanedFilePurged,
+            Title = "Purged orphaned entry",
+            Description = Path.GetFileName(path),
+            Severity = EventSeverity.Important,
+            Data = new Dictionary<string, string>
+            {
+                ["Path"] = path,
+                ["Purge after hours"] = purgeAfterHours.ToString(CultureInfo.InvariantCulture),
+                ["Url"] = clientUrl.ToString(),
             }
         };
     }

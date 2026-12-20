@@ -277,6 +277,14 @@
           hint="Notify when Seeker has searched every eligible item on an instance once"
           helpKey="notifications:onSeekerCycleCompleted"
           featureId="seeker-cycle-notification" />
+        <app-toggle label="Orphaned File Moved" [formField]="modalForm.onOrphanedFileMoved"
+          hint="Notify when an orphaned file or folder is moved to the orphaned directory"
+          helpKey="notifications:onOrphanedFileMoved"
+          featureId="orphaned-files-notifications" />
+        <app-toggle label="Orphaned File Purged" [formField]="modalForm.onOrphanedFilePurged"
+          hint="Notify when an orphaned file or folder is permanently deleted"
+          helpKey="notifications:onOrphanedFilePurged"
+          featureId="orphaned-files-notifications" />
       </div>
     </div>
   </div>

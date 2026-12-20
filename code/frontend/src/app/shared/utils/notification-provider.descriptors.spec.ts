@@ -70,6 +70,8 @@ function baseModel(overrides: Partial<NotificationProviderFormModel> = {}): Noti
     onForceImported: false,
     onErroredStrike: false,
     onSeekerCycleCompleted: false,
+    onOrphanedFileMoved: false,
+    onOrphanedFilePurged: false,
     ...overrides,
   };
 }
@@ -87,6 +89,8 @@ const eventFlags = {
   onForceImported: false,
   onErroredStrike: false,
   onSeekerCycleCompleted: false,
+  onOrphanedFileMoved: false,
+  onOrphanedFilePurged: false,
 };
 
 describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
@@ -105,6 +109,14 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
         isEnabled: true,
         ...eventFlags,
       });
+    });
+
+    it('carries the orphaned file flags into the request', () => {
+      const model = baseModel({ webhookUrl: 'https://discord/hook', onOrphanedFileMoved: true, onOrphanedFilePurged: true });
+
+      expect(descriptor.buildRequest(model)).toEqual(
+        expect.objectContaining({ onOrphanedFileMoved: true, onOrphanedFilePurged: true }),
+      );
     });
 
     it('turns blank username and avatarUrl into undefined', () => {

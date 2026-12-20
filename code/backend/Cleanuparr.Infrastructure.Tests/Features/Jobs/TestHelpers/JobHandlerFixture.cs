@@ -123,7 +123,8 @@ public class JobHandlerFixture : IDisposable
             OrphanedFilesLogger,
             DataContext,
             TimeProvider,
-            DryRunInterceptor);
+            DryRunInterceptor,
+            EventPublisher);
     }
 
     private void SetupDefaultBehaviors()

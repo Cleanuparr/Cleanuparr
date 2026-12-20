@@ -24,6 +24,8 @@ export function eventTypeSeverity(eventType: string): BadgeSeverity {
       return 'error';
     case EventType.StalledStrike:
     case EventType.DownloadMarkedForDeletion:
+    case EventType.OrphanedFileMoved:
+    case EventType.OrphanedFilePurged:
       return 'warning';
     case EventType.DownloadStopped:
     case EventType.DownloadingMetadataStrike:
@@ -80,6 +82,10 @@ export function eventIcon(eventType: string): string {
       return 'tablerTag';
     case EventType.SeekerCycleCompleted:
       return 'tablerSearch';
+    case EventType.OrphanedFileMoved:
+      return 'tablerFolderSymlink';
+    case EventType.OrphanedFilePurged:
+      return 'tablerTrash';
     default:
       return 'tablerCircle';
   }

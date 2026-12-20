@@ -156,6 +156,32 @@ public class NotificationDataContractTests
     }
 
     [Fact]
+    public async Task OrphanedFileMoved_HasPinnedKeys()
+    {
+        SetupDownloadClientContext();
+
+        await _publisher.NotifyOrphanedFileMoved("/data/Movie", "/orphaned/Movie");
+
+        await AssertKeys(
+            ReadPublished(),
+            ["Source", "Destination", "Url"],
+            ["source", "destination", "url"]);
+    }
+
+    [Fact]
+    public async Task OrphanedFilePurged_HasPinnedKeys()
+    {
+        SetupDownloadClientContext();
+
+        await _publisher.NotifyOrphanedFilePurged("/orphaned/Movie", 72);
+
+        await AssertKeys(
+            ReadPublished(),
+            ["Path", "Purge after hours", "Url"],
+            ["path", "purgeAfterHours", "url"]);
+    }
+
+    [Fact]
     public async Task DownloadStopped_HasPinnedKeys()
     {
         SetupDownloadClientContext();

@@ -288,6 +288,43 @@ public class EventPublisher : IEventPublisher
     }
 
     /// <summary>
+    /// Publishes an orphaned entry moved event with notifications
+    /// </summary>
+    public async Task PublishOrphanedFileMoved(string sourcePath, string destinationPath)
+    {
+        await PublishAsync(
+            EventType.OrphanedFileMoved,
+            "Moved orphaned entry to the orphaned directory",
+            EventSeverity.Important,
+            configure: e =>
+            {
+                e.ItemTitle = Path.GetFileName(sourcePath);
+                e.OrphanedSourcePath = sourcePath;
+                e.OrphanedDestinationPath = destinationPath;
+            });
+
+        await _notificationPublisher.NotifyOrphanedFileMoved(sourcePath, destinationPath);
+    }
+
+    /// <summary>
+    /// Publishes an orphaned entry purged event with notifications
+    /// </summary>
+    public async Task PublishOrphanedFilePurged(string path, int purgeAfterHours)
+    {
+        await PublishAsync(
+            EventType.OrphanedFilePurged,
+            $"Purged orphaned entry older than {purgeAfterHours}h",
+            EventSeverity.Important,
+            configure: e =>
+            {
+                e.ItemTitle = Path.GetFileName(path);
+                e.OrphanedSourcePath = path;
+            });
+
+        await _notificationPublisher.NotifyOrphanedFilePurged(path, purgeAfterHours);
+    }
+
+    /// <summary>
     /// Publishes a download stopped event with context data and notifications
     /// </summary>
     public async Task PublishDownloadStopped(double ratio, TimeSpan seedingTime, string categoryName, CleanReason reason)

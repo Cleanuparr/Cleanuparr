@@ -30,6 +30,8 @@ export interface AppEvent {
   searchType?: string;
   searchReason?: string;
   grabbedItems?: string[];
+  orphanedSourcePath?: string | null;
+  orphanedDestinationPath?: string | null;
 }
 
 export interface ManualEvent {
