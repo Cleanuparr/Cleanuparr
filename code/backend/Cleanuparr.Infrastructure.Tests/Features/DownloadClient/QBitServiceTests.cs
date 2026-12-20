@@ -1084,17 +1084,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
             // Act
             using QBitService sut = new(
                 _fixture.Logger,
-                _fixture.FilenameEvaluator,
-                _fixture.Striker,
                 _fixture.DryRunInterceptor,
-                _fixture.HardLinkFileService,
                 _fixture.HttpClientProvider,
-                _fixture.EventPublisher,
-                _fixture.BlocklistProvider,
-                config,
-                _fixture.RuleEvaluator,
-                _fixture.SeedingRuleEvaluator,
-                TimeProvider.System
+                config
             );
 
             // Assert
@@ -1114,17 +1106,9 @@ public class QBitServiceTests : IClassFixture<QBitServiceFixture>
             // Act
             using QBitService sut = new(
                 _fixture.Logger,
-                _fixture.FilenameEvaluator,
-                _fixture.Striker,
                 _fixture.DryRunInterceptor,
-                _fixture.HardLinkFileService,
                 _fixture.HttpClientProvider,
-                _fixture.EventPublisher,
-                _fixture.BlocklistProvider,
-                config,
-                _fixture.RuleEvaluator,
-                _fixture.SeedingRuleEvaluator,
-                TimeProvider.System
+                config
             );
 
             // Assert
