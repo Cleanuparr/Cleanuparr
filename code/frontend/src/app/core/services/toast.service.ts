@@ -12,6 +12,7 @@ export interface Toast {
 
 const DEFAULT_DURATION = 4000;
 const DEDUP_WINDOW = 300;
+const EXIT_ANIMATION = 300;
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -23,6 +24,9 @@ export class ToastService {
   readonly toasts = this._toasts.asReadonly();
   readonly hasToasts = computed(() => this._toasts().length > 0);
 
+  private readonly _dismissing = signal<ReadonlySet<number>>(new Set());
+  readonly dismissing = this._dismissing.asReadonly();
+
   show(severity: ToastSeverity, message: string, duration = DEFAULT_DURATION): void {
     // Deduplicate rapid-fire same messages
     const now = Date.now();
@@ -33,7 +37,11 @@ export class ToastService {
     this.lastMessageTime = now;
 
     // A sticky toast never expires, so an identical repeat would only pile up
-    if (duration === 0 && this._toasts().some((t) => t.severity === severity && t.message === message)) {
+    const dismissing = this._dismissing();
+    if (
+      duration === 0 &&
+      this._toasts().some((t) => t.severity === severity && t.message === message && !dismissing.has(t.id))
+    ) {
       return;
     }
 
@@ -63,11 +71,25 @@ export class ToastService {
     this.show('info', message);
   }
 
+  /** Plays the exit animation, then removes the toast. */
+  beginDismiss(id: number): void {
+    this._dismissing.update((ids) => new Set(ids).add(id));
+    setTimeout(() => this.dismiss(id), EXIT_ANIMATION);
+  }
+
   dismiss(id: number): void {
     this._toasts.update((toasts) => toasts.filter((t) => t.id !== id));
+    if (this._dismissing().has(id)) {
+      this._dismissing.update((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
   clear(): void {
     this._toasts.set([]);
+    this._dismissing.set(new Set());
   }
 }

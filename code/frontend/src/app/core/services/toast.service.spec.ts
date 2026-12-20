@@ -88,4 +88,31 @@ describe('ToastService', () => {
 
     expect(toasts.toasts()).toHaveLength(1);
   });
+
+  it('keeps a repeated error that arrives while the old one is being dismissed', () => {
+    const toasts = setup();
+
+    toasts.error('Save failed');
+    toasts.beginDismiss(toasts.toasts()[0].id);
+    vi.advanceTimersByTime(100);
+    vi.setSystemTime(Date.now() + 1000);
+    toasts.error('Save failed');
+
+    expect(toasts.toasts().length).toBe(2);
+
+    vi.advanceTimersByTime(300);
+
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Save failed']);
+    expect(toasts.dismissing().size).toBe(0);
+  });
+
+  it('still drops a repeated sticky error that is not being dismissed', () => {
+    const toasts = setup();
+
+    toasts.error('Save failed');
+    vi.setSystemTime(Date.now() + 1000);
+    toasts.error('Save failed');
+
+    expect(toasts.toasts().length).toBe(1);
+  });
 });
