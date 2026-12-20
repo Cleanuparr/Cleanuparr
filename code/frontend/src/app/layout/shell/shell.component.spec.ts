@@ -6,6 +6,7 @@ import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service'
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { OverlayStackService } from '@core/services/overlay-stack.service';
 import { SystemStatusService } from '@core/services/system-status.service';
+import { ToastService } from '@core/services/toast.service';
 import { ShellComponent } from './shell.component';
 
 interface Harness {
@@ -182,5 +183,15 @@ describe('ShellComponent', () => {
 
     fixture.destroy();
     expect(hubCalls).toContain('stop');
+  });
+
+  it('clears toasts when the signed-in shell goes away', () => {
+    const { fixture } = setup();
+    const toast = TestBed.inject(ToastService);
+    toast.error('Connection test failed');
+
+    fixture.destroy();
+
+    expect(toast.toasts()).toEqual([]);
   });
 });
