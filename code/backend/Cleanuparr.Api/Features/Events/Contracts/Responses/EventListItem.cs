@@ -36,6 +36,8 @@ public class EventListItem
     public SeekerSearchType? SearchType { get; set; }
     public SeekerSearchReason? SearchReason { get; set; }
     public List<string> GrabbedItems { get; set; } = [];
+    public string? OrphanedSourcePath { get; set; }
+    public string? OrphanedDestinationPath { get; set; }
 
     public static readonly Expression<Func<AppEvent, EventListItem>> FromEvent = e => new EventListItem
     {
@@ -69,6 +71,8 @@ public class EventListItem
         SearchType = e.SearchType,
         SearchReason = e.SearchReason,
         GrabbedItems = e.GrabbedItems,
+        OrphanedSourcePath = e.OrphanedSourcePath,
+        OrphanedDestinationPath = e.OrphanedDestinationPath,
     };
 
     private static readonly Func<AppEvent, EventListItem> Projection = FromEvent.Compile();

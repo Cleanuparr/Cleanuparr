@@ -58,6 +58,8 @@ public class HubNotifierContractTests
             "message",
             "newCategory",
             "oldCategory",
+            "orphanedDestinationPath",
+            "orphanedSourcePath",
             "removeFromClient",
             "searchReason",
             "searchStatus",
