@@ -154,7 +154,9 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnSearchItemGrabbed = request.OnSearchItemGrabbed,
                 OnForceImported = request.OnForceImported,
                 OnErroredStrike = request.OnErroredStrike,
-                OnSeekerCycleCompleted = request.OnSeekerCycleCompleted
+                OnSeekerCycleCompleted = request.OnSeekerCycleCompleted,
+                OnOrphanedFileMoved = request.OnOrphanedFileMoved,
+                OnOrphanedFilePurged = request.OnOrphanedFilePurged
             }, config);
 
             await _dataContext.NotificationConfigs.AddAsync(provider);
@@ -233,6 +235,8 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnForceImported = request.OnForceImported,
                 OnErroredStrike = request.OnErroredStrike,
                 OnSeekerCycleCompleted = request.OnSeekerCycleCompleted,
+                OnOrphanedFileMoved = request.OnOrphanedFileMoved,
+                OnOrphanedFilePurged = request.OnOrphanedFilePurged,
                 UpdatedAt = _timeProvider.GetUtcNow()
             }, newConfig);
 
@@ -337,7 +341,9 @@ public sealed class NotificationProvidersController : ControllerBase
                     OnSearchItemGrabbed = false,
                     OnForceImported = false,
                     OnErroredStrike = false,
-                    OnSeekerCycleCompleted = false
+                    OnSeekerCycleCompleted = false,
+                    OnOrphanedFileMoved = false,
+                    OnOrphanedFilePurged = false
                 },
                 Configuration = config
             };
@@ -375,7 +381,9 @@ public sealed class NotificationProvidersController : ControllerBase
                 OnSearchItemGrabbed = provider.OnSearchItemGrabbed,
                 OnForceImported = provider.OnForceImported,
                 OnErroredStrike = provider.OnErroredStrike,
-                OnSeekerCycleCompleted = provider.OnSeekerCycleCompleted
+                OnSeekerCycleCompleted = provider.OnSeekerCycleCompleted,
+                OnOrphanedFileMoved = provider.OnOrphanedFileMoved,
+                OnOrphanedFilePurged = provider.OnOrphanedFilePurged
             },
             Configuration = (object?)descriptor.GetConfig(provider) ?? new object()
         };
