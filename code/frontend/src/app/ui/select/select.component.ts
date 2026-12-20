@@ -130,50 +130,67 @@ export class SelectComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    const open = this.isOpen();
     switch (event.key) {
       case 'Escape':
-        if (open) {
-          event.preventDefault();
-          this.close();
-        }
+        this.onEscapeKey(event);
         break;
       case 'Tab':
         this.close();
         break;
       case 'ArrowDown':
-      case 'ArrowUp': {
-        event.preventDefault();
-        if (!open) {
-          this.open();
-          break;
-        }
-        const dir = event.key === 'ArrowDown' ? 1 : -1;
-        this.setActive(this.step(this.activeIndex(), dir));
+      case 'ArrowUp':
+        this.onArrowKey(event);
         break;
-      }
       case 'Home':
       case 'End':
-        if (open) {
-          event.preventDefault();
-          this.setActive(event.key === 'Home' ? this.step(-1, 1) : this.step(this.options().length, -1));
-        }
+        this.onEdgeKey(event);
         break;
       case 'Enter':
-      case ' ': {
-        event.preventDefault();
-        const option = this.options()[this.activeIndex()];
-        if (open && option) {
-          this.selectOption(option);
-        } else {
-          this.toggleDropdown();
-        }
+      case ' ':
+        this.onActivateKey(event);
         break;
-      }
       default:
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-          this.matchTypeahead(event.key);
-        }
+        this.onCharacterKey(event);
+    }
+  }
+
+  private onEscapeKey(event: KeyboardEvent): void {
+    if (this.isOpen()) {
+      event.preventDefault();
+      this.close();
+    }
+  }
+
+  private onArrowKey(event: KeyboardEvent): void {
+    event.preventDefault();
+    if (!this.isOpen()) {
+      this.open();
+      return;
+    }
+    this.setActive(this.step(this.activeIndex(), event.key === 'ArrowDown' ? 1 : -1));
+  }
+
+  private onEdgeKey(event: KeyboardEvent): void {
+    if (!this.isOpen()) {
+      return;
+    }
+    event.preventDefault();
+    this.setActive(event.key === 'Home' ? this.step(-1, 1) : this.step(this.options().length, -1));
+  }
+
+  private onActivateKey(event: KeyboardEvent): void {
+    event.preventDefault();
+    const option = this.options()[this.activeIndex()];
+    if (this.isOpen() && option) {
+      this.selectOption(option);
+    } else {
+      this.toggleDropdown();
+    }
+  }
+
+  private onCharacterKey(event: KeyboardEvent): void {
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      this.matchTypeahead(event.key);
     }
   }
 
