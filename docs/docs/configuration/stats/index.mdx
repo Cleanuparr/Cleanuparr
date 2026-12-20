@@ -125,7 +125,11 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
       "ForceImported": 2,
       "SeekerCycleCompleted": 2,
       "OrphanedFileMoved": 3,
-      "OrphanedFilePurged": 1
+      "OrphanedFilePurged": 1,
+      "ArrUnreachable": 1,
+      "ArrRecovered": 1,
+      "DownloadClientUnreachable": 2,
+      "DownloadClientRecovered": 1
     },
     "bySeverity": {
       "Information": 38,
@@ -184,14 +188,16 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
   },
   "jobs": {
     "total": 168,
-    "completed": 165,
-    "failed": 3,
+    "completed": 164,
+    "failed": 4,
     "byType": {
       "QueueCleaner": {
         "total": 48,
         "completed": 46,
         "failed": 2,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Completed",
+        "lastRunError": null,
         "nextRunAt": "2025-01-15T12:30:00Z"
       },
       "MalwareBlocker": {
@@ -199,13 +205,17 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
         "completed": 48,
         "failed": 0,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Completed",
+        "lastRunError": null,
         "nextRunAt": "2025-01-15T12:30:00Z"
       },
       "DownloadCleaner": {
         "total": 24,
-        "completed": 24,
-        "failed": 0,
+        "completed": 23,
+        "failed": 1,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Failed",
+        "lastRunError": "Connection refused (10.0.0.5:8787)",
         "nextRunAt": "2025-01-15T13:00:00Z"
       },
       "BlacklistSynchronizer": {
@@ -213,6 +223,8 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
         "completed": 12,
         "failed": 0,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Completed",
+        "lastRunError": null,
         "nextRunAt": "2025-01-15T14:00:00Z"
       },
       "Seeker": {
@@ -220,6 +232,8 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
         "completed": 29,
         "failed": 1,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Completed",
+        "lastRunError": null,
         "nextRunAt": "2025-01-15T12:15:00Z"
       },
       "CustomFormatScoreSyncer": {
@@ -227,6 +241,8 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
         "completed": 6,
         "failed": 0,
         "lastRunAt": "2025-01-15T12:00:00Z",
+        "lastRunStatus": "Completed",
+        "lastRunError": null,
         "nextRunAt": "2025-01-15T18:00:00Z"
       }
     }
@@ -293,6 +309,10 @@ The raw event audit for the timeframe. The higher-level sections (`strikes`, `re
   - `SeekerCycleCompleted`: The Seeker finished a search cycle on an instance.
   - `OrphanedFileMoved`: An orphaned file or folder was moved to the orphaned directory.
   - `OrphanedFilePurged`: An orphaned file or folder was deleted from the orphaned directory after the purge delay.
+  - `ArrUnreachable`: An enabled media manager failed its health check.
+  - `ArrRecovered`: A media manager that failed its health check is reachable again.
+  - `DownloadClientUnreachable`: An enabled download client failed its health check.
+  - `DownloadClientRecovered`: A download client that failed its health check is reachable again.
 - **bySeverity**: Events grouped by severity. Possible severities:
   - `Information`
   - `Warning`
@@ -384,7 +404,7 @@ Seeker search activity in the timeframe. A single record is tracked per search a
 Scheduled job run outcomes in the timeframe. Job runs are recorded regardless of dry-run mode.
 
 - **total**: Total job runs in the timeframe across all job types. **completed** and **failed** break that total down by outcome.
-- **byType**: Per-job-type stats. Each entry contains its own **total** (runs of that job type), **completed**, **failed**, **lastRunAt** (most recent run), and **nextRunAt** (next scheduled run). Possible job types:
+- **byType**: Per-job-type stats. Each entry contains its own **total** (runs of that job type), **completed**, **failed**, **lastRunAt** (most recent run), **lastRunStatus** (`Completed`, `Failed` or `null` when the job has no runs), **lastRunError** (exception message of the latest run, `null` when it succeeded) and **nextRunAt** (next scheduled run). A successful run clears **lastRunError**. Possible job types:
   - `QueueCleaner`: Watches the *arr queues and removes downloads caught by the strike rules.
   - `MalwareBlocker`: Scans queued downloads and removes ones containing blocked or malicious files.
   - `DownloadCleaner`: Removes finished downloads once they meet their seeding goals.
@@ -522,6 +542,8 @@ Key fields for dashboards:
 - `cleaned.total`: Downloads cleaned after meeting seeding goals.
 - `searches.total`: Seeker searches triggered.
 - `jobs.byType.<JobType>.failed`: Failed job runs.
+- `jobs.byType.<JobType>.lastRunStatus`: Outcome of the latest run.
+- `jobs.byType.<JobType>.lastRunError`: Error message of a failed latest run.
 - `jobs.byType.<JobType>.nextRunAt`: Next scheduled run.
 - `health.downloadClients[0].isHealthy`: First download client health.
 - `health.arrInstances[0].isHealthy`: First arr instance health.
