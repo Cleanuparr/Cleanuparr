@@ -38,4 +38,8 @@ export class HealthApi {
   triggerCheck(): Promise<Response> {
     return this.client.post('/api/health/check');
   }
+
+  checkAll(): Promise<Response> {
+    return this.client.post('/api/health/check-all');
+  }
 }
