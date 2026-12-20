@@ -5,8 +5,8 @@ import { AppHubService } from '@core/realtime/app-hub.service';
 import { JobStatus, JobType } from '@shared/models/enums';
 import { matchEnum } from '@shared/utils/enum.util';
 
-const CLEANING_JOBS: readonly string[] = [JobType.QueueCleaner, JobType.MalwareBlocker, JobType.DownloadCleaner];
-const INACTIVE_STATUSES: readonly (JobStatus | null)[] = [JobStatus.NotScheduled, JobStatus.NotFound];
+const CLEANING_JOBS: ReadonlySet<string> = new Set([JobType.QueueCleaner, JobType.MalwareBlocker, JobType.DownloadCleaner]);
+const RUNNABLE_STATUSES: ReadonlySet<JobStatus | null> = new Set([JobStatus.Scheduled, JobStatus.Running]);
 
 @Injectable({ providedIn: 'root' })
 export class SystemStatusService {
@@ -21,11 +21,11 @@ export class SystemStatusService {
 
   /** Null until the job list arrives, so a slow connection never reads as "nothing enabled". */
   readonly cleaningEnabled = computed<boolean | null>(() => {
-    const jobs = this.hub.jobs().filter((job) => CLEANING_JOBS.includes(job.jobType));
+    const jobs = this.hub.jobs().filter((job) => CLEANING_JOBS.has(job.jobType));
     if (jobs.length === 0) {
       return null;
     }
-    return jobs.some((job) => !INACTIVE_STATUSES.includes(matchEnum(JobStatus, job.status)));
+    return jobs.some((job) => RUNNABLE_STATUSES.has(matchEnum(JobStatus, job.status)));
   });
 
   refresh(): void {

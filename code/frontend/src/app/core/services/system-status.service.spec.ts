@@ -52,4 +52,18 @@ describe('SystemStatusService', () => {
 
     expect(service.cleaningEnabled()).toBe(false);
   });
+
+  it.each(['Paused', 'Error', 'Complete', 'Unknown'])('is disabled when the only cleaning job is %s', (status) => {
+    const { service, jobs } = setup(false);
+    jobs.set([job('QueueCleaner', status)]);
+
+    expect(service.cleaningEnabled()).toBe(false);
+  });
+
+  it('is enabled while a cleaning job is running', () => {
+    const { service, jobs } = setup(false);
+    jobs.set([job('MalwareBlocker', 'Running')]);
+
+    expect(service.cleaningEnabled()).toBe(true);
+  });
 });
