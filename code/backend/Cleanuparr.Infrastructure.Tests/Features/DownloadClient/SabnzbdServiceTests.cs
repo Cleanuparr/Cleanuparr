@@ -25,9 +25,9 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
         _fixture.ResetMocks();
     }
 
-    public class ShouldRemoveFromArrQueueAsync_Scenarios : SabnzbdServiceTests
+    public class FindQueueItemAsync_Scenarios : SabnzbdServiceTests
     {
-        public ShouldRemoveFromArrQueueAsync_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)
+        public FindQueueItemAsync_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)
         {
         }
 
@@ -40,7 +40,9 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
             _fixture.ClientWrapper.GetQueueAsync(nzoId).Returns((SabnzbdQueueData?)null);
             _fixture.ClientWrapper.GetHistoryAsync(nzoId).Returns((SabnzbdHistoryData?)null);
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeFalse();
             result.ShouldRemove.ShouldBeFalse();
@@ -62,7 +64,9 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 ]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.IsPrivate.ShouldBeFalse();
@@ -83,8 +87,10 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdHistorySlot { NzoId = nzoId, Name = "Good.Release", Status = "Completed", Storage = "/downloads/Good.Release" }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
@@ -102,8 +108,10 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Paused.Release", Status = "Paused", Mb = 100, MbLeft = 50 }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
 
@@ -123,8 +131,11 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Paused.Release", Status = "Queued", Mb = 1715.94, MbLeft = 287.42 }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
@@ -141,8 +152,11 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Stuck.Release", Status = "Downloading", Mb = 1000, MbLeft = 400 }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
@@ -158,8 +172,11 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Downloading.Release", Status = "Downloading", Mb = 1000, MbLeft = 400 }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, Array.Empty<string>());
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+            DownloadCheckResult result = lookup.Result;
 
+            lookup.ShouldBeOfType<DecidedLookup>();
+            result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();
         }
 
@@ -174,7 +191,9 @@ public class SabnzbdServiceTests : IClassFixture<SabnzbdServiceFixture>
                 Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Ignored.Release", Status = "Downloading", Mb = 100, MbLeft = 50 }]
             });
 
-            var result = await sut.ShouldRemoveFromArrQueueAsync(nzoId, [nzoId]);
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, [nzoId]);
+            lookup.ShouldBeOfType<DecidedLookup>();
+            DownloadCheckResult result = lookup.Result;
 
             result.Found.ShouldBeTrue();
             result.ShouldRemove.ShouldBeFalse();

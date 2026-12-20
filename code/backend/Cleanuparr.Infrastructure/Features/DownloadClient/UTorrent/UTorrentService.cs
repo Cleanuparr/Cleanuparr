@@ -16,7 +16,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 /// µTorrent download service implementation
 /// Provides business logic layer on top of UTorrentClient
 /// </summary>
-public partial class UTorrentService : TorrentDownloadService, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable
+public partial class UTorrentService : TorrentDownloadService, IQueueCheckCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable
 {
     private readonly IUTorrentClientWrapper _client;
 

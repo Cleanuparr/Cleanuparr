@@ -1,14 +1,21 @@
 ﻿using Cleanuparr.Domain.Entities;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.LazyLibrarian;
 
 public sealed class LazyLibrarianServiceQC : LazyLibrarianJobEvaluator
 {
-    public LazyLibrarianServiceQC(ILogger<LazyLibrarianServiceQC> logger, ILazyLibrarianService lazyLibrarianService)
-        : base(logger, lazyLibrarianService)
+    private readonly IQueueCheckService _queueCheckService;
+
+    public LazyLibrarianServiceQC(
+        ILogger<LazyLibrarianServiceQC> logger,
+        ILazyLibrarianService lazyLibrarianService,
+        IQueueCheckService queueCheckService
+    ) : base(logger, lazyLibrarianService)
     {
+        _queueCheckService = queueCheckService;
     }
 
     protected override async Task<ClientVerdict> CheckAsync(
@@ -22,7 +29,7 @@ public sealed class LazyLibrarianServiceQC : LazyLibrarianJobEvaluator
             return default;
         }
 
-        DownloadCheckResult result = await capable.ShouldRemoveFromArrQueueAsync(downloadId, ignoredDownloads);
+        DownloadCheckResult result = await _queueCheckService.CheckAsync(capable, downloadId, ignoredDownloads);
 
         return new ClientVerdict(
             result.Found,

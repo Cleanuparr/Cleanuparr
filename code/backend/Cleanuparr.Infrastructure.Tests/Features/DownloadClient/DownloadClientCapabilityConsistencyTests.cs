@@ -179,6 +179,14 @@ public class DownloadClientCapabilityConsistencyTests : IDisposable
         (service is ISeedingFilterCapable).ShouldBe(
             typeName.SupportsCapability(DownloadClientCapability.SeedingFilter),
             $"ISeedingFilterCapable mismatch for {typeName}");
+
+        (service is IAltSpeedLimitCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.AltSpeedLimit),
+            $"IAltSpeedLimitCapable mismatch for {typeName}");
+
+        (service is IMetadataStallCapable).ShouldBe(
+            typeName.SupportsCapability(DownloadClientCapability.MetadataStall),
+            $"IMetadataStallCapable mismatch for {typeName}");
     }
 
     /// <summary>

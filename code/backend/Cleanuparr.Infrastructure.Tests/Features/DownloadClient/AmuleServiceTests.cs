@@ -1,3 +1,4 @@
+using Cleanuparr.Domain.Entities;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Cleanuparr.Domain.Entities.Amule.Response;
@@ -42,13 +43,6 @@ public class AmuleServiceTests : IDisposable
         _fixture.ClientWrapper.GetSharedAsync().Returns([AmuleTestData.SharedFile()]);
         _fixture.ClientWrapper.GetSharedFileAsync(AmuleTestData.Hash).Returns(AmuleTestData.SharedDetail());
     }
-
-    private static void SetErroredStrikes(ushort maxStrikes) =>
-        ContextProvider.Set(nameof(QueueCleanerConfig), new QueueCleanerConfig
-        {
-            Id = Guid.NewGuid(),
-            Errored = new ErroredConfig { MaxStrikes = maxStrikes },
-        });
 
     private void SetMalwareBlockerContext(ContentBlockerConfig? config = null)
     {
@@ -182,7 +176,8 @@ public class AmuleServiceTests : IDisposable
     {
         ArrangeDownloads(AmuleTestData.Download(hash: "ffffffffffffffffffffffffffffffff"));
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
+        DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeFalse();
         result.ShouldRemove.ShouldBeFalse();
@@ -195,7 +190,8 @@ public class AmuleServiceTests : IDisposable
         ArrangeDownloads();
         ArrangeFinishedShared();
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash + "00000000", []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash + "00000000", []);
+        DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
@@ -209,7 +205,8 @@ public class AmuleServiceTests : IDisposable
         ArrangeDownloads();
         _fixture.ClientWrapper.GetSharedAsync().Returns([AmuleTestData.SharedFile(incomplete: true)]);
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
+        DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeFalse();
     }
@@ -219,7 +216,7 @@ public class AmuleServiceTests : IDisposable
     {
         _fixture.ClientWrapper.GetDownloadsAsync().Returns((List<AmuleDownload>?)null);
 
-        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []));
+        await Should.ThrowAsync<AmuleClientException>(() => _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []));
     }
 
     [Theory]
@@ -228,9 +225,9 @@ public class AmuleServiceTests : IDisposable
     public async Task ShouldRemove_MatchesBridgeIdForms_AndKeepsTheArrIdLowercased(string downloadId)
     {
         ArrangeDownloads(AmuleTestData.Download());
-        _fixture.RuleEvaluator.EvaluateStallRulesAsync(Arg.Any<AmuleItemWrapper>()).Returns((false, DeleteReason.None, false, false));
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(downloadId, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(downloadId, []);
+        DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
         result.IsPrivate.ShouldBeFalse();
@@ -244,26 +241,22 @@ public class AmuleServiceTests : IDisposable
     {
         ArrangeDownloads(AmuleTestData.Download());
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, [AmuleTestData.Hash + "00000000"]);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, [AmuleTestData.Hash + "00000000"]);
+        DownloadCheckResult result = lookup.Result;
 
+        lookup.ShouldBeOfType<DecidedLookup>();
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
-        await _fixture.RuleEvaluator.DidNotReceive().EvaluateStallRulesAsync(Arg.Any<AmuleItemWrapper>());
-        await _fixture.RuleEvaluator.DidNotReceive().EvaluateSlowRulesAsync(Arg.Any<AmuleItemWrapper>());
     }
 
     [Fact]
-    public async Task ShouldRemove_StalledDownload_AsksTheStallRules()
+    public async Task ShouldRemove_StalledDownload_IsStalled()
     {
         ArrangeDownloads(AmuleTestData.Download(speed: 0, totalSources: 2, unavailableSources: 2));
-        _fixture.RuleEvaluator.EvaluateStallRulesAsync(Arg.Any<AmuleItemWrapper>()).Returns((true, DeleteReason.Stalled, true, false));
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
 
-        result.ShouldRemove.ShouldBeTrue();
-        result.DeleteReason.ShouldBe(DeleteReason.Stalled);
-        result.DeleteFromClient.ShouldBeTrue();
-        await _fixture.RuleEvaluator.Received(1).EvaluateStallRulesAsync(Arg.Any<AmuleItemWrapper>());
+        ((EvaluateLookup)lookup).Torrent.IsStalled().ShouldBeTrue();
     }
 
     [Fact]
@@ -271,81 +264,43 @@ public class AmuleServiceTests : IDisposable
     {
         ArrangeDownloads(AmuleTestData.Download(speed: 0, totalSources: 3, unavailableSources: 1));
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
 
-        result.ShouldRemove.ShouldBeFalse();
-        await _fixture.RuleEvaluator.DidNotReceive().EvaluateStallRulesAsync(Arg.Any<AmuleItemWrapper>());
+        ((EvaluateLookup)lookup).Torrent.IsStalled().ShouldBeFalse();
     }
 
     [Fact]
-    public async Task ShouldRemove_SlowDownload_AsksTheSlowRules()
+    public async Task ShouldRemove_DownloadWithSpeed_IsDownloading()
     {
         ArrangeDownloads(AmuleTestData.Download(speed: 10, totalSources: 2));
-        _fixture.RuleEvaluator.EvaluateSlowRulesAsync(Arg.Any<AmuleItemWrapper>()).Returns((true, DeleteReason.SlowSpeed, true, false));
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
 
-        result.ShouldRemove.ShouldBeTrue();
-        result.DeleteReason.ShouldBe(DeleteReason.SlowSpeed);
+        ITorrentItemWrapper torrent = ((EvaluateLookup)lookup).Torrent;
+        torrent.IsDownloading().ShouldBeTrue();
+        torrent.DownloadSpeed.ShouldBe(10);
     }
 
     [Theory]
     [InlineData("erroneous")]
     [InlineData("insufficient_disk")]
-    public async Task ShouldRemove_ErroredBelowMaxStrikes_StrikesAndResumes(string status)
+    public async Task ShouldRemove_ErroredStatus_IsErrored(string status)
     {
-        SetErroredStrikes(3);
         ArrangeDownloads(AmuleTestData.Download(status: status));
-        _fixture.Striker
-            .StrikeAndCheckLimit(AmuleTestData.Hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-            .Returns(false);
 
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
 
-        result.ShouldRemove.ShouldBeFalse();
-        await _fixture.ClientWrapper.Received(1).SetActionAsync(AmuleTestData.Hash, "resume");
+        ((EvaluateLookup)lookup).Torrent.IsErrored().ShouldBeTrue();
     }
 
     [Fact]
-    public async Task ShouldRemove_ErroredAtMaxStrikes_RemovesWithoutResuming()
+    public async Task ShouldRemove_DownloadingStatus_IsNotErrored()
     {
-        SetErroredStrikes(3);
-        ArrangeDownloads(AmuleTestData.Download(status: "erroneous"));
-        _fixture.Striker
-            .StrikeAndCheckLimit(AmuleTestData.Hash, Arg.Any<string>(), (ushort)3, StrikeType.Errored, Arg.Any<long?>())
-            .Returns(true);
-
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
-
-        result.ShouldRemove.ShouldBeTrue();
-        result.DeleteReason.ShouldBe(DeleteReason.Errored);
-        await _fixture.ClientWrapper.DidNotReceive().SetActionAsync(Arg.Any<string>(), Arg.Any<string>());
-    }
-
-    [Fact]
-    public async Task ShouldRemove_ResumeFails_StillReportsNoRemoval()
-    {
-        SetErroredStrikes(3);
-        ArrangeDownloads(AmuleTestData.Download(status: "erroneous"));
-        _fixture.Striker
-            .StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.Errored, Arg.Any<long?>())
-            .Returns(false);
-        _fixture.ClientWrapper.SetActionAsync(Arg.Any<string>(), Arg.Any<string>()).ThrowsAsync(new AmuleClientException("boom"));
-
-        DownloadCheckResult result = await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
-
-        result.ShouldRemove.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task ShouldRemove_RecoveredDownload_ResetsTheErroredStrike()
-    {
-        SetErroredStrikes(3);
         ArrangeDownloads(AmuleTestData.Download(status: "downloading", speed: 0, totalSources: 1));
 
-        await _fixture.CreateSut().ShouldRemoveFromArrQueueAsync(AmuleTestData.Hash, []);
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, []);
 
-        await _fixture.Striker.Received(1).ResetStrikeAsync(AmuleTestData.Hash, Arg.Any<string>(), StrikeType.Errored);
+        ((EvaluateLookup)lookup).Torrent.IsErrored().ShouldBeFalse();
     }
 
     #endregion

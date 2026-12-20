@@ -8,6 +8,7 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Services;
+using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadRemover;
 using Cleanuparr.Infrastructure.Features.DownloadRemover.Models;
@@ -62,6 +63,7 @@ public class IntegrationTestFixture : IDisposable
     public ILazyLibrarianService LazyLibrarianService { get; private set; }
     public IForceImportService ForceImportService { get; private set; }
 
+    public IQueueCheckService QueueCheckService { get; private set; }
     public ILazyLibrarianEvaluator LazyLibrarianServiceQC { get; private set; }
     public ILazyLibrarianEvaluator LazyLibrarianServiceCB { get; private set; }
     public IEventPublisher EventPublisherInterface { get; private set; } = null!;
@@ -95,6 +97,11 @@ public class IntegrationTestFixture : IDisposable
         DryRunInterceptor = Substitute.For<IDryRunInterceptor>();
         LazyLibrarianService = Substitute.For<ILazyLibrarianService>();
         ForceImportService = Substitute.For<IForceImportService>();
+        QueueCheckService = new QueueCheckService(
+            Substitute.For<ILogger<QueueCheckService>>(),
+            Substitute.For<IStriker>(),
+            Substitute.For<IQueueRuleEvaluator>(),
+            Substitute.For<IDryRunInterceptor>());
         LazyLibrarianServiceQC = Substitute.For<ILazyLibrarianEvaluator>();
         LazyLibrarianServiceCB = Substitute.For<ILazyLibrarianEvaluator>();
         EventNotifier = Substitute.For<IEventNotifier>();

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 
-public partial class SabnzbdService : DownloadService
+public partial class SabnzbdService : DownloadService, IQueueCheckCapable
 {
     private readonly ISabnzbdClientWrapper _client;
 

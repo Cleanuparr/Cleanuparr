@@ -27,6 +27,7 @@ namespace Cleanuparr.Infrastructure.Features.Jobs;
 public sealed class QueueCleaner : GenericHandler
 {
     private readonly IConnectivityChecker _connectivityChecker;
+    private readonly IQueueCheckService _queueCheckService;
     private readonly ILazyLibrarianEvaluator _lazyLibrarianService;
 
     public QueueCleaner(
@@ -41,6 +42,7 @@ public sealed class QueueCleaner : GenericHandler
         IDryRunInterceptor dryRunInterceptor,
         IConnectivityChecker connectivityChecker,
         IForceImportService forceImportService,
+        IQueueCheckService queueCheckService,
         [FromKeyedServices(ILazyLibrarianEvaluator.QueueCleanerKey)] ILazyLibrarianEvaluator lazyLibrarianService
     ) : base(
         logger, dataContext, cache, removalQueue,
@@ -49,6 +51,7 @@ public sealed class QueueCleaner : GenericHandler
     )
     {
         _connectivityChecker = connectivityChecker;
+        _queueCheckService = queueCheckService;
         _lazyLibrarianService = lazyLibrarianService;
     }
 
@@ -201,7 +204,7 @@ public sealed class QueueCleaner : GenericHandler
             (DownloadCheckResult downloadCheckResult, DownloadClientConfig? foundInClient) = await FindInClientsAsync<IQueueCheckCapable, DownloadCheckResult>(
                 record,
                 downloadServices,
-                downloadService => downloadService.ShouldRemoveFromArrQueueAsync(record.DownloadId, ignoredDownloads),
+                downloadService => _queueCheckService.CheckAsync(downloadService, record.DownloadId, ignoredDownloads),
                 x => x.Found
             );
 
