@@ -65,13 +65,9 @@ public class SabnzbdServiceFixture : IDisposable
 
         return new SabnzbdService(
             Logger,
-            FilenameEvaluator,
             DryRunInterceptor,
             HttpClientProvider,
-            EventPublisher,
-            BlocklistProvider,
             config,
-            TimeProvider.System,
             ClientWrapper
         );
     }
