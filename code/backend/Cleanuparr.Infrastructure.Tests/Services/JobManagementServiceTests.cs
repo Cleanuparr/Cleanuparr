@@ -1,7 +1,11 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services;
+using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
+using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.State;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -12,11 +16,13 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Services;
 
-public class JobManagementServiceTests
+public class JobManagementServiceTests : IDisposable
 {
     private readonly ILogger<JobManagementService> _logger;
     private readonly ISchedulerFactory _schedulerFactory;
     private readonly IScheduler _scheduler;
+    private readonly EventsContext _eventsContext;
+    private readonly ServiceProvider _serviceProvider;
     private readonly JobManagementService _service;
 
     public JobManagementServiceTests()
@@ -28,7 +34,47 @@ public class JobManagementServiceTests
         _schedulerFactory.GetScheduler(Arg.Any<CancellationToken>())
             .Returns(_scheduler);
 
-        _service = new JobManagementService(_logger, _schedulerFactory);
+        _eventsContext = TestEventsContextFactory.Create();
+        _serviceProvider = new ServiceCollection()
+            .AddSingleton(_eventsContext)
+            .BuildServiceProvider();
+
+        _service = new JobManagementService(
+            _logger,
+            _schedulerFactory,
+            _serviceProvider.GetRequiredService<IServiceScopeFactory>());
+    }
+
+    public void Dispose()
+    {
+        _serviceProvider.Dispose();
+        _eventsContext.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    private static JobRun Run(JobType type, JobRunStatus? status, DateTimeOffset startedAt, string? error = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        Type = type,
+        Status = status,
+        StartedAt = startedAt,
+        ErrorMessage = error,
+    };
+
+    private void SetUpScheduledJob(JobType jobType)
+    {
+        JobKey jobKey = new(jobType.ToString());
+        ITrigger trigger = Substitute.For<ITrigger>();
+        trigger.Key.Returns(new TriggerKey("test-trigger"));
+
+        _scheduler.CheckExists(Arg.Any<JobKey>(), Arg.Any<CancellationToken>()).Returns(true);
+        _scheduler.GetJobGroupNames(Arg.Any<CancellationToken>()).Returns(new List<string> { "DEFAULT" });
+        _scheduler.GetJobKeys(Arg.Any<GroupMatcher<JobKey>>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<JobKey> { jobKey });
+        _scheduler.GetTriggersOfJob(Arg.Any<JobKey>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ITrigger> { trigger });
+        _scheduler.GetTriggerState(Arg.Any<TriggerKey>(), Arg.Any<CancellationToken>())
+            .Returns(TriggerState.Normal);
     }
 
     #region StartJob Tests
@@ -584,6 +630,54 @@ public class JobManagementServiceTests
 
         // Assert
         result.ShouldBeNull();
+    }
+
+    #endregion
+
+    #region Last Run Tests
+
+    [Fact]
+    public async Task GetJob_WhenLatestFinishedRunFailed_ReturnsStatusAndError()
+    {
+        SetUpScheduledJob(JobType.QueueCleaner);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Completed, now.AddHours(-2)));
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, now.AddHours(-1), "boom"));
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, null, now));
+        await _eventsContext.SaveChangesAsync();
+
+        JobInfo result = await _service.GetJob(JobType.QueueCleaner);
+
+        result.LastRunStatus.ShouldBe(JobRunStatus.Failed);
+        result.LastRunError.ShouldBe("boom");
+    }
+
+    [Fact]
+    public async Task GetJob_WhenJobNeverRan_LeavesLastRunEmpty()
+    {
+        SetUpScheduledJob(JobType.QueueCleaner);
+
+        JobInfo result = await _service.GetJob(JobType.QueueCleaner);
+
+        result.LastRunStatus.ShouldBeNull();
+        result.LastRunError.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetAllJobs_FillsLastRunFromTheLatestRunOfEachType()
+    {
+        SetUpScheduledJob(JobType.QueueCleaner);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, now.AddHours(-2), "old"));
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Completed, now.AddHours(-1)));
+        _eventsContext.JobRuns.Add(Run(JobType.MalwareBlocker, JobRunStatus.Failed, now, "other"));
+        await _eventsContext.SaveChangesAsync();
+
+        IReadOnlyList<JobInfo> result = await _service.GetAllJobs();
+
+        result.ShouldHaveSingleItem();
+        result[0].LastRunStatus.ShouldBe(JobRunStatus.Completed);
+        result[0].LastRunError.ShouldBeNull();
     }
 
     #endregion
