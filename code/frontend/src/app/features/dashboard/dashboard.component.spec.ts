@@ -12,8 +12,9 @@ import { CfScoreApi, CfScoreStats } from '@core/api/cf-score.api';
 import { StatsApi } from '@core/api/stats.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
-import { ManualEvent, ManualEventFilter } from '@core/models/event.models';
+import { AppEvent, ManualEvent, ManualEventFilter } from '@core/models/event.models';
 import { StatsV2Response } from '@core/models/stats.models';
+import { LogEntry } from '@core/models/signalr.models';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { DashboardComponent } from './dashboard.component';
@@ -66,6 +67,8 @@ interface StubPage {
 interface Harness {
   fixture: ComponentFixture<DashboardComponent>;
   hubManualEvents: WritableSignal<ManualEvent[]>;
+  hubLogs: WritableSignal<LogEntry[]>;
+  hubEvents: WritableSignal<AppEvent[]>;
   requests: ManualEventFilter[];
   resolved: string[];
   resolveAllCalls: () => number;
@@ -95,6 +98,8 @@ describe('DashboardComponent', () => {
     dryRun?: boolean;
     configError?: ApiError;
     jobs?: { jobType: string; status: string }[];
+    displaySupportBanner?: boolean;
+    connected?: boolean;
   } = {}): Harness {
     localStorage.clear();
     if (options.storedOrder !== undefined) {
@@ -103,6 +108,8 @@ describe('DashboardComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
     const hubManualEvents = signal<ManualEvent[]>(options.hubEvents ?? []);
+    const hubLogs = signal<LogEntry[]>([]);
+    const hubEvents = signal<AppEvent[]>([]);
     const requests: ManualEventFilter[] = [];
     const resolved: string[] = [];
     const pages = [...(options.pages ?? [{ items: [], totalCount: 0 }])];
@@ -117,10 +124,10 @@ describe('DashboardComponent', () => {
         {
           provide: AppHubService,
           useValue: {
-            isConnected: signal(true),
+            isConnected: signal(options.connected ?? true),
             jobs: signal(options.jobs ?? [{ jobType: 'QueueCleaner', status: 'Scheduled' }]),
-            logs: signal([]),
-            events: signal([]),
+            logs: hubLogs,
+            events: hubEvents,
             strikes: signal([]),
             manualEvents: hubManualEvents,
             removeManualEvent: (id: string) => {
@@ -181,7 +188,7 @@ describe('DashboardComponent', () => {
             get: () =>
               options.configError
                 ? throwError(() => options.configError)
-                : of({ displaySupportBanner: false, dryRun: options.dryRun ?? false } as GeneralConfig),
+                : of({ displaySupportBanner: options.displaySupportBanner ?? false, dryRun: options.dryRun ?? false } as GeneralConfig),
           },
         },
         {
@@ -213,7 +220,7 @@ describe('DashboardComponent', () => {
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
-    return { fixture, hubManualEvents, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
+    return { fixture, hubManualEvents, hubLogs, hubEvents, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
   }
 
   function eventIds(fixture: ComponentFixture<DashboardComponent>): string[] {
@@ -574,5 +581,62 @@ describe('DashboardComponent', () => {
     const { fixture } = setup({ cfScoreUpgradesError: new ApiError('upgrades error') });
 
     expect(fixture.componentInstance.cfScoreUpgrades()).toEqual([]);
+  });
+  it('shows the connecting status line while the hub is disconnected', () => {
+    const { fixture } = setup({ connected: false });
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
+    expect(line.getAttribute('data-tone')).toBe('neutral');
+    expect(line.textContent).toContain('Connecting to Cleanuparr...');
+  });
+
+  it('renders the support links when the support banner is enabled', () => {
+    const { fixture } = setup({ displaySupportBanner: true });
+
+    const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('.support-section__link'));
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      'https://github.com/Cleanuparr/Cleanuparr',
+      'https://discord.gg/SCtMCgtsc4',
+      'https://cleanuparr.github.io/Cleanuparr/support',
+    ]);
+    expect(links.map((l) => l.querySelector('.support-section__title')!.textContent)).toEqual([
+      'Star on GitHub',
+      'Join Discord',
+      'Donate',
+    ]);
+  });
+
+  it('hides the support links when the support banner is disabled', () => {
+    const { fixture } = setup({ displaySupportBanner: false });
+
+    expect(fixture.nativeElement.querySelector('.support-section')).toBeNull();
+  });
+
+  it('marks a streamed log and event fresh but not the initial ones', () => {
+    const log = (message: string): LogEntry => ({ timestamp: new Date('2026-07-30T12:00:00Z'), level: 'Information', message });
+    const event = (id: string): AppEvent => ({
+      id,
+      timestamp: new Date('2026-07-30T12:00:00Z'),
+      eventType: 'StrikeReceived',
+      message: `event ${id}`,
+      severity: 'Information',
+      isDryRun: false,
+    });
+    const first = log('first');
+    const second = log('second');
+    const { fixture, hubLogs, hubEvents } = setup();
+    hubLogs.set([first, second]);
+    hubEvents.set([event('e1'), event('e2')]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.timeline__item--fresh')).toHaveLength(0);
+
+    hubLogs.set([log('streamed'), first, second]);
+    hubEvents.set([event('e3'), event('e1'), event('e2')]);
+    fixture.detectChanges();
+
+    const fresh: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.timeline__item--fresh'));
+    expect(fresh).toHaveLength(2);
+    expect(fresh[0].textContent).toContain('streamed');
+    expect(fresh[1].textContent).toContain('event e3');
   });
 });
