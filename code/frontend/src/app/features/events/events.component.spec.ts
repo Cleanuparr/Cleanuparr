@@ -66,7 +66,7 @@ describe('EventsComponent', () => {
     });
   }
 
-  function setup(options: { storedPageSize?: string; totalCount?: number; eventsLoadFails?: boolean; severitiesLoadFails?: boolean; typesLoadFails?: boolean } = {}): Harness {
+  function setup(options: { storedPageSize?: string; totalCount?: number; eventsLoadFails?: boolean; severitiesLoadFails?: boolean; typesLoadFails?: boolean; events?: AppEvent[] } = {}): Harness {
     localStorage.clear();
     if (options.storedPageSize !== undefined) {
       localStorage.setItem(PAGE_SIZE_KEY, options.storedPageSize);
@@ -90,10 +90,10 @@ describe('EventsComponent', () => {
                 return throwError(() => new ApiError('failed to fetch events'));
               }
               return of({
-                items: EVENTS,
+                items: options.events ?? EVENTS,
                 page: filter.page ?? 1,
                 pageSize: filter.pageSize ?? 50,
-                totalCount: options.totalCount ?? EVENTS.length,
+                totalCount: options.totalCount ?? (options.events ?? EVENTS).length,
                 totalPages: 1,
               } as PaginatedResult<AppEvent>);
             },
@@ -426,5 +426,92 @@ describe('EventsComponent', () => {
     await Promise.resolve();
 
     expect(toastError).toHaveBeenCalledWith('Failed to copy event');
+  });
+  it('refetches from the first page when a custom date input loses focus', () => {
+    const { fixture, filters } = setup({ totalCount: 500 });
+    const component = fixture.componentInstance;
+    component.timeRange.set('custom');
+    fixture.detectChanges();
+
+    const inputs: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('input[type="datetime-local"]'));
+    expect(inputs).toHaveLength(2);
+
+    for (const input of inputs) {
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const calls = filters.length;
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(component.currentPage()).toBe(1);
+      expect(filters.length).toBe(calls + 1);
+      expect(lastFilter(filters).page).toBe(1);
+    }
+  });
+
+  it('toggles an expandable row with Enter and Space on its main area', () => {
+    const { fixture } = setup();
+    const main: HTMLElement = fixture.nativeElement.querySelector('.event-row__main--expandable');
+
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.expandedId()).toBe('event-1');
+
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.expandedId()).toBeNull();
+  });
+
+  it('leaves a row without details inert', () => {
+    const { fixture } = setup();
+    const main: HTMLElement = fixture.nativeElement.querySelectorAll('.event-row__main')[1];
+
+    expect(main.getAttribute('role')).toBeNull();
+    expect(main.getAttribute('tabindex')).toBeNull();
+
+    main.click();
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.expandedId()).toBeNull();
+  });
+
+  it('shows the dry run badge and tracking id only for events that have them', () => {
+    const { fixture } = setup({
+      events: [
+        appEvent({ id: 'dry', isDryRun: true, trackingId: 'track-123' }),
+        appEvent({ id: 'plain' }),
+      ],
+    });
+    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.event-row'));
+
+    expect(rows[0].textContent).toContain('Dry Run');
+    expect(rows[0].querySelector('.event-row__tracking')!.textContent).toContain('track-123');
+    expect(rows[1].textContent).not.toContain('Dry Run');
+    expect(rows[1].querySelector('.event-row__tracking')).toBeNull();
+  });
+
+  it('applies a time range chosen through the select', () => {
+    const { fixture, filters } = setup({ totalCount: 500 });
+    const component = fixture.componentInstance;
+    component.fromDate.set('2026-07-01T00:00');
+    component.onPageChange(3);
+    fixture.detectChanges();
+
+    const trigger: HTMLElement = fixture.nativeElement.querySelectorAll('.select-trigger')[2];
+    trigger.click();
+    fixture.detectChanges();
+    const option = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.select-option')).find(
+      (el) => el.textContent!.trim() === 'Last 24 hours',
+    )!;
+    option.click();
+    fixture.detectChanges();
+
+    expect(component.timeRange()).toBe('24');
+    expect(component.fromDate()).toBe('');
+    expect(component.currentPage()).toBe(1);
+    expect(lastFilter(filters).fromDate).toBeDefined();
   });
 });
