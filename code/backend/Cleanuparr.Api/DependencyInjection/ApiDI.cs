@@ -41,6 +41,7 @@ public static class ApiDI
         
         // Add health status broadcaster
         services.AddHostedService<HealthStatusBroadcaster>();
+        services.AddHostedService<HealthNotificationDispatcher>();
 
         services.AddCleanuparrProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();

@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.Notifications;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
@@ -677,6 +678,130 @@ public class EventPublisherTests : IDisposable
         AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
         savedEvent.ShouldNotBeNull();
         savedEvent.IsDryRun.ShouldBeTrue();
+    }
+
+    #endregion
+
+    #region PublishHealthChanged Tests
+
+    [Fact]
+    public async Task PublishArrHealthChanged_WhenUnreachable_SavesWarningAndNotifies()
+    {
+        // Arrange
+        ArrHealthStatus status = new()
+        {
+            InstanceId = Guid.NewGuid(),
+            InstanceName = "main",
+            InstanceType = InstanceType.Sonarr,
+            IsHealthy = false,
+            ErrorMessage = "Error: refused",
+        };
+
+        // Act
+        await _publisher.PublishArrHealthChanged(status, recovered: false);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.ArrUnreachable);
+        savedEvent.Severity.ShouldBe(EventSeverity.Warning);
+        savedEvent.Message.ShouldBe("Sonarr instance main is unreachable: Error: refused");
+        savedEvent.ArrInstanceId.ShouldBe(status.InstanceId);
+        savedEvent.InstanceType.ShouldBe(InstanceType.Sonarr);
+        await _notificationPublisher.Received(1).NotifyArrUnreachable(status);
+        await _notificationPublisher.DidNotReceive().NotifyArrRecovered(Arg.Any<ArrHealthStatus>());
+    }
+
+    [Fact]
+    public async Task PublishArrHealthChanged_WhenRecovered_SavesInformationAndNotifies()
+    {
+        // Arrange
+        ArrHealthStatus status = new()
+        {
+            InstanceId = Guid.NewGuid(),
+            InstanceName = "main",
+            InstanceType = InstanceType.Radarr,
+            IsHealthy = true,
+        };
+
+        // Act
+        await _publisher.PublishArrHealthChanged(status, recovered: true);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.ArrRecovered);
+        savedEvent.Severity.ShouldBe(EventSeverity.Information);
+        savedEvent.Message.ShouldBe("Radarr instance main is reachable again");
+        await _notificationPublisher.Received(1).NotifyArrRecovered(status);
+        await _notificationPublisher.DidNotReceive().NotifyArrUnreachable(Arg.Any<ArrHealthStatus>());
+    }
+
+    [Fact]
+    public async Task PublishDownloadClientHealthChanged_WhenUnreachable_SavesWarningAndNotifies()
+    {
+        // Arrange
+        HealthStatus status = new()
+        {
+            ClientId = Guid.NewGuid(),
+            ClientName = "qbit",
+            ClientTypeName = DownloadClientTypeName.qBittorrent,
+            IsHealthy = false,
+            ErrorMessage = "401 Unauthorized",
+        };
+
+        // Act
+        await _publisher.PublishDownloadClientHealthChanged(status, recovered: false);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.DownloadClientUnreachable);
+        savedEvent.Severity.ShouldBe(EventSeverity.Warning);
+        savedEvent.Message.ShouldBe("qBittorrent client qbit is unreachable: 401 Unauthorized");
+        savedEvent.DownloadClientId.ShouldBe(status.ClientId);
+        savedEvent.DownloadClientName.ShouldBe("qbit");
+        savedEvent.DownloadClientType.ShouldBe(DownloadClientTypeName.qBittorrent);
+        await _notificationPublisher.Received(1).NotifyDownloadClientUnreachable(status);
+    }
+
+    [Fact]
+    public async Task PublishDownloadClientHealthChanged_WhenRecovered_SavesInformationAndNotifies()
+    {
+        // Arrange
+        HealthStatus status = new()
+        {
+            ClientId = Guid.NewGuid(),
+            ClientName = "qbit",
+            ClientTypeName = DownloadClientTypeName.qBittorrent,
+            IsHealthy = true,
+        };
+
+        // Act
+        await _publisher.PublishDownloadClientHealthChanged(status, recovered: true);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.EventType.ShouldBe(EventType.DownloadClientRecovered);
+        savedEvent.Severity.ShouldBe(EventSeverity.Information);
+        await _notificationPublisher.Received(1).NotifyDownloadClientRecovered(status);
+    }
+
+    [Fact]
+    public async Task PublishArrHealthChanged_WhenDryRunEnabled_StillRecordsARealEvent()
+    {
+        // Arrange
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+        ArrHealthStatus status = new() { InstanceId = Guid.NewGuid(), InstanceName = "main" };
+
+        // Act
+        await _publisher.PublishArrHealthChanged(status, recovered: false);
+
+        // Assert
+        AppEvent? savedEvent = await _context.Events.FirstOrDefaultAsync();
+        savedEvent.ShouldNotBeNull();
+        savedEvent.IsDryRun.ShouldBeFalse();
     }
 
     #endregion
