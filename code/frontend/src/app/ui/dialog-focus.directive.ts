@@ -1,7 +1,13 @@
 import { afterNextRender, Directive, ElementRef, inject, input, OnDestroy } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
-const FOCUSABLE = 'input:not([type="hidden"]), select, textarea, button, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = [
+  'input:not([type="hidden"]):not(:disabled)',
+  'select:not(:disabled)',
+  'textarea:not(:disabled)',
+  'button:not(:disabled)',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 /**
  * Keeps keyboard focus inside a dialog panel, moves it in on open and puts it back on close.
