@@ -466,6 +466,6 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             File.Delete(path);
         }
 
-        _logger.LogInformation("Purged old orphaned entry ({hours}h+) | {path}", purgeAfterHours, path);
+        _logger.LogInformation("Purged old orphaned entry ({PurgeAfterHours}h+) | {Path}", purgeAfterHours, path);
     }
 }
