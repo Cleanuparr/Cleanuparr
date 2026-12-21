@@ -38,6 +38,7 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'min-seeders' },
   { id: 'max-inactive-days' },
   { id: 'unlinked-transmission-label' },
+  { id: 'unlinked-recheck-hardlinks' },
   { id: 'history-retention' },
   { id: 'dashboard-stats-card' },
   { id: 'events-stats-card' },

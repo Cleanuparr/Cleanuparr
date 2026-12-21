@@ -112,12 +112,15 @@ public class JobHandlerFixture : IDisposable
             SeedingRuleEvaluator,
             DryRunInterceptor,
             EventPublisher,
-            TimeProvider);
+            TimeProvider,
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService),
+            HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             UnlinkedLogger,
             DataContext,
             HardLinkFileService,
-            new CategoryChangeService(DryRunInterceptor, EventPublisher));
+            new CategoryChangeService(DryRunInterceptor, EventPublisher),
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));
         DeadTorrentService = Substitute.For<IDeadTorrentService>();
         OrphanedFilesService = new OrphanedFilesCleanupService(
             OrphanedFilesLogger,

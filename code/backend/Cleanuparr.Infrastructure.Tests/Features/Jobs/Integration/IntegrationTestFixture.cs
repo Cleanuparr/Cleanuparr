@@ -169,12 +169,15 @@ public class IntegrationTestFixture : IDisposable
             new SeedingRuleEvaluator(),
             DryRunInterceptor,
             EventPublisher,
-            System.TimeProvider.System);
+            System.TimeProvider.System,
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService),
+            HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             Substitute.For<ILogger<UnlinkedDownloadsService>>(),
             DataContext,
             HardLinkFileService,
-            new CategoryChangeService(DryRunInterceptor, EventPublisher));
+            new CategoryChangeService(DryRunInterceptor, EventPublisher),
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));
         DeadTorrentService = new DeadTorrentService(
             Substitute.For<ILogger<DeadTorrentService>>(),
             DataContext,

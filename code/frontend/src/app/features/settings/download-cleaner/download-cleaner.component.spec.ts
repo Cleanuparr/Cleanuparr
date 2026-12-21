@@ -63,6 +63,7 @@ const CONFIG: DownloadCleanerConfig = {
         enabled: true,
         targetCategory: 'unlinked',
         useTag: true,
+        recheckHardLinksBeforeCleanup: true,
         ignoredRootDirs: ['/mnt/cross-seed'],
         categories: ['tv'],
       },
@@ -247,6 +248,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: true,
       targetCategory: 'unlinked',
       useTag: true,
+      recheckHardLinksBeforeCleanup: true,
       ignoredRootDirs: ['/mnt/cross-seed'],
       categories: ['tv'],
     });
@@ -282,6 +284,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: false,
       targetCategory: 'cleanuparr-unlinked',
       useTag: false,
+      recheckHardLinksBeforeCleanup: false,
       ignoredRootDirs: [],
       categories: [],
     });
@@ -404,6 +407,29 @@ describe('DownloadCleanerComponent', () => {
     expect(component.isTaggingCapableClient()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Unlinked Categories');
     expect(fixture.nativeElement.textContent).not.toContain('Use Tag Instead');
+  });
+
+  it('shows the recheck hardlinks toggle only while unlinked is enabled', async () => {
+    const { fixture, component } = await setup();
+
+    component.unlinkedExpanded.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Recheck hardlinks before cleanup');
+
+    component.unlinkedModel.update((m) => ({ ...m, enabled: false }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Recheck hardlinks before cleanup');
+  });
+
+  it('sends the recheck hardlinks flag when saving the unlinked section', async () => {
+    const { component, api } = await setup();
+
+    component.unlinkedModel.update((m) => ({ ...m, recheckHardLinksBeforeCleanup: false }));
+    component.saveUnlinkedConfig();
+
+    expect(api.updateUnlinkedConfig).toHaveBeenCalledWith('client-qb', expect.objectContaining({
+      recheckHardLinksBeforeCleanup: false,
+    }));
   });
 
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {
@@ -545,6 +571,7 @@ describe('DownloadCleanerComponent', () => {
       enabled: false,
       targetCategory: 'unlinked',
       useTag: true,
+      recheckHardLinksBeforeCleanup: true,
       ignoredRootDirs: ['/mnt/cross-seed'],
       categories: ['movies'],
     });

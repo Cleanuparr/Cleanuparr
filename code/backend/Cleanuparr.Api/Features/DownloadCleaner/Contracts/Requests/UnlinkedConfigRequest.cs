@@ -8,6 +8,8 @@ public sealed record UnlinkedConfigRequest
 
     public bool UseTag { get; init; }
 
+    public bool RecheckHardLinksBeforeCleanup { get; init; }
+
     public List<string> IgnoredRootDirs { get; init; } = [];
 
     public List<string> Categories { get; init; } = [];

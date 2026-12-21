@@ -857,6 +857,9 @@ public class DownloadCleanerTests : IDisposable
             .Returns(Task.CompletedTask);
         mockDownloadService
             .GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
+            .Returns([]);
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
             .ThrowsAsync(new Exception("Change category failed"));
 
         _fixture.DownloadServiceFactory

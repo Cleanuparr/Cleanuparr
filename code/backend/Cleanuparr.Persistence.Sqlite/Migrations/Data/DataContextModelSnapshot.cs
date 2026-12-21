@@ -694,6 +694,10 @@ namespace Cleanuparr.Persistence.Migrations.Data
                         .HasColumnType("TEXT")
                         .HasColumnName("ignored_root_dirs");
 
+                    b.Property<bool>("RecheckHardLinksBeforeCleanup")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("recheck_hard_links_before_cleanup");
+
                     b.Property<string>("TargetCategory")
                         .IsRequired()
                         .HasColumnType("TEXT")

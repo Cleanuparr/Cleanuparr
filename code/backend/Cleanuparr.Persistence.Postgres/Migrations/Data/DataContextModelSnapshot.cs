@@ -700,6 +700,10 @@ namespace Cleanuparr.Persistence.Postgres.Migrations.Data
                         .HasColumnType("text[]")
                         .HasColumnName("ignored_root_dirs");
 
+                    b.Property<bool>("RecheckHardLinksBeforeCleanup")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recheck_hard_links_before_cleanup");
+
                     b.Property<string>("TargetCategory")
                         .IsRequired()
                         .HasColumnType("text")

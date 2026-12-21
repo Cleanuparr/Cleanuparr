@@ -22,6 +22,13 @@ public sealed class UnlinkedConfigTests
     }
 
     [Fact]
+    public void Defaults_RecheckHardLinksBeforeCleanupIsFalse()
+    {
+        UnlinkedConfig config = new();
+        config.RecheckHardLinksBeforeCleanup.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Defaults_CategoriesIsEmpty()
     {
         var config = new UnlinkedConfig();

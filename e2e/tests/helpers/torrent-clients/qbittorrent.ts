@@ -160,6 +160,21 @@ export class QBittorrentDriver implements TorrentClientDriver {
     return (t?.tags ?? '').split(',').map((s) => s.trim()).filter((s) => s.length > 0);
   }
 
+  async addTag(infoHash: string, tag: string): Promise<void> {
+    const body = new URLSearchParams({ hashes: infoHash.toLowerCase(), tags: tag });
+    const res = await fetch(`${this.directHost}/api/v2/torrents/addTags`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+      },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent addTags failed: ${res.status} ${await res.text()}`);
+    }
+  }
+
   private async getTorrent(infoHash: string): Promise<{ category?: string; tags?: string; state?: string } | undefined> {
     const res = await fetch(`${this.directHost}/api/v2/torrents/info?hashes=${infoHash.toLowerCase()}`, {
       headers: this.cookie ? { Cookie: this.cookie } : undefined,
