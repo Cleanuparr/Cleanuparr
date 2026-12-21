@@ -236,6 +236,7 @@ export class DocumentationService {
       'oidcRedirectUrl': 'redirect-url',
       'oidcLinkAccount': 'link-account',
       'oidcExclusiveMode': 'exclusive-mode',
+      'apiKey': 'api-key',
     },
     'notifications/gotify': {
       'serverUrl': 'server-url',

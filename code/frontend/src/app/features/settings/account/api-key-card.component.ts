@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, input, signal } from '@angular/core';
-import { CardComponent, ButtonComponent, SpinnerComponent } from '@ui';
+import { CardComponent, ButtonComponent, SpinnerComponent, LabelComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
@@ -9,7 +9,7 @@ import { copyToClipboard } from '@shared/utils/clipboard.util';
 @Component({
   selector: 'app-api-key-card',
   standalone: true,
-  imports: [CardComponent, ButtonComponent, SpinnerComponent],
+  imports: [CardComponent, ButtonComponent, SpinnerComponent, LabelComponent],
   templateUrl: './api-key-card.component.html',
   styleUrl: './api-key-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

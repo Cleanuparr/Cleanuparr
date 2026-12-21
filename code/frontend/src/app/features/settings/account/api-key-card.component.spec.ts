@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AccountApi } from '@core/api/account.api';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
+import { DocumentationService } from '@core/services/documentation.service';
 import { ToastService } from '@core/services/toast.service';
 import { ApiKeyCardComponent } from './api-key-card.component';
 
@@ -197,6 +198,15 @@ describe('ApiKeyCardComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('CLEANUPARR_API_KEY');
     expect(confirmations).toHaveLength(0);
     expect(regenerateCalls()).toBe(0);
+  });
+
+  it('opens the API key documentation from the help button', () => {
+    const { fixture } = setup();
+    const open = vi.spyOn(TestBed.inject(DocumentationService), 'openFieldDocumentation').mockImplementation(() => undefined);
+
+    fixture.nativeElement.querySelector('.field-help-btn').click();
+
+    expect(open).toHaveBeenCalledWith('account', 'apiKey');
   });
 
   it('keeps regeneration enabled and shows no hint by default', () => {
