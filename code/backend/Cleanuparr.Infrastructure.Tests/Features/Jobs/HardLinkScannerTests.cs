@@ -5,6 +5,7 @@ using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 
@@ -46,6 +47,20 @@ public sealed class HardLinkScannerTests
 
         hasHardlinks.ShouldBeFalse();
         hasErrors.ShouldBeTrue();
+        _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
+    }
+
+    [Fact]
+    public async Task ScanItemsThrow_ReportsAnError_AndLogsError()
+    {
+        IPlainUnlinkedClient client = Substitute.For<IPlainUnlinkedClient>();
+        client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>()).ThrowsAsync(new InvalidOperationException("boom"));
+
+        (bool hasHardlinks, bool hasErrors) = await _sut.ScanForHardLinksAsync(client, _torrent, false);
+
+        hasHardlinks.ShouldBeFalse();
+        hasErrors.ShouldBeTrue();
+        _logger.HasLogContaining(LogLevel.Error, "failed to find torrent files for").ShouldBeTrue();
         _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
     }
 

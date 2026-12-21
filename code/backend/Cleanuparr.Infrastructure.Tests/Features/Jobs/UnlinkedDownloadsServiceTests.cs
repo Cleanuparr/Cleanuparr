@@ -374,19 +374,19 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClientScanThrows_LogsErrorAndStopsProcessing()
+    public async Task ClientScanThrowsForOneTorrent_LogsError_AndStillProcessesTheOthers()
     {
         AddConfig();
-        IPlainUnlinkedClient client = CreateClient();
-        client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>()).ThrowsAsync(new InvalidOperationException("boom"));
+        IPlainUnlinkedClient client = CreateClient(files: []);
+        ITorrentItemWrapper first = CreateTorrent("hash1", "First");
         ITorrentItemWrapper second = CreateTorrent("hash2", "Second");
+        client.GetHardLinkScanItemsAsync(first).ThrowsAsync(new InvalidOperationException("boom"));
 
-        await _sut.ProcessAsync(client, [CreateTorrent("hash1", "First"), second]);
+        await _sut.ProcessAsync(client, [first, second]);
 
-        _logger.HasLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
-        await client.Received(1).GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>());
-        await client.DidNotReceive().GetHardLinkScanItemsAsync(second);
-        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
+        _scannerLogger.HasLogContaining(LogLevel.Error, "failed to find torrent files for First").ShouldBeTrue();
+        await _categoryChangeService.DidNotReceive().ChangeCategoryAsync(client, first, Arg.Any<string>(), Arg.Any<bool>());
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(client, second, "unlinked", false);
     }
 
     [Fact]

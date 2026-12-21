@@ -23,7 +23,17 @@ public sealed class HardLinkScanner : IHardLinkScanner
         ITorrentItemWrapper torrent,
         bool ignoreRootDirs)
     {
-        IEnumerable<(string FilePath, HardLinkScanAction Action)>? files = await downloadService.GetHardLinkScanItemsAsync(torrent);
+        IEnumerable<(string FilePath, HardLinkScanAction Action)>? files;
+
+        try
+        {
+            files = await downloadService.GetHardLinkScanItemsAsync(torrent);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "failed to find torrent files for {Name}", torrent.Name);
+            return (false, true);
+        }
 
         if (files is null)
         {
