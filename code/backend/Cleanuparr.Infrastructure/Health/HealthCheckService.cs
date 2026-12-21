@@ -446,14 +446,20 @@ public class HealthCheckService : IHealthCheckService
 
         bool isStateChange = previousStatus == null ||
                              previousStatus.IsHealthy != newStatus.IsHealthy;
+        bool isDetailChange = previousStatus != null &&
+                              (previousStatus.ErrorMessage != newStatus.ErrorMessage ||
+                               previousStatus.InstanceName != newStatus.InstanceName);
 
-        if (isStateChange)
+        if (isStateChange || isDetailChange)
         {
-            _logger.LogInformation(
-                "Arr instance {InstanceId} ({InstanceName}) health changed: {Status}",
-                newStatus.InstanceId,
-                newStatus.InstanceName,
-                newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            if (isStateChange)
+            {
+                _logger.LogInformation(
+                    "Arr instance {InstanceId} ({InstanceName}) health changed: {Status}",
+                    newStatus.InstanceId,
+                    newStatus.InstanceName,
+                    newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            }
 
             ArrInstanceHealthChanged?.Invoke(this, new ArrInstanceHealthChangedEventArgs(
                 newStatus.InstanceId,
@@ -478,14 +484,20 @@ public class HealthCheckService : IHealthCheckService
         // Determine if there's a significant change
         bool isStateChange = previousStatus == null || 
                              previousStatus.IsHealthy != newStatus.IsHealthy;
+        bool isDetailChange = previousStatus != null &&
+                              (previousStatus.ErrorMessage != newStatus.ErrorMessage ||
+                               previousStatus.ClientName != newStatus.ClientName);
 
         // Raise event if there's a significant change
-        if (isStateChange)
+        if (isStateChange || isDetailChange)
         {
-            _logger.LogInformation(
-                "Client {ClientId} health changed: {Status}", 
-                newStatus.ClientId, 
-                newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            if (isStateChange)
+            {
+                _logger.LogInformation(
+                    "Client {ClientId} health changed: {Status}", 
+                    newStatus.ClientId, 
+                    newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            }
             
             OnClientHealthChanged(new ClientHealthChangedEventArgs(
                 newStatus.ClientId, 

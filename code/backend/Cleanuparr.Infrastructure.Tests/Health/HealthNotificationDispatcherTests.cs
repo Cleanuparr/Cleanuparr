@@ -99,6 +99,30 @@ public sealed class HealthNotificationDispatcherTests
     }
 
     [Fact]
+    public async Task A_client_that_stays_down_publishes_nothing()
+    {
+        await StartDispatcher();
+        HealthStatus status = ClientStatus(isHealthy: false);
+
+        _healthCheckService.ClientHealthChanged += Raise.EventWith(
+            new ClientHealthChangedEventArgs(status.ClientId, status, ClientStatus(isHealthy: false)));
+
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadClientHealthChanged(default!, default);
+    }
+
+    [Fact]
+    public async Task An_arr_instance_that_stays_down_publishes_nothing()
+    {
+        await StartDispatcher();
+        ArrHealthStatus status = ArrStatus(isHealthy: false);
+
+        _healthCheckService.ArrInstanceHealthChanged += Raise.EventWith(
+            new ArrInstanceHealthChangedEventArgs(status.InstanceId, status, ArrStatus(isHealthy: false)));
+
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishArrHealthChanged(default!, default);
+    }
+
+    [Fact]
     public async Task A_failing_publisher_does_not_throw_into_the_health_check()
     {
         await StartDispatcher();

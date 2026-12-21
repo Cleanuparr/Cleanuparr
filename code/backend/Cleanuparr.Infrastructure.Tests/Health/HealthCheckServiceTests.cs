@@ -173,6 +173,44 @@ public sealed class HealthCheckServiceTests : IDisposable
         raised.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task An_unhealthy_client_with_a_new_error_raises_a_detail_change()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "timeout" });
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+        single.Status.ErrorMessage.ShouldBe("timeout");
+    }
+
+    [Fact]
+    public async Task An_unhealthy_client_with_the_same_error_raises_nothing()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        raised.ShouldBeEmpty();
+    }
+
     #endregion
 
     #region Reading the cache
@@ -571,6 +609,27 @@ public sealed class HealthCheckServiceTests : IDisposable
         await service.CheckArrInstanceHealthAsync(Seeded("main"));
 
         raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_unhealthy_arr_with_a_new_error_raises_a_detail_change()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        ArrProbeThrows(new InvalidOperationException("timeout"));
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+        single.Status.ErrorMessage.ShouldBe("Error: timeout");
     }
 
     [Fact]
