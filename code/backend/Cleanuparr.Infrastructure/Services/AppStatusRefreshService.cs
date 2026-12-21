@@ -98,7 +98,15 @@ public sealed class AppStatusRefreshService : BackgroundService
             if (_snapshot.UpdateLatestVersion(latest, out var status))
             {
                 await BroadcastAsync(status, cancellationToken);
-                await NotifyUpdateAvailableAsync(status, cancellationToken);
+
+                try
+                {
+                    await NotifyUpdateAvailableAsync(status, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Failed to send the update available notification");
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -117,10 +125,9 @@ public sealed class AppStatusRefreshService : BackgroundService
 
     private async Task NotifyUpdateAvailableAsync(AppStatus status, CancellationToken cancellationToken)
     {
-        // Same rule as the sidebar link: any difference counts as an update
-        if (string.IsNullOrEmpty(status.CurrentVersion) ||
-            string.IsNullOrEmpty(status.LatestVersion) ||
-            status.CurrentVersion == status.LatestVersion)
+        if (!Version.TryParse(status.CurrentVersion?.TrimStart('v'), out Version? current) ||
+            !Version.TryParse(status.LatestVersion?.TrimStart('v'), out Version? latest) ||
+            latest <= current)
         {
             return;
         }
@@ -136,7 +143,7 @@ public sealed class AppStatusRefreshService : BackgroundService
         }
 
         INotificationPublisher publisher = scope.ServiceProvider.GetRequiredService<INotificationPublisher>();
-        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion);
+        await publisher.NotifyUpdateAvailable(status.CurrentVersion!, status.LatestVersion!);
 
         config.LastNotifiedUpdateVersion = status.LatestVersion;
         await dataContext.SaveChangesAsync(cancellationToken);
