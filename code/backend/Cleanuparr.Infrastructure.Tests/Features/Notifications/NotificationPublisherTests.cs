@@ -449,7 +449,7 @@ public class NotificationPublisherTests
         m.Context.Title.ShouldBe("Update available");
         m.Context.Data["Current version"].ShouldBe("2.11.0");
         m.Context.Data["Latest version"].ShouldBe("2.12.0");
-        m.Context.Data["Release"].ShouldBe("https://github.com/Cleanuparr/Cleanuparr/releases/2.12.0");
+        m.Context.Data["Release"].ShouldBe("https://github.com/Cleanuparr/Cleanuparr/releases/tag/2.12.0");
     }
 
     [Fact]

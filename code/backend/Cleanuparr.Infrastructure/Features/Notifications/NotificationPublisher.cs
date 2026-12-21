@@ -606,7 +606,7 @@ public class NotificationPublisher : INotificationPublisher
             {
                 ["Current version"] = currentVersion,
                 ["Latest version"] = latestVersion,
-                ["Release"] = $"https://github.com/Cleanuparr/Cleanuparr/releases/{latestVersion}",
+                ["Release"] = $"https://github.com/Cleanuparr/Cleanuparr/releases/tag/{latestVersion}",
             }
         };
     }
