@@ -90,6 +90,8 @@ test.describe.serial('Unlinked recheck hardlinks before cleanup', () => {
       host: qbit.cleanuparrHost,
       username: qbit.username ?? '',
       password: qbit.password ?? '',
+      downloadDirectorySource: CLIENT_DOWNLOADS,
+      downloadDirectoryTarget: '/e2e-downloads/qbittorrent',
     });
     expect(createRes.ok, `createDownloadClient: ${createRes.status}`).toBe(true);
     clientId = (await createRes.json()).id;
@@ -151,6 +153,7 @@ test.describe.serial('Unlinked recheck hardlinks before cleanup', () => {
         intervals: [1_000],
       })
       .toBe(true);
+    expect(await qbit.getTorrentTags(unlinked.infoHash)).toContain(MARKER);
     expect(await qbit.isStopped(relinked.infoHash), 'the relinked torrent was stopped').toBe(false);
     expect(await qbit.getTorrentTags(relinked.infoHash)).toContain(MARKER);
   });
