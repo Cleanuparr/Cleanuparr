@@ -98,15 +98,16 @@ public sealed class AppStatusRefreshService : BackgroundService
             if (_snapshot.UpdateLatestVersion(latest, out var status))
             {
                 await BroadcastAsync(status, cancellationToken);
+            }
 
-                try
-                {
-                    await NotifyUpdateAvailableAsync(status, cancellationToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _logger.LogWarning(ex, "Failed to send the update available notification");
-                }
+            // Runs on every poll so a failed send is retried
+            try
+            {
+                await NotifyUpdateAvailableAsync(_snapshot.Current, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Failed to send the update available notification");
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

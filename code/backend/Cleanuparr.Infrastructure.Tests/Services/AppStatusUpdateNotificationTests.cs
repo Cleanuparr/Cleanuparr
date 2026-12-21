@@ -161,6 +161,23 @@ public sealed class AppStatusUpdateNotificationTests : IDisposable
         (await LoadAsync()).LastNotifiedUpdateVersion.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Refresh_WhenThePublisherThrowsOnce_RetriesOnTheNextPoll()
+    {
+        // Arrange
+        _publisher.NotifyUpdateAvailable(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromException(new InvalidOperationException("db locked")), Task.CompletedTask);
+        _snapshot.UpdateCurrentVersion("v1.0.0", out _);
+        SetupLatest("v2.0.0");
+
+        // Act
+        await RunRefreshesAsync(2);
+
+        // Assert
+        await _publisher.Received(2).NotifyUpdateAvailable("v1.0.0", "v2.0.0");
+        (await LoadAsync()).LastNotifiedUpdateVersion.ShouldBe("v2.0.0");
+    }
+
     private void SetupLatest(string version)
     {
         string body = JsonSerializer.Serialize(new { version });
