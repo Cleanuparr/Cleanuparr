@@ -26,21 +26,25 @@
     </div>
 
     <div class="form-actions">
-      <app-button
-        variant="destructive"
-        [disabled]="regeneratingApiKey() || apiKeyFromEnvironment()"
-        (clicked)="confirmRegenerateApiKey()"
-      >
-        @if (regeneratingApiKey()) {
-          <app-spinner size="sm" /> Regenerating...
-        } @else {
-          Regenerate API Key
-        }
-      </app-button>
       @if (apiKeyFromEnvironment()) {
-        <p class="section-hint">
-          Regeneration disabled because the <code>CLEANUPARR_API_KEY</code> environment variable is set.
-        </p>
+        <app-tooltip
+          text="Regeneration disabled because the CLEANUPARR_API_KEY environment variable is set."
+          tabindex="0"
+        >
+          <app-button variant="destructive" [disabled]="true">Regenerate API Key</app-button>
+        </app-tooltip>
+      } @else {
+        <app-button
+          variant="destructive"
+          [disabled]="regeneratingApiKey()"
+          (clicked)="confirmRegenerateApiKey()"
+        >
+          @if (regeneratingApiKey()) {
+            <app-spinner size="sm" /> Regenerating...
+          } @else {
+            Regenerate API Key
+          }
+        </app-button>
       }
     </div>
   </div>

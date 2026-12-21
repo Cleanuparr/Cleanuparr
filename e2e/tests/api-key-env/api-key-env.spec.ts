@@ -41,11 +41,14 @@ test.describe('Account: API key from environment', () => {
     expect((await probe(ENV_API_KEY)).status).toBe(200);
   });
 
-  test('settings page disables regenerate and names the variable', async ({ page }) => {
+  test('settings page disables regenerate and names the variable in a tooltip', async ({ page }) => {
     await loginAndGotoSettings(page, 'account');
     const card = page.locator('app-card').filter({ hasText: 'API Key' });
 
-    await expect(card.getByRole('button', { name: 'Regenerate API Key' })).toBeDisabled();
-    await expect(card.getByText('CLEANUPARR_API_KEY')).toBeVisible();
+    const regenerate = card.getByRole('button', { name: 'Regenerate API Key' });
+    await expect(regenerate).toBeDisabled();
+
+    await card.locator('app-tooltip').hover();
+    await expect(card.getByText(/CLEANUPARR_API_KEY/)).toBeVisible();
   });
 });
