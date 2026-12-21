@@ -7,7 +7,7 @@ namespace Cleanuparr.Infrastructure.Features.Files;
 public class UnixHardLinkFileService : IUnixHardLinkFileService, IDisposable
 {
     private readonly ILogger<UnixHardLinkFileService> _logger;
-    private readonly ConcurrentDictionary<ulong, (int Count, ConcurrentBag<string> Files)> _inodeCounts = new();
+    private readonly ConcurrentDictionary<(ulong Device, ulong Inode), (int Count, ConcurrentBag<string> Files)> _inodeCounts = new();
     private readonly ConcurrentDictionary<string, byte> _processedPaths = new();
     
     public UnixHardLinkFileService(ILogger<UnixHardLinkFileService> logger)
@@ -34,7 +34,7 @@ public class UnixHardLinkFileService : IUnixHardLinkFileService, IDisposable
 
             // get the number of hardlinks in the same root directory
             int linksInIgnoredDir;
-            if (_inodeCounts.TryGetValue(stat.st_ino, out var inodeData))
+            if (_inodeCounts.TryGetValue((stat.st_dev, stat.st_ino), out var inodeData))
             {
                 linksInIgnoredDir = inodeData.Count;
                 _logger.LogDebug("stat file | hardlinks: {nlink} | ignored: {ignored} | {file}", stat.st_nlink, linksInIgnoredDir, filePath);
@@ -86,7 +86,7 @@ public class UnixHardLinkFileService : IUnixHardLinkFileService, IDisposable
             if (Syscall.stat(path, out Stat stat) == 0)
             {
                 _inodeCounts.AddOrUpdate(
-                    stat.st_ino,
+                    (stat.st_dev, stat.st_ino),
                     _ => (1, new ConcurrentBag<string> { path }),
                     (_, existing) =>
                     {
