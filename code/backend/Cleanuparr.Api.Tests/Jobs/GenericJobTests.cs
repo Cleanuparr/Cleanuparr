@@ -107,6 +107,16 @@ public sealed class GenericJobTests : IDisposable
     }
 
     [Fact]
+    public async Task Execute_WhenTheFinalSaveThrows_StillBroadcastsTheFinishedStatus()
+    {
+        _handler.OnExecute = () => _eventsContext.Dispose();
+
+        await Should.ThrowAsync<ObjectDisposedException>(() => BuildJob().Execute(Substitute.For<IJobExecutionContext>()));
+
+        await _clientProxy.Received(2).SendCoreAsync("JobStatusUpdate", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Execute_WhenTheHandlerSucceeds_LeavesErrorMessageEmpty()
     {
         await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
