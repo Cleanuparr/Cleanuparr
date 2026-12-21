@@ -444,6 +444,12 @@ public class HealthCheckService : IHealthCheckService
             _arrHealthStatuses[newStatus.InstanceId] = newStatus;
         }
 
+        // The dispatcher drops nameless statuses, so one is no baseline for the first named result
+        if (string.IsNullOrEmpty(previousStatus?.InstanceName) && !string.IsNullOrEmpty(newStatus.InstanceName))
+        {
+            previousStatus = null;
+        }
+
         bool isStateChange = previousStatus == null ||
                              previousStatus.IsHealthy != newStatus.IsHealthy;
         bool isDetailChange = previousStatus != null &&
@@ -481,6 +487,12 @@ public class HealthCheckService : IHealthCheckService
             _healthStatuses[newStatus.ClientId] = newStatus;
         }
         
+        // The dispatcher drops nameless statuses, so one is no baseline for the first named result
+        if (string.IsNullOrEmpty(previousStatus?.ClientName) && !string.IsNullOrEmpty(newStatus.ClientName))
+        {
+            previousStatus = null;
+        }
+
         // Determine if there's a significant change
         bool isStateChange = previousStatus == null || 
                              previousStatus.IsHealthy != newStatus.IsHealthy;

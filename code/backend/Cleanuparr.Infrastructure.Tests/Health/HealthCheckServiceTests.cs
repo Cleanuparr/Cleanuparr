@@ -212,6 +212,25 @@ public sealed class HealthCheckServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_named_failure_after_a_nameless_one_raises_an_outage()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeTrue();
+        single.Status.ClientName.ShouldBe("qbit");
+    }
+
+    [Fact]
     public async Task A_renamed_unhealthy_client_raises_a_detail_change()
     {
         Seed(SeedClient("qbit"));
