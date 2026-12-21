@@ -61,8 +61,7 @@ public class TrustedForwardedHeadersMiddleware
             return;
         }
 
-        // ToString joins repeated header lines with commas, and HAProxy sends its hop as a separate line
-        IPAddress? resolvedRemoteIp = ResolveForwardedClient(forwardedFor.ToString(), trustedNetworks);
+        (IPAddress? resolvedRemoteIp, int clientHop) = ResolveForwardedClient(SplitEntries(forwardedFor), trustedNetworks);
 
         // Keeping the trusted peer here would grant its trust to a client the proxy failed to name
         context.Connection.RemoteIpAddress = resolvedRemoteIp;
@@ -71,52 +70,67 @@ public class TrustedForwardedHeadersMiddleware
             return;
         }
 
-        // X-Forwarded-Proto / X-Forwarded-Host are also comma-separated lists in multi-hop chains
-        var forwardedProto = context.Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(forwardedProto))
+        string? scheme = EntryForHop(context.Request.Headers["X-Forwarded-Proto"], clientHop);
+        if (scheme is not null &&
+            (scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+             scheme.Equals("http", StringComparison.OrdinalIgnoreCase)))
         {
-            var scheme = forwardedProto.Split(',')[0].Trim();
-            if (scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
-                scheme.Equals("http", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Request.Scheme = scheme;
-            }
+            context.Request.Scheme = scheme;
         }
 
-        var forwardedHost = context.Request.Headers["X-Forwarded-Host"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(forwardedHost))
+        string? host = EntryForHop(context.Request.Headers["X-Forwarded-Host"], clientHop);
+        if (host is not null)
         {
-            var host = forwardedHost.Split(',')[0].Trim();
-            if (!string.IsNullOrEmpty(host))
-            {
-                context.Request.Host = new HostString(host);
-            }
+            context.Request.Host = new HostString(host);
         }
     }
 
-    private static IPAddress? ResolveForwardedClient(string forwardedFor, List<string> trustedNetworks)
+    /// <returns>The client address, and how many entries from the right of the chain it sits.</returns>
+    private static (IPAddress? Address, int Hop) ResolveForwardedClient(string[] entries, List<string> trustedNetworks)
     {
-        string[] entries = forwardedFor.Split(
-            ',',
-            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-
         IPAddress? resolved = null;
+        int hop = 0;
         for (int i = entries.Length - 1; i >= 0; i--)
         {
             // IPEndPoint also accepts "ip:port", which some proxies send
             if (!IPEndPoint.TryParse(entries[i], out IPEndPoint? endPoint))
             {
-                return null;
+                return (null, 0);
             }
 
             resolved = endPoint.Address;
+            hop = entries.Length - 1 - i;
             if (!IsTrustedHop(resolved, trustedNetworks))
             {
                 break;
             }
         }
 
-        return resolved;
+        return (resolved, hop);
+    }
+
+    /// <summary>
+    /// Picks the entry the trusted hop nearest the client wrote, counting from the right like <c>X-Forwarded-For</c>.
+    /// Entries further left come from the client.
+    /// </summary>
+    private static string? EntryForHop(StringValues header, int hop)
+    {
+        string[] entries = SplitEntries(header);
+        if (entries.Length == 0)
+        {
+            return null;
+        }
+
+        // A proxy that overwrites this header leaves fewer entries than X-Forwarded-For has
+        return entries[Math.Max(entries.Length - 1 - hop, 0)];
+    }
+
+    // ToString joins repeated header lines with commas, and HAProxy sends its hop as a separate line
+    private static string[] SplitEntries(StringValues header)
+    {
+        return header.ToString().Split(
+            ',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static bool IsTrustedHop(IPAddress address, List<string> trustedNetworks)

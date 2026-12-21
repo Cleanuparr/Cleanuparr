@@ -162,18 +162,46 @@ public class TrustedForwardedHeadersMiddlewareTests
     }
 
     [Fact]
-    public void Forwarded_proto_with_multiple_values_uses_only_first_token()
+    public void Forwarded_proto_comes_from_the_hop_that_named_the_client()
     {
-        // Chained proxies that append (rather than overwrite) X-Forwarded-Proto
-        // produce comma-separated values like "https, http". Only the leftmost
-        // hop's value should be applied — matching how XFF is handled.
-        var ctx = NewContext(IPAddress.Loopback, c =>
+        // CDN terminates https, then a local nginx appends its own view of the scheme
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
         {
-            c.Request.Headers["X-Forwarded-For"] = "203.0.113.45";
+            c.Request.Headers["X-Forwarded-For"] = "203.0.113.45, 100.64.0.7";
+            c.Request.Headers["X-Forwarded-Proto"] = "https, http";
+        });
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string> { "100.64.0.0/10" });
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.45"));
+        ctx.Request.Scheme.ShouldBe("https");
+    }
+
+    [Fact]
+    public void Forwarded_proto_stops_at_the_first_untrusted_hop()
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+        {
+            c.Request.Headers["X-Forwarded-For"] = "203.0.113.45, 100.64.0.7";
             c.Request.Headers["X-Forwarded-Proto"] = "https, http";
         });
 
         TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("100.64.0.7"));
+        ctx.Request.Scheme.ShouldBe("http");
+    }
+
+    [Fact]
+    public void Overwritten_forwarded_proto_applies_to_a_deeper_client()
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+        {
+            c.Request.Headers["X-Forwarded-For"] = "203.0.113.45, 100.64.0.7";
+            c.Request.Headers["X-Forwarded-Proto"] = "https";
+        });
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string> { "100.64.0.0/10" });
 
         ctx.Request.Scheme.ShouldBe("https");
     }
@@ -195,19 +223,33 @@ public class TrustedForwardedHeadersMiddlewareTests
     }
 
     [Fact]
-    public void Forwarded_host_with_multiple_values_uses_only_first_token()
+    public void Client_supplied_forwarded_host_is_ignored_behind_an_appending_proxy()
     {
-        // Same multi-hop concern as X-Forwarded-Proto — the host string must
-        // not end up as "a.example, b.example".
-        var ctx = NewContext(IPAddress.Loopback, c =>
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
         {
             c.Request.Headers["X-Forwarded-For"] = "203.0.113.45";
-            c.Request.Headers["X-Forwarded-Host"] = "cleanuparr.example.com, attacker.example.com";
+            c.Request.Headers["X-Forwarded-Host"] = "attacker.example.com, cleanuparr.example.com";
         });
 
         TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
 
         ctx.Request.Host.Value.ShouldBe("cleanuparr.example.com");
+    }
+
+    [Fact]
+    public void Client_supplied_forwarded_host_line_is_ignored_behind_a_line_adding_proxy()
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+        {
+            c.Request.Headers["X-Forwarded-For"] = "203.0.113.45";
+            c.Request.Headers["X-Forwarded-Host"] = new StringValues(new[] { "attacker.example.com", "cleanuparr.example.com" });
+            c.Request.Headers["X-Forwarded-Proto"] = new StringValues(new[] { "http", "https" });
+        });
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Request.Host.Value.ShouldBe("cleanuparr.example.com");
+        ctx.Request.Scheme.ShouldBe("https");
     }
 
     [Fact]
