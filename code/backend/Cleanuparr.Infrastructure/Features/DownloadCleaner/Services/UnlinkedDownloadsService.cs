@@ -17,17 +17,20 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
     private readonly DataContext _dataContext;
     private readonly IHardLinkFileService _hardLinkFileService;
     private readonly ICategoryChangeService _categoryChangeService;
+    private readonly IHardLinkScanner _hardLinkScanner;
 
     public UnlinkedDownloadsService(
         ILogger<UnlinkedDownloadsService> logger,
         DataContext dataContext,
         IHardLinkFileService hardLinkFileService,
-        ICategoryChangeService categoryChangeService)
+        ICategoryChangeService categoryChangeService,
+        IHardLinkScanner hardLinkScanner)
     {
         _logger = logger;
         _dataContext = dataContext;
         _hardLinkFileService = hardLinkFileService;
         _categoryChangeService = categoryChangeService;
+        _hardLinkScanner = hardLinkScanner;
     }
 
     public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads)
@@ -107,14 +110,10 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
             ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
             ContextProvider.SetDownloadClient(downloadService.ClientConfig);
 
-            IEnumerable<(string FilePath, HardLinkScanAction Action)>? files = await downloadService.GetHardLinkScanItemsAsync(torrent);
-
-            if (files is null)
-            {
-                continue;
-            }
-
-            (bool hasHardlinks, bool hasErrors) = ScanForHardLinks(files, unlinkedConfig.IgnoredRootDirs.Count > 0);
+            (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
+                downloadService,
+                torrent,
+                unlinkedConfig.IgnoredRootDirs.Count > 0);
 
             if (hasErrors)
             {
@@ -131,42 +130,5 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 
             _logger.LogInformation(usedTag ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
         }
-    }
-
-    /// <summary>
-    /// Stops at the first hardlink or unreadable file.
-    /// </summary>
-    private (bool HasHardlinks, bool HasErrors) ScanForHardLinks(
-        IEnumerable<(string FilePath, HardLinkScanAction Action)> files,
-        bool ignoreRootDirs)
-    {
-        foreach ((string filePath, HardLinkScanAction action) in files)
-        {
-            if (action is HardLinkScanAction.TreatAsLinked)
-            {
-                return (true, false);
-            }
-
-            if (action is HardLinkScanAction.SkipUnwanted)
-            {
-                _logger.LogDebug("skip | file is not downloaded | {File}", filePath);
-                continue;
-            }
-
-            long hardlinkCount = _hardLinkFileService.GetHardLinkCount(filePath, ignoreRootDirs);
-
-            if (hardlinkCount < 0)
-            {
-                _logger.LogError("skip | file does not exist or insufficient permissions | {File}", filePath);
-                return (false, true);
-            }
-
-            if (hardlinkCount > 0)
-            {
-                return (true, false);
-            }
-        }
-
-        return (false, false);
     }
 }

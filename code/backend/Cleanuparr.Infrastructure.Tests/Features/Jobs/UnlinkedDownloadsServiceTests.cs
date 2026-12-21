@@ -35,6 +35,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
     private readonly IHardLinkFileService _hardLinkFileService;
     private readonly ICategoryChangeService _categoryChangeService;
     private readonly ILogger<UnlinkedDownloadsService> _logger;
+    private readonly ILogger<HardLinkScanner> _scannerLogger;
     private readonly DownloadClientConfig _clientConfig;
     private readonly UnlinkedDownloadsService _sut;
 
@@ -44,6 +45,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService = Substitute.For<IHardLinkFileService>();
         _categoryChangeService = Substitute.For<ICategoryChangeService>();
         _logger = Substitute.For<ILogger<UnlinkedDownloadsService>>();
+        _scannerLogger = Substitute.For<ILogger<HardLinkScanner>>();
 
         _clientConfig = new DownloadClientConfig
         {
@@ -57,7 +59,12 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _dataContext.DownloadClients.Add(_clientConfig);
         _dataContext.SaveChanges();
 
-        _sut = new UnlinkedDownloadsService(_logger, _dataContext, _hardLinkFileService, _categoryChangeService);
+        _sut = new UnlinkedDownloadsService(
+            _logger,
+            _dataContext,
+            _hardLinkFileService,
+            _categoryChangeService,
+            new HardLinkScanner(_scannerLogger, _hardLinkFileService));
     }
 
     public void Dispose()
@@ -462,7 +469,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         await _sut.ProcessAsync(client, [CreateTorrent()]);
 
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
-        _logger.HasLogContaining(LogLevel.Error, "skip | file does not exist or insufficient permissions | /downloads/file1.mkv").ShouldBeTrue();
+        _scannerLogger.HasLogContaining(LogLevel.Error, "skip | file does not exist or insufficient permissions | /downloads/file1.mkv").ShouldBeTrue();
     }
 
     [Fact]
@@ -481,7 +488,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
 
         _hardLinkFileService.Received(1).GetHardLinkCount("/downloads/file2.mkv", false);
         _hardLinkFileService.DidNotReceive().GetHardLinkCount("/downloads/file1.mkv", Arg.Any<bool>());
-        _logger.HasLogContaining(LogLevel.Debug, "skip | file is not downloaded | /downloads/file1.mkv").ShouldBeTrue();
+        _scannerLogger.HasLogContaining(LogLevel.Debug, "skip | file is not downloaded | /downloads/file1.mkv").ShouldBeTrue();
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, torrent, "unlinked", false);
     }
 

@@ -174,7 +174,8 @@ public class IntegrationTestFixture : IDisposable
             Substitute.For<ILogger<UnlinkedDownloadsService>>(),
             DataContext,
             HardLinkFileService,
-            new CategoryChangeService(DryRunInterceptor, EventPublisher));
+            new CategoryChangeService(DryRunInterceptor, EventPublisher),
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));
         DeadTorrentService = new DeadTorrentService(
             Substitute.For<ILogger<DeadTorrentService>>(),
             DataContext,

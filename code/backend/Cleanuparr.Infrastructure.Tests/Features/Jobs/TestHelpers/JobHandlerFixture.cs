@@ -117,7 +117,8 @@ public class JobHandlerFixture : IDisposable
             UnlinkedLogger,
             DataContext,
             HardLinkFileService,
-            new CategoryChangeService(DryRunInterceptor, EventPublisher));
+            new CategoryChangeService(DryRunInterceptor, EventPublisher),
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));
         DeadTorrentService = Substitute.For<IDeadTorrentService>();
         OrphanedFilesService = new OrphanedFilesCleanupService(
             OrphanedFilesLogger,
