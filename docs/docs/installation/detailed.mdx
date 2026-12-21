@@ -110,6 +110,7 @@ services:
 | `POSTGRES_PASS` | *(required for postgres)* | See [Database](/docs/installation/database) for more info |
 | `POSTGRES_DB` | *(required for postgres)* | See [Database](/docs/installation/database) for more info |
 | `POSTGRES_EXTRA_PARAMS` | *(empty)* | See [Database](/docs/installation/database) for more info |
+| `CLEANUPARR_API_KEY` | *(empty)* | Sets the API key. Must be 64 hex characters (generate with `openssl rand -hex 32`), or an absolute path to a file holding it (Docker secrets, systemd credentials). |
 | `CLEANUPARR_CONFIG_PATH` | *(auto)* | Override the config directory. Available only for non-Docker setups. |
 | `CLEANUPARR_LOGS_PATH` | *(config dir)/logs* | Override the log directory. Available only for non-Docker setups. |
 
