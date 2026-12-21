@@ -87,8 +87,9 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             _logger.LogInformation("Evaluating {count} downloads for cleanup", downloadsToClean.Count);
 
             UnlinkedConfig? recheckConfig = await GetRecheckConfigAsync(downloadService);
+            Lazy<bool> ignoredRootsReady = new(() => recheckConfig is not null && TryPopulateFileCounts(recheckConfig));
 
-            await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules, recheckConfig);
+            await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules, recheckConfig, ignoredRootsReady);
         }
         catch (Exception ex)
         {
@@ -119,18 +120,28 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             return null;
         }
 
-        if (unlinkedConfig.IgnoredRootDirs.Count > 0)
-        {
-            _hardLinkFileService.PopulateFileCounts(unlinkedConfig.IgnoredRootDirs);
-        }
-
         return unlinkedConfig;
+    }
+
+    private bool TryPopulateFileCounts(UnlinkedConfig config)
+    {
+        try
+        {
+            _hardLinkFileService.PopulateFileCounts(config.IgnoredRootDirs);
+            return true;
+        }
+        catch (Exception)
+        {
+            // The file service already logged the failing directory.
+            return false;
+        }
     }
 
     private async Task<bool> HasHardLinksAgainOrUnreadableAsync(
         ISeedingCleanupCapable downloadService,
         ITorrentItemWrapper torrent,
-        UnlinkedConfig? recheckConfig)
+        UnlinkedConfig? recheckConfig,
+        Lazy<bool> ignoredRootsReady)
     {
         if (recheckConfig is null || downloadService is not IUnlinkedCapable unlinkedCapable)
         {
@@ -143,6 +154,12 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         if (!isMarked)
         {
             return false;
+        }
+
+        if (recheckConfig.IgnoredRootDirs.Count > 0 && !ignoredRootsReady.Value)
+        {
+            _logger.LogWarning("skip | hardlinks could not be checked | {Name}", torrent.Name);
+            return true;
         }
 
         (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
@@ -169,7 +186,8 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         ISeedingCleanupCapable downloadService,
         List<ITorrentItemWrapper> downloads,
         List<ISeedingRule> seedingRules,
-        UnlinkedConfig? recheckConfig)
+        UnlinkedConfig? recheckConfig,
+        Lazy<bool> ignoredRootsReady)
     {
         foreach (ITorrentItemWrapper torrent in downloads)
         {
@@ -215,7 +233,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                 continue;
             }
 
-            if (await HasHardLinksAgainOrUnreadableAsync(downloadService, torrent, recheckConfig))
+            if (await HasHardLinksAgainOrUnreadableAsync(downloadService, torrent, recheckConfig, ignoredRootsReady))
             {
                 continue;
             }

@@ -859,6 +859,39 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RecheckToggleOn_SkipsMarkedTorrent_AndCleansUnmarked_WhenPopulatingFileCountsFails()
+    {
+        AddRule("unlinked");
+        AddRule("movies");
+        AddUnlinkedConfig(ignoredRootDirs: ["/data/media"]);
+        _hardLinkFileService
+            .When(service => service.PopulateFileCounts(Arg.Any<IEnumerable<string>>()))
+            .Do(_ => throw new IOException("unreadable"));
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper marked = CreateTorrent("hash1", "unlinked");
+        ITorrentItemWrapper unmarked = CreateTorrent("hash2", "movies");
+
+        await _sut.CleanAsync(client, [marked, unmarked]);
+
+        await client.DidNotReceive().DeleteDownload(marked, Arg.Any<bool>());
+        await client.Received(1).DeleteDownload(unmarked, false);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        _logger.HasLogContaining(LogLevel.Warning, "skip | hardlinks could not be checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_WithIgnoredRootDirs_DoesNotPopulateFileCounts_WhenNoMarkedTorrent()
+    {
+        AddRule("movies");
+        AddUnlinkedConfig(ignoredRootDirs: ["/data/media"]);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "movies")]);
+
+        _hardLinkFileService.DidNotReceiveWithAnyArgs().PopulateFileCounts(default(IEnumerable<string>)!);
+    }
+
+    [Fact]
     public async Task RecheckToggleOn_WithoutIgnoredRootDirs_DoesNotPopulateFileCounts()
     {
         AddRule("unlinked");
