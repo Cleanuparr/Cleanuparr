@@ -9,6 +9,7 @@ export interface AccountInfo {
   plexUsername: string | null;
   twoFactorEnabled: boolean;
   apiKeyPreview: string;
+  apiKeyFromEnvironment: boolean;
 }
 
 export interface ChangePasswordRequest {

@@ -183,4 +183,66 @@ Only enable this if your identity provider is reliable and you have a recovery p
 
 </div>
 
+<div className={styles.section}>
+
+<SectionTitle id="api-key-settings">API Key</SectionTitle>
+
+<ConfigSection
+  title="API Key"
+>
+
+The key authenticates requests to the Cleanuparr API. Send it in the `X-Api-Key` header or the `apikey` query parameter.
+
+```bash
+curl -H "X-Api-Key: YOUR_API_KEY" http://localhost:11011/api/v2/stats
+curl "http://localhost:11011/api/v2/stats?apikey=YOUR_API_KEY"
+```
+
+</ConfigSection>
+
+<ConfigSection
+  title="Regenerate"
+>
+
+Generates a new key and invalidates the old one.
+
+</ConfigSection>
+
+<ConfigSection
+  title="Set Key From Environment"
+>
+
+Set `CLEANUPARR_API_KEY` to pin the key. The value is either the key itself or an absolute path to a file that contains it.
+
+The key must be 64 hexadecimal characters. Generate one with:
+
+```bash
+openssl rand -hex 32
+```
+
+```yaml
+environment:
+  - CLEANUPARR_API_KEY=/run/secrets/cleanuparr_api_key
+```
+
+</ConfigSection>
+
+<ConfigSection
+  title="Headless Setup"
+>
+
+With `CLEANUPARR_API_KEY` set, tools can create the account without the setup wizard and use the key right away.
+
+```bash
+curl -X POST http://localhost:11011/api/auth/setup/account \
+  -H "Content-Type: application/json" \
+  -d '{"username": "admin", "password": "your-password"}'
+
+curl -X POST http://localhost:11011/api/auth/setup/complete
+```
+
+</ConfigSection>
+
+</div>
+
 </div>

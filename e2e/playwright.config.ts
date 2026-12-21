@@ -4,6 +4,7 @@ import { defineConfig, Project } from '@playwright/test';
 // The setup restarts the app container and re-bootstraps the admin.
 const FOLDERS = [
   'account',
+  'api-key-env',
   'arr',
   'auth',
   'blacklist-sync',

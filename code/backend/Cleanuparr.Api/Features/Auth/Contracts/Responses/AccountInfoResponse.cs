@@ -7,4 +7,9 @@ public sealed record AccountInfoResponse
     public string? PlexUsername { get; init; }
     public required bool TwoFactorEnabled { get; init; }
     public required string ApiKeyPreview { get; init; }
+
+    /// <summary>
+    /// True when <c>CLEANUPARR_API_KEY</c> sets the key, which blocks regeneration.
+    /// </summary>
+    public required bool ApiKeyFromEnvironment { get; init; }
 }

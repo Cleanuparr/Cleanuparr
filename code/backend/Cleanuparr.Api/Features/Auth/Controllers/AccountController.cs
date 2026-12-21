@@ -8,6 +8,7 @@ using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
+using Cleanuparr.Shared.Configuration;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -65,7 +66,8 @@ public sealed class AccountController : ControllerBase
             PlexLinked = user.PlexAccountId is not null,
             PlexUsername = user.PlexUsername,
             TwoFactorEnabled = user.TotpEnabled,
-            ApiKeyPreview = user.ApiKey[..8] + "..."
+            ApiKeyPreview = user.ApiKey[..8] + "...",
+            ApiKeyFromEnvironment = ApiKeyConfigProvider.ConfiguredKey is not null
         });
     }
 
@@ -400,6 +402,13 @@ public sealed class AccountController : ControllerBase
     [HttpPost("api-key/regenerate")]
     public async Task<IActionResult> RegenerateApiKey()
     {
+        if (ApiKeyConfigProvider.ConfiguredKey is not null)
+        {
+            return this.ProblemResult(
+                StatusCodes.Status409Conflict,
+                $"Regeneration disabled because the {ConfigurationKeys.ApiKey} environment variable is set");
+        }
+
         var user = await GetCurrentUser();
         if (user is null)
         {

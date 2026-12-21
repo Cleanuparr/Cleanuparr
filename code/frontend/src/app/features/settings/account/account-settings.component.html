@@ -30,7 +30,10 @@
   <app-two-factor-card [enabled]="account()!.twoFactorEnabled" (changed)="reloadAccount()" />
 
   <!-- API Key -->
-  <app-api-key-card [apiKeyPreview]="account()!.apiKeyPreview" />
+  <app-api-key-card
+    [apiKeyPreview]="account()!.apiKeyPreview"
+    [apiKeyFromEnvironment]="account()!.apiKeyFromEnvironment"
+  />
 
   <!-- Plex Integration -->
   <app-plex-integration-card

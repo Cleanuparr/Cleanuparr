@@ -15,6 +15,11 @@ export interface RestartOptions {
    * setup minimal for folders that don't touch OIDC.
    */
   configureOidc?: boolean;
+  /**
+   * Recreate the app container with these variables instead of restarting it.
+   * A restart keeps the environment the container was created with.
+   */
+  env?: Record<string, string>;
 }
 
 const COMPOSE_FILE = 'docker-compose.e2e.yml';
@@ -54,6 +59,18 @@ function restartAppContainer(): void {
   });
 }
 
+/** Recreates the app container from its current image, so compose re-reads its environment. */
+export function recreateAppWithEnv(env: Record<string, string>): void {
+  // CI sets APP_IMAGE only for the step that starts the app.
+  const containerId = execSync(`docker compose -f ${COMPOSE_FILE} ps -q app`).toString().trim();
+  const image = execSync(`docker inspect --format '{{.Config.Image}}' ${containerId}`).toString().trim();
+
+  execSync(`docker compose -f ${COMPOSE_FILE} up -d --force-recreate --no-deps --no-build app`, {
+    stdio: 'inherit',
+    env: { ...process.env, APP_IMAGE: image, ...env },
+  });
+}
+
 async function configureOidcForLegacyTests(api: CleanuparrApi): Promise<void> {
   await api.account.patchOidcConfig({
     enabled: true,
@@ -74,7 +91,11 @@ async function configureOidcForLegacyTests(api: CleanuparrApi): Promise<void> {
  * `tests/_setup/<folder>.setup.ts` file.
  */
 export async function restartAppAndWait(opts: RestartOptions = {}): Promise<void> {
-  restartAppContainer();
+  if (opts.env) {
+    recreateAppWithEnv(opts.env);
+  } else {
+    restartAppContainer();
+  }
 
   const api = new CleanuparrApi();
   await waitForApp(api.client);
