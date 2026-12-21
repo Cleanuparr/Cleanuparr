@@ -215,6 +215,19 @@ describe('DownloadClientsComponent', () => {
     expect(text(fixture, '.item-row app-tooltip .tooltip-bubble')).toEqual(['Connection refused']);
   });
 
+  it('falls back to Unreachable as the tooltip text when there is no error message', () => {
+    const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: false, errorMessage: null } });
+
+    expect(text(fixture, '.item-row app-tooltip .tooltip-bubble')).toEqual(['Unreachable']);
+  });
+
+  it('makes the Unreachable badge reachable by keyboard', () => {
+    const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: false, errorMessage: 'down' } });
+
+    const tooltip: HTMLElement = fixture.nativeElement.querySelector('.item-row app-tooltip');
+    expect(tooltip.getAttribute('tabindex')).toBe('0');
+  });
+
   it('keeps the Enabled badge for a healthy client', () => {
     const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: true, errorMessage: null } });
 

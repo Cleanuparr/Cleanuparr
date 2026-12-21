@@ -146,6 +146,15 @@ describe('ArrSectionComponent', () => {
     expect(text(fixture, '.item-row__info app-tooltip .tooltip-bubble')).toEqual(['Connection refused']);
   });
 
+  it('makes the Unreachable badge reachable by keyboard', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: 'down',
+    });
+
+    const tooltip: HTMLElement = fixture.nativeElement.querySelector('.item-row__info app-tooltip');
+    expect(tooltip.getAttribute('tabindex')).toBe('0');
+  });
+
   it('falls back to Unreachable as the tooltip text when there is no error message', () => {
     const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
       isHealthy: false, errorMessage: null,
