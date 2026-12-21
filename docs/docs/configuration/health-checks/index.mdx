@@ -138,8 +138,10 @@ See [Arr Unreachable](../notifications#arr-unreachable) and [Download Client Unr
 To run the check right away, call:
 
 ```bash
-curl -X POST http://localhost:11011/api/health/check-all
+curl -X POST -H "X-Api-Key: YOUR_API_KEY" http://localhost:11011/api/health/check-all
 ```
+
+You can find your API key in the Cleanuparr UI under **Account Settings**.
 
 The response contains the result for every enabled download client and media manager.
 
