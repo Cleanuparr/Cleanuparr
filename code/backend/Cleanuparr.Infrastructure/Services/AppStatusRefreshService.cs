@@ -144,7 +144,7 @@ public sealed class AppStatusRefreshService : BackgroundService
         }
 
         INotificationPublisher publisher = scope.ServiceProvider.GetRequiredService<INotificationPublisher>();
-        await publisher.NotifyUpdateAvailable(status.CurrentVersion!, status.LatestVersion!);
+        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion);
 
         config.LastNotifiedUpdateVersion = status.LatestVersion;
         await dataContext.SaveChangesAsync(cancellationToken);
