@@ -211,6 +211,26 @@ public sealed class HealthCheckServiceTests : IDisposable
         raised.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task A_renamed_unhealthy_client_raises_a_detail_change()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        await RenameClientAsync(Seeded("qbit"), "seedbox");
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.Status.ClientName.ShouldBe("seedbox");
+    }
+
     #endregion
 
     #region Reading the cache
@@ -894,6 +914,14 @@ public sealed class HealthCheckServiceTests : IDisposable
         await using DataContext context = new(_options);
         DownloadClientConfig stored = await context.DownloadClients.FirstAsync(c => c.Id == clientId);
         stored.Enabled = enabled;
+        await context.SaveChangesAsync();
+    }
+
+    private async Task RenameClientAsync(Guid clientId, string name)
+    {
+        await using DataContext context = new(_options);
+        DownloadClientConfig stored = await context.DownloadClients.FirstAsync(c => c.Id == clientId);
+        stored.Name = name;
         await context.SaveChangesAsync();
     }
 
