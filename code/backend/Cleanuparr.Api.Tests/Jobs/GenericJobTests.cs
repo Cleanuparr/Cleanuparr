@@ -109,10 +109,29 @@ public sealed class GenericJobTests : IDisposable
     [Fact]
     public async Task Execute_WhenTheFinalSaveThrows_StillBroadcastsTheFinishedStatus()
     {
-        _handler.OnExecute = () => _eventsContext.Dispose();
+        _handler.OnExecute = () =>
+        {
+            _eventsContext.Dispose();
+            return Task.CompletedTask;
+        };
 
         await Should.ThrowAsync<ObjectDisposedException>(() => BuildJob().Execute(Substitute.For<IJobExecutionContext>()));
 
+        await _clientProxy.Received(2).SendCoreAsync("JobStatusUpdate", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Execute_WhenTheRunRowIsGone_StillBroadcastsTheFinishedStatus()
+    {
+        _handler.OnExecute = async () =>
+        {
+            await _eventsContext.JobRuns.ExecuteDeleteAsync();
+            _eventsContext.ChangeTracker.Clear();
+        };
+
+        await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
+
+        (await _eventsContext.JobRuns.AnyAsync()).ShouldBeFalse();
         await _clientProxy.Received(2).SendCoreAsync("JobStatusUpdate", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
     }
 
@@ -196,7 +215,11 @@ public sealed class GenericJobTests : IDisposable
         config.DryRun = false;
         await _dataContext.SaveChangesAsync();
         bool activeDuringExecution = false;
-        _handler.OnExecute = () => activeDuringExecution = _dryRunActivity.IsActive;
+        _handler.OnExecute = () =>
+        {
+            activeDuringExecution = _dryRunActivity.IsActive;
+            return Task.CompletedTask;
+        };
 
         await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
 
@@ -213,13 +236,20 @@ public sealed class GenericJobTests : IDisposable
 
         public bool ObservedDryRun { get; private set; }
 
-        public Action? OnExecute { get; set; }
+        public Func<Task>? OnExecute { get; set; }
 
-        public Task ExecuteAsync(CancellationToken cancellationToken = default)
+        public async Task ExecuteAsync(CancellationToken cancellationToken = default)
         {
             ObservedDryRun = ContextProvider.IsDryRunSticky();
-            OnExecute?.Invoke();
-            return Throw is null ? Task.CompletedTask : Task.FromException(Throw);
+            if (OnExecute is not null)
+            {
+                await OnExecute();
+            }
+
+            if (Throw is not null)
+            {
+                throw Throw;
+            }
         }
     }
 }
