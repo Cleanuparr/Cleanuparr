@@ -36,10 +36,13 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
             return AuthenticateResult.NoResult();
         }
 
+        // Stored keys are lowercase hex
+        string normalizedKey = apiKey.ToLowerInvariant();
+
         await using var usersContext = UsersContext.CreateStaticInstance();
         var user = await usersContext.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.ApiKey == apiKey && u.SetupCompleted);
+            .FirstOrDefaultAsync(u => u.ApiKey == normalizedKey && u.SetupCompleted);
 
         if (user is null)
         {

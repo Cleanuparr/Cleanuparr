@@ -72,6 +72,18 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
         body.GetProperty("apiKey").GetString().ShouldBe(ConfiguredKey);
     }
 
+    [Fact, TestPriority(1)]
+    public async Task ConfiguredKey_InUppercase_Authenticates()
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, "/api/account/api-key");
+        request.Headers.Add("X-Api-Key", ConfiguredKey.ToUpperInvariant());
+
+        using HttpClient anonymous = _factory.CreateClient();
+        HttpResponseMessage response = await anonymous.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact, TestPriority(2)]
     public async Task GetAccount_ReportsTheKeyComesFromTheEnvironment()
     {
