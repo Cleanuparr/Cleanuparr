@@ -76,20 +76,22 @@ $_glass-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http:
 }
 
 // Hover glow rail: gradient sweep on hover
+// Sweeps the gradient inside the row's own box, so the row needs no overflow clipping
 @mixin glow-rail {
   &::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.06), transparent);
-    transform: translateX(-100%);
-    transition: transform var(--duration-normal) var(--ease-default);
+    background: linear-gradient(90deg, transparent 33.33%, rgba(var(--accent-rgb), 0.06) 50%, transparent 66.67%);
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    transition: background-position var(--duration-normal) var(--ease-default);
     pointer-events: none;
     z-index: 0;
   }
 
   &:hover::before {
-    transform: translateX(100%);
+    background-position: 0 0;
   }
 }
 
