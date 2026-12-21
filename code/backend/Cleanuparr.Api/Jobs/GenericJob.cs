@@ -93,15 +93,20 @@ public sealed class GenericJob<T> : IJob
 
             await using var finalScope = _scopeFactory.CreateAsyncScope();
             var eventsContext = finalScope.ServiceProvider.GetRequiredService<EventsContext>();
-            var jobRun = await eventsContext.JobRuns.FindAsync(jobRunId);
-            if (jobRun is not null)
+            try
             {
-                jobRun.CompletedAt = _timeProvider.GetUtcNow();
-                jobRun.Status = status;
-                jobRun.ErrorMessage = errorMessage;
-                await eventsContext.SaveChangesAsync();
-
-                // Broadcast after the save so the payload carries this run's outcome.
+                JobRun? jobRun = await eventsContext.JobRuns.FindAsync(jobRunId);
+                if (jobRun is not null)
+                {
+                    jobRun.CompletedAt = _timeProvider.GetUtcNow();
+                    jobRun.Status = status;
+                    jobRun.ErrorMessage = errorMessage;
+                    await eventsContext.SaveChangesAsync();
+                }
+            }
+            finally
+            {
+                // Broadcast even when the save fails so the UI never stays on "Running".
                 await BroadcastJobStatus(
                     finalScope.ServiceProvider.GetRequiredService<IHubContext<AppHub>>(),
                     finalScope.ServiceProvider.GetRequiredService<IJobManagementService>(),
