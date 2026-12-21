@@ -62,6 +62,9 @@ public static class MainDI
             // Register the existing health check service for download clients
             .AddSingleton<IHealthCheckService, HealthCheckService>()
             
+            // Must subscribe before the first sweep, or a startup outage is never alerted
+            .AddHostedService<HealthNotificationDispatcher>()
+
             // Register the background service for periodic health checks
             .AddHostedService<HealthCheckBackgroundService>()
             
