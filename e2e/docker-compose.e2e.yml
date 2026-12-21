@@ -141,6 +141,14 @@ services:
     depends_on:
       - app
 
+  haproxy:
+    image: haproxy:3.0-alpine
+    network_mode: host
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - app
+
   tracker:
     image: wiltonsr/opentracker:open
     network_mode: host

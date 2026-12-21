@@ -1,6 +1,7 @@
 export const TEST_CONFIG = {
   appUrl: 'http://localhost:5000',
   proxyUrl: 'http://localhost:8000',
+  haproxyUrl: 'http://localhost:8001',
   keycloakUrl: 'http://localhost:8080',
   realm: 'cleanuparr-test',
   clientId: 'cleanuparr',
