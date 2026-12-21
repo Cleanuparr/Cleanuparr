@@ -127,6 +127,23 @@ public sealed class AppStatusUpdateNotificationTests : IDisposable
         (await LoadAsync()).LastNotifiedUpdateVersion.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("v1.0.0", "v2.0.0-beta")]
+    [InlineData("dev", "v2.0.0")]
+    public async Task Refresh_UnparsableVersion_DoesNotNotify(string current, string latest)
+    {
+        // Arrange
+        _snapshot.UpdateCurrentVersion(current, out _);
+        SetupLatest(latest);
+
+        // Act
+        await RunRefreshesAsync(1);
+
+        // Assert
+        await _publisher.DidNotReceiveWithAnyArgs().NotifyUpdateAvailable(default!, default!);
+        (await LoadAsync()).LastNotifiedUpdateVersion.ShouldBeNull();
+    }
+
     [Fact]
     public async Task Refresh_WhenThePublisherThrows_KeepsTheLatestVersion()
     {
