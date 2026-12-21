@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, signal, ElementRef, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, signal, computed, ElementRef, viewChild } from '@angular/core';
 
 type TooltipPosition = 'top' | 'bottom' | 'left' | 'right';
 
@@ -11,8 +11,8 @@ type TooltipPosition = 'top' | 'bottom' | 'left' | 'right';
   host: {
     '(mouseenter)': 'onMouseEnter()',
     '(mouseleave)': 'onMouseLeave()',
-    '(focusin)': 'onMouseEnter()',
-    '(focusout)': 'onMouseLeave()',
+    '(focusin)': 'onFocusIn($event)',
+    '(focusout)': 'onFocusOut()',
   },
 })
 export class TooltipComponent {
@@ -20,17 +20,32 @@ export class TooltipComponent {
   position = input<TooltipPosition>('top');
 
   resolvedPosition = signal<TooltipPosition>('top');
-  visible = signal(false);
+  private readonly hovered = signal(false);
+  private readonly focused = signal(false);
+  readonly visible = computed(() => this.hovered() || this.focused());
 
   private wrapper = viewChild<ElementRef<HTMLElement>>('wrapper');
 
   onMouseEnter(): void {
     this.resolvedPosition.set(this.calculatePosition());
-    this.visible.set(true);
+    this.hovered.set(true);
   }
 
   onMouseLeave(): void {
-    this.visible.set(false);
+    this.hovered.set(false);
+  }
+
+  onFocusIn(event: FocusEvent): void {
+    // A mouse click also focuses, and that tooltip must still close on mouseleave
+    if (!(event.target as Element).matches(':focus-visible')) {
+      return;
+    }
+    this.resolvedPosition.set(this.calculatePosition());
+    this.focused.set(true);
+  }
+
+  onFocusOut(): void {
+    this.focused.set(false);
   }
 
   private calculatePosition(): TooltipPosition {

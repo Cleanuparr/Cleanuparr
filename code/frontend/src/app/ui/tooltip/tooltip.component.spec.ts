@@ -30,16 +30,48 @@ describe('TooltipComponent', () => {
     expect(bubble().classList).not.toContain('tooltip-bubble--visible');
   });
 
-  it('shows the bubble on focusin and hides it on focusout', () => {
+  it('shows the bubble on keyboard focus and hides it on blur', () => {
     const { fixture, host, bubble } = setup();
 
-    host.dispatchEvent(new Event('focusin'));
+    host.focus();
     fixture.detectChanges();
     expect(bubble().classList).toContain('tooltip-bubble--visible');
     expect(bubble().textContent).toBe('Hello');
 
-    host.dispatchEvent(new Event('focusout'));
+    host.blur();
     fixture.detectChanges();
     expect(bubble().classList).not.toContain('tooltip-bubble--visible');
+  });
+
+  it('ignores focus that is not keyboard focus', () => {
+    const { fixture, host, bubble } = setup();
+    vi.spyOn(host, 'matches').mockReturnValue(false);
+
+    host.focus();
+    fixture.detectChanges();
+
+    expect(bubble().classList).not.toContain('tooltip-bubble--visible');
+  });
+
+  it('stays visible while hovered after focus leaves', () => {
+    const { fixture, host, bubble } = setup();
+
+    host.dispatchEvent(new Event('mouseenter'));
+    host.focus();
+    host.blur();
+    fixture.detectChanges();
+
+    expect(bubble().classList).toContain('tooltip-bubble--visible');
+  });
+
+  it('stays visible while focused after the pointer leaves', () => {
+    const { fixture, host, bubble } = setup();
+
+    host.focus();
+    host.dispatchEvent(new Event('mouseenter'));
+    host.dispatchEvent(new Event('mouseleave'));
+    fixture.detectChanges();
+
+    expect(bubble().classList).toContain('tooltip-bubble--visible');
   });
 });
