@@ -49,6 +49,7 @@ interface UnlinkedFormModel {
   enabled: boolean;
   targetCategory: string;
   useTag: boolean;
+  recheckHardLinksBeforeCleanup: boolean;
   ignoredRootDirs: string[];
   categories: string[];
 }
@@ -295,6 +296,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       enabled: d.enabled,
       targetCategory: d.targetCategory,
       useTag: d.useTag,
+      recheckHardLinksBeforeCleanup: d.recheckHardLinksBeforeCleanup,
       ignoredRootDirs: [...(d.ignoredRootDirs ?? [])],
       categories: [...(d.categories ?? [])],
     };
@@ -535,6 +537,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       enabled: m.enabled,
       targetCategory: m.targetCategory,
       useTag: m.useTag,
+      recheckHardLinksBeforeCleanup: m.recheckHardLinksBeforeCleanup,
       ignoredRootDirs: m.ignoredRootDirs,
       categories: m.categories,
     };

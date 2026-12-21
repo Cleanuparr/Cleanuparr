@@ -22,6 +22,7 @@ export interface UnlinkedConfigModel {
   enabled: boolean;
   targetCategory: string;
   useTag: boolean;
+  recheckHardLinksBeforeCleanup: boolean;
   ignoredRootDirs: string[];
   categories: string[];
 }
@@ -68,6 +69,7 @@ export function createDefaultUnlinkedConfig(): UnlinkedConfigModel {
     enabled: false,
     targetCategory: 'cleanuparr-unlinked',
     useTag: false,
+    recheckHardLinksBeforeCleanup: false,
     ignoredRootDirs: [],
     categories: [],
   };

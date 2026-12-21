@@ -103,6 +103,7 @@ export class DocumentationService {
       'unlinkedEnabled': 'enable-unlinked-download-handling',
       'unlinkedTargetCategory': 'target-category',
       'unlinkedUseTag': 'use-tag',
+      'unlinkedRecheckHardLinks': 'recheck-hardlinks-before-cleanup',
       'unlinkedIgnoredRootDir': 'ignored-root-directory',
       'unlinkedCategories': 'unlinked-categories',
       'deadTorrentEnabled': 'enable-dead-torrent-handling',

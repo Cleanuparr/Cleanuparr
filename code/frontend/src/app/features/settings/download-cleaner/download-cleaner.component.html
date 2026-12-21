@@ -185,6 +185,10 @@
                       [hint]="isSelectedClientTransmission() ? 'When enabled, adds a label instead of changing the category' : 'When enabled, adds a tag instead of changing the category'"
                       helpKey="download-cleaner:unlinkedUseTag" />
                   }
+                  <app-toggle label="Recheck hardlinks before cleanup" [formField]="unlinkedForm.recheckHardLinksBeforeCleanup"
+                    featureId="unlinked-recheck-hardlinks"
+                    hint="Before a seeding rule stops or deletes an unlinked download, check its hardlinks again and skip it if it was imported in the meantime."
+                    helpKey="download-cleaner:unlinkedRecheckHardLinks" />
 
                   <div class="form-divider"></div>
 
