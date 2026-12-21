@@ -154,7 +154,11 @@ test.describe.serial('Unlinked recheck hardlinks before cleanup', () => {
       })
       .toBe(true);
     expect(await qbit.getTorrentTags(unlinked.infoHash)).toContain(MARKER);
-    expect(await qbit.isStopped(relinked.infoHash), 'the relinked torrent was stopped').toBe(false);
+    // The job may evaluate the relinked torrent after the unlinked one, so it must stay running for a while.
+    for (let i = 0; i < 10; i++) {
+      expect(await qbit.isStopped(relinked.infoHash), 'the relinked torrent was stopped').toBe(false);
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
     expect(await qbit.getTorrentTags(relinked.infoHash)).toContain(MARKER);
   });
 
