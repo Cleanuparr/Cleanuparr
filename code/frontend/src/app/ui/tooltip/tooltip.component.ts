@@ -11,6 +11,8 @@ type TooltipPosition = 'top' | 'bottom' | 'left' | 'right';
   host: {
     '(mouseenter)': 'onMouseEnter()',
     '(mouseleave)': 'onMouseLeave()',
+    '(focusin)': 'onMouseEnter()',
+    '(focusout)': 'onMouseLeave()',
   },
 })
 export class TooltipComponent {

@@ -44,7 +44,7 @@
       <div class="item-row__info">
         <span class="item-row__name">{{ instance.name }}</span>
         @if (instance.enabled && unhealthy(instance.id); as status) {
-          <app-tooltip [text]="status.errorMessage ?? 'Unreachable'">
+          <app-tooltip [text]="status.errorMessage ?? 'Unreachable'" tabindex="0">
             <app-badge severity="error" size="sm">Unreachable</app-badge>
           </app-tooltip>
         } @else {
