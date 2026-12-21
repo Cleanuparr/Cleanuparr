@@ -50,7 +50,8 @@ public class HealthNotificationDispatcher : IHostedService
 
     private async void OnClientHealthChanged(object? sender, ClientHealthChangedEventArgs e)
     {
-        if (!e.IsDegraded && !e.IsRecovered)
+        // An empty name means the client is gone from the configuration
+        if ((!e.IsDegraded && !e.IsRecovered) || string.IsNullOrEmpty(e.Status.ClientName))
         {
             return;
         }
@@ -70,7 +71,7 @@ public class HealthNotificationDispatcher : IHostedService
 
     private async void OnArrInstanceHealthChanged(object? sender, ArrInstanceHealthChangedEventArgs e)
     {
-        if (!e.IsDegraded && !e.IsRecovered)
+        if ((!e.IsDegraded && !e.IsRecovered) || string.IsNullOrEmpty(e.Status.InstanceName))
         {
             return;
         }
