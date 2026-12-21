@@ -21,7 +21,7 @@ suites+=('{
   "budget-minutes": 15,
   "stack-target": "up-stack-core",
   "image-variant": "plain",
-  "projects": "--project=account --project=arr --project=auth --project=blacklist-sync --project=core --project=general --project=notifications --project=oidc --project=queue-cleaner --project=regression --project=seeker --project=signalr"
+  "projects": "--project=account --project=api-key-env --project=arr --project=auth --project=blacklist-sync --project=core --project=general --project=notifications --project=oidc --project=queue-cleaner --project=regression --project=seeker --project=signalr"
 }')
 
 # Same stack, but the app is built from patched sources so the Seeker can be

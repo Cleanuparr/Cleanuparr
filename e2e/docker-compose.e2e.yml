@@ -122,6 +122,7 @@ services:
       HTTP_PORTS: "5000"
       PUID: "${E2E_PUID:-1000}"
       PGID: "${E2E_PGID:-1000}"
+      CLEANUPARR_API_KEY: "${E2E_APP_API_KEY:-}"
     # Ephemeral /config — wiped on every container restart. The e2e harness
     # restarts the app container between spec folders for a clean baseline.
     tmpfs:
