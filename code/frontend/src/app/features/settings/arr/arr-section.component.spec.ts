@@ -146,6 +146,24 @@ describe('ArrSectionComponent', () => {
     expect(text(fixture, '.item-row__info app-tooltip .tooltip-bubble')).toEqual(['Connection refused']);
   });
 
+  it('falls back to Unreachable as the tooltip text when there is no error message', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: null,
+    });
+
+    expect(text(fixture, '.item-row__info app-tooltip .tooltip-bubble')).toEqual(['Unreachable']);
+  });
+
+  it('shows the Enabled badge for an instance without an id', () => {
+    const unsaved: ArrInstance = { ...INSTANCE, id: undefined };
+    const { fixture } = setup('sonarr', { failedImportMaxStrikes: 3, instances: [unsaved] }, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: 'down',
+    });
+
+    expect(text(fixture, '.item-row__info app-badge')).toEqual(['Enabled']);
+    expect(fixture.nativeElement.querySelector('app-tooltip')).toBeNull();
+  });
+
   it('keeps the Enabled badge for a healthy instance', () => {
     const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
       isHealthy: true, errorMessage: null,

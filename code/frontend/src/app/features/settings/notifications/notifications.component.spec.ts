@@ -159,6 +159,33 @@ describe('NotificationsComponent', () => {
     expect(texts(rows[1], '.event-tag')).toEqual(['Slow']);
   });
 
+  it('shows the health and update event tags when enabled', () => {
+    const provider: NotificationProviderDto = {
+      ...DISCORD_PROVIDER,
+      events: {
+        ...DISCORD_PROVIDER.events,
+        onArrUnreachable: true,
+        onDownloadClientUnreachable: true,
+        onUpdateAvailable: true,
+        onAppUpdated: true,
+      },
+    };
+    const { fixture } = setup([provider]);
+
+    const row = root(fixture).querySelector<HTMLElement>('.provider-row__events')!;
+    expect(texts(row, '.event-tag')).toEqual([
+      'Failed Import',
+      'Queue Deleted',
+      'Seeker Cycle Completed',
+      'Orphaned File Moved',
+      'Orphaned File Purged',
+      'Arr Unreachable',
+      'Download Client Unreachable',
+      'Update Available',
+      'App Updated',
+    ]);
+  });
+
   it('shows the empty state when no providers are configured', () => {
     const { fixture } = setup([]);
 

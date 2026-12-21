@@ -655,6 +655,16 @@ describe('AppHubService', () => {
       expect(service.arrHealth('a2')?.isHealthy).toBe(true);
     });
 
+    it('falls back to empty maps when a snapshot omits them', async () => {
+      const { service } = await connected();
+      emit('HealthSnapshot', { clients: { c1: client('c1', true) }, arrs: { a1: arr('a1', true) } });
+
+      emit('HealthSnapshot', {});
+
+      expect(service.clientHealth('c1')).toBeUndefined();
+      expect(service.arrHealth('a1')).toBeUndefined();
+    });
+
     it('updates a single client or arr instance on change', async () => {
       const { service } = await connected();
       emit('HealthSnapshot', { clients: { c1: client('c1', true) }, arrs: { a1: arr('a1', true) } });
