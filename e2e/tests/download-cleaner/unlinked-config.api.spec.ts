@@ -27,6 +27,7 @@ test.describe('DownloadCleaner — unlinked config', () => {
       categories: ['radarr', 'sonarr'],
       ignoredRootDirs: [],
       useTag: true,
+      recheckHardLinksBeforeCleanup: true,
       targetCategory: 'cleanuparr-unlinked',
     });
     expect(update.ok).toBe(true);
@@ -35,6 +36,7 @@ test.describe('DownloadCleaner — unlinked config', () => {
     expect(after.enabled).toBe(true);
     expect(after.categories).toEqual(expect.arrayContaining(['radarr', 'sonarr']));
     expect(after.targetCategory).toBe('cleanuparr-unlinked');
+    expect(after.recheckHardLinksBeforeCleanup).toBe(true);
   });
 
   test('GET returns 404 for unknown client', async ({ api }) => {
