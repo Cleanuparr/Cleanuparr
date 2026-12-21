@@ -26,23 +26,11 @@ const FOLDERS = [
 ] as const;
 
 function projectsFor(folder: string): Project[] {
-  // The setup recreates the app with an API key, so a teardown must drop it for later folders.
-  const hasTeardown = folder === 'api-key-env';
-  const teardown: Project[] = hasTeardown
-    ? [{
-        name: `teardown:${folder}`,
-        testMatch: `tests/_setup/${folder}.teardown.ts`,
-        use: { browserName: 'chromium' },
-      }]
-    : [];
-
   return [
-    ...teardown,
     {
       name: `setup:${folder}`,
       testMatch: `tests/_setup/${folder}.setup.ts`,
       use: { browserName: 'chromium' },
-      ...(hasTeardown ? { teardown: `teardown:${folder}` } : {}),
     },
     {
       name: folder,
