@@ -169,7 +169,9 @@ public class IntegrationTestFixture : IDisposable
             new SeedingRuleEvaluator(),
             DryRunInterceptor,
             EventPublisher,
-            System.TimeProvider.System);
+            System.TimeProvider.System,
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService),
+            HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             Substitute.For<ILogger<UnlinkedDownloadsService>>(),
             DataContext,

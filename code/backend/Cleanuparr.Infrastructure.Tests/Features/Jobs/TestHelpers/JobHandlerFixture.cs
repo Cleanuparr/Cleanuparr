@@ -112,7 +112,9 @@ public class JobHandlerFixture : IDisposable
             SeedingRuleEvaluator,
             DryRunInterceptor,
             EventPublisher,
-            TimeProvider);
+            TimeProvider,
+            new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService),
+            HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             UnlinkedLogger,
             DataContext,

@@ -5,6 +5,7 @@ using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
+using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Services.Interfaces;
@@ -32,11 +33,17 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     {
     }
 
+    public interface IUnlinkedSeedingClient : ISeedingCleanupCapable, IUnlinkedCapable
+    {
+    }
+
     private readonly DataContext _dataContext;
     private readonly ISeedingRuleEvaluator _seedingRuleEvaluator;
     private readonly IDryRunInterceptor _dryRunInterceptor;
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<SeedingRulesCleanupService> _logger;
+    private readonly IHardLinkScanner _hardLinkScanner;
+    private readonly IHardLinkFileService _hardLinkFileService;
     private readonly DownloadClientConfig _clientConfig;
     private readonly SeedingRulesCleanupService _sut;
 
@@ -47,6 +54,8 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         _dryRunInterceptor = Substitute.For<IDryRunInterceptor>();
         _eventPublisher = Substitute.For<IEventPublisher>();
         _logger = Substitute.For<ILogger<SeedingRulesCleanupService>>();
+        _hardLinkScanner = Substitute.For<IHardLinkScanner>();
+        _hardLinkFileService = Substitute.For<IHardLinkFileService>();
 
         _dryRunInterceptor
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
@@ -70,7 +79,9 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
             _seedingRuleEvaluator,
             _dryRunInterceptor,
             _eventPublisher,
-            TimeProvider.System);
+            TimeProvider.System,
+            _hardLinkScanner,
+            _hardLinkFileService);
     }
 
     public void Dispose()
@@ -109,6 +120,36 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         return rule;
     }
 
+    private void AddUnlinkedConfig(
+        bool enabled = true,
+        bool recheckHardLinksBeforeCleanup = true,
+        string targetCategory = "unlinked",
+        List<string>? ignoredRootDirs = null)
+    {
+        _dataContext.UnlinkedConfigs.Add(new UnlinkedConfig
+        {
+            DownloadClientConfigId = _clientConfig.Id,
+            Enabled = enabled,
+            RecheckHardLinksBeforeCleanup = recheckHardLinksBeforeCleanup,
+            TargetCategory = targetCategory,
+            Categories = ["movies"],
+            IgnoredRootDirs = ignoredRootDirs ?? [],
+        });
+        _dataContext.SaveChanges();
+    }
+
+    private IUnlinkedSeedingClient CreateUnlinkedClient()
+    {
+        IUnlinkedSeedingClient client = Substitute.For<IUnlinkedSeedingClient>();
+        client.ClientConfig.Returns(_clientConfig);
+        return client;
+    }
+
+    private void ScannerReturns(bool hasHardlinks, bool hasErrors) =>
+        _hardLinkScanner
+            .ScanForHardLinksAsync(Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .Returns((hasHardlinks, hasErrors));
+
     private IPlainSeedingClient CreateClient()
     {
         IPlainSeedingClient client = Substitute.For<IPlainSeedingClient>();
@@ -124,7 +165,8 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         DateTime? lastActivity = null,
         bool isStopped = false,
         double ratio = 2.0,
-        double seedingHours = 10)
+        double seedingHours = 10,
+        string[]? tags = null)
     {
         ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
         torrent.DownloadId.Returns(hash);
@@ -137,7 +179,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         torrent.LastActivityTime.Returns(lastActivity);
         torrent.IsStopped.Returns(isStopped);
         torrent.TrackerDomains.Returns(Array.Empty<string>());
-        torrent.Tags.Returns(Array.Empty<string>());
+        torrent.Tags.Returns(tags ?? []);
         return torrent;
     }
 
@@ -679,5 +721,169 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         await _eventPublisher.Received(1).PublishDownloadCleaned(
             2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxRatioReached);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOff_CleansMarkedTorrent_WithoutScanning()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig(recheckHardLinksBeforeCleanup: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).DeleteDownload(torrent, false);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_WhenUnlinkedDisabled_CleansWithoutScanning()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig(enabled: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).DeleteDownload(torrent, false);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_SkipsCategoryMarkedTorrent_WhenHardlinksAreBack()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: true, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+
+        await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
+        await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadCleaned(default, default, default!, default);
+        _logger.HasLogContaining(LogLevel.Information, "skip | download has hardlinks again").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_SkipsTagMarkedTorrent_WhenHardlinksAreBack()
+    {
+        AddRule("movies");
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: true, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "movies", tags: ["Unlinked"])]);
+
+        await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
+        await _hardLinkScanner.ReceivedWithAnyArgs(1).ScanForHardLinksAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_SkipsMarkedTorrent_AndWarns_WhenScanFails()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: false, hasErrors: true);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+
+        await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
+        _logger.HasLogContaining(LogLevel.Warning, "skip | hardlinks could not be checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_CleansMarkedTorrent_WhenStillUnlinked()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: false, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).DeleteDownload(torrent, false);
+        await _eventPublisher.Received(1).PublishDownloadCleaned(
+            2.0, TimeSpan.FromHours(10), "unlinked", CleanReason.MaxRatioReached);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_CleansUnmarkedTorrent_WithoutScanning()
+    {
+        AddRule("movies");
+        AddUnlinkedConfig();
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper torrent = CreateTorrent(category: "movies");
+
+        await _sut.CleanAsync(client, [torrent]);
+
+        await client.Received(1).DeleteDownload(torrent, false);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_ClientWithoutUnlinkedSupport_CleansWithoutScanning()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+
+        DeletedHashes(client).ShouldBe(["hash1"]);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_WithIgnoredRootDirs_PopulatesFileCountsOnce_AndScansWithIgnoreRootDirs()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig(ignoredRootDirs: ["/data/media"]);
+        ScannerReturns(hasHardlinks: false, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client,
+        [
+            CreateTorrent("hash1", "unlinked"),
+            CreateTorrent("hash2", "unlinked"),
+            CreateTorrent("hash3", "unlinked"),
+        ]);
+
+        _hardLinkFileService.Received(1).PopulateFileCounts(Arg.Is<IEnumerable<string>>(dirs => dirs.SequenceEqual(new[] { "/data/media" })));
+        await _hardLinkScanner.Received(3).ScanForHardLinksAsync(
+            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), true);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_WithoutIgnoredRootDirs_DoesNotPopulateFileCounts()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: false, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+
+        _hardLinkFileService.DidNotReceiveWithAnyArgs().PopulateFileCounts(default(IEnumerable<string>)!);
+        await _hardLinkScanner.Received(1).ScanForHardLinksAsync(
+            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), false);
+    }
+
+    [Fact]
+    public async Task RecheckToggleOn_StopRule_DoesNotStopMarkedTorrent_WhenHardlinksAreBack()
+    {
+        AddRule("unlinked", action: SeedingRuleAction.Stop);
+        AddUnlinkedConfig();
+        ScannerReturns(hasHardlinks: true, hasErrors: false);
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+
+        await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadStopped(default, default, default!, default);
     }
 }
