@@ -130,7 +130,8 @@ public sealed class AppStatusUpdateNotificationTests : IDisposable
     [Theory]
     [InlineData("v1.0.0", "v2.0.0-beta")]
     [InlineData("dev", "v2.0.0")]
-    public async Task Refresh_UnparsableVersion_DoesNotNotify(string current, string latest)
+    [InlineData(null, "v2.0.0")]
+    public async Task Refresh_UnparsableVersion_DoesNotNotify(string? current, string latest)
     {
         // Arrange
         _snapshot.UpdateCurrentVersion(current, out _);
