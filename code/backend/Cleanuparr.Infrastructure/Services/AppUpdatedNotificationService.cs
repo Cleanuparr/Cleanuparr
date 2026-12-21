@@ -30,7 +30,7 @@ public sealed class AppUpdatedNotificationService : BackgroundService
         _scopeFactory = scopeFactory;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         string? currentVersion = _snapshot.Current.CurrentVersion;
 
@@ -44,7 +44,7 @@ public sealed class AppUpdatedNotificationService : BackgroundService
             await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
             await using DataContext dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
 
-            GeneralConfig config = await dataContext.GeneralConfigs.FirstAsync(cancellationToken);
+            GeneralConfig config = await dataContext.GeneralConfigs.FirstAsync(stoppingToken);
             string? previousVersion = config.LastRunVersion;
 
             if (previousVersion == currentVersion)
@@ -59,7 +59,7 @@ public sealed class AppUpdatedNotificationService : BackgroundService
             }
 
             config.LastRunVersion = currentVersion;
-            await dataContext.SaveChangesAsync(cancellationToken);
+            await dataContext.SaveChangesAsync(stoppingToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
