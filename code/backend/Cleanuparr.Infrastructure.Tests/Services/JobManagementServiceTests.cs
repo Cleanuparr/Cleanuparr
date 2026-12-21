@@ -680,5 +680,21 @@ public class JobManagementServiceTests : IDisposable
         result[0].LastRunError.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task GetAllJobs_WhenTheRunHistoryIsUnavailable_StillReturnsTheJobs()
+    {
+        SetUpScheduledJob(JobType.QueueCleaner);
+        using ServiceProvider providerWithoutEvents = new ServiceCollection().BuildServiceProvider();
+        JobManagementService service = new(
+            _logger,
+            _schedulerFactory,
+            providerWithoutEvents.GetRequiredService<IServiceScopeFactory>());
+
+        IReadOnlyList<JobInfo> result = await service.GetAllJobs();
+
+        result.ShouldHaveSingleItem().LastRunStatus.ShouldBeNull();
+        _logger.HasLogContaining(LogLevel.Error, "Error getting last job runs").ShouldBeTrue();
+    }
+
     #endregion
 }

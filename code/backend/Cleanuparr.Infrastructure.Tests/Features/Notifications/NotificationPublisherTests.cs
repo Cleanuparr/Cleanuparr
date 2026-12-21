@@ -466,6 +466,36 @@ public class NotificationPublisherTests
         m.Context.Data["Current version"].ShouldBe("2.12.0");
     }
 
+    [Theory]
+    [InlineData("arr unreachable")]
+    [InlineData("arr recovered")]
+    [InlineData("download client unreachable")]
+    [InlineData("download client recovered")]
+    [InlineData("update available")]
+    [InlineData("app updated")]
+    public async Task SystemNotifications_WhenTheQueueIsClosed_LogError(string failure)
+    {
+        // Arrange
+        Channel<NotificationMessage> closedQueue = Channel.CreateUnbounded<NotificationMessage>();
+        closedQueue.Writer.Complete();
+        NotificationPublisher publisher = new(_logger, _dryRunInterceptor, closedQueue.Writer);
+
+        // Act
+        Task notify = failure switch
+        {
+            "arr unreachable" => publisher.NotifyArrUnreachable(new ArrHealthStatus()),
+            "arr recovered" => publisher.NotifyArrRecovered(new ArrHealthStatus()),
+            "download client unreachable" => publisher.NotifyDownloadClientUnreachable(new HealthStatus()),
+            "download client recovered" => publisher.NotifyDownloadClientRecovered(new HealthStatus()),
+            "update available" => publisher.NotifyUpdateAvailable("2.11.0", "2.12.0"),
+            _ => publisher.NotifyAppUpdated("2.11.0", "2.12.0"),
+        };
+        await notify;
+
+        // Assert
+        _logger.HasLogContaining(LogLevel.Error, $"Failed to notify {failure}").ShouldBeTrue();
+    }
+
     [Fact]
     public async Task SystemNotifications_BypassTheDryRunInterceptor()
     {

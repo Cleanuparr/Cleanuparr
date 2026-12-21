@@ -164,6 +164,21 @@ public sealed class HealthNotificationDispatcherTests
     }
 
     [Fact]
+    public async Task A_failing_publisher_does_not_throw_into_the_client_health_check()
+    {
+        await StartDispatcher();
+        _eventPublisher
+            .PublishDownloadClientHealthChanged(Arg.Any<HealthStatus>(), Arg.Any<bool>())
+            .Returns(Task.FromException(new InvalidOperationException("db locked")));
+        HealthStatus status = ClientStatus(isHealthy: false);
+
+        Should.NotThrow(() => _healthCheckService.ClientHealthChanged += Raise.EventWith(
+            new ClientHealthChangedEventArgs(status.ClientId, status, ClientStatus(isHealthy: true))));
+
+        await _eventPublisher.Received(1).PublishDownloadClientHealthChanged(status, false);
+    }
+
+    [Fact]
     public async Task Stopping_unsubscribes_from_both_events()
     {
         HealthNotificationDispatcher dispatcher = BuildDispatcher();

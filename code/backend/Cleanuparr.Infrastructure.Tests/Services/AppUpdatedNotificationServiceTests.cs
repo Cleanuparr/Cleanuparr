@@ -5,6 +5,7 @@ using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.General;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
@@ -100,10 +101,28 @@ public sealed class AppUpdatedNotificationServiceTests : IDisposable
         (await LoadAsync()).LastRunVersion.ShouldBe("v1.0.0");
     }
 
-    private async Task RunAsync()
+    [Fact]
+    public async Task Start_WhenThePublisherThrows_LogsAndKeepsThePreviousVersion()
+    {
+        // Arrange
+        ILogger<AppUpdatedNotificationService> logger = Substitute.For<ILogger<AppUpdatedNotificationService>>();
+        _publisher.NotifyAppUpdated(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromException(new InvalidOperationException("queue closed")));
+        await SeedAsync("v1.0.0");
+        _snapshot.UpdateCurrentVersion("v2.0.0", out _);
+
+        // Act
+        await RunAsync(logger);
+
+        // Assert
+        logger.HasLogContaining(LogLevel.Warning, "Failed to check for an app update").ShouldBeTrue();
+        (await LoadAsync()).LastRunVersion.ShouldBe("v1.0.0");
+    }
+
+    private async Task RunAsync(ILogger<AppUpdatedNotificationService>? logger = null)
     {
         using AppUpdatedNotificationService service = new(
-            NullLogger<AppUpdatedNotificationService>.Instance,
+            logger ?? NullLogger<AppUpdatedNotificationService>.Instance,
             _snapshot,
             _provider.GetRequiredService<IServiceScopeFactory>());
 

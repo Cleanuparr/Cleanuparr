@@ -1,5 +1,7 @@
 using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Realtime;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
@@ -150,6 +152,24 @@ public sealed class HealthStatusBroadcasterTests
             Raise.EventWith(new ArrInstanceHealthChangedEventArgs(status.InstanceId, status, previousStatus: null));
 
         await _healthNotifier.DidNotReceive().NotifyArrHealthChangedAsync(Arg.Any<ArrHealthStatus>());
+    }
+
+    [Fact]
+    public async Task A_failing_arr_broadcast_is_logged_instead_of_thrown()
+    {
+        ILogger<HealthStatusBroadcaster> logger = Substitute.For<ILogger<HealthStatusBroadcaster>>();
+        _healthNotifier
+            .NotifyArrHealthChangedAsync(Arg.Any<ArrHealthStatus>())
+            .Returns(Task.FromException(new InvalidOperationException("hub down")));
+        ArrHealthStatus status = new() { InstanceId = Guid.NewGuid(), InstanceName = "main", IsHealthy = false };
+
+        HealthStatusBroadcaster broadcaster = new(logger, _healthCheckService, _healthNotifier);
+        await broadcaster.StartAsync(CancellationToken.None);
+
+        Should.NotThrow(() => _healthCheckService.ArrInstanceHealthChanged +=
+            Raise.EventWith(new ArrInstanceHealthChangedEventArgs(status.InstanceId, status, previousStatus: null)));
+
+        logger.HasLogContaining(LogLevel.Error, "Error broadcasting health status change for arr instance").ShouldBeTrue();
     }
 
     private static HealthStatus BuildStatus(bool isHealthy) => new()
