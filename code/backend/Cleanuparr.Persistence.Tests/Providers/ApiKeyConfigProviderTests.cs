@@ -48,9 +48,13 @@ public sealed class ApiKeyConfigProviderTests : IDisposable
     [Theory]
     [InlineData(63)]
     [InlineData(65)]
-    public void Resolve_wrong_length_throws(int length)
+    public void Resolve_file_with_wrong_length_key_throws(int length)
     {
-        Should.Throw<InvalidOperationException>(() => ApiKeyConfigProvider.Resolve(new string('a', length)));
+        string path = CreateTempFile(new string('a', length));
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => ApiKeyConfigProvider.Resolve(path));
+
+        exception.Message.ShouldContain("does not contain a valid key");
     }
 
     [Fact]
