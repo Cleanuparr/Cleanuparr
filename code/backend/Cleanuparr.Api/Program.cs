@@ -21,6 +21,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration
     .AddJsonFile(ConfigurationPathProvider.GetConfigFilePath(), optional: true, reloadOnChange: true);
 DatabaseConfigProvider.Initialize(builder.Configuration);
+ApiKeyConfigProvider.Initialize(builder.Configuration);
 
 await builder.InitAsync();
 builder.Logging.AddLogging();

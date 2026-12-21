@@ -113,7 +113,7 @@ public sealed class AuthController : ControllerBase
                 PasswordHash = _passwordService.HashPassword(request.Password),
                 TotpSecret = string.Empty,
                 TotpEnabled = false,
-                ApiKey = GenerateApiKey(),
+                ApiKey = ApiKeyConfigProvider.ConfiguredKey ?? GenerateApiKey(),
                 SetupCompleted = false,
                 CreatedAt = _timeProvider.GetUtcNow(),
                 UpdatedAt = _timeProvider.GetUtcNow()

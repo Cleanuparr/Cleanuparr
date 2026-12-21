@@ -3,6 +3,7 @@ using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Providers;
 using Cleanuparr.Persistence.Startup;
+using Cleanuparr.Shared.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -94,6 +95,7 @@ public static class HostExtensions
             await usersContext.Database.MigrateAsync();
         }
         await provider.OnPostMigrateAsync(usersContext.Database, DbContextKind.Users, CancellationToken.None);
+        await ApplyConfiguredApiKeyAsync(usersContext);
 
         return builder;
     }
@@ -107,5 +109,12 @@ public static class HostExtensions
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
         DownloadClientUserInfoMigrator migrator = new(loggerFactory.CreateLogger<DownloadClientUserInfoMigrator>());
         await migrator.MigrateAsync(context, CancellationToken.None);
+    }
+
+    private static async Task ApplyConfiguredApiKeyAsync(UsersContext context)
+    {
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+        ConfiguredApiKeyApplier applier = new(loggerFactory.CreateLogger<ConfiguredApiKeyApplier>(), TimeProvider.System);
+        await applier.ApplyAsync(context, ApiKeyConfigProvider.ConfiguredKey, CancellationToken.None);
     }
 }

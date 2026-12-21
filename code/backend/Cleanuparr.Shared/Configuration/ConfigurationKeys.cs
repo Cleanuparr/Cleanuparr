@@ -21,4 +21,9 @@ public static class ConfigurationKeys
     /// Sets the log directory. This applies outside Docker only.
     /// </summary>
     public const string LogsPath = "CLEANUPARR_LOGS_PATH";
+
+    /// <summary>
+    /// Sets the API key, either as 64 hex characters or as an absolute path to a file holding them.
+    /// </summary>
+    public const string ApiKey = "CLEANUPARR_API_KEY";
 }
