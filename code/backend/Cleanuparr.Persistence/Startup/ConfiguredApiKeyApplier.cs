@@ -12,6 +12,11 @@ public sealed class ConfiguredApiKeyApplier
     private readonly ILogger<ConfiguredApiKeyApplier> _logger;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Creates the applier.
+    /// </summary>
+    /// <param name="logger">Logs when the stored key changes.</param>
+    /// <param name="timeProvider">Stamps the user's update time.</param>
     public ConfiguredApiKeyApplier(ILogger<ConfiguredApiKeyApplier> logger, TimeProvider timeProvider)
     {
         _logger = logger;
