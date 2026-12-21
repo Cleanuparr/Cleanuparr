@@ -149,7 +149,11 @@ public sealed class NotificationConfigurationService : INotificationConfiguratio
             OnErroredStrike = config.OnErroredStrike,
             OnSeekerCycleCompleted = config.OnSeekerCycleCompleted,
             OnOrphanedFileMoved = config.OnOrphanedFileMoved,
-            OnOrphanedFilePurged = config.OnOrphanedFilePurged
+            OnOrphanedFilePurged = config.OnOrphanedFilePurged,
+            OnArrUnreachable = config.OnArrUnreachable,
+            OnDownloadClientUnreachable = config.OnDownloadClientUnreachable,
+            OnUpdateAvailable = config.OnUpdateAvailable,
+            OnAppUpdated = config.OnAppUpdated
         };
 
         var configuration = config.Type switch
@@ -196,6 +200,10 @@ public sealed class NotificationConfigurationService : INotificationConfiguratio
             NotificationEventType.SeekerCycleCompleted => events.OnSeekerCycleCompleted,
             NotificationEventType.OrphanedFileMoved => events.OnOrphanedFileMoved,
             NotificationEventType.OrphanedFilePurged => events.OnOrphanedFilePurged,
+            NotificationEventType.ArrUnreachable => events.OnArrUnreachable,
+            NotificationEventType.DownloadClientUnreachable => events.OnDownloadClientUnreachable,
+            NotificationEventType.UpdateAvailable => events.OnUpdateAvailable,
+            NotificationEventType.AppUpdated => events.OnAppUpdated,
             NotificationEventType.Test => true,
             _ => throw new ArgumentOutOfRangeException(nameof(eventType), $"Provider type {eventType} is not yet registered")
         };

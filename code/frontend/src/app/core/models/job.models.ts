@@ -9,4 +9,6 @@ export interface JobInfo {
   nextRunTime?: Date;
   previousRunTime?: Date;
   jobType: string;
+  lastRunStatus?: 'Completed' | 'Failed' | null;
+  lastRunError?: string | null;
 }

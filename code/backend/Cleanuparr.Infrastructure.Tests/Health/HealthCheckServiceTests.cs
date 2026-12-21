@@ -95,6 +95,8 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Error: connection refused");
+        status.ClientName.ShouldBe("qbit");
+        status.ClientTypeName.ShouldBe(DownloadClientTypeName.qBittorrent);
     }
 
     #endregion
@@ -169,6 +171,129 @@ public sealed class HealthCheckServiceTests : IDisposable
         await service.CheckClientHealthAsync(Seeded("qbit"));
 
         raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_unhealthy_client_with_a_new_error_raises_a_detail_change()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "timeout" });
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+        single.Status.ErrorMessage.ShouldBe("timeout");
+    }
+
+    [Fact]
+    public async Task An_unhealthy_client_with_the_same_error_raises_nothing()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_named_failure_after_a_nameless_one_raises_an_outage()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeTrue();
+        single.Status.ClientName.ShouldBe("qbit");
+    }
+
+    [Fact]
+    public async Task A_renamed_unhealthy_client_raises_a_detail_change()
+    {
+        Seed(SeedClient("qbit"));
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        await RenameClientAsync(Seeded("qbit"), "seedbox");
+
+        await service.CheckClientHealthAsync(Seeded("qbit"));
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.Status.ClientName.ShouldBe("seedbox");
+    }
+
+    [Fact]
+    public async Task An_outage_still_recovers_after_a_nameless_failure()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+        await DeleteClientAsync(client.Id);
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = true });
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.Status.ClientName.ShouldBe("qbit");
+    }
+
+    [Fact]
+    public async Task An_ongoing_outage_is_not_raised_again_after_a_nameless_failure()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        await DeleteClientAsync(client.Id);
+        await service.CheckClientHealthAsync(client.Id);
+        Seed(client);
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        raised.ShouldNotBeEmpty();
+        raised.ShouldAllBe(e => !e.IsDegraded && e.Status.ClientName == "qbit");
     }
 
     #endregion
@@ -474,6 +599,180 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Error: api key rejected");
+        status.InstanceName.ShouldBe("main");
+        status.InstanceType.ShouldBe(InstanceType.Radarr);
+    }
+
+    #endregion
+
+    #region Arr health events
+
+    [Fact]
+    public async Task A_first_unhealthy_arr_check_counts_as_a_degradation()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeTrue();
+        single.IsRecovered.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_first_healthy_arr_check_is_neither_degraded_nor_recovered()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Going_from_healthy_to_unhealthy_raises_an_arr_degradation()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        raised.ShouldHaveSingleItem().IsDegraded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Going_from_unhealthy_to_healthy_raises_an_arr_recovery()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        _instanceHealthChecker
+            .CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>())
+            .Returns(Task.CompletedTask);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.IsDegraded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_arr_that_stays_unhealthy_raises_nothing()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_arr_outage_still_recovers_after_a_nameless_failure()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+        Guid instanceId = Seeded("main");
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        ArrInstance instance;
+        await using (DataContext context = new(_options))
+        {
+            ArrConfig config = await context.ArrConfigs.Include(c => c.Instances).FirstAsync();
+            instance = config.Instances.Single(i => i.Id == instanceId);
+            config.Instances.Remove(instance);
+            await context.SaveChangesAsync();
+        }
+
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        await using (DataContext context = new(_options))
+        {
+            await context.AddAsync(instance);
+            await context.SaveChangesAsync();
+        }
+
+        _instanceHealthChecker
+            .CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>())
+            .Returns(Task.CompletedTask);
+
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.Status.InstanceName.ShouldBe("main");
+    }
+
+    [Fact]
+    public async Task An_unhealthy_arr_with_a_new_error_raises_a_detail_change()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        ArrProbeThrows(new InvalidOperationException("timeout"));
+
+        await service.CheckArrInstanceHealthAsync(Seeded("main"));
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsDegraded.ShouldBeFalse();
+        single.IsRecovered.ShouldBeFalse();
+        single.Status.ErrorMessage.ShouldBe("Error: timeout");
+    }
+
+    [Fact]
+    public async Task A_failed_arr_check_carries_the_instance_name_and_type()
+    {
+        SeedArr(InstanceType.Radarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+
+        await service.CheckAllArrInstancesHealthAsync();
+
+        ArrHealthStatus status = raised.ShouldHaveSingleItem().Status;
+        status.InstanceName.ShouldBe("main");
+        status.InstanceType.ShouldBe(InstanceType.Radarr);
+        status.ErrorMessage.ShouldBe("Error: down");
     }
 
     #endregion
@@ -720,6 +1019,14 @@ public sealed class HealthCheckServiceTests : IDisposable
         await using DataContext context = new(_options);
         DownloadClientConfig stored = await context.DownloadClients.FirstAsync(c => c.Id == clientId);
         stored.Enabled = enabled;
+        await context.SaveChangesAsync();
+    }
+
+    private async Task RenameClientAsync(Guid clientId, string name)
+    {
+        await using DataContext context = new(_options);
+        DownloadClientConfig stored = await context.DownloadClients.FirstAsync(c => c.Id == clientId);
+        stored.Name = name;
         await context.SaveChangesAsync();
     }
 

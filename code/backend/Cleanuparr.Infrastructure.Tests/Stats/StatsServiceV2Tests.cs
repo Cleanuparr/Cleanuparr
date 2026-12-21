@@ -74,12 +74,13 @@ public class StatsServiceV2Tests : IDisposable
         IsDryRun = isDryRun,
     };
 
-    private static JobRun Run(JobType type, JobRunStatus? status, DateTimeOffset startedAt) => new()
+    private static JobRun Run(JobType type, JobRunStatus? status, DateTimeOffset startedAt, string? error = null) => new()
     {
         Id = Guid.NewGuid(),
         Type = type,
         Status = status,
         StartedAt = startedAt,
+        ErrorMessage = error,
     };
 
     [Fact]
@@ -240,6 +241,51 @@ public class StatsServiceV2Tests : IDisposable
         queueCleaner.Failed.ShouldBe(1);
         queueCleaner.LastRunAt!.Value.ShouldBe(now.AddHours(-1));
         queueCleaner.NextRunAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetStatsV2Async_FailedLatestRunSetsLastRunStatusAndError()
+    {
+        _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Completed, Now.AddHours(-3)));
+        _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, Now.AddHours(-1), "boom"));
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        JobTypeV2Stats queueCleaner = stats.Jobs.ByType["QueueCleaner"];
+        queueCleaner.LastRunStatus.ShouldBe(JobRunStatus.Failed);
+        queueCleaner.LastRunError.ShouldBe("boom");
+    }
+
+    [Fact]
+    public async Task GetStatsV2Async_CompletedRunAfterFailureClearsLastRunError()
+    {
+        _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, Now.AddHours(-3), "boom"));
+        _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Completed, Now.AddHours(-1)));
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        JobTypeV2Stats queueCleaner = stats.Jobs.ByType["QueueCleaner"];
+        queueCleaner.LastRunStatus.ShouldBe(JobRunStatus.Completed);
+        queueCleaner.LastRunError.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetStatsV2Async_CountsHealthEventTypes()
+    {
+        _context.Events.Add(Event(EventType.ArrUnreachable));
+        _context.Events.Add(Event(EventType.ArrRecovered));
+        _context.Events.Add(Event(EventType.DownloadClientUnreachable));
+        _context.Events.Add(Event(EventType.DownloadClientRecovered));
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        stats.Events.ByType["ArrUnreachable"].ShouldBe(1);
+        stats.Events.ByType["ArrRecovered"].ShouldBe(1);
+        stats.Events.ByType["DownloadClientUnreachable"].ShouldBe(1);
+        stats.Events.ByType["DownloadClientRecovered"].ShouldBe(1);
     }
 
     [Fact]

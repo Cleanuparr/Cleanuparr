@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Cleanuparr.Domain.Entities.AppStatus;
+using Cleanuparr.Infrastructure.Features.Notifications;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Persistence;
@@ -98,6 +99,16 @@ public sealed class AppStatusRefreshService : BackgroundService
             {
                 await BroadcastAsync(status, cancellationToken);
             }
+
+            // Runs on every poll so a failed send is retried
+            try
+            {
+                await NotifyUpdateAvailableAsync(_snapshot.Current, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Failed to send the update available notification");
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -111,6 +122,32 @@ public sealed class AppStatusRefreshService : BackgroundService
                 await BroadcastAsync(status, cancellationToken);
             }
         }
+    }
+
+    private async Task NotifyUpdateAvailableAsync(AppStatus status, CancellationToken cancellationToken)
+    {
+        if (!Version.TryParse(status.CurrentVersion?.TrimStart('v'), out Version? current) ||
+            !Version.TryParse(status.LatestVersion?.TrimStart('v'), out Version? latest) ||
+            latest <= current)
+        {
+            return;
+        }
+
+        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+        await using DataContext dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
+
+        GeneralConfig config = await dataContext.GeneralConfigs.FirstAsync(cancellationToken);
+
+        if (config.LastNotifiedUpdateVersion == status.LatestVersion)
+        {
+            return;
+        }
+
+        INotificationPublisher publisher = scope.ServiceProvider.GetRequiredService<INotificationPublisher>();
+        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion);
+
+        config.LastNotifiedUpdateVersion = status.LatestVersion;
+        await dataContext.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<bool> IsStatusCheckEnabledAsync(CancellationToken cancellationToken)

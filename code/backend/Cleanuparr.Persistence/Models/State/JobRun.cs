@@ -22,6 +22,11 @@ public class JobRun
 
     public JobRunStatus? Status { get; set; }
 
+    /// <summary>
+    /// Message of the exception that failed the run, or null when it did not fail.
+    /// </summary>
+    public string? ErrorMessage { get; set; }
+
     [JsonIgnore]
     public List<Strike> Strikes { get; set; } = [];
 

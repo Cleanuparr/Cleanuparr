@@ -141,6 +141,10 @@ Every payload carries every key.
 | `seekerCycleCompleted` | The Seeker has searched every eligible item on an instance once. |
 | `orphanedFileMoved` | Download Cleaner moves an orphaned entry to the orphaned directory. |
 | `orphanedFilePurged` | Download Cleaner deletes an entry from the orphaned directory. |
+| `arrUnreachable` | A media manager fails its health check, or recovers from it. |
+| `downloadClientUnreachable` | A download client fails its health check, or recovers from it. |
+| `updateAvailable` | A newer Cleanuparr version is released. |
+| `appUpdated` | Cleanuparr starts for the first time on a new version. |
 
 **Data keys per event**
 
@@ -322,6 +326,51 @@ See [Seeker Cycle Completed](./index.mdx#seeker-cycle-completed) for when the nu
 | `path` | `/downloads/orphaned/Some.Show.S01E02` | The deleted path. |
 | `purgeAfterHours` | `720` | The client's Purge Orphaned After setting. |
 | `url` | `http://qbittorrent:8080/` | The download client. |
+
+**Arr unreachable and download client unreachable**
+
+`eventType`: `arrUnreachable` or `downloadClientUnreachable`.
+The same event type covers the recovery notification.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `instance` | `Sonarr 4K` | Arr only. The instance name. |
+| `instanceType` | `Sonarr` | Arr only. Same values as strikes. |
+| `client` | `qBittorrent 1` | Download client only. The client name. |
+| `clientType` | `qBittorrent` | Download client only. |
+| `lastChecked` | `2026-10-28 12:00:00Z` | Time of the health check, UTC. |
+| `error` | `Connection refused` | Unreachable only. Left out when the check gave no reason. |
+
+`severity` is `warning` when unreachable and `information` on recovery.
+`title` is `Media manager unreachable`, `Media manager recovered`, `Download client unreachable` or `Download client recovered`.
+`description` is the instance or client name.
+
+See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreachable](./index.mdx#download-client-unreachable).
+
+**Update available**
+
+`eventType`: `updateAvailable`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `currentVersion` | `2.10.0` | The running version. |
+| `latestVersion` | `2.11.0` | The newest release. |
+| `release` | `https://github.com/Cleanuparr/Cleanuparr/releases/2.11.0` | The release page. |
+
+`severity`: `information`. `title`: `Update available`.
+`description`: `Cleanuparr <latest> is available`.
+
+**App updated**
+
+`eventType`: `appUpdated`.
+
+| Key | Example | Notes |
+| --- | --- | --- |
+| `previousVersion` | `2.10.0` | The version that ran before. |
+| `currentVersion` | `2.11.0` | The version that started now. |
+
+`severity`: `information`. `title`: `Cleanuparr updated`.
+`description`: `Cleanuparr updated to <current>`.
 
 </ConfigSection>
 

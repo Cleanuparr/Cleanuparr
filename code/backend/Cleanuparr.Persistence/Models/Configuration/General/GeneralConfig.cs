@@ -43,6 +43,16 @@ public sealed record GeneralConfig : IConfig
     /// </summary>
     public ushort HistoryRetentionDays { get; set; } = 365;
 
+    /// <summary>
+    /// App version of the previous start, used to detect upgrades. Not exposed through the settings API.
+    /// </summary>
+    public string? LastRunVersion { get; set; }
+
+    /// <summary>
+    /// Latest version the user was already told about. Not exposed through the settings API.
+    /// </summary>
+    public string? LastNotifiedUpdateVersion { get; set; }
+
     public LoggingConfig Log { get; set; } = new();
 
     public AuthConfig Auth { get; set; } = new();

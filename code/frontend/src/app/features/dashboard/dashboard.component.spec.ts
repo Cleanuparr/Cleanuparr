@@ -97,7 +97,8 @@ describe('DashboardComponent', () => {
     cfScoreUpgradesError?: ApiError;
     dryRun?: boolean;
     configError?: ApiError;
-    jobs?: { jobType: string; status: string }[];
+    jobs?: { jobType: string; status: string; lastRunStatus?: 'Completed' | 'Failed' | null; lastRunError?: string | null }[];
+    health?: { clients: Record<string, unknown>; arrs: Record<string, unknown> };
     displaySupportBanner?: boolean;
     connected?: boolean;
     manualEventsPending?: Subject<unknown>;
@@ -127,6 +128,7 @@ describe('DashboardComponent', () => {
           useValue: {
             isConnected: signal(options.connected ?? true),
             jobs: signal(options.jobs ?? [{ jobType: 'QueueCleaner', status: 'Scheduled' }]),
+            health: signal(options.health ?? { clients: {}, arrs: {} }),
             logs: hubLogs,
             events: hubEvents,
             strikes: signal([]),
@@ -344,6 +346,40 @@ describe('DashboardComponent', () => {
 
     const line: HTMLElement = fixture.nativeElement.querySelector('.status-line');
     expect(line.getAttribute('data-tone')).toBe('good');
+  });
+
+  it('shows a failed badge and the error for a job whose last run failed', () => {
+    const { fixture } = setup({
+      jobs: [
+        { jobType: 'QueueCleaner', status: 'Scheduled', lastRunStatus: 'Failed', lastRunError: 'Connection refused' },
+        { jobType: 'MalwareBlocker', status: 'Scheduled', lastRunStatus: 'Completed', lastRunError: null },
+      ],
+    });
+
+    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.jobs-table__row'));
+    expect(rows[0].textContent).toContain('Last run failed');
+    expect(rows[0].querySelector('.jobs-table__error')?.textContent).toContain('Connection refused');
+    expect(rows[1].textContent).not.toContain('Last run failed');
+    expect(rows[1].querySelector('.jobs-table__error')).toBeNull();
+  });
+
+  it('warns with the names of unhealthy media managers and clients', () => {
+    const { fixture } = setup({
+      health: {
+        clients: { c1: { clientName: 'qBit box', isHealthy: false }, c2: { clientName: 'Fine', isHealthy: true } },
+        arrs: { a1: { instanceName: 'Main Sonarr', isHealthy: false } },
+      },
+    });
+
+    const warning: HTMLElement = fixture.nativeElement.querySelector('.health-warning');
+    expect(warning.textContent).toContain('Main Sonarr, qBit box');
+    expect(warning.textContent).not.toContain('Fine');
+  });
+
+  it('hides the health warning when everything is reachable', () => {
+    const { fixture } = setup();
+
+    expect(fixture.nativeElement.querySelector('.health-warning')).toBeNull();
   });
 
   it('names how many actions need the user when events are waiting', () => {

@@ -17,5 +17,9 @@ public enum NotificationEventType
     ErroredStrike,
     SeekerCycleCompleted,
     OrphanedFileMoved,
-    OrphanedFilePurged
+    OrphanedFilePurged,
+    ArrUnreachable,
+    DownloadClientUnreachable,
+    UpdateAvailable,
+    AppUpdated
 }

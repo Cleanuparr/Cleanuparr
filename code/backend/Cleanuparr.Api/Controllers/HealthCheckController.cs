@@ -1,3 +1,4 @@
+using Cleanuparr.Api.Contracts.Responses;
 using Cleanuparr.Api.Extensions;
 using Cleanuparr.Infrastructure.Health;
 using Microsoft.AspNetCore.Authorization;
@@ -56,6 +57,20 @@ public class HealthCheckController : ControllerBase
     {
         var results = await _healthCheckService.CheckAllClientsHealthAsync();
         return Ok(results);
+    }
+
+    /// <summary>
+    /// Triggers a health check for all download clients and arr instances
+    /// </summary>
+    [HttpPost("check-all")]
+    public async Task<IActionResult> CheckEverything()
+    {
+        Task<IDictionary<Guid, HealthStatus>> clients = _healthCheckService.CheckAllClientsHealthAsync();
+        Task<IDictionary<Guid, ArrHealthStatus>> arrs = _healthCheckService.CheckAllArrInstancesHealthAsync();
+
+        await Task.WhenAll(clients, arrs);
+
+        return Ok(new HealthSnapshotResponse(clients.Result, arrs.Result));
     }
 
     /// <summary>

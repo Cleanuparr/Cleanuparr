@@ -31,6 +31,10 @@ const DISCORD_PROVIDER: NotificationProviderDto = {
     onSeekerCycleCompleted: true,
     onOrphanedFileMoved: true,
     onOrphanedFilePurged: true,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   },
   configuration: { webhookUrl: 'https://discord.com/api/webhooks/abc' },
 };
@@ -56,6 +60,10 @@ const TELEGRAM_PROVIDER: NotificationProviderDto = {
     onSeekerCycleCompleted: false,
     onOrphanedFileMoved: false,
     onOrphanedFilePurged: false,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   },
   configuration: { botToken: 'token', chatId: '-100' },
 };
@@ -149,6 +157,33 @@ describe('NotificationsComponent', () => {
     const rows = root(fixture).querySelectorAll<HTMLElement>('.provider-row__events');
     expect(texts(rows[0], '.event-tag')).toEqual(['Failed Import', 'Queue Deleted', 'Seeker Cycle Completed', 'Orphaned File Moved', 'Orphaned File Purged']);
     expect(texts(rows[1], '.event-tag')).toEqual(['Slow']);
+  });
+
+  it('shows the health and update event tags when enabled', () => {
+    const provider: NotificationProviderDto = {
+      ...DISCORD_PROVIDER,
+      events: {
+        ...DISCORD_PROVIDER.events,
+        onArrUnreachable: true,
+        onDownloadClientUnreachable: true,
+        onUpdateAvailable: true,
+        onAppUpdated: true,
+      },
+    };
+    const { fixture } = setup([provider]);
+
+    const row = root(fixture).querySelector<HTMLElement>('.provider-row__events')!;
+    expect(texts(row, '.event-tag')).toEqual([
+      'Failed Import',
+      'Queue Deleted',
+      'Seeker Cycle Completed',
+      'Orphaned File Moved',
+      'Orphaned File Purged',
+      'Arr Unreachable',
+      'Download Client Unreachable',
+      'Update Available',
+      'App Updated',
+    ]);
   });
 
   it('shows the empty state when no providers are configured', () => {

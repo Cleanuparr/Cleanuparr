@@ -4,10 +4,12 @@ import {
 import { NgIcon } from '@ng-icons/core';
 import { form, validate, FormField } from '@angular/forms/signals';
 import {
-  CardComponent, ButtonComponent, NumberInputComponent, ToggleComponent, BadgeComponent,
+  CardComponent, ButtonComponent, NumberInputComponent, ToggleComponent, BadgeComponent, TooltipComponent,
 } from '@ui';
 import { ArrApi } from '@core/api/arr.api';
 import { ToastService } from '@core/services/toast.service';
+import { AppHubService } from '@core/realtime/app-hub.service';
+import { ArrHealthStatus } from '@core/models/health.models';
 import { ThemeService } from '@core/services/theme.service';
 import { ArrInstance, ArrConfig } from '@shared/models/arr-config.model';
 import type { ArrType } from '@shared/models/enums';
@@ -25,7 +27,7 @@ interface FailedImportFormModel {
   standalone: true,
   imports: [
     CardComponent, ButtonComponent, NumberInputComponent, ToggleComponent, BadgeComponent,
-    NgIcon, FormField,
+    TooltipComponent, NgIcon, FormField,
   ],
   host: {
     '[attr.id]': 'type()',
@@ -38,6 +40,7 @@ export class ArrSectionComponent {
   private readonly api = inject(ArrApi);
   private readonly toast = inject(ToastService);
   private readonly themeService = inject(ThemeService);
+  private readonly hub = inject(AppHubService);
 
   readonly type = input.required<ArrType>();
   readonly config = input.required<ArrConfig>();
@@ -49,6 +52,11 @@ export class ArrSectionComponent {
 
   readonly meta = computed(() => ARR_APP_META[this.type()]);
   readonly instances = computed(() => this.config().instances ?? []);
+
+  unhealthy(id: string | undefined): ArrHealthStatus | undefined {
+    const status = id ? this.hub.arrHealth(id) : undefined;
+    return status?.isHealthy === false ? status : undefined;
+  }
 
   readonly strikesOpen = signal(false);
 

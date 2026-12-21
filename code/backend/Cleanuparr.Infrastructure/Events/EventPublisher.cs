@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.Notifications;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
@@ -322,6 +323,64 @@ public class EventPublisher : IEventPublisher
             });
 
         await _notificationPublisher.NotifyOrphanedFilePurged(path, purgeAfterHours);
+    }
+
+    /// <summary>
+    /// Publishes an arr instance health change event with notifications
+    /// </summary>
+    public async Task PublishArrHealthChanged(ArrHealthStatus status, bool recovered)
+    {
+        // Runs outside any job, so the ambient context is empty and the status supplies every field.
+        await PublishAsync(
+            recovered ? EventType.ArrRecovered : EventType.ArrUnreachable,
+            recovered
+                ? $"{status.InstanceType} instance {status.InstanceName} is reachable again"
+                : $"{status.InstanceType} instance {status.InstanceName} is unreachable: {status.ErrorMessage}",
+            recovered ? EventSeverity.Information : EventSeverity.Warning,
+            configure: e =>
+            {
+                e.ArrInstanceId = status.InstanceId;
+                e.InstanceType = status.InstanceType;
+            },
+            isDryRun: false);
+
+        if (recovered)
+        {
+            await _notificationPublisher.NotifyArrRecovered(status);
+        }
+        else
+        {
+            await _notificationPublisher.NotifyArrUnreachable(status);
+        }
+    }
+
+    /// <summary>
+    /// Publishes a download client health change event with notifications
+    /// </summary>
+    public async Task PublishDownloadClientHealthChanged(HealthStatus status, bool recovered)
+    {
+        await PublishAsync(
+            recovered ? EventType.DownloadClientRecovered : EventType.DownloadClientUnreachable,
+            recovered
+                ? $"{status.ClientTypeName} client {status.ClientName} is reachable again"
+                : $"{status.ClientTypeName} client {status.ClientName} is unreachable: {status.ErrorMessage}",
+            recovered ? EventSeverity.Information : EventSeverity.Warning,
+            configure: e =>
+            {
+                e.DownloadClientId = status.ClientId;
+                e.DownloadClientType = status.ClientTypeName;
+                e.DownloadClientName = status.ClientName;
+            },
+            isDryRun: false);
+
+        if (recovered)
+        {
+            await _notificationPublisher.NotifyDownloadClientRecovered(status);
+        }
+        else
+        {
+            await _notificationPublisher.NotifyDownloadClientUnreachable(status);
+        }
     }
 
     /// <summary>

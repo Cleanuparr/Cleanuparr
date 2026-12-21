@@ -4,6 +4,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Context;
 using System.Threading.Channels;
 using Cleanuparr.Infrastructure.Features.Notifications.Models;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
 using Microsoft.Extensions.Logging;
@@ -178,9 +179,95 @@ public class NotificationPublisher : INotificationPublisher
         }
     }
 
+    public virtual async Task NotifyArrUnreachable(ArrHealthStatus status)
+    {
+        try
+        {
+            NotificationContext context = BuildArrHealthContext(status, recovered: false);
+            await SendSystemNotificationAsync(NotificationEventType.ArrUnreachable, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify arr unreachable");
+        }
+    }
+
+    public virtual async Task NotifyArrRecovered(ArrHealthStatus status)
+    {
+        try
+        {
+            NotificationContext context = BuildArrHealthContext(status, recovered: true);
+            await SendSystemNotificationAsync(NotificationEventType.ArrUnreachable, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify arr recovered");
+        }
+    }
+
+    public virtual async Task NotifyDownloadClientUnreachable(HealthStatus status)
+    {
+        try
+        {
+            NotificationContext context = BuildDownloadClientHealthContext(status, recovered: false);
+            await SendSystemNotificationAsync(NotificationEventType.DownloadClientUnreachable, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify download client unreachable");
+        }
+    }
+
+    public virtual async Task NotifyDownloadClientRecovered(HealthStatus status)
+    {
+        try
+        {
+            NotificationContext context = BuildDownloadClientHealthContext(status, recovered: true);
+            await SendSystemNotificationAsync(NotificationEventType.DownloadClientUnreachable, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify download client recovered");
+        }
+    }
+
+    public virtual async Task NotifyUpdateAvailable(string currentVersion, string latestVersion)
+    {
+        try
+        {
+            NotificationContext context = BuildUpdateAvailableContext(currentVersion, latestVersion);
+            await SendSystemNotificationAsync(NotificationEventType.UpdateAvailable, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify update available");
+        }
+    }
+
+    public virtual async Task NotifyAppUpdated(string previousVersion, string currentVersion)
+    {
+        try
+        {
+            NotificationContext context = BuildAppUpdatedContext(previousVersion, currentVersion);
+            await SendSystemNotificationAsync(NotificationEventType.AppUpdated, context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify app updated");
+        }
+    }
+
     private async Task SendNotificationAsync(NotificationEventType eventType, NotificationContext context)
     {
         await _dryRunInterceptor.InterceptAsync(() => SendNotificationInternalAsync((eventType, context)));
+    }
+
+    /// <summary>
+    /// Health and version notifications report state and change nothing, so dry run does not silence them.
+    /// </summary>
+    private Task SendSystemNotificationAsync(NotificationEventType eventType, NotificationContext context)
+    {
+        return SendNotificationInternalAsync((eventType, context));
     }
 
     private async Task SendNotificationInternalAsync((NotificationEventType eventType, NotificationContext context) parameters)
@@ -455,6 +542,87 @@ public class NotificationPublisher : INotificationPublisher
                 ["Path"] = path,
                 ["Purge after hours"] = purgeAfterHours.ToString(CultureInfo.InvariantCulture),
                 ["Url"] = clientUrl.ToString(),
+            }
+        };
+    }
+
+    private static NotificationContext BuildArrHealthContext(ArrHealthStatus status, bool recovered)
+    {
+        Dictionary<string, string> data = new()
+        {
+            ["Instance"] = status.InstanceName,
+            ["Instance type"] = status.InstanceType.ToString(),
+            ["Last checked"] = status.LastChecked.ToString("u", CultureInfo.InvariantCulture),
+        };
+
+        if (!recovered && !string.IsNullOrEmpty(status.ErrorMessage))
+        {
+            data["Error"] = status.ErrorMessage;
+        }
+
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.ArrUnreachable,
+            Title = recovered ? "Media manager recovered" : "Media manager unreachable",
+            Description = status.InstanceName,
+            Severity = recovered ? EventSeverity.Information : EventSeverity.Warning,
+            Data = data
+        };
+    }
+
+    private static NotificationContext BuildDownloadClientHealthContext(HealthStatus status, bool recovered)
+    {
+        Dictionary<string, string> data = new()
+        {
+            ["Client"] = status.ClientName,
+            ["Client type"] = status.ClientTypeName.ToString(),
+            ["Last checked"] = status.LastChecked.ToString("u", CultureInfo.InvariantCulture),
+        };
+
+        if (!recovered && !string.IsNullOrEmpty(status.ErrorMessage))
+        {
+            data["Error"] = status.ErrorMessage;
+        }
+
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.DownloadClientUnreachable,
+            Title = recovered ? "Download client recovered" : "Download client unreachable",
+            Description = status.ClientName,
+            Severity = recovered ? EventSeverity.Information : EventSeverity.Warning,
+            Data = data
+        };
+    }
+
+    private static NotificationContext BuildUpdateAvailableContext(string currentVersion, string latestVersion)
+    {
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.UpdateAvailable,
+            Title = "Update available",
+            Description = $"Cleanuparr {latestVersion} is available",
+            Severity = EventSeverity.Information,
+            Data = new Dictionary<string, string>
+            {
+                ["Current version"] = currentVersion,
+                ["Latest version"] = latestVersion,
+                ["Release"] = $"https://github.com/Cleanuparr/Cleanuparr/releases/tag/{latestVersion}",
+            }
+        };
+    }
+
+    private static NotificationContext BuildAppUpdatedContext(string previousVersion, string currentVersion)
+    {
+        return new NotificationContext
+        {
+            EventType = NotificationEventType.AppUpdated,
+            Title = "Cleanuparr updated",
+            Description = $"Cleanuparr updated to {currentVersion}",
+            Severity = EventSeverity.Information,
+            Data = new Dictionary<string, string>
+            {
+                ["Previous version"] = previousVersion,
+                ["Current version"] = currentVersion,
             }
         };
     }

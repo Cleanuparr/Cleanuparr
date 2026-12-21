@@ -31,6 +31,10 @@ const DEFAULT_EVENTS = {
   onSeekerCycleCompleted: false,
   onOrphanedFileMoved: false,
   onOrphanedFilePurged: false,
+  onArrUnreachable: false,
+  onDownloadClientUnreachable: false,
+  onUpdateAvailable: false,
+  onAppUpdated: false,
 };
 
 const NTFY_PROVIDER: NotificationProviderDto = {
@@ -54,6 +58,10 @@ const NTFY_PROVIDER: NotificationProviderDto = {
     onSeekerCycleCompleted: false,
     onOrphanedFileMoved: false,
     onOrphanedFilePurged: false,
+    onArrUnreachable: false,
+    onDownloadClientUnreachable: false,
+    onUpdateAvailable: false,
+    onAppUpdated: false,
   },
   configuration: {
     serverUrl: 'https://ntfy.example.com',
@@ -930,6 +938,10 @@ describe('NotificationProviderModalComponent', () => {
   it.each([
     ['Orphaned File Moved', 'onOrphanedFileMoved'],
     ['Orphaned File Purged', 'onOrphanedFilePurged'],
+    ['Arr Unreachable', 'onArrUnreachable'],
+    ['Download Client Unreachable', 'onDownloadClientUnreachable'],
+    ['Update Available', 'onUpdateAvailable'],
+    ['App Updated', 'onAppUpdated'],
   ] as const)('renders the %s toggle and sends its value on save', (label, flag) => {
     const { fixture, component, api } = setup({ initialType: NotificationProviderType.Discord });
 

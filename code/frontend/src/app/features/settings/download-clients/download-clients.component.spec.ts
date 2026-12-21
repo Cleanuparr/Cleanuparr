@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { DownloadClientApi } from '@core/api/download-client.api';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ToastService } from '@core/services/toast.service';
 import { ClientConfig, DownloadClientConfig, DownloadClientTypesResponse } from '@shared/models/download-client-config.model';
@@ -181,11 +182,14 @@ describe('DownloadClientsComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function setup(api = createApi(), toast = createToast()): Setup {
+  function setup(
+    api = createApi(), toast = createToast(), health: Record<string, { isHealthy: boolean; errorMessage: string | null }> = {},
+  ): Setup {
     TestBed.configureTestingModule({
       providers: [
         { provide: DownloadClientApi, useValue: api },
         { provide: ToastService, useValue: toast },
+        { provide: AppHubService, useValue: { clientHealth: (id: string) => health[id] } },
       ],
     });
 
@@ -200,6 +204,35 @@ describe('DownloadClientsComponent', () => {
       confirm: TestBed.inject(ConfirmService),
     };
   }
+
+  it('shows Unreachable with the error for an enabled unhealthy client only', () => {
+    const { fixture } = setup(createApi(), createToast(), {
+      'client-qb': { isHealthy: false, errorMessage: 'Connection refused' },
+      'client-dl': { isHealthy: false, errorMessage: 'Connection refused' },
+    });
+
+    expect(text(fixture, '.item-row app-badge')).toEqual(['Unreachable', 'qBittorrent', 'Disabled', 'Deluge']);
+    expect(text(fixture, '.item-row app-tooltip .tooltip-bubble')).toEqual(['Connection refused']);
+  });
+
+  it('falls back to Unreachable as the tooltip text when there is no error message', () => {
+    const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: false, errorMessage: null } });
+
+    expect(text(fixture, '.item-row app-tooltip .tooltip-bubble')).toEqual(['Unreachable']);
+  });
+
+  it('makes the Unreachable badge reachable by keyboard', () => {
+    const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: false, errorMessage: 'down' } });
+
+    const tooltip: HTMLElement = fixture.nativeElement.querySelector('.item-row app-tooltip');
+    expect(tooltip.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps the Enabled badge for a healthy client', () => {
+    const { fixture } = setup(createApi(), createToast(), { 'client-qb': { isHealthy: true, errorMessage: null } });
+
+    expect(text(fixture, '.item-row app-badge')[0]).toBe('Enabled');
+  });
 
   it('loads the configured clients and renders their type and host', () => {
     const { fixture, component } = setup();

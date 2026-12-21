@@ -20,6 +20,10 @@ public enum EventType
     SeekerCycleCompleted,
     OrphanedFileMoved,
     OrphanedFilePurged,
+    ArrUnreachable,
+    ArrRecovered,
+    DownloadClientUnreachable,
+    DownloadClientRecovered,
 
     /// <summary>
     /// Text this build does not know.

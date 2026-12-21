@@ -43,6 +43,7 @@ public sealed class GenericJob<T> : IJob
         Guid jobRunId = Guid.CreateVersion7();
         JobType jobType = Enum.Parse<JobType>(typeof(T).Name);
         JobRunStatus? status = null;
+        string? errorMessage = null;
         bool trackedDryRun = false;
 
         try
@@ -75,12 +76,12 @@ public sealed class GenericJob<T> : IJob
             await handler.ExecuteAsync(context.CancellationToken);
 
             status = JobRunStatus.Completed;
-            await BroadcastJobStatus(hubContext, jobManagementService, jobType, true);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "{name} failed", typeof(T).Name);
             status = JobRunStatus.Failed;
+            errorMessage = ex.Message;
         }
         finally
         {
@@ -92,12 +93,25 @@ public sealed class GenericJob<T> : IJob
 
             await using var finalScope = _scopeFactory.CreateAsyncScope();
             var eventsContext = finalScope.ServiceProvider.GetRequiredService<EventsContext>();
-            var jobRun = await eventsContext.JobRuns.FindAsync(jobRunId);
-            if (jobRun is not null)
+            try
             {
-                jobRun.CompletedAt = _timeProvider.GetUtcNow();
-                jobRun.Status = status;
-                await eventsContext.SaveChangesAsync();
+                JobRun? jobRun = await eventsContext.JobRuns.FindAsync(jobRunId);
+                if (jobRun is not null)
+                {
+                    jobRun.CompletedAt = _timeProvider.GetUtcNow();
+                    jobRun.Status = status;
+                    jobRun.ErrorMessage = errorMessage;
+                    await eventsContext.SaveChangesAsync();
+                }
+            }
+            finally
+            {
+                // Broadcast even when the save fails so the UI never stays on "Running".
+                await BroadcastJobStatus(
+                    finalScope.ServiceProvider.GetRequiredService<IHubContext<AppHub>>(),
+                    finalScope.ServiceProvider.GetRequiredService<IJobManagementService>(),
+                    jobType,
+                    true);
             }
         }
     }

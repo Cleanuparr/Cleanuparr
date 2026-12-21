@@ -11,6 +11,11 @@ public interface IHealthCheckService
     event EventHandler<ClientHealthChangedEventArgs> ClientHealthChanged;
 
     /// <summary>
+    /// Occurs when an arr instance's health status changes
+    /// </summary>
+    event EventHandler<ArrInstanceHealthChangedEventArgs> ArrInstanceHealthChanged;
+
+    /// <summary>
     /// Occurs when a client is no longer covered by the health sweep
     /// </summary>
     event EventHandler<ClientHealthRemovedEventArgs> ClientHealthRemoved;

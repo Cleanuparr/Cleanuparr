@@ -7,40 +7,56 @@ namespace Cleanuparr.Api.Hubs;
 /// <inheritdoc cref="IHealthNotifier" />
 public sealed class HealthNotifier : IHealthNotifier
 {
-    private readonly IHubContext<HealthStatusHub> _hubContext;
+    private readonly IHubContext<AppHub> _appHub;
+    private readonly IHubContext<HealthStatusHub> _healthStatusHub;
 
-    public HealthNotifier(IHubContext<HealthStatusHub> hubContext)
+    public HealthNotifier(IHubContext<AppHub> appHub, IHubContext<HealthStatusHub> healthStatusHub)
     {
-        _hubContext = hubContext;
+        _appHub = appHub;
+        _healthStatusHub = healthStatusHub;
     }
 
     /// <inheritdoc />
     public Task NotifyHealthStatusChangedAsync(HealthStatus status)
     {
-        return _hubContext.Clients.All.SendAsync("HealthStatusChanged", status);
+        return SendAsync("HealthStatusChanged", status);
+    }
+
+    /// <inheritdoc />
+    public Task NotifyArrHealthChangedAsync(ArrHealthStatus status)
+    {
+        return SendAsync("ArrHealthStatusChanged", status);
     }
 
     /// <inheritdoc />
     public Task NotifyClientDegradedAsync(HealthStatus status)
     {
-        return _hubContext.Clients.All.SendAsync("ClientDegraded", status);
+        return SendAsync("ClientDegraded", status);
     }
 
     /// <inheritdoc />
     public Task NotifyClientRecoveredAsync(HealthStatus status)
     {
-        return _hubContext.Clients.All.SendAsync("ClientRecovered", status);
+        return SendAsync("ClientRecovered", status);
     }
 
     /// <inheritdoc />
     public Task NotifyClientRemovedAsync(Guid clientId)
     {
-        return _hubContext.Clients.All.SendAsync("ClientRemoved", clientId);
+        return SendAsync("ClientRemoved", clientId);
     }
 
     /// <inheritdoc />
     public Task NotifyArrInstanceRemovedAsync(Guid instanceId)
     {
-        return _hubContext.Clients.All.SendAsync("ArrInstanceRemoved", instanceId);
+        return SendAsync("ArrInstanceRemoved", instanceId);
+    }
+
+    // HealthStatusHub stays fed for external subscribers.
+    private Task SendAsync(string method, object payload)
+    {
+        return Task.WhenAll(
+            _appHub.Clients.All.SendAsync(method, payload),
+            _healthStatusHub.Clients.All.SendAsync(method, payload));
     }
 }

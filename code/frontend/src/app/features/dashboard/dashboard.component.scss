@@ -767,6 +767,12 @@ app-stats-card {
     white-space: nowrap;
   }
 
+  &__error {
+    font-size: var(--font-size-xs);
+    color: var(--color-error-text);
+    overflow-wrap: anywhere;
+  }
+
   &__empty {
     display: flex;
     align-items: center;

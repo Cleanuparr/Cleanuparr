@@ -98,5 +98,6 @@ public static class ServicesDI
             .AddSingleton(TimeProvider.System)
             .AddSingleton<AppStatusSnapshot>()
             .AddHostedService<AppStatusRefreshService>()
+            .AddHostedService<AppUpdatedNotificationService>()
             .AddHostedService<SeekerCommandMonitor>();
 }

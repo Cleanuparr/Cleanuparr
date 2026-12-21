@@ -5,6 +5,7 @@ import { ArrApi } from '@core/api/arr.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { ThemeService } from '@core/services/theme.service';
 import { ArrConfig, ArrInstance } from '@shared/models/arr-config.model';
 import type { ArrType } from '@shared/models/enums';
@@ -40,6 +41,8 @@ function createTheme() {
     themedIconSrc: vi.fn((src: string) => src),
   };
 }
+
+type ArrHealthStub = { isHealthy: boolean; errorMessage: string | null } | undefined;
 
 interface Setup {
   fixture: ComponentFixture<HostComponent>;
@@ -85,12 +88,14 @@ describe('ArrSectionComponent', () => {
 
   function setup(
     type: ArrType = 'sonarr', config = CONFIG, api = createApi(), toast = createToast(), theme = createTheme(),
+    health: ArrHealthStub = undefined,
   ): Setup {
     TestBed.configureTestingModule({
       providers: [
         { provide: ArrApi, useValue: api },
         { provide: ToastService, useValue: toast },
         { provide: ThemeService, useValue: theme },
+        { provide: AppHubService, useValue: { arrHealth: () => health } },
         { provide: FeatureBadgeService, useValue: { isNew: () => true } },
       ],
     });
@@ -128,6 +133,58 @@ describe('ArrSectionComponent', () => {
   it('shows a disabled badge for a disabled instance', () => {
     const disabledInstance: ArrInstance = { ...INSTANCE, enabled: false };
     const { fixture } = setup('sonarr', { failedImportMaxStrikes: 3, instances: [disabledInstance] });
+
+    expect(text(fixture, '.item-row__info app-badge')).toEqual(['Disabled']);
+  });
+
+  it('shows an Unreachable badge with the error for an enabled unhealthy instance', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: 'Connection refused',
+    });
+
+    expect(text(fixture, '.item-row__info app-badge')).toEqual(['Unreachable']);
+    expect(text(fixture, '.item-row__info app-tooltip .tooltip-bubble')).toEqual(['Connection refused']);
+  });
+
+  it('makes the Unreachable badge reachable by keyboard', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: 'down',
+    });
+
+    const tooltip: HTMLElement = fixture.nativeElement.querySelector('.item-row__info app-tooltip');
+    expect(tooltip.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('falls back to Unreachable as the tooltip text when there is no error message', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: null,
+    });
+
+    expect(text(fixture, '.item-row__info app-tooltip .tooltip-bubble')).toEqual(['Unreachable']);
+  });
+
+  it('shows the Enabled badge for an instance without an id', () => {
+    const unsaved: ArrInstance = { ...INSTANCE, id: undefined };
+    const { fixture } = setup('sonarr', { failedImportMaxStrikes: 3, instances: [unsaved] }, createApi(), createToast(), createTheme(), {
+      isHealthy: false, errorMessage: 'down',
+    });
+
+    expect(text(fixture, '.item-row__info app-badge')).toEqual(['Enabled']);
+    expect(fixture.nativeElement.querySelector('app-tooltip')).toBeNull();
+  });
+
+  it('keeps the Enabled badge for a healthy instance', () => {
+    const { fixture } = setup('sonarr', CONFIG, createApi(), createToast(), createTheme(), {
+      isHealthy: true, errorMessage: null,
+    });
+
+    expect(text(fixture, '.item-row__info app-badge')).toEqual(['Enabled']);
+  });
+
+  it('keeps the Disabled badge for a disabled unhealthy instance', () => {
+    const disabledInstance: ArrInstance = { ...INSTANCE, enabled: false };
+    const { fixture } = setup('sonarr', { failedImportMaxStrikes: 3, instances: [disabledInstance] },
+      createApi(), createToast(), createTheme(), { isHealthy: false, errorMessage: 'down' });
 
     expect(text(fixture, '.item-row__info app-badge')).toEqual(['Disabled']);
   });

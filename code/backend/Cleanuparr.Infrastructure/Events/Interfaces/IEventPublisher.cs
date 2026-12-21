@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Persistence.Models.Events;
 using Cleanuparr.Persistence.Models.State;
 
@@ -86,6 +87,16 @@ public interface IEventPublisher
     /// Records an orphaned entry deleted after the purge window and notifies about it
     /// </summary>
     Task PublishOrphanedFilePurged(string path, int purgeAfterHours);
+
+    /// <summary>
+    /// Records an arr instance becoming unreachable or recovering and notifies about it
+    /// </summary>
+    Task PublishArrHealthChanged(ArrHealthStatus status, bool recovered);
+
+    /// <summary>
+    /// Records a download client becoming unreachable or recovering and notifies about it
+    /// </summary>
+    Task PublishDownloadClientHealthChanged(HealthStatus status, bool recovered);
 
     /// <summary>
     /// Records the first completion of a Seeker cycle and notifies about it. Later completions of the same cycle are ignored.

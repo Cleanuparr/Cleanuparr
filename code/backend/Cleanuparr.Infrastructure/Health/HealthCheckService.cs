@@ -26,6 +26,11 @@ public class HealthCheckService : IHealthCheckService
     public event EventHandler<ClientHealthChangedEventArgs>? ClientHealthChanged;
 
     /// <summary>
+    /// Occurs when an arr instance's health status changes
+    /// </summary>
+    public event EventHandler<ArrInstanceHealthChangedEventArgs>? ArrInstanceHealthChanged;
+
+    /// <summary>
     /// Occurs when a client is no longer covered by the health sweep
     /// </summary>
     public event EventHandler<ClientHealthRemovedEventArgs>? ClientHealthRemoved;
@@ -51,6 +56,9 @@ public class HealthCheckService : IHealthCheckService
     {
         _logger.LogDebug("Checking health for client {ClientId}", clientId);
 
+        string clientName = string.Empty;
+        DownloadClientTypeName clientTypeName = default;
+
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -75,6 +83,9 @@ public class HealthCheckService : IHealthCheckService
                 UpdateHealthStatus(notFoundStatus);
                 return notFoundStatus;
             }
+
+            clientName = downloadClientConfig.Name;
+            clientTypeName = downloadClientConfig.TypeName;
 
             // Get the client instance
             var downloadServiceFactory = scope.ServiceProvider.GetRequiredService<IDownloadServiceFactory>();
@@ -105,6 +116,8 @@ public class HealthCheckService : IHealthCheckService
             var status = new HealthStatus
             {
                 ClientId = clientId,
+                ClientName = clientName,
+                ClientTypeName = clientTypeName,
                 IsHealthy = false,
                 LastChecked = _timeProvider.GetUtcNow(),
                 ErrorMessage = $"Error: {ex.Message}"
@@ -177,6 +190,9 @@ public class HealthCheckService : IHealthCheckService
     {
         _logger.LogDebug("Checking health for arr instance {InstanceId}", instanceId);
 
+        string instanceName = string.Empty;
+        InstanceType instanceType = default;
+
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -209,6 +225,9 @@ public class HealthCheckService : IHealthCheckService
                 return notFoundStatus;
             }
 
+            instanceName = arrInstance.Instance.Name;
+            instanceType = arrInstance.Config.Type;
+
             // Get the arr client and execute health check
             var healthChecker = scope.ServiceProvider.GetRequiredService<IInstanceHealthChecker>();
             await healthChecker.CheckAsync(arrInstance.Config.Type, arrInstance.Instance);
@@ -232,6 +251,8 @@ public class HealthCheckService : IHealthCheckService
             var status = new ArrHealthStatus
             {
                 InstanceId = instanceId,
+                InstanceName = instanceName,
+                InstanceType = instanceType,
                 IsHealthy = false,
                 LastChecked = _timeProvider.GetUtcNow(),
                 ErrorMessage = $"Error: {ex.Message}"
@@ -420,19 +441,44 @@ public class HealthCheckService : IHealthCheckService
         lock (_lockObject)
         {
             _arrHealthStatuses.TryGetValue(newStatus.InstanceId, out previousStatus);
+
+            // A failed config read has no name, and the dispatcher drops nameless statuses
+            if (string.IsNullOrEmpty(newStatus.InstanceName) && !string.IsNullOrEmpty(previousStatus?.InstanceName))
+            {
+                newStatus.InstanceName = previousStatus.InstanceName;
+                newStatus.InstanceType = previousStatus.InstanceType;
+            }
+
             _arrHealthStatuses[newStatus.InstanceId] = newStatus;
+        }
+
+        // A nameless status means no named result yet, so it is no baseline
+        if (string.IsNullOrEmpty(previousStatus?.InstanceName) && !string.IsNullOrEmpty(newStatus.InstanceName))
+        {
+            previousStatus = null;
         }
 
         bool isStateChange = previousStatus == null ||
                              previousStatus.IsHealthy != newStatus.IsHealthy;
+        bool isDetailChange = previousStatus != null &&
+                              (previousStatus.ErrorMessage != newStatus.ErrorMessage ||
+                               previousStatus.InstanceName != newStatus.InstanceName);
 
-        if (isStateChange)
+        if (isStateChange || isDetailChange)
         {
-            _logger.LogInformation(
-                "Arr instance {InstanceId} ({InstanceName}) health changed: {Status}",
+            if (isStateChange)
+            {
+                _logger.LogInformation(
+                    "Arr instance {InstanceId} ({InstanceName}) health changed: {Status}",
+                    newStatus.InstanceId,
+                    newStatus.InstanceName,
+                    newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            }
+
+            ArrInstanceHealthChanged?.Invoke(this, new ArrInstanceHealthChangedEventArgs(
                 newStatus.InstanceId,
-                newStatus.InstanceName,
-                newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+                newStatus,
+                previousStatus));
         }
     }
 
@@ -444,22 +490,41 @@ public class HealthCheckService : IHealthCheckService
         {
             // Get previous status for comparison
             _healthStatuses.TryGetValue(newStatus.ClientId, out previousStatus);
+
+            // A failed config read has no name, and the dispatcher drops nameless statuses
+            if (string.IsNullOrEmpty(newStatus.ClientName) && !string.IsNullOrEmpty(previousStatus?.ClientName))
+            {
+                newStatus.ClientName = previousStatus.ClientName;
+                newStatus.ClientTypeName = previousStatus.ClientTypeName;
+            }
             
             // Update status
             _healthStatuses[newStatus.ClientId] = newStatus;
         }
         
+        // A nameless status means no named result yet, so it is no baseline
+        if (string.IsNullOrEmpty(previousStatus?.ClientName) && !string.IsNullOrEmpty(newStatus.ClientName))
+        {
+            previousStatus = null;
+        }
+
         // Determine if there's a significant change
         bool isStateChange = previousStatus == null || 
                              previousStatus.IsHealthy != newStatus.IsHealthy;
+        bool isDetailChange = previousStatus != null &&
+                              (previousStatus.ErrorMessage != newStatus.ErrorMessage ||
+                               previousStatus.ClientName != newStatus.ClientName);
 
         // Raise event if there's a significant change
-        if (isStateChange)
+        if (isStateChange || isDetailChange)
         {
-            _logger.LogInformation(
-                "Client {ClientId} health changed: {Status}", 
-                newStatus.ClientId, 
-                newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            if (isStateChange)
+            {
+                _logger.LogInformation(
+                    "Client {ClientId} health changed: {Status}", 
+                    newStatus.ClientId, 
+                    newStatus.IsHealthy ? "Healthy" : "Unhealthy");
+            }
             
             OnClientHealthChanged(new ClientHealthChangedEventArgs(
                 newStatus.ClientId, 

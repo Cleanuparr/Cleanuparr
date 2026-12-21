@@ -1,3 +1,5 @@
+using Cleanuparr.Domain.Enums;
+
 namespace Cleanuparr.Infrastructure.Stats;
 
 /// <summary>
@@ -24,6 +26,16 @@ public class JobTypeV2Stats
     /// When this job type last ran, or null if it never ran in the timeframe.
     /// </summary>
     public DateTimeOffset? LastRunAt { get; set; }
+
+    /// <summary>
+    /// Outcome of the latest finished run in the timeframe, or null if none finished.
+    /// </summary>
+    public JobRunStatus? LastRunStatus { get; set; }
+
+    /// <summary>
+    /// Error message of the latest finished run when it failed.
+    /// </summary>
+    public string? LastRunError { get; set; }
 
     /// <summary>
     /// When this job type is next scheduled to run, or null if it is not scheduled.

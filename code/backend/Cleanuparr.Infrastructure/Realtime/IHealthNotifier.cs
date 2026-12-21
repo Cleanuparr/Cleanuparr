@@ -13,6 +13,11 @@ public interface IHealthNotifier
     Task NotifyHealthStatusChangedAsync(HealthStatus status);
 
     /// <summary>
+    /// Pushes the latest health status of an *arr instance.
+    /// </summary>
+    Task NotifyArrHealthChangedAsync(ArrHealthStatus status);
+
+    /// <summary>
     /// Pushes a download client that just became unhealthy.
     /// </summary>
     Task NotifyClientDegradedAsync(HealthStatus status);

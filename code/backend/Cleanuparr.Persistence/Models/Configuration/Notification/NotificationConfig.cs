@@ -49,6 +49,14 @@ public sealed record NotificationConfig
 
     public bool OnOrphanedFilePurged { get; init; }
 
+    public bool OnArrUnreachable { get; init; }
+
+    public bool OnDownloadClientUnreachable { get; init; }
+
+    public bool OnUpdateAvailable { get; init; }
+
+    public bool OnAppUpdated { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     
     public DateTimeOffset UpdatedAt { get; init; } = DateTimeOffset.UtcNow;
@@ -101,5 +109,9 @@ public sealed record NotificationConfig
         OnErroredStrike ||
         OnSeekerCycleCompleted ||
         OnOrphanedFileMoved ||
-        OnOrphanedFilePurged;
+        OnOrphanedFilePurged ||
+        OnArrUnreachable ||
+        OnDownloadClientUnreachable ||
+        OnUpdateAvailable ||
+        OnAppUpdated;
 }

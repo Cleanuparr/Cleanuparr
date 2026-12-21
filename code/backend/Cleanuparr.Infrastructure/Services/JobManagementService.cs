@@ -3,6 +3,10 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Utilities;
+using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.State;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using Quartz.Impl.Matchers;
@@ -14,12 +18,17 @@ public class JobManagementService : IJobManagementService
 {
     private readonly ILogger<JobManagementService> _logger;
     private readonly ISchedulerFactory _schedulerFactory;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ConcurrentDictionary<string, JobKey> _jobKeys = new();
 
-    public JobManagementService(ILogger<JobManagementService> logger, ISchedulerFactory schedulerFactory)
+    public JobManagementService(
+        ILogger<JobManagementService> logger,
+        ISchedulerFactory schedulerFactory,
+        IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _schedulerFactory = schedulerFactory;
+        _scopeFactory = scopeFactory;
     }
 
     public async Task<bool> StartJob(JobType jobType, JobSchedule? schedule = null, string? directCronExpression = null)
@@ -227,6 +236,7 @@ public class JobManagementService : IJobManagementService
         {
             scheduler ??= await _schedulerFactory.GetScheduler();
             var result = new List<JobInfo>();
+            Dictionary<JobType, (JobRunStatus? Status, string? Error)> lastRuns = await GetLastRuns(null);
             
             var jobGroups = await scheduler.GetJobGroupNames();
             foreach (var group in jobGroups)
@@ -268,6 +278,12 @@ public class JobManagementService : IJobManagementService
                         jobInfo.PreviousRunTime = trigger.GetPreviousFireTimeUtc();
                     }
                     
+                    if (Enum.TryParse(jobInfo.JobType, out JobType type) && lastRuns.TryGetValue(type, out (JobRunStatus? Status, string? Error) lastRun))
+                    {
+                        jobInfo.LastRunStatus = lastRun.Status;
+                        jobInfo.LastRunError = lastRun.Error;
+                    }
+
                     result.Add(jobInfo);
                 }
             }
@@ -330,6 +346,12 @@ public class JobManagementService : IJobManagementService
                 jobInfo.PreviousRunTime = trigger.GetPreviousFireTimeUtc()?.LocalDateTime;
             }
             
+            if ((await GetLastRuns(jobType)).TryGetValue(jobType, out (JobRunStatus? Status, string? Error) lastRun))
+            {
+                jobInfo.LastRunStatus = lastRun.Status;
+                jobInfo.LastRunError = lastRun.Error;
+            }
+
             return jobInfo;
         }
         catch (Exception ex)
@@ -404,6 +426,40 @@ public class JobManagementService : IJobManagementService
         {
             _logger.LogError(ex, "Error updating job {name} schedule", jobName);
             return false;
+        }
+    }
+
+    private async Task<Dictionary<JobType, (JobRunStatus? Status, string? Error)>> GetLastRuns(JobType? jobType)
+    {
+        try
+        {
+            await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+            EventsContext eventsContext = scope.ServiceProvider.GetRequiredService<EventsContext>();
+
+            // Unfinished runs have no status yet, so they never mask the previous outcome.
+            IQueryable<JobRun> runs = eventsContext.JobRuns
+                .AsNoTracking()
+                .Where(j => j.Status != null);
+
+            if (jobType is not null)
+            {
+                runs = runs.Where(j => j.Type == jobType);
+            }
+
+            var latest = await runs
+                .GroupBy(j => j.Type)
+                .Select(g => g
+                    .OrderByDescending(j => j.StartedAt)
+                    .Select(j => new { j.Type, j.Status, j.ErrorMessage })
+                    .First())
+                .ToListAsync();
+
+            return latest.ToDictionary(r => r.Type, r => (r.Status, r.ErrorMessage));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting last job runs");
+            return [];
         }
     }
 }

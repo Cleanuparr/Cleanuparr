@@ -142,7 +142,12 @@ public class DownloadHashCasingMigrationTests
     /// </summary>
     private static async Task SeedAsync(EventsContext context, IDatabaseProvider provider)
     {
-        context.JobRuns.Add(new JobRun { Id = JobRunId, Type = JobType.QueueCleaner });
+        // Raw SQL again: an EF write of JobRun would name columns the old schema lacks.
+        string jobRuns = provider.QualifyTable("job_runs", DbContextKind.Events);
+        await context.Database.ExecuteSqlRawAsync(
+            $"INSERT INTO {jobRuns} (id, type, started_at) VALUES ({{0}}, 'queuecleaner', {{1}})",
+            JobRunId,
+            DateTimeOffset.UtcNow);
 
         AddDownloadItem(context, SurvivorId, "placeholder-1", SurvivorTitle);
         AddDownloadItem(context, SecondId, "placeholder-2", "Torrent.Loser.Two", isRemoved: true);

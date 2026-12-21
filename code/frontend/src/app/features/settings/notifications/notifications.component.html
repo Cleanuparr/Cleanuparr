@@ -79,6 +79,18 @@
           @if (provider.events.onOrphanedFilePurged) {
             <span class="event-tag">Orphaned File Purged</span>
           }
+          @if (provider.events.onArrUnreachable) {
+            <span class="event-tag">Arr Unreachable</span>
+          }
+          @if (provider.events.onDownloadClientUnreachable) {
+            <span class="event-tag">Download Client Unreachable</span>
+          }
+          @if (provider.events.onUpdateAvailable) {
+            <span class="event-tag">Update Available</span>
+          }
+          @if (provider.events.onAppUpdated) {
+            <span class="event-tag">App Updated</span>
+          }
         </div>
       </div>
     } @empty {

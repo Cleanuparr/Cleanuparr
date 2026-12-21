@@ -381,6 +381,10 @@ NotificationConfig MakeNotificationConfig(string name, NotificationProviderType 
     OnSeekerCycleCompleted = rng.Next(2) == 0,
     OnOrphanedFileMoved = rng.Next(2) == 0,
     OnOrphanedFilePurged = rng.Next(2) == 0,
+    OnArrUnreachable = rng.Next(2) == 0,
+    OnDownloadClientUnreachable = rng.Next(2) == 0,
+    OnUpdateAvailable = rng.Next(2) == 0,
+    OnAppUpdated = rng.Next(2) == 0,
     OnCategoryChanged = rng.Next(2) == 0,
 };
 
