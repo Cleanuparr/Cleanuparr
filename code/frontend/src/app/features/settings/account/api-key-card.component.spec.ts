@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { AccountApi } from '@core/api/account.api';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
 import { DocumentationService } from '@core/services/documentation.service';
@@ -28,6 +28,7 @@ describe('ApiKeyCardComponent', () => {
     clipboardFails?: boolean;
     confirmAnswer?: boolean;
     apiKeyFromEnvironment?: boolean;
+    regenerate$?: Observable<{ apiKey: string }>;
   } = {}) {
     const toasts: string[] = [];
     const confirmations: ConfirmOptions[] = [];
@@ -46,6 +47,9 @@ describe('ApiKeyCardComponent', () => {
               options.revealFails ? throwError(() => ({ message: 'boom' })) : of({ apiKey: 'live-key-1234' }),
             regenerateApiKey: () => {
               regenerateCalls++;
+              if (options.regenerate$) {
+                return options.regenerate$;
+              }
               return options.regenerateFails
                 ? throwError(() => ({ message: 'boom' }))
                 : of({ apiKey: 'fresh-key-9999' });
@@ -176,7 +180,8 @@ describe('ApiKeyCardComponent', () => {
   it('replaces the old key with the regenerated one and reveals it', async () => {
     const { fixture, component, toasts, regenerateCalls } = setup();
 
-    await component.confirmRegenerateApiKey();
+    click(fixture, 'Regenerate API Key');
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(regenerateCalls()).toBe(1);
@@ -184,6 +189,27 @@ describe('ApiKeyCardComponent', () => {
     expect(component.apiKeyRevealed()).toBe(true);
     expect(component.regeneratingApiKey()).toBe(false);
     expect(toasts).toEqual(['success:API key regenerated']);
+  });
+
+  it('shows a disabled spinner button while regeneration is in flight', async () => {
+    const regenerate$ = new Subject<{ apiKey: string }>();
+    const { fixture, component } = setup({ regenerate$ });
+
+    await component.confirmRegenerateApiKey();
+    fixture.detectChanges();
+
+    const regenerate = fixture.nativeElement.querySelector('.form-actions button.btn') as HTMLButtonElement;
+    expect(regenerate.textContent!.trim()).toBe('Regenerating...');
+    expect(regenerate.disabled).toBe(true);
+    expect(regenerate.querySelector('app-spinner')).not.toBeNull();
+
+    regenerate$.next({ apiKey: 'fresh-key-9999' });
+    regenerate$.complete();
+    fixture.detectChanges();
+
+    expect(regenerate.textContent!.trim()).toBe('Regenerate API Key');
+    expect(regenerate.disabled).toBe(false);
+    expect(shownKey(fixture)).toBe('fresh-key-9999');
   });
 
   it('reports a failed regeneration and keeps the previous key', async () => {
