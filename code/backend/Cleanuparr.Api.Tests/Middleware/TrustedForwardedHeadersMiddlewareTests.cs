@@ -1,6 +1,7 @@
 using System.Net;
 using Cleanuparr.Api.Middleware;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 using Shouldly;
 
 namespace Cleanuparr.Api.Tests.Middleware;
@@ -132,7 +133,7 @@ public class TrustedForwardedHeadersMiddlewareTests
 
         TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
 
-        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Loopback);
+        ctx.Connection.RemoteIpAddress.ShouldBeNull();
         ctx.Request.Scheme.ShouldBe("http");
     }
 
@@ -210,17 +211,79 @@ public class TrustedForwardedHeadersMiddlewareTests
     }
 
     [Fact]
-    public void Malformed_entry_mid_chain_does_not_partially_mutate_remote_ip()
+    public void Malformed_entry_mid_chain_clears_remote_ip()
     {
-        // Walk right-to-left: 10.0.0.5 (trusted) is popped first, then
-        // "not-an-ip" fails. The pre-fix middleware committed mutation eagerly,
-        // leaving RemoteIpAddress = 10.0.0.5. Fix: validate-then-commit, so the
-        // original peer is preserved when any chain entry is malformed.
-        var ctx = NewContext(IPAddress.Loopback, c =>
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
             c.Request.Headers["X-Forwarded-For"] = "not-an-ip, 10.0.0.5");
 
         TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
 
-        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Loopback);
+        ctx.Connection.RemoteIpAddress.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Multiple_xff_header_lines_are_read_as_one_chain()
+    {
+        // HAProxy adds its own XFF line instead of appending to the client's
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+            c.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { "127.0.0.1", "198.51.100.42" }));
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("198.51.100.42"));
+    }
+
+    [Fact]
+    public void Multiple_xff_header_lines_keep_their_order()
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+            c.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { "198.51.100.42", "10.0.0.5" }));
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("198.51.100.42"));
+    }
+
+    [Theory]
+    [InlineData("198.51.100.42:54321", "198.51.100.42")]
+    [InlineData("[2001:db8::1]:443", "2001:db8::1")]
+    [InlineData("2001:db8::1", "2001:db8::1")]
+    [InlineData("127.0.0.1:1234", "127.0.0.1")]
+    public void Xff_entry_with_port_resolves_to_its_address(string forwardedFor, string expected)
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c => c.Request.Headers["X-Forwarded-For"] = forwardedFor);
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse(expected));
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData(", ")]
+    [InlineData("   ")]
+    public void Unresolvable_xff_clears_remote_ip(string forwardedFor)
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+        {
+            c.Request.Headers["X-Forwarded-For"] = forwardedFor;
+            c.Request.Headers["X-Forwarded-Proto"] = "https";
+        });
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBeNull();
+        ctx.Request.Scheme.ShouldBe("http");
+    }
+
+    [Fact]
+    public void Junk_left_of_first_untrusted_entry_is_ignored()
+    {
+        HttpContext ctx = NewContext(IPAddress.Loopback, c =>
+            c.Request.Headers["X-Forwarded-For"] = "unknown, 198.51.100.42");
+
+        TrustedForwardedHeadersMiddleware.ApplyForwardedHeaders(ctx, new List<string>());
+
+        ctx.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("198.51.100.42"));
     }
 }
