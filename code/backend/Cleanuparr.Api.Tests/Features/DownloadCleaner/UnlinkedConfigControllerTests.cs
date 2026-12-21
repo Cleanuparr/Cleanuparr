@@ -70,6 +70,7 @@ public class UnlinkedConfigControllerTests : IDisposable
             DownloadClientConfigId = client.Id,
             Enabled = true,
             TargetCategory = "unlinked-cat",
+            RecheckHardLinksBeforeCleanup = true,
             Categories = new List<string> { "regular" },
         });
         await _dataContext.SaveChangesAsync();
@@ -82,6 +83,7 @@ public class UnlinkedConfigControllerTests : IDisposable
         var config = ok.Value.ShouldBeOfType<UnlinkedConfigResponse>();
         config.Enabled.ShouldBeTrue();
         config.TargetCategory.ShouldBe("unlinked-cat");
+        config.RecheckHardLinksBeforeCleanup.ShouldBeTrue();
     }
 
     [Fact]
@@ -106,6 +108,7 @@ public class UnlinkedConfigControllerTests : IDisposable
         {
             Enabled = false,
             TargetCategory = "unlinked-cat",
+            RecheckHardLinksBeforeCleanup = true,
             Categories = new List<string> { "movies" },
         };
 
@@ -118,6 +121,7 @@ public class UnlinkedConfigControllerTests : IDisposable
             .FirstAsync(u => u.DownloadClientConfigId == client.Id);
         saved.TargetCategory.ShouldBe("unlinked-cat");
         saved.Categories.ShouldContain("movies");
+        saved.RecheckHardLinksBeforeCleanup.ShouldBeTrue();
     }
 
     [Fact]

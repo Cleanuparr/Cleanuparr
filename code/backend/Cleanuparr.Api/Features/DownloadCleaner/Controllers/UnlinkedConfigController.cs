@@ -89,6 +89,7 @@ public class UnlinkedConfigController : ControllerBase
             existing.Enabled = dto.Enabled;
             existing.TargetCategory = dto.TargetCategory;
             existing.UseTag = dto.UseTag;
+            existing.RecheckHardLinksBeforeCleanup = dto.RecheckHardLinksBeforeCleanup;
             existing.IgnoredRootDirs = dto.IgnoredRootDirs;
             existing.Categories = dto.Categories;
 

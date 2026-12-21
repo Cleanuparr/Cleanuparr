@@ -20,6 +20,11 @@ public sealed record UnlinkedConfig : IConfig
 
     public bool UseTag { get; set; }
 
+    /// <summary>
+    /// Rescans an unlinked download's hardlinks before a seeding rule stops or deletes it.
+    /// </summary>
+    public bool RecheckHardLinksBeforeCleanup { get; set; }
+
     public List<string> IgnoredRootDirs { get; set; } = [];
 
     public List<string> Categories { get; set; } = [];
