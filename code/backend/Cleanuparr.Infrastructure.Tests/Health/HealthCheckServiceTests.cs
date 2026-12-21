@@ -250,6 +250,52 @@ public sealed class HealthCheckServiceTests : IDisposable
         single.Status.ClientName.ShouldBe("seedbox");
     }
 
+    [Fact]
+    public async Task An_outage_still_recovers_after_a_nameless_failure()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+        await DeleteClientAsync(client.Id);
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = true });
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        ClientHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.Status.ClientName.ShouldBe("qbit");
+    }
+
+    [Fact]
+    public async Task An_ongoing_outage_is_not_raised_again_after_a_nameless_failure()
+    {
+        DownloadClientConfig client = SeedClient("qbit");
+        Seed(client);
+        ProbeReturns(new HealthCheckResult { IsHealthy = false, ErrorMessage = "down" });
+
+        HealthCheckService service = BuildService();
+        await service.CheckClientHealthAsync(client.Id);
+
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        await DeleteClientAsync(client.Id);
+        await service.CheckClientHealthAsync(client.Id);
+        Seed(client);
+
+        await service.CheckClientHealthAsync(client.Id);
+
+        raised.ShouldNotBeEmpty();
+        raised.ShouldAllBe(e => !e.IsDegraded && e.Status.ClientName == "qbit");
+    }
+
     #endregion
 
     #region Reading the cache
@@ -648,6 +694,46 @@ public sealed class HealthCheckServiceTests : IDisposable
         await service.CheckArrInstanceHealthAsync(Seeded("main"));
 
         raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_arr_outage_still_recovers_after_a_nameless_failure()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        ArrProbeThrows(new InvalidOperationException("down"));
+        Guid instanceId = Seeded("main");
+
+        HealthCheckService service = BuildService();
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        ArrInstance instance;
+        await using (DataContext context = new(_options))
+        {
+            ArrConfig config = await context.ArrConfigs.Include(c => c.Instances).FirstAsync();
+            instance = config.Instances.Single(i => i.Id == instanceId);
+            config.Instances.Remove(instance);
+            await context.SaveChangesAsync();
+        }
+
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        await using (DataContext context = new(_options))
+        {
+            await context.AddAsync(instance);
+            await context.SaveChangesAsync();
+        }
+
+        _instanceHealthChecker
+            .CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>())
+            .Returns(Task.CompletedTask);
+
+        await service.CheckArrInstanceHealthAsync(instanceId);
+
+        ArrInstanceHealthChangedEventArgs single = raised.ShouldHaveSingleItem();
+        single.IsRecovered.ShouldBeTrue();
+        single.Status.InstanceName.ShouldBe("main");
     }
 
     [Fact]

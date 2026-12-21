@@ -441,10 +441,18 @@ public class HealthCheckService : IHealthCheckService
         lock (_lockObject)
         {
             _arrHealthStatuses.TryGetValue(newStatus.InstanceId, out previousStatus);
+
+            // A failed config read has no name, and the dispatcher drops nameless statuses
+            if (string.IsNullOrEmpty(newStatus.InstanceName) && !string.IsNullOrEmpty(previousStatus?.InstanceName))
+            {
+                newStatus.InstanceName = previousStatus.InstanceName;
+                newStatus.InstanceType = previousStatus.InstanceType;
+            }
+
             _arrHealthStatuses[newStatus.InstanceId] = newStatus;
         }
 
-        // The dispatcher drops nameless statuses, so one is no baseline for the first named result
+        // A nameless status means no named result yet, so it is no baseline
         if (string.IsNullOrEmpty(previousStatus?.InstanceName) && !string.IsNullOrEmpty(newStatus.InstanceName))
         {
             previousStatus = null;
@@ -482,12 +490,19 @@ public class HealthCheckService : IHealthCheckService
         {
             // Get previous status for comparison
             _healthStatuses.TryGetValue(newStatus.ClientId, out previousStatus);
+
+            // A failed config read has no name, and the dispatcher drops nameless statuses
+            if (string.IsNullOrEmpty(newStatus.ClientName) && !string.IsNullOrEmpty(previousStatus?.ClientName))
+            {
+                newStatus.ClientName = previousStatus.ClientName;
+                newStatus.ClientTypeName = previousStatus.ClientTypeName;
+            }
             
             // Update status
             _healthStatuses[newStatus.ClientId] = newStatus;
         }
         
-        // The dispatcher drops nameless statuses, so one is no baseline for the first named result
+        // A nameless status means no named result yet, so it is no baseline
         if (string.IsNullOrEmpty(previousStatus?.ClientName) && !string.IsNullOrEmpty(newStatus.ClientName))
         {
             previousStatus = null;
