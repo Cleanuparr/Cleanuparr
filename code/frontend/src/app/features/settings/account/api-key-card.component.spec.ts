@@ -15,6 +15,7 @@ describe('ApiKeyCardComponent', () => {
     regenerateFails?: boolean;
     clipboardFails?: boolean;
     confirmAnswer?: boolean;
+    apiKeyFromEnvironment?: boolean;
   } = {}) {
     const toasts: string[] = [];
     const confirmations: ConfirmOptions[] = [];
@@ -60,6 +61,7 @@ describe('ApiKeyCardComponent', () => {
 
     const fixture = TestBed.createComponent(ApiKeyCardComponent);
     fixture.componentRef.setInput('apiKeyPreview', 'live****1234');
+    fixture.componentRef.setInput('apiKeyFromEnvironment', options.apiKeyFromEnvironment ?? false);
     fixture.detectChanges();
     return { fixture, toasts, confirmations, writeText, regenerateCalls: () => regenerateCalls };
   }
@@ -179,5 +181,31 @@ describe('ApiKeyCardComponent', () => {
     expect(shownKey(fixture)).toBe('live-key-1234');
     expect(fixture.componentInstance.regeneratingApiKey()).toBe(false);
     expect(toasts).toEqual(['error:boom']);
+  });
+
+  it('disables regeneration and explains why when the key comes from the environment', async () => {
+    const { fixture, confirmations, regenerateCalls } = setup({ apiKeyFromEnvironment: true });
+    const regenerate = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.btn')).find(
+      (candidate) => candidate.textContent!.trim() === 'Regenerate API Key',
+    )!;
+
+    regenerate.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(regenerate.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('CLEANUPARR_API_KEY');
+    expect(confirmations).toHaveLength(0);
+    expect(regenerateCalls()).toBe(0);
+  });
+
+  it('keeps regeneration enabled and shows no hint by default', () => {
+    const { fixture } = setup();
+    const regenerate = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.btn')).find(
+      (candidate) => candidate.textContent!.trim() === 'Regenerate API Key',
+    )!;
+
+    expect(regenerate.disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('CLEANUPARR_API_KEY');
   });
 });

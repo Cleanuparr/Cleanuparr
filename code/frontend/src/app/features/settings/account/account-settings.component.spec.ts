@@ -17,6 +17,7 @@ const ACCOUNT: AccountInfo = {
   plexUsername: 'ziggy',
   twoFactorEnabled: true,
   apiKeyPreview: 'live****1234',
+  apiKeyFromEnvironment: false,
 };
 
 const OIDC: OidcConfig = {

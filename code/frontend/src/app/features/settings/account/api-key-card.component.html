@@ -26,7 +26,7 @@
     <div class="form-actions">
       <app-button
         variant="destructive"
-        [disabled]="regeneratingApiKey()"
+        [disabled]="regeneratingApiKey() || apiKeyFromEnvironment()"
         (clicked)="confirmRegenerateApiKey()"
       >
         @if (regeneratingApiKey()) {
@@ -35,6 +35,11 @@
           Regenerate API Key
         }
       </app-button>
+      @if (apiKeyFromEnvironment()) {
+        <p class="section-hint">
+          Regeneration disabled because the <code>CLEANUPARR_API_KEY</code> environment variable is set.
+        </p>
+      }
     </div>
   </div>
 </app-card>

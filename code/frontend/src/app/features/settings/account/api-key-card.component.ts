@@ -20,6 +20,7 @@ export class ApiKeyCardComponent {
   private readonly confirmService = inject(ConfirmService);
 
   readonly apiKeyPreview = input('');
+  readonly apiKeyFromEnvironment = input(false);
 
   readonly apiKey = signal('');
   readonly apiKeyRevealed = signal(false);
