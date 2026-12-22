@@ -1,5 +1,6 @@
 using System.Text;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
@@ -276,28 +277,26 @@ public class StatsService : IStatsService
             })
             .ToListAsync();
 
-        // Unfinished runs have no status yet, so they never mask the previous outcome.
-        var latestRuns = (await _eventsContext.JobRuns
-            .Where(j => j.StartedAt >= cutoff && j.Status != null)
-            .GroupBy(j => j.Type)
-            .Select(g => g
-                .OrderByDescending(j => j.StartedAt)
-                .Select(j => new { j.Type, j.Status, j.ErrorMessage })
-                .First())
-            .ToListAsync())
-            .ToDictionary(r => r.Type);
+        Dictionary<string, JobTypeV2Stats> byType = [];
 
-        Dictionary<string, JobTypeV2Stats> byType = jobRuns.ToDictionary(
-            j => j.Type.ToString(),
-            j => new JobTypeV2Stats
+        foreach (var typeRuns in jobRuns)
+        {
+            var latest = await _eventsContext.JobRuns
+                .Where(r => r.StartedAt >= cutoff)
+                .FinishedRunsNewestFirst(typeRuns.Type)
+                .Select(r => new { r.Status, r.ErrorMessage })
+                .FirstOrDefaultAsync();
+
+            byType[typeRuns.Type.ToString()] = new JobTypeV2Stats
             {
-                Total = j.TotalRuns,
-                Completed = j.Completed,
-                Failed = j.Failed,
-                LastRunAt = j.LastRunAt,
-                LastRunStatus = latestRuns.GetValueOrDefault(j.Type)?.Status,
-                LastRunError = latestRuns.GetValueOrDefault(j.Type)?.ErrorMessage,
-            });
+                Total = typeRuns.TotalRuns,
+                Completed = typeRuns.Completed,
+                Failed = typeRuns.Failed,
+                LastRunAt = typeRuns.LastRunAt,
+                LastRunStatus = latest?.Status,
+                LastRunError = latest?.ErrorMessage,
+            };
+        }
 
         var allJobs = await _jobManagementService.GetAllJobs();
         foreach (var job in allJobs)

@@ -258,6 +258,22 @@ public class StatsServiceV2Tests : IDisposable
     }
 
     [Fact]
+    public async Task GetStatsV2Async_UnfinishedRunKeepsThePreviousLastRunStatus()
+    {
+        JobRun unfinished = Run(JobType.QueueCleaner, JobRunStatus.Completed, Now);
+        unfinished.Status = null;
+        _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, Now.AddHours(-1), "boom"));
+        _context.JobRuns.Add(unfinished);
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        JobTypeV2Stats queueCleaner = stats.Jobs.ByType["QueueCleaner"];
+        queueCleaner.LastRunStatus.ShouldBe(JobRunStatus.Failed);
+        queueCleaner.LastRunError.ShouldBe("boom");
+    }
+
+    [Fact]
     public async Task GetStatsV2Async_CompletedRunAfterFailureClearsLastRunError()
     {
         _context.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, Now.AddHours(-3), "boom"));
