@@ -516,8 +516,9 @@ namespace Cleanuparr.Persistence.Migrations.Events
                         .IsDescending()
                         .HasDatabaseName("ix_job_runs_started_at");
 
-                    b.HasIndex("Type")
-                        .HasDatabaseName("ix_job_runs_type");
+                    b.HasIndex("Type", "StartedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_job_runs_type_started_at");
 
                     b.ToTable("job_runs", (string)null);
                 });
