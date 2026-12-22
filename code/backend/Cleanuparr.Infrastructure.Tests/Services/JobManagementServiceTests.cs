@@ -670,6 +670,7 @@ public class JobManagementServiceTests : IDisposable
         DateTimeOffset now = DateTimeOffset.UtcNow;
         _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Failed, now.AddHours(-2), "old"));
         _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, JobRunStatus.Completed, now.AddHours(-1)));
+        _eventsContext.JobRuns.Add(Run(JobType.QueueCleaner, null, now));
         _eventsContext.JobRuns.Add(Run(JobType.MalwareBlocker, JobRunStatus.Failed, now, "other"));
         await _eventsContext.SaveChangesAsync();
 

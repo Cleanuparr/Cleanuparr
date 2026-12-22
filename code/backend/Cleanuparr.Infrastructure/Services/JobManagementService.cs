@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Utilities;
 using Cleanuparr.Persistence;
-using Cleanuparr.Persistence.Models.State;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -236,7 +236,8 @@ public class JobManagementService : IJobManagementService
         {
             scheduler ??= await _schedulerFactory.GetScheduler();
             var result = new List<JobInfo>();
-            Dictionary<JobType, (JobRunStatus? Status, string? Error)> lastRuns = await GetLastRuns(null);
+            Dictionary<JobType, (JobRunStatus? Status, string? Error)> lastRuns = await GetLastRuns(
+                Enum.GetValues<JobType>().Where(t => t is not JobType.Unknown));
             
             var jobGroups = await scheduler.GetJobGroupNames();
             foreach (var group in jobGroups)
@@ -346,7 +347,7 @@ public class JobManagementService : IJobManagementService
                 jobInfo.PreviousRunTime = trigger.GetPreviousFireTimeUtc()?.LocalDateTime;
             }
             
-            if ((await GetLastRuns(jobType)).TryGetValue(jobType, out (JobRunStatus? Status, string? Error) lastRun))
+            if ((await GetLastRuns([jobType])).TryGetValue(jobType, out (JobRunStatus? Status, string? Error) lastRun))
             {
                 jobInfo.LastRunStatus = lastRun.Status;
                 jobInfo.LastRunError = lastRun.Error;
@@ -429,32 +430,30 @@ public class JobManagementService : IJobManagementService
         }
     }
 
-    private async Task<Dictionary<JobType, (JobRunStatus? Status, string? Error)>> GetLastRuns(JobType? jobType)
+    private async Task<Dictionary<JobType, (JobRunStatus? Status, string? Error)>> GetLastRuns(IEnumerable<JobType> jobTypes)
     {
         try
         {
             await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
             EventsContext eventsContext = scope.ServiceProvider.GetRequiredService<EventsContext>();
 
-            // Unfinished runs have no status yet, so they never mask the previous outcome.
-            IQueryable<JobRun> runs = eventsContext.JobRuns
-                .AsNoTracking()
-                .Where(j => j.Status != null);
+            Dictionary<JobType, (JobRunStatus? Status, string? Error)> lastRuns = [];
 
-            if (jobType is not null)
+            foreach (JobType jobType in jobTypes)
             {
-                runs = runs.Where(j => j.Type == jobType);
+                var latest = await eventsContext.JobRuns
+                    .AsNoTracking()
+                    .FinishedRunsNewestFirst(jobType)
+                    .Select(j => new { j.Status, j.ErrorMessage })
+                    .FirstOrDefaultAsync();
+
+                if (latest is not null)
+                {
+                    lastRuns[jobType] = (latest.Status, latest.ErrorMessage);
+                }
             }
 
-            var latest = await runs
-                .GroupBy(j => j.Type)
-                .Select(g => g
-                    .OrderByDescending(j => j.StartedAt)
-                    .Select(j => new { j.Type, j.Status, j.ErrorMessage })
-                    .First())
-                .ToListAsync();
-
-            return latest.ToDictionary(r => r.Type, r => (r.Status, r.ErrorMessage));
+            return lastRuns;
         }
         catch (Exception ex)
         {

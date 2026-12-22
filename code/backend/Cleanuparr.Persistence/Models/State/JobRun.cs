@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Cleanuparr.Persistence.Models.State;
 
 [Index(nameof(StartedAt), IsDescending = [true])]
-[Index(nameof(Type))]
+[Index(nameof(Type), nameof(StartedAt), IsDescending = [false, true])]
 public class JobRun
 {
     [Key]
