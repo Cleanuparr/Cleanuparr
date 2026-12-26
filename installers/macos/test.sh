@@ -4,7 +4,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 
 # A path that ignores the target volume would delete the real app
-if grep -nE '(^|[ "=])/(Applications|Library)' "$here/preinstall" "$here/postinstall"; then
+if grep -nE '(^|[ "=^])/(Applications|Library)' "$here/preinstall" "$here/postinstall"; then
   echo "These paths ignore the target volume."
   exit 1
 fi

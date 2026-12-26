@@ -12,7 +12,7 @@ if launchctl list | grep -q "com.cleanuparr.daemon"; then
 fi
 
 # Stop any running instances of Cleanuparr
-pkill -f "^/Applications/Cleanuparr.app/Contents/MacOS/Cleanuparr" || true
+pkill -f "^$app/Contents/MacOS/Cleanuparr" || true
 sleep 2
 
 # The config directory is inside the app bundle, so it moves out before the bundle is removed
