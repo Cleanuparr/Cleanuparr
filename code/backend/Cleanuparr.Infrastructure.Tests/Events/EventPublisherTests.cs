@@ -983,6 +983,19 @@ public class EventPublisherTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishSearchTriggered_WhenNotTracked_LeavesSearchStatusUnset()
+    {
+        // Act
+        await _publisher.PublishSearchTriggered(
+            "Movie A", SeekerSearchType.Proactive, SeekerSearchReason.Missing, isTracked: false);
+
+        // Assert
+        AppEvent savedEvent = await _context.Events.SingleAsync();
+        savedEvent.IsDryRun.ShouldBeFalse();
+        savedEvent.SearchStatus.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task PublishSearchTriggered_ForDryRun_LeavesSearchStatusUnset()
     {
         // Act
