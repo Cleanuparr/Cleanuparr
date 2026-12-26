@@ -262,63 +262,9 @@ jobs:
 
       - name: Create PKG installer
         run: |
-          # Create preinstall script to handle existing installations
           mkdir -p scripts
-          cat > scripts/preinstall << 'EOF'
-          #!/bin/bash
-
-          # Stop and unload existing launch daemon if it exists
-          if launchctl list | grep -q "com.cleanuparr.daemon"; then
-            launchctl stop com.cleanuparr.daemon 2>/dev/null || true
-            launchctl unload /Library/LaunchDaemons/com.cleanuparr.daemon.plist 2>/dev/null || true
-          fi
-
-          # Stop any running instances of Cleanuparr
-          pkill -f "Cleanuparr" || true
-          sleep 2
-
-          # Remove old installation if it exists
-          if [[ -d "/Applications/Cleanuparr.app" ]]; then
-            rm -rf "/Applications/Cleanuparr.app"
-          fi
-
-          # Remove old launch daemon plist if it exists
-          if [[ -f "/Library/LaunchDaemons/com.cleanuparr.daemon.plist" ]]; then
-            rm -f "/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
-          fi
-
-          exit 0
-          EOF
-
-          chmod +x scripts/preinstall
-
-          # Create postinstall script
-          cat > scripts/postinstall << 'EOF'
-          #!/bin/bash
-
-          # Set proper permissions for the app bundle
-          chmod -R 755 /Applications/Cleanuparr.app
-          chmod +x /Applications/Cleanuparr.app/Contents/MacOS/Cleanuparr
-
-          # Install the launch daemon
-          cp /Applications/Cleanuparr.app/Contents/Resources/com.cleanuparr.daemon.plist /Library/LaunchDaemons/
-          chown root:wheel /Library/LaunchDaemons/com.cleanuparr.daemon.plist
-          chmod 644 /Library/LaunchDaemons/com.cleanuparr.daemon.plist
-
-          # Load and start the service
-          launchctl load /Library/LaunchDaemons/com.cleanuparr.daemon.plist
-          launchctl start com.cleanuparr.daemon
-
-          # Wait a moment for service to start
-          sleep 3
-
-          # Display as system notification
-          osascript -e 'display notification "Cleanuparr service started! Visit http://localhost:11011 in your browser." with title "Installation Complete"' 2>/dev/null || true
-
-          exit 0
-          EOF
-
-          chmod +x scripts/postinstall
+          cp installers/macos/preinstall installers/macos/postinstall scripts/
+          chmod +x scripts/preinstall scripts/postinstall
 
           # Create uninstall script (optional, for user reference)
           cat > scripts/uninstall_cleanuparr.sh << 'EOF'
@@ -335,6 +281,9 @@ jobs:
 
           echo "Removing application..."
           rm -rf /Applications/Cleanuparr.app
+
+          echo "Removing configuration backups..."
+          rm -rf "/Library/Application Support/Cleanuparr"
 
           echo "Removing logs..."
           rm -f /var/log/cleanuparr.log

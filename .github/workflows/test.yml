@@ -7,11 +7,13 @@ on:
     paths:
       - 'code/backend/**'
       - 'code/frontend/**'
+      - 'installers/macos/**'
       - '.github/workflows/test.yml'
   pull_request:
     paths:
       - 'code/backend/**'
       - 'code/frontend/**'
+      - 'installers/macos/**'
       - '.github/workflows/test.yml'
   workflow_call:
     inputs:
@@ -40,6 +42,7 @@ jobs:
       paths: |
         code/backend/
         code/frontend/
+        installers/macos/
         .github/workflows/test.yml
 
   backend:
@@ -165,3 +168,20 @@ jobs:
           fail_ci_if_error: false
           flags: frontend
           name: frontend-coverage
+
+  macos-installer:
+    needs: stack-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: needs.stack-gate.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - name: Test install scripts
+        run: installers/macos/test.sh
