@@ -58,6 +58,9 @@ test.describe.serial('QueueCleaner: arr response tolerance', () => {
             {
               id: MALFORMED_ID,
               downloadId: malformedHash,
+              // Without these the job skips the record before it reads the null fields
+              seriesId: 2,
+              episodeId: 2,
               title: null,
               status: null,
               trackedDownloadStatus: null,
