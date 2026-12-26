@@ -287,6 +287,7 @@ test.describe.serial('Dead torrent cleanup', () => {
 
     const active = () => scenarios.filter((s) => dead.has(s.key));
     const moved = new Map<string, boolean>();
+    expect(active().length, 'the set up tests must run first').toBeGreaterThan(0);
 
     for (let run = 0; run < MAX_STRIKES + 3; run++) {
       if (active().every((s) => moved.get(s.key))) break;
