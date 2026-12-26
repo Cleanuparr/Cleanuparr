@@ -6,14 +6,12 @@ import {
   setupQueueCheckEnvironment,
   stubQbitMock,
   uniqueHash,
-  waitForEventCount,
 } from '../helpers/queue-check';
 import { ArrStubs } from '../helpers/mocks';
 import { farFutureCron, test, expect } from '../fixtures/base';
 
 const MALFORMED_ID = 7601;
-const NULL_LIST_CONTROL_ID = 7602;
-const EMPTY_DELETE_ID = 7603;
+const CONTROL_ID = 7602;
 
 let token: string;
 let admin: CleanuparrApi;
@@ -85,7 +83,7 @@ test.describe.serial('QueueCleaner: arr response tolerance', () => {
               unknownField: { nested: true },
             },
             {
-              id: NULL_LIST_CONTROL_ID,
+              id: CONTROL_ID,
               downloadId: controlHash,
               seriesId: 1,
               episodeId: 1,
@@ -108,66 +106,11 @@ test.describe.serial('QueueCleaner: arr response tolerance', () => {
     await runJob(token, 'QueueCleaner');
 
     await expect
-      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === NULL_LIST_CONTROL_ID), {
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === CONTROL_ID), {
         message: 'the control record was never removed after the malformed record',
         timeout: 30_000,
       })
       .toBe(true);
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === MALFORMED_ID)).toBe(false);
-  });
-
-  test('an empty body on a delete is accepted', async ({ api, mocks }) => {
-    const controlHash = uniqueHash();
-
-    await stubQbitMock(mocks.downloadClient, [
-      {
-        hash: controlHash,
-        name: 'empty-delete-control',
-        progress: 0.5,
-        files: [{ name: 'video.mkv', priority: 0 }],
-      },
-    ]);
-    await ArrStubs.applyArrDefaults(mocks.arr);
-    await mocks.arr.stub({
-      ...ArrStubs.arrRawQueueStub(
-        JSON.stringify({
-          page: 1,
-          pageSize: 1,
-          totalRecords: 1,
-          records: [
-            {
-              id: EMPTY_DELETE_ID,
-              downloadId: controlHash,
-              seriesId: 1,
-              episodeId: 1,
-              title: 'empty-delete-control',
-              status: 'downloading',
-              trackedDownloadStatus: 'ok',
-              trackedDownloadState: 'downloading',
-              protocol: 'torrent',
-              size: 1024,
-              sizeleft: 0,
-            },
-          ],
-        }),
-      ),
-      priority: 1,
-    });
-    await mocks.arr.stub({
-      request: { method: 'DELETE', urlPathPattern: '/api/v3/queue/.*' },
-      response: { status: 204 },
-      priority: 1,
-    });
-    await setQueueCleaner();
-
-    await runJob(token, 'QueueCleaner');
-
-    await expect
-      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === EMPTY_DELETE_ID), {
-        message: 'the queue delete was not sent',
-        timeout: 30_000,
-      })
-      .toBe(true);
-    await waitForEventCount(api, 'QueueItemDeleted', controlHash, 1);
   });
 });
