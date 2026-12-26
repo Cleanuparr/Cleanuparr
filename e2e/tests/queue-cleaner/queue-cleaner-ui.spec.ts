@@ -1,13 +1,11 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import {
-  loginAndGotoSettings,
+import { loginAndGotoSettings,
   toggle,
   selectOption,
   ensureToggle,
   ensureAccordionExpanded,
   expectGuardOnLeave,
-  expectNoGuardOnLeave,
-} from '../helpers/ui';
+  expectNoGuardOnLeave, recordPosts } from '../helpers/ui';
 
 // Behavior-parity spec for the Queue Cleaner settings form + stall-rule modal.
 test.describe('Queue Cleaner UI', () => {
@@ -59,8 +57,16 @@ test.describe('Queue Cleaner UI', () => {
     await loginAndGotoSettings(page, 'queue-cleaner');
     const modal = await openStallModal(page);
 
+    const createRequests = recordPosts(page, '/api/queue-rules/stall');
+
     const nameCard = modal.locator('app-input').filter({ hasText: 'Name' });
-    await expect(nameCard.locator('.input-error')).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveCount(0);
+
+    await modal.getByRole('button', { name: 'Create' }).click();
+    await expect(modal).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveText('Name is required');
+    expect(createRequests).toEqual([]);
+
     await nameCard.locator('input').fill('My Rule');
     await expect(nameCard.locator('.input-error')).toHaveCount(0);
 
@@ -105,8 +111,16 @@ test.describe('Queue Cleaner UI', () => {
     await loginAndGotoSettings(page, 'queue-cleaner');
     const modal = await openSlowModal(page);
 
+    const createRequests = recordPosts(page, '/api/queue-rules/slow');
+
     const nameCard = modal.locator('app-input').filter({ hasText: 'Name' });
-    await expect(nameCard.locator('.input-error')).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveCount(0);
+
+    await modal.getByRole('button', { name: 'Create' }).click();
+    await expect(modal).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveText('Name is required');
+    expect(createRequests).toEqual([]);
+
     await nameCard.locator('input').fill('My Slow Rule');
     await expect(nameCard.locator('.input-error')).toHaveCount(0);
 

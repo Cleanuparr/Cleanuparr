@@ -143,3 +143,14 @@ export async function expectNoGuardOnLeave(page: Page, linkLabel = 'Dashboard'):
   await expect(page).toHaveURL(new RegExp(`/${linkLabel.toLowerCase()}`), { timeout: 5_000 });
   await expect(page.getByRole('alertdialog', { name: GUARD.name })).toHaveCount(0);
 }
+
+/** Collects the URL of every later POST whose URL contains `path`. */
+export function recordPosts(page: Page, path: string): string[] {
+  const urls: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes(path)) {
+      urls.push(request.url());
+    }
+  });
+  return urls;
+}
