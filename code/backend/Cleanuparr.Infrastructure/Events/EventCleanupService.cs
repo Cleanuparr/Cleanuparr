@@ -18,7 +18,7 @@ public class EventCleanupService : BackgroundService
     private readonly TimeProvider _timeProvider;
     private readonly DryRunActivity _dryRunActivity;
     private readonly TimeSpan _cleanupInterval = TimeSpan.FromHours(4); // Run every 4 hours
-    private readonly int _eventRetentionDays = 30; // Keep events for 30 days
+    private readonly int _eventRetentionDays = 30; // Resolved manual events and job runs
 
     public EventCleanupService(
         ILogger<EventCleanupService> logger,
@@ -34,8 +34,7 @@ public class EventCleanupService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Event cleanup service started. Interval: {Interval}, Retention: {Retention} days",
-            _cleanupInterval, _eventRetentionDays);
+        _logger.LogInformation("Event cleanup service started. Interval: {Interval}", _cleanupInterval);
 
         int purgeFailures = 0;
 
