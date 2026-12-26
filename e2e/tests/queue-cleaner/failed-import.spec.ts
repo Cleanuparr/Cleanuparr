@@ -1,22 +1,22 @@
 import { CleanuparrApi } from '../helpers/api';
-import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
+import type { WireMockClient } from '../helpers/mocks';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  deleteAllQueueRules,
+  cleanupQueueCheckEnvironment,
   eventsFor,
   queueDeletes,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   stubQbitMock,
   uniqueHash,
   waitForEventCount,
   type QueueRecordSpec,
 } from '../helpers/queue-check';
-import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
+import { farFutureCron, test, expect } from '../fixtures/base';
 
 let baselineQc: Record<string, unknown>;
 let baselineSonarrStrikes: number;
+let token: string;
 let admin: CleanuparrApi;
 
 async function setQueueCleaner(failedImport: Record<string, unknown>): Promise<void> {
@@ -63,40 +63,20 @@ function failedImportRecord(
   };
 }
 
-async function torrentDeleteRequests(mocks: { downloadClient: import('../helpers/mocks').WireMockClient }): Promise<number> {
+async function torrentDeleteRequests(mocks: { downloadClient: WireMockClient }): Promise<number> {
   const requests = await mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/api/v2/torrents/delete' });
   return requests.length;
 }
 
 test.describe.serial('Queue Cleaner failed imports', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
     const sonarrConfig = (await (await admin.arr.getConfig('sonarr')).json()) as { failedImportMaxStrikes: number };
     baselineSonarrStrikes = sonarrConfig.failedImportMaxStrikes;
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-    await deleteAllQueueRules(admin, 'slow');
-    await deleteAllQueueRules(admin, 'stall');
-
-    const client = await admin.downloadClient.create(
-      buildDownloadClientPayload('qbittorrent', {
-        name: `qbit-failed-import-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
-      }),
-    );
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-failed-import-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
+    await setupQueueCheckEnvironment(admin, { clientName: `qbit-failed-import-${Date.now()}` });
   });
 
   test.afterEach(async () => {
@@ -108,8 +88,7 @@ test.describe.serial('Queue Cleaner failed imports', () => {
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
     await admin.arr.updateConfig('sonarr', { failedImportMaxStrikes: baselineSonarrStrikes }).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
   });
 
   test('ignorePrivate leaves a private failed import untouched while striking the public control', async ({ api, mocks }) => {
@@ -126,8 +105,7 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     ]);
     await setQueueCleaner({ ignorePrivate: true });
 
-    expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-
+    await runJob(token, 'QueueCleaner');
     await waitForEventCount(api, 'FailedImportStrike', publicHash, 1);
 
     expect(await eventsFor(api, 'FailedImportStrike', privateHash), 'a private download must be ignored')
@@ -149,11 +127,11 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     ]);
     await setQueueCleaner({ deletePrivate: false });
 
-    for (let run = 1; run <= 3; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-      await waitForEventCount(api, 'FailedImportStrike', privateHash, run);
-      await waitForEventCount(api, 'FailedImportStrike', publicHash, run);
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'FailedImportStrike', privateHash, 3);
+    await waitForEventCount(api, 'FailedImportStrike', publicHash, 3);
 
     await expect
       .poll(async () => {
@@ -181,10 +159,10 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     await stubArrQueue(mocks, [failedImportRecord(7021, 'failed-change-category', hash)]);
     await setQueueCleaner({ changeCategory: true, deletePrivate: false });
 
-    for (let run = 1; run <= 3; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-      await waitForEventCount(api, 'FailedImportStrike', hash, run);
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'FailedImportStrike', hash, 3);
 
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7021), {
@@ -211,15 +189,16 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     const arrUpdate = await api.arr.updateConfig('sonarr', { failedImportMaxStrikes: 3 });
     expect(arrUpdate.ok, `sonarr config update: ${arrUpdate.status} ${await arrUpdate.text()}`).toBe(true);
 
-    for (let run = 1; run <= 2; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-      await waitForEventCount(api, 'FailedImportStrike', hash, run);
+    for (let run = 0; run < 2; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'FailedImportStrike', hash, 2);
 
     expect(await queueDeletes(mocks.arr), 'the queue cleaner limit of 5 must not remove it after 2 strikes')
       .toHaveLength(0);
 
-    expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
+    await runJob(token, 'QueueCleaner');
+    await waitForEventCount(api, 'FailedImportStrike', hash, 3);
 
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7031), {
