@@ -67,7 +67,7 @@ test.describe('Seeker: replacement search for a deleted instance', () => {
     expect(triggered.status).toBeLessThan(300);
     await expect.poll(queueReads, { timeout: 20_000 }).toBeGreaterThan(beforeThirdRun);
 
-    // Deleting an instance purges its queued searches, so the delete lands while the removal still waits on the delayed queue delete.
+    // Instance delete purges queued searches, so delete before the slow removal queues one.
     const deleted = await api.arr.deleteInstance('radarr', deletedInstanceId);
     expect(deleted.status).toBe(204);
     await waitForPendingReplacementSearches(api, 1);
