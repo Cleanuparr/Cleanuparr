@@ -285,7 +285,9 @@ jobs:
           if [[ -e "$config" ]]; then
             if [[ -e "$backup" ]]; then
               # An earlier installation did not finish
-              mv "$backup" "$backup-$(date +%Y%m%d%H%M%S)" || exit 1
+              older="$backup-$(date +%Y%m%d%H%M%S)"
+              mv "$backup" "$older" || exit 1
+              echo "Kept the older configuration in $older."
             fi
 
             if ! mkdir -p "$(dirname "$backup")" || ! mv "$config" "$backup"; then
