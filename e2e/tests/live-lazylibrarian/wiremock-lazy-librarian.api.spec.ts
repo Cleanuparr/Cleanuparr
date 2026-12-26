@@ -248,6 +248,7 @@ test.describe.serial('WireMock LazyLibrarian: Download Cleaner claims and Queue 
       await stubLazyLibrarian(mocks, [
         historyRow(bookA, 'First Shared Book', torrent.infoHash),
         historyRow(bookB, 'Second Shared Book', torrent.infoHash),
+        historyRow(bookA, 'First Shared Book', torrent.infoHash),
       ]);
       ruleId = await createStallRule(api);
 
