@@ -16,7 +16,7 @@ function connect(): HubConnection {
   });
 }
 
-test.describe('SignalR — Seeker pushes', () => {
+test.describe('SignalR: Seeker pushes', () => {
   test.afterEach(async ({ api }) => {
     await teardownSearchableInstances(api);
   });

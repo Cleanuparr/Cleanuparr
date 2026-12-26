@@ -132,7 +132,7 @@ for (const type of ARR_TYPES) {
   );
 }
 
-test.describe('Auth — anonymous route rejection', () => {
+test.describe('Auth: anonymous route rejection', () => {
   test('every protected route returns 401 without a token while authenticated control succeeds', async ({ api, anonymousApi }) => {
     const control = await api.general.getConfig();
     expect(control.status).toBe(200);

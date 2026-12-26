@@ -24,7 +24,7 @@ async function jobStats(api: import('../helpers/api').CleanuparrApi): Promise<Jo
   return body.jobs.byType.MalwareBlocker ?? { completed: 0, failed: 0 };
 }
 
-test.describe('SignalR — failed job run', () => {
+test.describe('SignalR: failed job run', () => {
   test('stores Failed with its error and broadcasts the final JobStatusUpdate', async ({ api }) => {
     test.setTimeout(60_000);
 
