@@ -19,6 +19,7 @@ export interface MockQbitTorrent {
   /** Fraction, 0 to 1. */
   progress: number;
   downloadSpeed?: number;
+  eta?: number;
   size?: number;
   downloaded?: number;
   isPrivate?: boolean;
@@ -47,6 +48,7 @@ function qbitTorrentMappings(torrent: MockQbitTorrent, priority: number): Mappin
             size,
             progress: torrent.progress,
             dlspeed: torrent.downloadSpeed ?? 0,
+            ...(torrent.eta !== undefined ? { eta: torrent.eta } : {}),
             upspeed: 0,
             ratio: 0,
             state: torrent.state ?? 'downloading',
@@ -189,6 +191,7 @@ export interface ApiEvent {
   strikeCount?: number;
   deleteReason?: string;
   removeFromClient?: boolean;
+  isDryRun?: boolean;
 }
 
 async function queryEvents(api: CleanuparrApi, eventType: string): Promise<ApiEvent[]> {
