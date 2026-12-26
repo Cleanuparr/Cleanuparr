@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
-import { getDownloadCleanerConfig, getGeneralConfig, loginAndGetToken, runJob } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
   CleanerConfigSnapshot,
   DEAD_ANNOUNCE,
@@ -48,6 +48,11 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
     await applyGeneralConfig(token, previousGeneral, { ignoredDownloads: [] });
     await prepareQBit(qbit, HOST_SLUG);
     clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent ignored downloads e2e');
+    ruleId = await addSeedingRule(token, clientId, {
+      name: 'ignored downloads control rule',
+      categories: [CATEGORY],
+      maxSeedTime: 0,
+    });
   });
 
   test.beforeEach(async () => {
@@ -57,14 +62,12 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
   test.afterEach(async (_args, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
-      () => deleteRule(token, ruleId),
       () => updateCleanerIgnoredDownloads(token, []),
       () =>
         previousGeneral
           ? applyGeneralConfig(token, previousGeneral, { ignoredDownloads: [] })
           : Promise.resolve(),
     ]);
-    ruleId = undefined;
   });
 
   test.afterAll(async (_args, testInfo) => {
@@ -87,32 +90,36 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
     });
   }
 
-  test('keeps torrents ignored by either the Download Cleaner list or the General list', async () => {
+  test('keeps a torrent matched by the Download Cleaner ignored list', async () => {
     test.setTimeout(120_000);
 
-    ruleId = await addSeedingRule(token, clientId, {
-      name: 'ignored downloads control rule',
-      categories: [CATEGORY],
-      maxSeedTime: 0,
-    });
-
-    const keepCleaner = await addTorrent('ignored-cleaner');
-    const keepGeneral = await addTorrent('ignored-general');
-    const control = await addTorrent('ignored-control');
-
-    await updateCleanerIgnoredDownloads(token, [keepCleaner.infoHash]);
-    await applyGeneralConfig(token, previousGeneral as Record<string, unknown>, {
-      ignoredDownloads: [keepGeneral.infoHash],
-    });
-    expect((await (await getDownloadCleanerConfig(token)).json()).ignoredDownloads).toEqual([keepCleaner.infoHash]);
-    expect((await getGeneralConfig(token)).ignoredDownloads).toEqual([keepGeneral.infoHash]);
+    const keep = await addTorrent('ignored-cleaner');
+    const control = await addTorrent('ignored-cleaner-control');
+    await updateCleanerIgnoredDownloads(token, [keep.infoHash]);
+    await applyGeneralConfig(token, previousGeneral as Record<string, unknown>, { ignoredDownloads: [] });
 
     await runJob(token, 'DownloadCleaner');
 
     expect(await isTorrentPresent(qbit, control.infoHash), 'the non-ignored control torrent survived').toBe(false);
-    expect(await isTorrentPresent(qbit, keepCleaner.infoHash), 'the Download Cleaner ignored torrent was removed').toBe(
-      true,
-    );
-    expect(await isTorrentPresent(qbit, keepGeneral.infoHash), 'the General ignored torrent was removed').toBe(true);
+    expect(
+      await isTorrentPresent(qbit, keep.infoHash),
+      'the Download Cleaner ignored torrent was removed',
+    ).toBe(true);
+  });
+
+  test('keeps a torrent matched by the General ignored list', async () => {
+    test.setTimeout(120_000);
+
+    const keep = await addTorrent('ignored-general');
+    const control = await addTorrent('ignored-general-control');
+    await updateCleanerIgnoredDownloads(token, []);
+    await applyGeneralConfig(token, previousGeneral as Record<string, unknown>, {
+      ignoredDownloads: [keep.infoHash],
+    });
+
+    await runJob(token, 'DownloadCleaner');
+
+    expect(await isTorrentPresent(qbit, control.infoHash), 'the non-ignored control torrent survived').toBe(false);
+    expect(await isTorrentPresent(qbit, keep.infoHash), 'the General ignored torrent was removed').toBe(true);
   });
 });
