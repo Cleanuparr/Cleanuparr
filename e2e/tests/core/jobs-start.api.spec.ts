@@ -35,7 +35,7 @@ test.describe('Core: start job', () => {
 
       const missing = await api.client.post('/api/jobs/QueueCleaner/start', {});
       expect(missing.status).toBe(400);
-      expect((await missing.json()).detail).toBe('Schedule is required');
+      expect(Object.keys((await missing.json()).errors)).toContain('Schedule');
 
       const seeker = await api.jobs.start('Seeker', { every: 30, type: 'Minutes' });
       expect(seeker.status).toBe(400);

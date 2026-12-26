@@ -16,7 +16,7 @@ interface TotpSetup {
 interface LoginBody {
   requiresTwoFactor: boolean;
   loginToken?: string;
-  tokens?: { accessToken: string; refreshToken: string; expiresIn: number };
+  tokens: { accessToken: string; refreshToken: string; expiresIn: number } | null;
 }
 
 test.describe.serial('Auth: first-run setup', () => {
@@ -90,7 +90,7 @@ test.describe.serial('Auth: first-run setup', () => {
     const loginBody: LoginBody = await login.json();
     expect(loginBody.requiresTwoFactor).toBe(true);
     expect(loginBody.loginToken).toEqual(expect.any(String));
-    expect(loginBody.tokens).toBeUndefined();
+    expect(loginBody.tokens).toBeNull();
 
     const twoFactor = await api.auth.loginTwoFactor(
       loginBody.loginToken ?? '',

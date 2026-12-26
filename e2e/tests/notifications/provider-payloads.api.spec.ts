@@ -24,7 +24,7 @@ interface GotifyBody {
   title: string;
   message: string;
   priority: number;
-  extras: { clientDisplay: { contentType: string } };
+  extras: { 'client::display': { contentType: string } };
 }
 
 interface NtfyCase {
@@ -170,7 +170,7 @@ test.describe('Notifications: provider request payloads', () => {
     expect(Object.keys(body).sort()).toEqual(['extras', 'message', 'priority', 'title']);
     expect(body.title).toBe('Test Notification from Cleanuparr');
     expect(body.priority).toBe(7);
-    expect(body.extras).toEqual({ clientDisplay: { contentType: 'text/markdown' } });
+    expect(body.extras).toEqual({ 'client::display': { contentType: 'text/markdown' } });
     assertTimestampInMessage(
       body.message,
       /^This is a test notification to verify your configuration is working correctly\.\n\n\*\*Test time:\*\* (\S+)\n\n\*\*Provider type:\*\* Gotify$/,
