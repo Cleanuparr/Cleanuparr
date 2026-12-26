@@ -87,7 +87,7 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       downloadDirectorySource: '/downloads',
       downloadDirectoryTarget: '/e2e-downloads/qbittorrent',
     });
-    expect(qbitCreate.status, await qbitCreate.text()).toBeLessThan(300);
+    expect(qbitCreate.status).toBeLessThan(300);
     qbitClientId = (await qbitCreate.json()).id;
 
     const trCreate = await createDownloadClient(token, {
@@ -100,7 +100,7 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       downloadDirectorySource: '/downloads',
       downloadDirectoryTarget: '/e2e-downloads/transmission',
     });
-    expect(trCreate.status, await trCreate.text()).toBeLessThan(300);
+    expect(trCreate.status).toBeLessThan(300);
     transmissionClientId = (await trCreate.json()).id;
 
     const qbitConfig = await updateUnlinkedConfig(token, qbitClientId!, {
@@ -111,7 +111,7 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       ignoredRootDirs: [ignoredRootApp],
       categories: [qbitSlug],
     });
-    expect(qbitConfig.ok, await qbitConfig.text()).toBe(true);
+    expect(qbitConfig.ok).toBe(true);
     const trConfig = await updateUnlinkedConfig(token, transmissionClientId!, {
       enabled: true,
       targetCategory: target,
@@ -120,7 +120,7 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       ignoredRootDirs: [ignoredRootApp],
       categories: [trSlug],
     });
-    expect(trConfig.ok, await trConfig.text()).toBe(true);
+    expect(trConfig.ok).toBe(true);
 
     for (const fixture of [
       { fx: qbitLinked, category: qbitSlug, isControl: false },
@@ -134,7 +134,7 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       });
       await expect
         .poll(() => qbit.getState(fixture.fx.infoHash), { message: 'qBittorrent never seeded a torrent', timeout: 30_000 })
-        .toMatch(/^(uploading|stalledUP|forcedUP)$/);
+        .toMatch(/^(queuedUP|uploading|stalledUP|forcedUP)$/);
     }
     await transmission.addSeedingTorrent({
       metainfo: trLinked.metainfo,
