@@ -7,7 +7,6 @@ import {
   arrangeInstance,
   arrangeQueueCleaner,
   createStallRule,
-  expectNoSearch,
   listSearchEvents,
   resetLiveArrState,
   teardownInstances,
@@ -16,6 +15,8 @@ import {
   waitForArrQueue,
 } from '../helpers/seeker-live';
 import { grabbableRelease } from '../helpers/mocks/torznab-stubs';
+import { triggerSeekerAndWait } from '../helpers/seeker-fast';
+import { appLogsSince } from '../helpers/test-lifecycle';
 
 /** The app container runs on UTC, so the windows use the UTC clock. */
 
@@ -58,9 +59,26 @@ test.describe('Seeker quiet hours', () => {
   });
 
   test('skips proactive search inside the window', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, RADARR, { config: quietWindow(-60, 60) });
+    const originalGeneral = await api.general.getJsonConfig();
+    const originalLog = originalGeneral.log as Record<string, unknown>;
+    await api.general.updateConfig({
+      ...originalGeneral,
+      log: { ...originalLog, level: 'Debug' },
+    });
 
-    await expectNoSearch(api, instanceId);
+    try {
+      const instanceId = await arrangeInstance(api, RADARR, { config: quietWindow(-60, 60) });
+      const startedAt = new Date().toISOString();
+
+      await triggerSeekerAndWait(api);
+
+      await expect
+        .poll(() => appLogsSince(startedAt), { timeout: SETTLE_MS })
+        .toContain('Quiet hours, skipping proactive search');
+      expect(await listSearchEvents(api, instanceId)).toHaveLength(0);
+    } finally {
+      await api.general.updateConfig(originalGeneral);
+    }
   });
 
   test('searches outside the window', async ({ api }) => {
