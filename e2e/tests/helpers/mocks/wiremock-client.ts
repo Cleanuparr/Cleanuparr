@@ -27,6 +27,7 @@ export interface MappingResponse {
   fixedDelayMilliseconds?: number;
   proxyBaseUrl?: string;
   proxyUrlPrefixToRemove?: string;
+  additionalProxyRequestHeaders?: Record<string, string>;
 }
 
 export interface Mapping {

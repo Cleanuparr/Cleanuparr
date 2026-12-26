@@ -131,7 +131,12 @@ test.describe.serial('Download client urlBase run', () => {
 
     await dlc.stub({
       request: { method: 'POST', urlPath: '/deluge/json' },
-      response: { proxyBaseUrl: deluge.cleanuparrHost, proxyUrlPrefixToRemove: '/deluge' },
+      response: {
+        proxyBaseUrl: deluge.cleanuparrHost,
+        proxyUrlPrefixToRemove: '/deluge',
+        // Deluge sets the path of its session cookie from this header
+        additionalProxyRequestHeaders: { 'X-Deluge-Base': '/deluge/' },
+      },
     });
     const createRes = await createDownloadClient(token, {
       enabled: true,
