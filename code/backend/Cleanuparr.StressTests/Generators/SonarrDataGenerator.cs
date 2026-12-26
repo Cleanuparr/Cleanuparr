@@ -1,11 +1,11 @@
 using Bogus;
 using Cleanuparr.Domain.Entities.Arr;
+using Cleanuparr.StressTests.Common;
 
 namespace Cleanuparr.StressTests.Generators;
 
 /// <summary>
-/// Deterministic generator for Sonarr library data. Seeding the underlying Faker
-/// guarantees that two runs with the same seed produce identical JSON payloads.
+/// Deterministic generator for Sonarr library data.
 /// </summary>
 public sealed class SonarrDataGenerator
 {
@@ -20,54 +20,55 @@ public sealed class SonarrDataGenerator
 
     public int SeriesCount => _seriesCount;
 
-    public async IAsyncEnumerable<SearchableSeries> GenerateSeriesAsync()
+    public IEnumerable<SearchableSeries> GenerateSeries()
     {
-        var faker = new Faker<SearchableSeries>()
-            .UseSeed(_seed)
-            .RuleFor(s => s.Id, f => f.IndexFaker + 1)
-            .RuleFor(s => s.Title, f => f.Lorem.Sentence(3))
-            .RuleFor(s => s.QualityProfileId, f => f.PickRandom(1, 2, 3))
-            .RuleFor(s => s.Monitored, f => f.Random.Bool(0.85f))
-            .RuleFor(s => s.Tags, _ => new List<long>())
-            .RuleFor(s => s.Added, f => f.Date.PastOffset(5).UtcDateTime)
-            .RuleFor(s => s.Status, f => f.PickRandom("continuing", "ended", "released"))
-            .RuleFor(s => s.Statistics, f => new SeriesStatistics
-            {
-                EpisodeCount = f.Random.Int(5, 100),
-                EpisodeFileCount = f.Random.Int(0, 100),
-            });
-
-        for (int i = 0; i < _seriesCount; i++)
+        for (long id = 1; id <= _seriesCount; id++)
         {
-            yield return faker.Generate();
-            if ((i & 0x3FF) == 0)
-            {
-                await Task.Yield();
-            }
+            yield return GenerateSeries(id);
         }
     }
 
-    public IAsyncEnumerable<Tag> GenerateTagsAsync()
+    public SearchableSeries? FindSeriesById(long id)
     {
-        static async IAsyncEnumerable<Tag> Empty()
-        {
-            await Task.CompletedTask;
-            yield break;
-        }
-
-        return Empty();
+        return id < 1 || id > _seriesCount ? null : GenerateSeries(id);
     }
 
-    public IAsyncEnumerable<ArrQualityProfile> GenerateQualityProfilesAsync()
+    public SearchableSeries GenerateSeries(long id)
     {
-        static async IAsyncEnumerable<ArrQualityProfile> Profiles()
-        {
-            await Task.CompletedTask;
-            yield return new ArrQualityProfile { Id = 1, Name = "Any", CutoffFormatScore = 0 };
-            yield return new ArrQualityProfile { Id = 2, Name = "HD-1080p", CutoffFormatScore = 100 };
-            yield return new ArrQualityProfile { Id = 3, Name = "UHD-2160p", CutoffFormatScore = 200 };
-        }
+        DeterministicRandom random = DeterministicRandom.Create(_seed, "series", id);
+        Faker faker = new();
+        faker.Random = new Randomizer((int)(random.NextUInt64() & 0x7FFFFFFF));
 
-        return Profiles();
+        return new SearchableSeries
+        {
+            Id = id,
+            Title = faker.Lorem.Sentence(3),
+            QualityProfileId = random.NextInt(1, 4),
+            Monitored = random.NextBool(0.85),
+            Tags = [],
+            Added = GeneratorTimeline.PastDate(random, 5 * 365),
+            Status = Pick(random, "continuing", "ended", "released"),
+            SeriesType = "standard",
+            Statistics = new SeriesStatistics
+            {
+                EpisodeCount = random.NextInt(5, 101),
+                EpisodeFileCount = random.NextInt(0, 101),
+            },
+        };
+    }
+
+    public IReadOnlyList<Tag> GenerateTags()
+    {
+        return [];
+    }
+
+    public IReadOnlyList<ArrQualityProfile> GenerateQualityProfiles()
+    {
+        return QualityProfileData.Generate();
+    }
+
+    private static string Pick(DeterministicRandom random, params string[] values)
+    {
+        return values[random.NextInt(values.Length)];
     }
 }
