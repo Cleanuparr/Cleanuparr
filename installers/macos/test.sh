@@ -109,5 +109,6 @@ echo original > "$backup/cleanuparr.db"
 check "restore over a config stops the install" fails run_script postinstall
 check "failed restore keeps the backup" contains "$backup" original
 check "failed restore keeps the config" contains "$config" newer
+check "failed restore keeps the config private" is_private
 
 exit "$failed"

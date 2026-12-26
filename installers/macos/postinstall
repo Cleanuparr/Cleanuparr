@@ -5,15 +5,20 @@ root="${3%/}"
 app="$root/Applications/Cleanuparr.app"
 plist="$root/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
 
+config="$app/Contents/MacOS/config"
+backup="$root/Library/Application Support/Cleanuparr/config-backup"
+
+if [[ -e "$backup" && -e "$config" ]]; then
+  echo "Could not restore the configuration. It is in $backup."
+  exit 1
+fi
+
 # Set proper permissions for the app bundle
 chmod -R 755 "$app"
 chmod +x "$app/Contents/MacOS/Cleanuparr"
 
 # Restore after the chmod, which would make the config readable for every user
-config="$app/Contents/MacOS/config"
-backup="$root/Library/Application Support/Cleanuparr/config-backup"
-
-if [[ -e "$backup" ]] && { [[ -e "$config" ]] || ! mv "$backup" "$config"; }; then
+if [[ -e "$backup" ]] && ! mv "$backup" "$config"; then
   echo "Could not restore the configuration. It is in $backup."
   exit 1
 fi
