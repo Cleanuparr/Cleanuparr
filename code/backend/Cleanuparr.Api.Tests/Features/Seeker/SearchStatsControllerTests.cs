@@ -78,6 +78,29 @@ public class SearchStatsControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GetSummary_LeavesDryRunSearchesOutOfTheTotals()
+    {
+        ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        AddInstanceConfig(radarr.Id, Guid.NewGuid());
+        AddSearchEvent();
+        AddSearchEvent(isDryRun: true);
+        AddHistory(radarr.Id, externalItemId: 5, searchCount: 1, lastSearchedAt: Now.AddDays(-1));
+        AddHistory(radarr.Id, externalItemId: 5, searchCount: 3, lastSearchedAt: Now, isDryRun: true);
+        AddHistory(radarr.Id, externalItemId: 6, searchCount: 4, lastSearchedAt: Now, isDryRun: true);
+
+        SearchStatsSummaryResponse summary = Summary(await _controller.GetSummary());
+
+        summary.TotalSearchesAllTime.ShouldBe(1);
+        summary.SearchesLast7Days.ShouldBe(1);
+        summary.SearchesLast30Days.ShouldBe(1);
+        summary.UniqueItemsSearched.ShouldBe(1);
+        InstanceSearchStat stat = summary.PerInstanceStats.ShouldHaveSingleItem();
+        stat.ItemsTracked.ShouldBe(1);
+        stat.TotalSearchCount.ShouldBe(1);
+        stat.LastSearchedAt.ShouldBe(Now.AddDays(-1));
+    }
+
+    [Fact]
     public async Task GetSummary_CountsTheSameItemIdOncePerInstance()
     {
         Guid sonarrId = Guid.NewGuid();
