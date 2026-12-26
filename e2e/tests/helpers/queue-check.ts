@@ -19,6 +19,7 @@ export interface MockQbitTorrent {
   /** Fraction, 0 to 1. */
   progress: number;
   downloadSpeed?: number;
+  eta?: number;
   size?: number;
   downloaded?: number;
   isPrivate?: boolean;
@@ -48,6 +49,7 @@ function qbitTorrentMappings(torrent: MockQbitTorrent, priority: number): Mappin
             progress: torrent.progress,
             dlspeed: torrent.downloadSpeed ?? 0,
             upspeed: 0,
+            ...(torrent.eta !== undefined ? { eta: torrent.eta } : {}),
             ratio: 0,
             state: torrent.state ?? 'downloading',
             category: torrent.category ?? '',
