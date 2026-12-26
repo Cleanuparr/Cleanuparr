@@ -217,6 +217,8 @@ test.describe('Core — stats v2', () => {
 
       const afterDefault = await timeline(api, 'events');
       const afterAll = await timeline(api, 'events', true);
+      const starts = afterDefault.map((bucket) => Date.parse(bucket.date));
+      expect(starts).toEqual(Array.from({ length: 25 }, (_, hour) => starts[0] + hour * 3_600_000));
       expect(sumBuckets(afterDefault) - sumBuckets(beforeDefault)).toBe(1);
       expect(sumBuckets(afterAll) - sumBuckets(beforeAll)).toBe(1);
       expectBucketDeltas(beforeDefault, afterDefault, { [expectedStart]: 1 });
