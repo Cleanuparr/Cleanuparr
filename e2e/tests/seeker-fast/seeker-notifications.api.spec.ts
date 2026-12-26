@@ -5,6 +5,7 @@ import {
   COMMAND_ID,
   arrangeSearchableInstance,
   teardownSearchableInstances,
+  waitForSearchEvent,
 } from '../helpers/seeker-fast';
 import { arrCommandListStub } from '../helpers/mocks/arr-stubs';
 import { stubArrQueue, uniqueHash } from '../helpers/queue-check';
@@ -69,14 +70,17 @@ test.describe('Notifications: seeker search events', () => {
       }),
     );
 
-    await arrangeSearchableInstance(api, mocks, title, [
-      arrCommandListStub([{ id: COMMAND_ID, status: 'completed' }]),
+    const instanceId = await arrangeSearchableInstance(api, mocks, title, [
+      arrCommandListStub([{ id: COMMAND_ID, status: 'started' }]),
     ]);
+    await triggerSeeker(api);
+    await waitForSearchEvent(api, instanceId, title);
+
+    // The Seeker skips a movie the queue already holds, so the grab shows up after the search.
     await stubArrQueue(mocks, [
       { id: 9101, title: grabbedTitle, downloadId: grabbedHash, movieId: 1 },
     ]);
-
-    await triggerSeeker(api);
+    await mocks.arr.stub(arrCommandListStub([{ id: COMMAND_ID, status: 'completed' }]));
 
     await expect
       .poll(
