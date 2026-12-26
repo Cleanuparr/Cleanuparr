@@ -45,6 +45,7 @@ public sealed class MockArrServer : IAsyncDisposable
         EpisodeDataGenerator episodes,
         QueueDataGenerator sonarrQueue,
         QueueDataGenerator radarrQueue,
+        TorrentDataGenerator torrents,
         int port = 0)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
@@ -58,6 +59,7 @@ public sealed class MockArrServer : IAsyncDisposable
         WebApplication app = builder.Build();
 
         MapEndpoints(app, sonarr, radarr, episodes, sonarrQueue, radarrQueue);
+        MockQBittorrentEndpoints.Map(app, torrents);
 
         await app.StartAsync();
 
@@ -219,6 +221,8 @@ public sealed class MockArrServer : IAsyncDisposable
         {
             return Results.Json(new { id, status = "completed", message = (string?)null, name = (string?)null }, JsonOptions);
         });
+
+        app.MapDelete("/api/v3/queue/{id:long}", (long id) => Results.Ok());
     }
 
     private static IResult BuildWantedResponse(

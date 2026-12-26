@@ -24,8 +24,15 @@ Its unit tests live in `Cleanuparr.StressTests.Tests`.
 `docker-compose.stress.yml` defines these containers:
 
 - `mock-arr` (image `cleanuparr-stress-mock`): serves generated Sonarr and Radarr library data,
-  wanted lists, queue, history, commands and score endpoints. Library and queue sizes come from
-  `STRESS_ITEMS_SERIES`, `STRESS_ITEMS_MOVIES`, `STRESS_ITEMS_EPISODES` and `STRESS_ITEMS_QUEUE`.
+  wanted lists, queue, history, commands and score endpoints, plus a mock qBittorrent API v2
+  client on the same port. Library and queue sizes come from `STRESS_ITEMS_SERIES`,
+  `STRESS_ITEMS_MOVIES`, `STRESS_ITEMS_EPISODES` and `STRESS_ITEMS_QUEUE`. The mock qBittorrent
+  serves `STRESS_ITEMS_TORRENTS` torrents derived from the mock arr queue in the same order, so
+  their hashes equal the queue download ids. Each torrent has `STRESS_ITEMS_TORRENT_FILES` files
+  and a deterministic share of them (`STRESS_BLOCKED_FILE_SHARE`) carries the blocked-file token.
+  Login, version, torrent list, properties, files, trackers, categories, category and tag
+  changes, file priority, pause/resume and deletion are served. Commands are acknowledged without
+  mutating the list, so a deleted torrent stays in the list and repeated runs do the same work.
 - `app` (image `cleanuparr-stress-app`): the production image, normally built from a throwaway git
   worktree with `stress-fast.patch` applied (see below). `/config` is a named volume.
 - `postgres` (image `postgres:17-alpine`, profile `postgres`): optional database backend.
@@ -77,6 +84,9 @@ standalone.
 | `STRESS_ITEMS_MOVIES` | `1000` | Generated Radarr movie count. `STRESS_MOVIES` is accepted as an alias. |
 | `STRESS_ITEMS_EPISODES` | `20` | Generated episodes per series. `STRESS_EPISODES_PER_SERIES` is accepted as an alias. |
 | `STRESS_ITEMS_QUEUE` | `100` | Generated queue records per arr. |
+| `STRESS_ITEMS_TORRENTS` | `100` | Torrents served by the mock qBittorrent client. |
+| `STRESS_ITEMS_TORRENT_FILES` | `4` | Files per mock torrent. |
+| `STRESS_BLOCKED_FILE_SHARE` | `0.25` | Share of mock torrent files matching the mock blocklist. |
 | `STRESS_SEED` | `42` | Deterministic generator seed. |
 | `STRESS_SCENARIO` | `cfsync-sonarr` | Scenario to run. |
 | `STRESS_REPEAT` | `1` | Run the scenario N times and aggregate metrics. |

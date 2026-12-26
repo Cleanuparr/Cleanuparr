@@ -53,7 +53,7 @@ public sealed class QueueDataGenerator
         return new QueueListResponse { TotalRecords = _queueSize, Records = records };
     }
 
-    private QueueRecord GenerateRecord(long index)
+    public QueueRecord GenerateRecord(long index)
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, _isSonarr ? "sonarr-queue" : "radarr-queue", index);
         long libraryItem = _librarySize > 0 ? index % _librarySize + 1 : 0;
@@ -68,7 +68,7 @@ public sealed class QueueDataGenerator
         {
             Id = index + 1,
             Title = releaseTitle,
-            DownloadId = random.NextHex(20),
+            DownloadId = GetDownloadId(index),
             Status = downloading ? "downloading" : "completed",
             TrackedDownloadStatus = downloading ? "ok" : string.Empty,
             TrackedDownloadState = state,
@@ -82,5 +82,10 @@ public sealed class QueueDataGenerator
             SeasonNumber = _isSonarr ? 1 + random.NextInt(5) : 0,
             MovieId = _isSonarr ? 0 : libraryItem,
         };
+    }
+
+    public string GetDownloadId(long index)
+    {
+        return DeterministicRandom.Create(_seed, "queue-download-id", index).NextHex(20);
     }
 }
