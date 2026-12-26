@@ -259,14 +259,17 @@ test.describe('SignalR — app hub', () => {
       );
       expect(ourEvents.length).toBeGreaterThan(0);
       expect(ourEvents.every((event) => event.isDryRun === false)).toBe(true);
-      const newestEvent = (await hubArray(
-        connection,
-        'GetRecentEvents',
-        'EventsReceived',
-        1,
-      )) as Array<Record<string, unknown>>;
-      expect(newestEvent).toHaveLength(1);
-      expect(newestEvent[0].timestamp).toBe(events[0].timestamp);
+      // The job can still write events between two queries.
+      await expect(async () => {
+        const [latest] = (await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 5)) as Array<
+          Record<string, unknown>
+        >;
+        const newestEvent = (await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 1)) as Array<
+          Record<string, unknown>
+        >;
+        expect(newestEvent).toHaveLength(1);
+        expect(newestEvent[0].timestamp).toBe(latest.timestamp);
+      }).toPass({ timeout: 10_000 });
       const manyEvents = await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 1000);
       expect(manyEvents.length).toBeLessThanOrEqual(100);
 
