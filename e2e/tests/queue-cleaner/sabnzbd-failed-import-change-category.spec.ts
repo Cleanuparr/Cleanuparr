@@ -42,7 +42,7 @@ test.describe.serial('Queue Cleaner failed import from SABnzbd with change categ
       }),
     });
     const arrRes = await admin.arr.updateConfig('sonarr', { failedImportMaxStrikes: -1 });
-    expect(arrRes.ok, `sonarr config update: ${arrRes.status} ${await arrRes.text()}`).toBe(true);
+    expect(arrRes.ok, `sonarr config update: ${arrRes.status}`).toBe(true);
 
     const res = await admin.queueCleaner.updateConfig({
       ...baselineQc,
@@ -63,7 +63,7 @@ test.describe.serial('Queue Cleaner failed import from SABnzbd with change categ
         changeCategory: true,
       },
     });
-    expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
   });
 
   test.afterAll(async () => {
