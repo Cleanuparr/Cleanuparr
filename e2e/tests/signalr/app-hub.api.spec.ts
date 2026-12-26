@@ -101,7 +101,7 @@ const LOG_KEYS = [
   'timestamp',
 ];
 
-const JOB_KEYS = ['jobType', 'name', 'nextRunTime', 'previousRunTime', 'schedule', 'status'];
+const JOB_KEYS = ['jobType', 'lastRunError', 'lastRunStatus', 'name', 'nextRunTime', 'previousRunTime', 'schedule', 'status'];
 
 function connect(): HubConnection {
   return buildHubConnection({
