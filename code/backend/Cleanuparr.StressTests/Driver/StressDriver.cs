@@ -5,6 +5,8 @@ namespace Cleanuparr.StressTests.Driver;
 public static class StressDriver
 {
     private const int NoStartGraceSeconds = 30;
+    private const int SettleSeconds = 30;
+    private const int SeekerSearchIntervalMinutes = 360;
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -19,6 +21,7 @@ public static class StressDriver
         using HttpClient http = new() { BaseAddress = new Uri(options.AppUrl), Timeout = TimeSpan.FromMinutes(30) };
         AppApiClient api = new(http);
         DockerMemoryProbe probe = new(options.AppContainer);
+        DatabaseMetricsProbe databaseProbe = new(options);
 
         Console.WriteLine($"waiting for app at {options.AppUrl}");
         await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
@@ -27,13 +30,13 @@ public static class StressDriver
         await api.LoginAsync(options.AdminUser, options.AdminPass);
 
         Guid instanceId = await api.CreateArrInstanceAsync(
-            scenario.ArrType, "stress", options.MockUrl, "stress-api-key", 3f);
+            scenario.ArrType, "stress", options.MockUrl, $"{scenario.ArrType}-api-key", 3f);
 
         object seekerRequest = new
         {
-            searchEnabled = true,
-            searchInterval = 2,
-            proactiveSearchEnabled = scenario.UseCustomFormatScore,
+            searchEnabled = scenario.SearchEnabled,
+            searchInterval = SeekerSearchIntervalMinutes,
+            proactiveSearchEnabled = scenario.ProactiveSearchEnabled,
             selectionStrategy = "BalancedWeighted",
             useRoundRobin = true,
             postReleaseGraceHours = 0,
@@ -44,6 +47,7 @@ public static class StressDriver
                     arrInstanceId = instanceId,
                     enabled = true,
                     skipTags = Array.Empty<string>(),
+                    includeTags = Array.Empty<string>(),
                     activeDownloadLimit = 100000,
                     minCycleTimeDays = 0,
                     monitoredOnly = false,
@@ -52,16 +56,35 @@ public static class StressDriver
                 },
             },
         };
-        long baselineAnon = await probe.ReadAnonBytesAsync();
-        await probe.ResetPeakAsync();
 
         await api.UpdateSeekerConfigAsync(seekerRequest);
 
-        Stopwatch clock = Stopwatch.StartNew();
-        DateTimeOffset startedAt = DateTimeOffset.UtcNow;
+        List<MemoryTimelinePoint> timeline = new();
+        StressRunMetrics run = await RunOnceAsync(
+            options, scenario, api, probe, databaseProbe, 1, timeline);
+        ContainerStressReport report = BuildReport(options, scenario, run);
+        await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
+        return 0;
+    }
 
+    private static async Task<StressRunMetrics> RunOnceAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        AppApiClient api,
+        DockerMemoryProbe probe,
+        DatabaseMetricsProbe databaseProbe,
+        int iteration,
+        List<MemoryTimelinePoint> timeline)
+    {
+        long baselineAnon = await probe.ReadAnonBytesAsync();
+        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        await probe.ResetPeakAsync();
+
+        DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         await api.TriggerJobAsync(scenario.JobType);
 
+        Stopwatch clock = Stopwatch.StartNew();
         bool sawRunning = false;
         bool timedOut = false;
         TimeSpan maxWait = TimeSpan.FromSeconds(options.MaxWaitSeconds);
@@ -95,10 +118,13 @@ public static class StressDriver
             return false;
         }
 
-        IReadOnlyList<MemoryTimelinePoint> timeline =
+        IReadOnlyList<MemoryTimelinePoint> jobTimeline =
             await probe.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
+        List<MemoryTimelinePoint> runTimeline = new(jobTimeline);
+        long jobWallMs = clock.ElapsedMilliseconds;
 
-        clock.Stop();
+        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
 
         if (timedOut)
         {
@@ -109,69 +135,69 @@ public static class StressDriver
             Console.WriteLine($"note: job {scenario.JobType} finished faster than the {options.SampleIntervalMs}ms poll could observe Running; treated as done after {NoStartGraceSeconds}s grace");
         }
 
-        long peakAnon = timeline.Count > 0 ? timeline.Max(p => p.AnonBytes) : 0;
-        long peakCurrent = timeline.Count > 0 ? timeline.Max(p => p.CurrentBytes) : 0;
-        long peakFile = timeline.Count > 0 ? timeline.Max(p => p.FileBytes) : 0;
+        MemoryTimelinePoint? settledPoint = await probe.SampleForAsync(
+            SettleSeconds * 1000,
+            options.SampleIntervalMs,
+            clock,
+            runTimeline);
+        long? jobDurationMs = await databaseProbe.ReadJobDurationMsAsync(scenario.JobType, startedAt);
+        long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        clock.Stop();
 
-        ContainerStressReport report = new(
-            scenario.Name,
-            scenario.ArrType,
-            options.Items,
-            options.EpisodesPerSeries,
-            options.Seed,
+        MemoryTimelinePoint? lastPoint = settledPoint ?? (runTimeline.Count > 0 ? runTimeline[^1] : null);
+        long settledAnon = lastPoint?.AnonBytes ?? 0;
+        long settledCurrent = lastPoint?.CurrentBytes ?? 0;
+        long settledFile = lastPoint?.FileBytes ?? 0;
+
+        long peakAnon = runTimeline.Count > 0 ? runTimeline.Max(p => p.AnonBytes) : 0;
+        long peakCurrent = runTimeline.Count > 0 ? runTimeline.Max(p => p.CurrentBytes) : 0;
+        long peakFile = runTimeline.Count > 0 ? runTimeline.Max(p => p.FileBytes) : 0;
+
+        foreach (MemoryTimelinePoint point in runTimeline)
+        {
+            timeline.Add(point with { Run = iteration });
+        }
+
+        return new StressRunMetrics(
+            iteration,
             peakAnon,
             baselineAnon,
             peakCurrent,
             peakFile,
-            clock.ElapsedMilliseconds,
-            ContainerReportWriter.TryReadGitSha(),
+            settledAnon,
+            settledCurrent,
+            settledFile,
+            jobWallMs,
+            jobDurationMs,
+            cpuMs,
+            dbSizeBefore,
+            dbSizeAfter,
             startedAt);
-
-        await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
-        return 0;
     }
-}
 
-internal sealed record DriverOptions(
-    string Scenario,
-    string AppUrl,
-    string MockUrl,
-    string AppContainer,
-    int Items,
-    int EpisodesPerSeries,
-    int Seed,
-    int SampleIntervalMs,
-    int MaxWaitSeconds,
-    string OutputDir,
-    string AdminUser,
-    string AdminPass)
-{
-    public static DriverOptions? Parse(string[] args)
+    private static ContainerStressReport BuildReport(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        StressRunMetrics run)
     {
-        Dictionary<string, string> map = new();
-        for (int i = 0; i < args.Length - 1; i += 2)
-        {
-            map[args[i]] = args[i + 1];
-        }
-
-        if (!map.TryGetValue("--scenario", out string? scenario) || !map.TryGetValue("--output", out string? output))
-        {
-            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N]");
-            return null;
-        }
-
-        return new DriverOptions(
-            scenario,
-            map.GetValueOrDefault("--app-url", "http://localhost:5000"),
-            map.GetValueOrDefault("--mock-url", "http://mock-arr:9100"),
-            map.GetValueOrDefault("--app-container", "cleanuparr-stress-app"),
-            int.Parse(map.GetValueOrDefault("--items", "1000")),
-            int.Parse(map.GetValueOrDefault("--episodes-per-series", "20")),
-            int.Parse(map.GetValueOrDefault("--seed", "42")),
-            int.Parse(map.GetValueOrDefault("--sample-interval-ms", "500")),
-            int.Parse(map.GetValueOrDefault("--max-wait-seconds", "1800")),
-            output,
-            map.GetValueOrDefault("--admin-user", "stressadmin"),
-            map.GetValueOrDefault("--admin-pass", "StressPass123!"));
+        return new ContainerStressReport(
+            scenario.Name,
+            scenario.ArrType,
+            options.Items,
+            options.EpisodesPerSeries,
+            options.QueueItems,
+            options.Seed,
+            run.PeakAnonBytes,
+            run.BaselineAnonBytes,
+            run.PeakCurrentBytes,
+            run.PeakFileBytes,
+            run.SettledAnonBytes,
+            run.DurationMs,
+            run.JobDurationMs,
+            run.CpuTimeMs,
+            run.DatabaseSizeBeforeBytes,
+            run.DatabaseSizeAfterBytes,
+            ContainerReportWriter.TryReadGitSha(),
+            run.StartedAtUtc);
     }
 }
