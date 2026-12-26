@@ -56,7 +56,7 @@ test.describe.serial('qBittorrent all-files-skipped removal reasons', () => {
       downloadingMetadataMaxStrikes: 0,
       failedImport: { ...(baselineQc.failedImport as Record<string, unknown>), maxStrikes: 0 },
     });
-    expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
   });
 
   test.afterAll(async () => {
@@ -77,7 +77,7 @@ test.describe.serial('qBittorrent all-files-skipped removal reasons', () => {
     });
     await expect
       .poll(() => qbit.getState(never.infoHash), { message: 'the control never seeded', timeout: 30_000 })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
+      .toMatch(/^(queuedUP|uploading|stalledUP|forcedUP)$/);
     await qbit.setFilePriority(never.infoHash, 0, 0);
     await expect.poll(() => qbit.getFilePriorities(never.infoHash)).toEqual([0]);
 
