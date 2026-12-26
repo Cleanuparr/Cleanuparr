@@ -1,52 +1,42 @@
 import { CleanuparrApi } from '../helpers/api';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  eventsFor,
+  cleanupQueueCheckEnvironment,
   queueDeletes,
-  waitForEventCount,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   uniqueHash,
+  waitForEventCount,
 } from '../helpers/queue-check';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
+import { farFutureCron, test, expect } from '../fixtures/base';
 
 const qbit = new QBittorrentDriver();
 
 let baselineQc: Record<string, unknown>;
+let token: string;
 let admin: CleanuparrApi;
 
 test.describe.serial('Queue Cleaner downloading metadata strikes', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-
+    const clientName = `qbit-meta-${Date.now()}`;
     await qbit.ready();
     await qbit.clearAllTorrents();
-
-    const client = await admin.downloadClient.create({
-      enabled: true,
-      name: `qbit-meta-${Date.now()}`,
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
+    await setupQueueCheckEnvironment(admin, {
+      clientName,
+      client: {
+        enabled: true,
+        name: clientName,
+        typeName: qbit.typeName,
+        host: qbit.cleanuparrHost,
+        username: qbit.username ?? '',
+        password: qbit.password ?? '',
+      },
     });
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-meta-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
   });
 
   test.afterEach(async () => {
@@ -56,8 +46,7 @@ test.describe.serial('Queue Cleaner downloading metadata strikes', () => {
 
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
     await qbit.clearAllTorrents().catch(() => undefined);
   });
 
@@ -88,15 +77,14 @@ test.describe.serial('Queue Cleaner downloading metadata strikes', () => {
     });
     expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
 
-    for (let run = 1; run <= 3; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-
-      await waitForEventCount(api, 'DownloadingMetadataStrike', hash, run);
-
-      if (run < 3) {
-        expect((await queueDeletes(mocks.arr)).some((call) => call.id === 4001)).toBe(false);
-      }
+    for (let run = 0; run < 2; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'DownloadingMetadataStrike', hash, 2);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 4001)).toBe(false);
+
+    await runJob(token, 'QueueCleaner');
+    await waitForEventCount(api, 'DownloadingMetadataStrike', hash, 3);
 
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 4001), {
