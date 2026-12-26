@@ -128,7 +128,7 @@ public sealed record SeederOptions(
     {
         string? raw = cliKeys.Select(key => options.GetValueOrDefault(key)).FirstOrDefault(value => value is not null);
         raw ??= Environment.GetEnvironmentVariable(envKey);
-        if (raw is null)
+        if (string.IsNullOrWhiteSpace(raw))
         {
             return current;
         }
@@ -144,7 +144,7 @@ public sealed record SeederOptions(
     private static int ReadInt(Dictionary<string, string> options, string cliKey, string envKey, int fallback)
     {
         string? raw = options.GetValueOrDefault(cliKey) ?? Environment.GetEnvironmentVariable(envKey);
-        if (raw is null)
+        if (string.IsNullOrWhiteSpace(raw))
         {
             return fallback;
         }
