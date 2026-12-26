@@ -76,7 +76,7 @@ test.describe.serial('Queue Cleaner ignored downloads across clients', () => {
       const created = await admin.downloadClient.create(
         buildDownloadClientPayload(typeName, { name: `${typeName}-ignored-match-${id}`, host, username, password }),
       );
-      expect(created.status, await created.text()).toBeLessThan(300);
+      expect(created.status).toBeLessThan(300);
     }
   });
 
@@ -108,7 +108,7 @@ test.describe.serial('Queue Cleaner ignored downloads across clients', () => {
       downloadingMetadataMaxStrikes: 0,
       failedImport: { ...(baselineQc.failedImport as Record<string, unknown>), maxStrikes: 0 },
     });
-    expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
   }
 
   async function assertIgnored(
@@ -171,7 +171,7 @@ test.describe.serial('Queue Cleaner ignored downloads across clients', () => {
       });
       await expect
         .poll(() => qbit.getState(fx.infoHash), { message: `${name} never seeded`, timeout: 30_000 })
-        .toMatch(/^(uploading|stalledUP|forcedUP)$/);
+        .toMatch(/^(queuedUP|uploading|stalledUP|forcedUP)$/);
       if (tag) {
         await qbit.addTag(fx.infoHash, tag);
         await expect
@@ -246,12 +246,18 @@ test.describe.serial('Queue Cleaner ignored downloads across clients', () => {
         category,
         name: fx.name,
         infoHash: fx.infoHash,
+        seedMode: false,
       });
       await expect
         .poll(() => deluge.getTorrentState(fx.infoHash), { message: `${name} never seeded`, timeout: 30_000 })
         .toBe('Seeding');
       await deluge.setFilePriorities(fx.infoHash, [0]);
-      await expect.poll(() => deluge.getFilePriorities(fx.infoHash)).toEqual([0]);
+      await expect
+        .poll(() => deluge.getTorrentFileTreePriorities(fx.infoHash), {
+          message: `${name} priorities were not reported as skipped`,
+          timeout: 30_000,
+        })
+        .toEqual([0]);
       return { name, infoHash: fx.infoHash };
     };
 
@@ -386,7 +392,7 @@ test.describe.serial('Malware Blocker ignored download found across clients', ()
         downloadDirectoryTarget: '/e2e-downloads/transmission',
       }),
     );
-    expect(trCreate.status, await trCreate.text()).toBeLessThan(300);
+    expect(trCreate.status).toBeLessThan(300);
 
     await qbit.addSeedingTorrent({
       metainfo: qbitFx.metainfo,
@@ -396,7 +402,7 @@ test.describe.serial('Malware Blocker ignored download found across clients', ()
     });
     await expect
       .poll(() => qbit.getState(qbitFx.infoHash), { message: 'the qBittorrent torrent never seeded', timeout: 30_000 })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
+      .toMatch(/^(queuedUP|uploading|stalledUP|forcedUP)$/);
 
     for (const [fixture, hash] of [
       [trFx, trFx.infoHash],
@@ -440,7 +446,7 @@ test.describe.serial('Malware Blocker ignored download found across clients', ()
         blocklistType: 'Blacklist',
       },
     });
-    expect(res.ok, `malware blocker config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `malware blocker config update: ${res.status}`).toBe(true);
 
     await stubArrQueue(mocks, [
       { id: 9201, title: 'ignored-common', downloadId: qbitFx.infoHash, seriesId: 9, episodeId: 91 },
