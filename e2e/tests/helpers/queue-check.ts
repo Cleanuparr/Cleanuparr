@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { ArrStubs } from './mocks';
 import type { Mapping, MockServers, WireMockClient } from './mocks';
 import type { ArrType, CleanuparrApi, QueueRuleKind } from './api';
+import { buildDownloadClientPayload, type DownloadClientPayload } from './api/download-client';
+import { TEST_CONFIG } from './test-config';
 
 export interface MockQbitFile {
   name: string;
@@ -189,7 +191,7 @@ export interface ApiEvent {
   removeFromClient?: boolean;
 }
 
-export async function queryEvents(api: CleanuparrApi, eventType: string): Promise<ApiEvent[]> {
+async function queryEvents(api: CleanuparrApi, eventType: string): Promise<ApiEvent[]> {
   const res = await api.events.list({ eventType, page: 1, pageSize: 500 });
   if (!res.ok) {
     throw new Error(`events query failed: ${res.status} ${await res.text()}`);
@@ -219,42 +221,79 @@ export async function waitForEventCount(
     .toBe(count);
 }
 
-export async function waitForEventCountAtLeast(
-  api: CleanuparrApi,
-  eventType: string,
-  hash: string,
-  count: number,
-  timeout = 30_000,
-): Promise<void> {
-  await expect
-    .poll(async () => (await eventsFor(api, eventType, hash)).length, {
-      message: `expected at least ${count} ${eventType} event(s) for ${hash}`,
-      timeout,
-    })
-    .toBeGreaterThanOrEqual(count);
-}
-
 export function uniqueHash(): string {
   return randomBytes(20).toString('hex');
 }
 
-export async function deleteAllInstances(api: CleanuparrApi, type: ArrType): Promise<void> {
+async function deleteAllInstances(api: CleanuparrApi, type: ArrType): Promise<void> {
   const config = (await (await api.arr.getConfig(type)).json()) as { instances?: Array<{ id: string }> };
   for (const instance of config.instances ?? []) {
     await api.arr.deleteInstance(type, instance.id);
   }
 }
 
-export async function deleteAllDownloadClients(api: CleanuparrApi): Promise<void> {
+async function deleteAllDownloadClients(api: CleanuparrApi): Promise<void> {
   const body = (await (await api.downloadClient.list()).json()) as { clients?: Array<{ id: string }> };
   for (const client of body.clients ?? []) {
     await api.downloadClient.delete(client.id);
   }
 }
 
-export async function deleteAllQueueRules(api: CleanuparrApi, kind: QueueRuleKind): Promise<void> {
+async function deleteAllQueueRules(api: CleanuparrApi, kind: QueueRuleKind): Promise<void> {
   const rules = (await (await api.queueCleaner.listRules(kind)).json()) as Array<{ id: string }>;
   for (const rule of rules) {
     await api.queueCleaner.deleteRule(kind, rule.id);
   }
+}
+
+export interface QueueCheckInstance {
+  type: ArrType;
+  name: string;
+  url: string;
+}
+
+export interface QueueCheckSetupOptions {
+  clientName: string;
+  /** Defaults to a mock qBittorrent pointing at wiremock-dlc. */
+  client?: DownloadClientPayload;
+  /** Defaults to one Sonarr instance pointing at wiremock-arr. */
+  instances?: QueueCheckInstance[];
+}
+
+/** Clears clients, instances and rules, then creates the client and arr instances a spec runs against. */
+export async function setupQueueCheckEnvironment(api: CleanuparrApi, options: QueueCheckSetupOptions): Promise<void> {
+  await deleteAllDownloadClients(api);
+  await deleteAllInstances(api, 'sonarr');
+  await deleteAllInstances(api, 'radarr');
+  await deleteAllQueueRules(api, 'slow');
+  await deleteAllQueueRules(api, 'stall');
+
+  const clientPayload = options.client ?? buildDownloadClientPayload('qbittorrent', {
+    name: options.clientName,
+    host: TEST_CONFIG.mocks.downloadClientUrl,
+  });
+  const client = await api.downloadClient.create(clientPayload);
+  expect(client.status, await client.text()).toBeLessThan(300);
+
+  const instances = options.instances ?? [{
+    type: 'sonarr' as const,
+    name: `sonarr-${options.clientName}`,
+    url: TEST_CONFIG.mocks.arrUrl,
+  }];
+  for (const instance of instances) {
+    const created = await api.arr.createInstance(instance.type, {
+      name: instance.name,
+      url: instance.url,
+      apiKey: 'k',
+      version: 4,
+      enabled: true,
+    });
+    expect(created.status, await created.text()).toBeLessThan(300);
+  }
+}
+
+export async function cleanupQueueCheckEnvironment(api: CleanuparrApi): Promise<void> {
+  await deleteAllInstances(api, 'sonarr');
+  await deleteAllInstances(api, 'radarr');
+  await deleteAllDownloadClients(api);
 }
