@@ -105,7 +105,7 @@ test.describe('Core: status', () => {
       expect(enabledStatus).toMatchObject({
         id: created[0].id,
         name: `status-enabled-qbit-${suffix}`,
-        type: 'Torrent',
+        type: 'qBittorrent',
         enabled: true,
         isConnected: true,
       });
@@ -114,7 +114,7 @@ test.describe('Core: status', () => {
       expect(disabledStatus).toMatchObject({
         id: created[1].id,
         name: `status-disabled-qbit-${suffix}`,
-        type: 'Torrent',
+        type: 'qBittorrent',
         enabled: false,
         isConnected: false,
       });
