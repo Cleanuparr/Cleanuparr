@@ -13,7 +13,7 @@ test.describe.serial('Auth: setup guard before setup', () => {
   });
 
   test.afterAll(async () => {
-    await restartAppAndWait();
+    await restartAppAndWait({ configureOidc: true });
   });
 
   test('config APIs return 403 while setup status returns 200', async ({ anonymousApi }) => {
