@@ -112,6 +112,7 @@ STRESS_REPEAT ?= 1
 STRESS_PAGE_REQUESTS ?= 50
 STRESS_PAGE_CONCURRENCY ?= 4
 STRESS_EVENT_RETENTION_DAYS ?= 7
+STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup
 STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)/$(STRESS_SCENARIO)
 
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
@@ -124,7 +125,7 @@ export STRESS_PAGE_REQUESTS STRESS_PAGE_CONCURRENCY STRESS_EVENT_RETENTION_DAYS
 export STRESS_SEED STRESS_SEED_PRESET STRESS_PUID STRESS_PGID
 export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
 
-.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress
+.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all
 
 stress-build-mock:
 	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) \
@@ -164,3 +165,17 @@ stress-down:
 	-git worktree remove --force $(STRESS_WORKTREE)
 
 stress: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down
+
+stress-all: stress-build-mock stress-build-app
+	@failed=0; \
+	for scenario in $(STRESS_ALL_SCENARIOS); do \
+		echo "=== stress-all: $$scenario"; \
+		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
+		if ! $(MAKE) --no-print-directory stress-seed STRESS_SCENARIO=$$scenario; then failed=1; fi; \
+		if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario; then failed=1; fi; \
+		if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario; then failed=1; fi; \
+		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
+	done; \
+	summary_status=0; \
+	(cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- --mode summary --root $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME) $(STRESS_ALL_SCENARIOS)) || summary_status=$$?; \
+	if [ $$failed -ne 0 ] || [ $$summary_status -ne 0 ]; then exit 1; fi

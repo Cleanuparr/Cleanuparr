@@ -65,6 +65,7 @@ standalone.
 | `stress-up` | Starts the containers via `docker-compose.stress.yml`. |
 | `stress-run` | Runs the driver (`--mode driver`) against the running containers. |
 | `stress-down` | Tears down containers and the named volumes, removes the worktree. |
+| `stress-all` | Builds both images once, then runs every scenario in `STRESS_ALL_SCENARIOS` (`seeker-sonarr`, `seeker-radarr`, `cfsync-sonarr`, `cfsync-radarr`, `queue-cleaner`, `malware-blocker`, `download-cleaner`, `api-pages`, `event-cleanup`, `startup`) against the same `STRESS_DB` with fresh volumes per scenario. Prints one summary table and exits non-zero when any scenario fails. |
 
 ### Configuration
 
@@ -166,6 +167,12 @@ The driver detects the end of a job from the job's `JobRuns` row, so a fast job 
 a polling grace period. CPU time covers only the job, not the settle window. The driver exits
 non-zero when a job times out, never starts, ends as Failed, or when a scenario outcome check
 fails.
+
+`make stress-all` runs the full scenario list for one database backend. Each scenario tears down
+volumes, seeds a fresh database, starts the stack, runs the driver and tears down again; both
+images are built once. At the end `--mode summary --root <reports-dir> <scenario...>` prints one
+table with result, check count, key metric and first failure per scenario, and returns non-zero
+when any report is missing or failed.
 
 ## Running two stacks side by side
 

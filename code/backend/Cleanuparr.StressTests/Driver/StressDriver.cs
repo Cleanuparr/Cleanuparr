@@ -641,7 +641,7 @@ public static class StressDriver
         List<ScenarioCheck> checks,
         List<string> failures)
     {
-        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt, scenarioMetrics, checks);
+        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt, scenarioMetrics, checks, failures);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
         foreach (string failure in failures)
         {
@@ -657,7 +657,8 @@ public static class StressDriver
         List<StressRunMetrics> runs,
         DateTimeOffset startedAt,
         Dictionary<string, double> scenarioMetrics,
-        List<ScenarioCheck> checks)
+        List<ScenarioCheck> checks,
+        List<string> failures)
     {
         StressRunMetrics? first = runs.Count > 0 ? runs[0] : null;
         return new ContainerStressReport(
@@ -683,6 +684,7 @@ public static class StressDriver
             runs,
             MetricAggregator.Aggregate(runs),
             scenarioMetrics,
-            checks);
+            checks,
+            failures);
     }
 }
