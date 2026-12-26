@@ -26,7 +26,7 @@ test.describe('Account — change password', () => {
     }
   });
 
-  test('changing password with wrong current password returns 400 or 401', async ({ api, anonymousApi }) => {
+  test('changing password with wrong current password returns 400 and leaves credentials unchanged', async ({ api, anonymousApi }) => {
     const res = await api.account.changePassword('definitely-not-the-password', 'whatever-new');
     expect(res.status).toBe(400);
     expect((await res.json()).detail).toBe('Current password is incorrect');
