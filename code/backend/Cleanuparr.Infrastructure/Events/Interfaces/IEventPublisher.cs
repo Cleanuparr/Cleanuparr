@@ -65,8 +65,9 @@ public interface IEventPublisher
     /// <summary>
     /// Records that a search started for an item.
     /// </summary>
+    /// <param name="isTracked">False when the arr returned no command ID, so the search never gets a status.</param>
     /// <returns>The ID of the new event.</returns>
-    Task<Guid> PublishSearchTriggered(string itemTitle, SeekerSearchType searchType, SeekerSearchReason searchReason, Guid? cycleId = null, bool? isDryRun = null, SeekerContentKind? contentKind = null);
+    Task<Guid> PublishSearchTriggered(string itemTitle, SeekerSearchType searchType, SeekerSearchReason searchReason, Guid? cycleId = null, bool? isDryRun = null, SeekerContentKind? contentKind = null, bool isTracked = true);
 
     /// <summary>
     /// Sets the terminal status of a search event and records the grabbed items.

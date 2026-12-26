@@ -794,6 +794,94 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_ReplacementSearchWithoutCommandId_PublishesUntrackedSearch()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ItemId = 42,
+            Title = "Test Movie",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns((long?)null);
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        // Act
+        await CreateSut().ExecuteAsync();
+
+        // Assert
+        await _fixture.EventPublisher.Received(1)
+            .PublishSearchTriggered(
+                "Test Movie",
+                SeekerSearchType.Replacement,
+                SeekerSearchReason.Replacement,
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>(),
+                isTracked: false);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(0);
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ProactiveSearchWithoutCommandId_RecordsTheSearch()
+    {
+        // Arrange
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        config.ProactiveSearchEnabled = true;
+
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ArrInstance = radarrInstance,
+            Enabled = true,
+            MonitoredOnly = true
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        _fixture.ArrQueueReader
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .Returns([]);
+
+        List<SearchableMovie> movies =
+        [
+            new SearchableMovie { Id = 1, Title = "Movie", Status = "released", Monitored = true, Tags = [] }
+        ];
+        _radarrClient
+            .StreamAllMoviesAsync(radarrInstance, Arg.Any<CancellationToken>())
+            .Returns(ToAsyncEnumerable<SearchableMovie>(movies));
+        StubRadarrWanted(radarrInstance, movies);
+
+        mockArrClient
+            .SearchItemAsync(radarrInstance, Arg.Any<SearchItem>())
+            .Returns((long?)null);
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        // Act
+        await CreateSut().ExecuteAsync();
+
+        // Assert
+        SeekerHistory history = await _fixture.EventsContext.SeekerHistory.SingleAsync();
+        history.ExternalItemId.ShouldBe(1);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ActiveDownloadLimit_IgnoresCompletedRecords()
     {
         // Arrange

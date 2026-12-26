@@ -447,16 +447,11 @@ public abstract class ArrClient : IArrClient
 
     public abstract Task<List<long>> SearchItemsAsync(ArrInstance arrInstance, HashSet<SearchItem>? items);
 
-    public virtual async Task<long> SearchItemAsync(ArrInstance arrInstance, SearchItem item)
+    public virtual async Task<long?> SearchItemAsync(ArrInstance arrInstance, SearchItem item)
     {
         List<long> ids = await SearchItemsAsync(arrInstance, [item]);
 
-        if (await _dryRunInterceptor.IsDryRunEnabled())
-        {
-            return ids.FirstOrDefault();
-        }
-
-        return ids.First();
+        return ids.Count > 0 ? ids[0] : null;
     }
 
     public bool IsRecordValid(QueueRecord record)
