@@ -153,7 +153,7 @@ test.describe.serial('qBittorrent regressions', () => {
     };
     await mocks.downloadClient.stub(trackers);
 
-    await configureQuietQueueCleaner(admin, { ignoredDownloads: ['** [DHT] **', 'unrelated.example'] });
+    await configureQuietQueueCleaner(admin, { ignoredDownloads: ['unrelated.example'] });
     await runJob(token, 'QueueCleaner');
 
     await expect
