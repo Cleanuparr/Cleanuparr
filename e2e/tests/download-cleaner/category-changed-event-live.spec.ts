@@ -71,7 +71,7 @@ test.describe.serial('Download Cleaner live CategoryChanged event', () => {
       ignoredRootDirs: [],
       categories: [SOURCE_CATEGORY],
     });
-    expect(res.ok, `updateUnlinkedConfig: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `updateUnlinkedConfig: ${res.status}`).toBe(true);
 
     const torrent = await addSeedingTorrent(qbit, {
       hostSavePath: HOST_SLUG,
