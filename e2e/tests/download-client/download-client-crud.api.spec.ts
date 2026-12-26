@@ -62,6 +62,13 @@ test.describe('DownloadClient — CRUD', () => {
         enabled: false,
       });
       expect(update.ok).toBe(true);
+      const updated = await update.json();
+      expect(updated).toEqual({ ...created, name: `${type}-renamed`, enabled: false });
+
+      const reloaded = (await (await api.downloadClient.list()).json()).clients.find(
+        (c: { id: string }) => c.id === created.id,
+      );
+      expect(reloaded).toEqual(updated);
 
       const del = await api.downloadClient.delete(created.id);
       expect(del.status).toBe(204);
