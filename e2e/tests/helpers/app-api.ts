@@ -368,6 +368,45 @@ export async function triggerJob(
   });
 }
 
+async function countFinishedRuns(accessToken: string, jobType: string): Promise<number> {
+  const res = await fetch(`${API}/api/v2/stats?hours=24`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Could not read the job stats: ${res.status}`);
+  }
+
+  const stats = (await res.json()) as {
+    jobs: { byType: Record<string, { completed: number; failed: number } | undefined> };
+  };
+  const runs = stats.jobs.byType[jobType];
+  return (runs?.completed ?? 0) + (runs?.failed ?? 0);
+}
+
+/**
+ * Triggers a job and waits until that run finished.
+ * An item the job must leave alone is only proven safe once the run is over.
+ */
+export async function runJob(
+  accessToken: string,
+  jobType: Parameters<typeof triggerJob>[1],
+  timeoutMs = 60_000,
+): Promise<void> {
+  const before = await countFinishedRuns(accessToken, jobType);
+  const trigger = await triggerJob(accessToken, jobType);
+  if (!trigger.ok) {
+    throw new Error(`Could not trigger ${jobType}: ${trigger.status}`);
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  while ((await countFinishedRuns(accessToken, jobType)) === before) {
+    if (Date.now() > deadline) {
+      throw new Error(`${jobType} did not finish within ${timeoutMs} ms`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
 // --- General config / auth-bypass helpers ---
 
 export async function getGeneralConfig(accessToken: string): Promise<Record<string, unknown>> {
