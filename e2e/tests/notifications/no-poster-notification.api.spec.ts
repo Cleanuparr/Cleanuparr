@@ -43,8 +43,9 @@ test.describe('Notifications: arr item without a poster', () => {
         includeImages: true,
         onFailedImportStrike: true,
       });
-      expect(provider.status, await provider.text()).toBeLessThan(300);
-      providerId = (await provider.json()).id;
+      const providerBody = await provider.text();
+      expect(provider.status, providerBody).toBeLessThan(300);
+      providerId = (JSON.parse(providerBody) as { id: string }).id;
 
       await stubQbitMock(mocks.downloadClient, [
         { hash, name: 'no-poster', progress: 0.5 },

@@ -144,8 +144,9 @@ test.describe.serial('QueueCleaner: queue record validity', () => {
         ignoreAboveSize: null,
         ignoreWhileAltSpeedActive: false,
       });
-      expect(rule.status, await rule.text()).toBeLessThan(300);
-      ruleId = (await rule.json()).id;
+      const ruleBody = await rule.text();
+      expect(rule.status, ruleBody).toBeLessThan(300);
+      ruleId = (JSON.parse(ruleBody) as { id: string }).id;
 
       for (let run = 0; run < 3; run++) {
         await runJob(token, 'QueueCleaner');

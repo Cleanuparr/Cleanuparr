@@ -44,8 +44,9 @@ test.describe('Notifications: ntfy priority from configuration', () => {
           isEnabled: true,
           onArrUnreachable: true,
         });
-        expect(created.status, `create ntfy provider: ${created.status} ${await created.text()}`).toBeLessThan(300);
-        providerIds.push((await created.json()).id);
+        const createdBody = await created.text();
+        expect(created.status, `create ntfy provider: ${created.status} ${createdBody}`).toBeLessThan(300);
+        providerIds.push((JSON.parse(createdBody) as { id: string }).id);
       }
 
       const check = await api.health.checkAll();

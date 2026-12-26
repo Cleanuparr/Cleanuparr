@@ -42,8 +42,9 @@ test.describe('Notifications: slow strike', () => {
         isEnabled: true,
         onSlowStrike: true,
       });
-      expect(provider.status, await provider.text()).toBeLessThan(300);
-      providerId = (await provider.json()).id;
+      const providerBody = await provider.text();
+      expect(provider.status, providerBody).toBeLessThan(300);
+      providerId = (JSON.parse(providerBody) as { id: string }).id;
 
       await stubQbitMock(mocks.downloadClient, [
         {
@@ -110,8 +111,9 @@ test.describe('Notifications: slow strike', () => {
         ignoreAboveSize: null,
         ignoreWhileAltSpeedActive: false,
       });
-      expect(rule.status, await rule.text()).toBeLessThan(300);
-      ruleId = (await rule.json()).id;
+      const ruleBody = await rule.text();
+      expect(rule.status, ruleBody).toBeLessThan(300);
+      ruleId = (JSON.parse(ruleBody) as { id: string }).id;
 
       await runJob(token, 'QueueCleaner');
 
