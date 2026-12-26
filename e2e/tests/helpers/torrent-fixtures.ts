@@ -88,8 +88,9 @@ function computePieces(data: Buffer, pieceLength: number): Buffer {
  * @param savePath - directory where the torrent's top-level folder will be created
  * @param name - top-level folder name (also the torrent's `info.name`)
  * @param sizeBytes - total size of the inner data file
+ * @param isPrivate - whether the torrent carries the BEP-27 private flag
  */
-export function buildFolderTorrent(savePath: string, name: string, sizeBytes = 32_768, announce = 'http://tracker.invalid/announce'): GeneratedTorrent {
+export function buildFolderTorrent(savePath: string, name: string, sizeBytes = 32_768, announce = 'http://tracker.invalid/announce', isPrivate = true): GeneratedTorrent {
   const contentPath = join(savePath, name);
   mkdirShared(contentPath);
 
@@ -108,7 +109,7 @@ export function buildFolderTorrent(savePath: string, name: string, sizeBytes = 3
       { length: data.length, path: ['data.bin'] },
     ],
     // Mark as private to short-circuit DHT/PEX work in clients.
-    private: 1,
+    private: isPrivate ? 1 : 0,
   };
   const metainfo = bencode({
     announce,

@@ -4,7 +4,7 @@ import { ArrStubs } from './mocks';
 import type { Mapping, MockServers, WireMockClient } from './mocks';
 import type { ArrType, CleanuparrApi, QueueRuleKind } from './api';
 import { buildDownloadClientPayload, type DownloadClientPayload } from './api/download-client';
-import { TEST_CONFIG } from './test-config';
+import { TEST_CONFIG, farFutureCron } from './test-config';
 
 export interface MockQbitFile {
   name: string;
@@ -250,6 +250,38 @@ export interface QueueCheckInstance {
   type: ArrType;
   name: string;
   url: string;
+}
+
+/** Saves a Queue Cleaner config that never fires and collects no strikes, applying nested overrides. */
+export async function configureQuietQueueCleaner(
+  api: CleanuparrApi,
+  overrides: Record<string, unknown> = {},
+): Promise<void> {
+  const current = await api.queueCleaner.getJsonConfig();
+  const failedImport = {
+    ...(current.failedImport as Record<string, unknown>),
+    maxStrikes: 0,
+    ...(overrides.failedImport as Record<string, unknown> | undefined),
+  };
+  const errored = {
+    ...(current.errored as Record<string, unknown>),
+    maxStrikes: 0,
+    ...(overrides.errored as Record<string, unknown> | undefined),
+  };
+  const res = await api.queueCleaner.updateConfig({
+    ...current,
+    cronExpression: farFutureCron(),
+    useAdvancedScheduling: true,
+    ignoredDownloads: [],
+    processNoContentId: false,
+    downloadingMetadataMaxStrikes: 0,
+    ...overrides,
+    failedImport,
+    errored,
+  });
+  if (!res.ok) {
+    throw new Error(`queue cleaner config update failed: ${res.status} ${await res.text()}`);
+  }
 }
 
 export interface QueueCheckSetupOptions {
