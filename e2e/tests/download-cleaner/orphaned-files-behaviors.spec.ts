@@ -17,6 +17,7 @@ import {
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { TEST_CONFIG } from '../helpers/test-config';
 
 /**
  * Behavior-level coverage for the orphaned files cleaner that isn't
@@ -44,6 +45,12 @@ const HOST_SCAN_DIR = join(HOST_DOWNLOADS, SLUG);
 const HOST_ORPHANED_DIR = join(HOST_DOWNLOADS, SLUG, 'orphaned');
 const APP_SCAN_DIR = `${APP_DOWNLOADS}/${SLUG}`;
 const APP_ORPHANED_DIR = `${APP_DOWNLOADS}/${SLUG}/orphaned`;
+
+const CONTROL_SLUG = 'qbittorrent-behaviors-control';
+const HOST_CONTROL_SCAN_DIR = join(HOST_DOWNLOADS, CONTROL_SLUG);
+const HOST_CONTROL_ORPHANED_DIR = join(HOST_CONTROL_SCAN_DIR, 'orphaned');
+const APP_CONTROL_SCAN_DIR = `${APP_DOWNLOADS}/${CONTROL_SLUG}`;
+const APP_CONTROL_ORPHANED_DIR = `${APP_CONTROL_SCAN_DIR}/orphaned`;
 
 // A decoy torrent parked outside the scan dir, so the client is never empty
 // while these knobs are under test. It claims no test file.
@@ -93,10 +100,39 @@ async function triggerAndSettle(token: string): Promise<void> {
   await new Promise((r) => setTimeout(r, 3000));
 }
 
+interface OrphanEventRow {
+  eventType?: string;
+  itemTitle?: string;
+  isDryRun?: boolean;
+}
+
+async function queryOrphanEvents(accessToken: string, eventType: string, search: string): Promise<OrphanEventRow[]> {
+  const query = new URLSearchParams({ eventType, search, pageSize: '50' });
+  const res = await fetch(`${TEST_CONFIG.appUrl}/api/events?${query}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`events lookup failed: ${res.status} ${await res.text()}`);
+  }
+  const body = (await res.json()) as { items?: OrphanEventRow[] };
+  return body.items ?? [];
+}
+
+async function waitForOrphanEvent(accessToken: string, eventType: string, search: string): Promise<void> {
+  await expect
+    .poll(async () => (await queryOrphanEvents(accessToken, eventType, search)).length, {
+      message: `${eventType} event for ${search}`,
+      timeout: 20_000,
+      intervals: [500],
+    })
+    .toBeGreaterThanOrEqual(1);
+}
+
 test.describe.serial('Orphaned files cleanup — behaviors', () => {
   const driver = new QBittorrentDriver();
   let token: string;
   let clientId: string;
+  const extraClientIds: string[] = [];
 
   test.beforeAll(async () => {
     token = await loginAndGetToken();
@@ -165,6 +201,37 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     // Its save path sits outside HOST_SCAN_DIR, so every entry here is unclaimed.
   });
 
+  test.afterEach(async () => {
+    for (const id of extraClientIds.splice(0)) {
+      await deleteDownloadClient(token, id).catch(() => undefined);
+    }
+  });
+
+  async function createControlClient(options: { minFileAgeHours?: number; purgeAfterHours?: number | null } = {}): Promise<void> {
+    resetDirectory(HOST_CONTROL_SCAN_DIR);
+    mkdirShared(HOST_CONTROL_ORPHANED_DIR);
+    const createRes = await createDownloadClient(token, {
+      enabled: true,
+      name: `qBittorrent behaviors control ${Date.now()}`,
+      typeName: driver.typeName,
+      host: driver.cleanuparrHost,
+      username: driver.username ?? '',
+      password: driver.password ?? '',
+    });
+    expect(createRes.ok, `createControlDownloadClient: ${createRes.status}`).toBe(true);
+    const created = await createRes.json();
+    extraClientIds.push(created.id);
+    const configRes = await updateOrphanedFilesConfig(token, created.id, {
+      enabled: true,
+      scanDirectories: [APP_CONTROL_SCAN_DIR],
+      orphanedDirectory: APP_CONTROL_ORPHANED_DIR,
+      excludePatterns: [],
+      minFileAgeHours: options.minFileAgeHours ?? 0,
+      purgeAfterHours: options.purgeAfterHours ?? null,
+    });
+    expect(configRes.ok, `control updateOrphanedFilesConfig: ${configRes.status}`).toBe(true);
+  }
+
   const configureOrphanedFiles = async (
     overrides: Partial<OrphanedFilesConfigRequest> = {},
   ): Promise<void> => {
@@ -196,9 +263,12 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     test.setTimeout(60_000);
 
     const fresh = writeOrphanFile(HOST_ORPHANED_DIR, 'fresh.bin');
+    const aged = writeOrphanFile(HOST_ORPHANED_DIR, 'aged-control.bin');
+    backdateRecursive(aged, 25);
     await configureOrphanedFiles({ purgeAfterHours: 24 });
 
     await triggerAndSettle(token);
+    await waitForCondition(() => !existsSync(aged), 10_000, `purge of ${aged}`);
     expect(existsSync(fresh)).toBe(true);
   });
 
@@ -207,9 +277,13 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
 
     const ancient = writeOrphanFile(HOST_ORPHANED_DIR, 'ancient.bin');
     backdateRecursive(ancient, 24 * 365);
+    await createControlClient({ purgeAfterHours: 24 });
+    const agedControl = writeOrphanFile(HOST_CONTROL_ORPHANED_DIR, 'aged-control.bin');
+    backdateRecursive(agedControl, 25);
     await configureOrphanedFiles({ purgeAfterHours: null });
 
     await triggerAndSettle(token);
+    await waitForCondition(() => !existsSync(agedControl), 10_000, `purge of ${agedControl}`);
     expect(existsSync(ancient)).toBe(true);
   });
 
@@ -217,9 +291,16 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     test.setTimeout(60_000);
 
     const fresh = writeOrphanFile(HOST_SCAN_DIR, 'too-fresh.bin');
+    await createControlClient({ minFileAgeHours: 0 });
+    writeOrphanFile(HOST_CONTROL_SCAN_DIR, 'control-move.bin');
     await configureOrphanedFiles({ minFileAgeHours: 1 });
 
     await triggerAndSettle(token);
+    await waitForCondition(
+      () => existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-move.bin')),
+      10_000,
+      'control-move.bin to be moved',
+    );
     // Still in the scan dir, not moved to orphaned dir.
     expect(existsSync(fresh)).toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'too-fresh.bin'))).toBe(false);
@@ -246,9 +327,16 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     test.setTimeout(60_000);
 
     const orphan = writeOrphanFile(HOST_SCAN_DIR, 'leave-me.bin');
+    await createControlClient();
+    writeOrphanFile(HOST_CONTROL_SCAN_DIR, 'control-move.bin');
     await configureOrphanedFiles({ enabled: false });
 
     await triggerAndSettle(token);
+    await waitForCondition(
+      () => existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-move.bin')),
+      10_000,
+      'control-move.bin to be moved',
+    );
     expect(existsSync(orphan)).toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'leave-me.bin'))).toBe(false);
   });
@@ -263,7 +351,8 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     test('DryRun skips filesystem mutations', async () => {
       test.setTimeout(60_000);
 
-      const orphan = writeOrphanFile(HOST_SCAN_DIR, 'pretend-only.bin');
+      const name = `pretend-only-${Date.now().toString(36)}.bin`;
+      const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
 
       const current = await getGeneralConfig(token);
       await updateGeneralConfig(token, { ...current, dryRun: true });
@@ -271,14 +360,16 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
       await configureOrphanedFiles();
 
       await triggerAndSettle(token);
+      await waitForOrphanEvent(token, 'OrphanedFileMoved', name);
       expect(existsSync(orphan)).toBe(true);
-      expect(existsSync(join(HOST_ORPHANED_DIR, 'pretend-only.bin'))).toBe(false);
+      expect(existsSync(join(HOST_ORPHANED_DIR, name))).toBe(false);
     });
 
     test('DryRun keeps aged entries in the orphaned directory', async () => {
       test.setTimeout(60_000);
 
-      const aged = writeOrphanFile(HOST_ORPHANED_DIR, 'aged-dry-run.bin');
+      const name = `aged-dry-run-${Date.now().toString(36)}.bin`;
+      const aged = writeOrphanFile(HOST_ORPHANED_DIR, name);
       backdateRecursive(aged, 25);
 
       const current = await getGeneralConfig(token);
@@ -287,6 +378,7 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
       await configureOrphanedFiles({ purgeAfterHours: 24 });
 
       await triggerAndSettle(token);
+      await waitForOrphanEvent(token, 'OrphanedFilePurged', name);
       expect(existsSync(aged)).toBe(true);
     });
   });
