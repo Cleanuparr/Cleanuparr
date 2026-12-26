@@ -123,14 +123,31 @@ test.describe('Dry run purge', () => {
     await grabRelease(api);
     const downloadId = await stalledDownloadId();
 
-    await api.general.patch({ dryRun: true });
     await strikeUntil(api, downloadId, 1);
+    const liveEventIds = (
+      ((await (await api.events.list({ pageSize: 200 })).json()).items ?? []) as Array<{
+        id: string;
+        isDryRun: boolean;
+      }>
+    )
+      .filter((event) => !event.isDryRun)
+      .map((event) => event.id);
+    expect(liveEventIds.length).toBeGreaterThan(0);
+
+    await api.general.patch({ dryRun: true });
+    await strikeUntil(api, downloadId, 2);
 
     await api.general.patch({ dryRun: false });
 
     await expect
-      .poll(async () => (await strikeGroup(api, downloadId)) === undefined, { timeout: PURGE_TIMEOUT })
-      .toBe(true);
+      .poll(
+        async () => {
+          const group = await strikeGroup(api, downloadId);
+          return group ? { total: group.totalStrikes, dry: group.hasDryRunStrikes } : undefined;
+        },
+        { timeout: PURGE_TIMEOUT },
+      )
+      .toEqual({ total: 1, dry: false });
     await expect
       .poll(
         async () => {
@@ -140,6 +157,18 @@ test.describe('Dry run purge', () => {
         { timeout: PURGE_TIMEOUT },
       )
       .toBe(false);
+    await expect
+      .poll(
+        async () => {
+          const items = ((await (await api.events.list({ pageSize: 200 })).json()).items ?? []) as Array<{
+            id: string;
+          }>;
+          const ids = items.map((event) => event.id);
+          return liveEventIds.every((id) => ids.includes(id));
+        },
+        { timeout: PURGE_TIMEOUT },
+      )
+      .toBe(true);
   });
 
   test('disabling dry run purges queued replacement searches', async ({ api }) => {
