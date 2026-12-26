@@ -137,6 +137,9 @@ and then every 4 hours, so the scenario uses the startup pass. `startup` restart
 seeded database and times from the container start timestamp to the first healthy `/health`
 response.
 
+The `seeker-*` scenarios check that the run triggered searches, and the `cfsync-*` scenarios check
+that it synced scores.
+
 Every scenario writes `checks` to `summary.json` and exits non-zero when an outcome check fails:
 strikes written, items removed, files matched, cleanups published, events pruned, or a healthy
 app reached after a real workload.
@@ -182,8 +185,8 @@ up in scenario `api-pages` on a large seeded events database (`STRESS_SEED_PRESE
 `job_runs`): the `/api/jobs` page and `/api/v2/stats` page read the same job-run history on every
 request. The metrics to compare are the latency fields for those endpoints, `api.jobs.p95`,
 `api.jobs.max`, `api.stats.p95` and `api.stats.max`, together with `apiCpuTimeMs` in
-`summary.json`. With the bug the job and stats p95 and CPU grow sharply from `small` to `large` and
-from the old image to the fixed one; after the fix they stay near flat across presets.
+`summary.json`. With the bug, these values grow with the job history. With the fix they stay close
+to flat.
 
 Compare two app images without touching the branch:
 
@@ -191,25 +194,27 @@ Compare two app images without touching the branch:
 export PACKAGES_USERNAME=... PACKAGES_PAT=...
 
 # baseline image from the commit before the fix
+make stress-build-mock STRESS_MOCK_IMAGE=cleanuparr-stress-mock
 STRESS_APP_REF=651a6eb6^ STRESS_WORKTREE=/tmp/cleanuparr-before-wt \
   STRESS_APP_IMAGE=cleanuparr-stress-app-before make stress-build-app
 
 # fixed image from HEAD
 STRESS_APP_IMAGE=cleanuparr-stress-app-after make stress-build-app
 
-# same scenario, seed preset and database on each image, fresh stacks and reports
-STRESS_SEED_PRESET=large STRESS_PROJECT_NAME=regress-before \
-  STRESS_APP_IMAGE=cleanuparr-stress-app-before STRESS_DB=sqlite make stress
-STRESS_SEED_PRESET=large STRESS_PROJECT_NAME=regress-after \
-  STRESS_APP_IMAGE=cleanuparr-stress-app-after STRESS_DB=sqlite make stress
+# `make stress` would rebuild the app image, so run the single steps
+export STRESS_SCENARIO=api-pages STRESS_SEED_PRESET=large STRESS_DB=sqlite
+export STRESS_MOCK_IMAGE=cleanuparr-stress-mock
+for side in before after; do
+  export STRESS_PROJECT_NAME=regress-$side STRESS_APP_IMAGE=cleanuparr-stress-app-$side
+  make stress-seed && make stress-up && make stress-run
+  make stress-down
+done
 ```
 
 Read `code/stress-reports/regress-before/api-pages/summary.json` and
 `code/stress-reports/regress-after/api-pages/summary.json` and compare `scenarioMetrics`:
 `api.jobs.median`, `api.jobs.p95`, `api.jobs.max`, `api.stats.median`, `api.stats.p95`,
-`api.stats.max` and `apiCpuTimeMs`. Running the same `STRESS_SEED_PRESET=large` comparison twice on
-the fixed image should show the same shape; no bug is committed or reverted in the repository,
-only the baseline image is built from the older ref.
+`api.stats.max` and `apiCpuTimeMs`.
 
 ## Running two stacks side by side
 

@@ -137,8 +137,8 @@ stress-build-app:
 	rm -rf $(STRESS_WORKTREE)
 	git worktree prune
 	git worktree add --detach $(STRESS_WORKTREE) $(STRESS_APP_REF)
-	git -C $(STRESS_WORKTREE) apply --check code/backend/Cleanuparr.StressTests/stress-fast.patch
-	git -C $(STRESS_WORKTREE) apply code/backend/Cleanuparr.StressTests/stress-fast.patch
+	git -C $(STRESS_WORKTREE) apply --check $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
+	git -C $(STRESS_WORKTREE) apply $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
 	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
 		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
 		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) \
