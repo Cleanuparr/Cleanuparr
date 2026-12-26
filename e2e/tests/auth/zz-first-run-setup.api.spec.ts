@@ -31,7 +31,7 @@ test.describe.serial('Auth: first-run setup', () => {
   });
 
   test.afterAll(async () => {
-    await restartAppAndWait();
+    await restartAppAndWait({ configureOidc: true });
   });
 
   test('setup creates the admin, enables 2FA, completes, then login needs TOTP and setup endpoints are refused', async () => {
