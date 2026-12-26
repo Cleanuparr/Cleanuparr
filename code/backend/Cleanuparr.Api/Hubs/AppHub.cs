@@ -69,7 +69,7 @@ public class AppHub : Hub
         {
             List<EventListItem> events = await _context.Events
                 .OrderByDescending(e => e.Timestamp)
-                .Take(Math.Min(count, 100)) // Cap at 100
+                .Take(Math.Clamp(count, 0, 100)) // SQLite reads a negative limit as no limit
                 .Select(EventListItem.FromEvent)
                 .ToListAsync();
 
@@ -91,7 +91,7 @@ public class AppHub : Hub
             List<ManualEvent> manualEvents = await _context.ManualEvents
                 .Where(e => !e.IsResolved)
                 .OrderBy(e => e.Timestamp) // Oldest first
-                .Take(Math.Min(count, 100)) // Cap at 100
+                .Take(Math.Clamp(count, 0, 100)) // SQLite reads a negative limit as no limit
                 .ToListAsync();
 
             await Clients.Caller.SendAsync("ManualEventsReceived", manualEvents.Select(ManualEventResponse.From).ToList());
@@ -112,7 +112,7 @@ public class AppHub : Hub
             List<RecentStrikeDto> strikes = await _context.Strikes
                 .Include(s => s.DownloadItem)
                 .OrderByDescending(s => s.CreatedAt)
-                .Take(Math.Min(count, 50))
+                .Take(Math.Clamp(count, 0, 50))
                 .Select(RecentStrikeDto.FromStrike)
                 .ToListAsync();
 
