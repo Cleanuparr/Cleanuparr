@@ -168,6 +168,7 @@ stress-down:
 stress: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down
 
 stress-all: stress-build-mock stress-build-app
+	rm -rf $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
 	@failed=0; \
 	for scenario in $(STRESS_ALL_SCENARIOS); do \
 		echo "=== stress-all: $$scenario"; \
