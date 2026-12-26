@@ -59,10 +59,17 @@ public static class StressDriver
 
         await api.UpdateSeekerConfigAsync(seekerRequest);
 
+        List<StressRunMetrics> runs = new();
         List<MemoryTimelinePoint> timeline = new();
-        StressRunMetrics run = await RunOnceAsync(
-            options, scenario, api, probe, databaseProbe, 1, timeline);
-        ContainerStressReport report = BuildReport(options, scenario, run);
+        foreach (int iteration in Enumerable.Range(1, options.Repeat))
+        {
+            StressRunMetrics run = await RunOnceAsync(
+                options, scenario, api, probe, databaseProbe, iteration, timeline);
+            runs.Add(run);
+        }
+
+        DateTimeOffset startedAt = runs.Count > 0 ? runs[0].StartedAtUtc : DateTimeOffset.UtcNow;
+        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
         return 0;
     }
@@ -178,8 +185,10 @@ public static class StressDriver
     private static ContainerStressReport BuildReport(
         DriverOptions options,
         ScenarioDescriptor scenario,
-        StressRunMetrics run)
+        List<StressRunMetrics> runs,
+        DateTimeOffset startedAt)
     {
+        StressRunMetrics first = runs[0];
         return new ContainerStressReport(
             scenario.Name,
             scenario.ArrType,
@@ -187,17 +196,20 @@ public static class StressDriver
             options.EpisodesPerSeries,
             options.QueueItems,
             options.Seed,
-            run.PeakAnonBytes,
-            run.BaselineAnonBytes,
-            run.PeakCurrentBytes,
-            run.PeakFileBytes,
-            run.SettledAnonBytes,
-            run.DurationMs,
-            run.JobDurationMs,
-            run.CpuTimeMs,
-            run.DatabaseSizeBeforeBytes,
-            run.DatabaseSizeAfterBytes,
+            runs.Count,
+            first.PeakAnonBytes,
+            first.BaselineAnonBytes,
+            first.PeakCurrentBytes,
+            first.PeakFileBytes,
+            first.SettledAnonBytes,
+            first.DurationMs,
+            first.JobDurationMs,
+            first.CpuTimeMs,
+            first.DatabaseSizeBeforeBytes,
+            first.DatabaseSizeAfterBytes,
             ContainerReportWriter.TryReadGitSha(),
-            run.StartedAtUtc);
+            startedAt,
+            runs,
+            MetricAggregator.Aggregate(runs));
     }
 }

@@ -7,6 +7,7 @@ public sealed record ContainerStressReport(
     int EpisodesPerSeries,
     int QueueItems,
     int Seed,
+    int Repeat,
     long PeakAnonBytes,
     long BaselineAnonBytes,
     long PeakCurrentBytes,
@@ -18,4 +19,6 @@ public sealed record ContainerStressReport(
     long? DatabaseSizeBeforeBytes,
     long? DatabaseSizeAfterBytes,
     string? GitSha,
-    DateTimeOffset StartedAtUtc);
+    DateTimeOffset StartedAtUtc,
+    IReadOnlyList<StressRunMetrics> Runs,
+    IReadOnlyDictionary<string, MetricStatistics> Aggregates);

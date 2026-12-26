@@ -33,9 +33,18 @@ public static class ContainerReportWriter
         string timelinePath = Path.Combine(outputDir, "timeline.csv");
         await File.WriteAllTextAsync(timelinePath, csv.ToString());
 
-        Console.WriteLine($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems}");
-        Console.WriteLine($"app memory (anon): peak={Mb(report.PeakAnonBytes)} MB baseline={Mb(report.BaselineAnonBytes)} MB delta={Mb(report.PeakAnonBytes - report.BaselineAnonBytes)} MB | incl page cache: current peak={Mb(report.PeakCurrentBytes)} MB, file peak={Mb(report.PeakFileBytes)} MB | duration={report.DurationMs} ms");
-        Console.WriteLine($"cpu={report.CpuTimeMs} ms jobDuration={FormatNullable(report.JobDurationMs)} ms settledAnon={Mb(report.SettledAnonBytes)} MB dbSizeBefore={FormatBytes(report.DatabaseSizeBeforeBytes)} dbSizeAfter={FormatBytes(report.DatabaseSizeAfterBytes)}");
+        Console.WriteLine($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat}");
+        foreach (StressRunMetrics run in report.Runs)
+        {
+            Console.WriteLine($"run {run.Iteration}: app memory (anon): peak={Mb(run.PeakAnonBytes)} MB baseline={Mb(run.BaselineAnonBytes)} MB delta={Mb(run.PeakAnonBytes - run.BaselineAnonBytes)} MB | incl page cache: current peak={Mb(run.PeakCurrentBytes)} MB, file peak={Mb(run.PeakFileBytes)} MB | duration={run.DurationMs} ms");
+            Console.WriteLine($"run {run.Iteration}: cpu={run.CpuTimeMs} ms jobDuration={FormatNullable(run.JobDurationMs)} ms settledAnon={Mb(run.SettledAnonBytes)} MB settledCurrent={Mb(run.SettledCurrentBytes)} MB dbSizeBefore={FormatBytes(run.DatabaseSizeBeforeBytes)} dbSizeAfter={FormatBytes(run.DatabaseSizeAfterBytes)}");
+        }
+
+        foreach (KeyValuePair<string, MetricStatistics> pair in report.Aggregates.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            Console.WriteLine($"aggregate {pair.Key}: min={FormatMetric(pair.Value.Min)} median={FormatMetric(pair.Value.Median)} max={FormatMetric(pair.Value.Max)}");
+        }
+
         Console.WriteLine($"reports written to {outputDir}");
     }
 

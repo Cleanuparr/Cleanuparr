@@ -13,6 +13,7 @@ public sealed record DriverOptions(
     int Seed,
     int SampleIntervalMs,
     int MaxWaitSeconds,
+    int Repeat,
     string OutputDir,
     string AdminUser,
     string AdminPass,
@@ -47,7 +48,7 @@ public sealed record DriverOptions(
 
         if (!map.TryGetValue("--scenario", out string? scenario) || !map.TryGetValue("--output", out string? output))
         {
-            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...]");
+            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...]");
             return null;
         }
 
@@ -76,6 +77,7 @@ public sealed record DriverOptions(
             ParseInt(map, "--seed", "STRESS_SEED", null, 42),
             ParseInt(map, "--sample-interval-ms", "STRESS_SAMPLE_INTERVAL_MS", null, 500),
             ParseInt(map, "--max-wait-seconds", "STRESS_MAX_WAIT_SECONDS", null, 1800),
+            ParseInt(map, "--repeat", "STRESS_REPEAT", null, 1),
             output,
             map.GetValueOrDefault("--admin-user", "stressadmin"),
             map.GetValueOrDefault("--admin-pass", "StressPass123!"),
