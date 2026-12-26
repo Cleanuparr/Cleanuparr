@@ -20,7 +20,7 @@ import { grabbableRelease } from '../helpers/mocks/torznab-stubs';
  * Disabling dry run queues a purge that deletes every dry-run strike and event soon after.
  *
  * A real stall strike needs a real grabbed download, so these specs drive the live arr
- * the same way `seeker-filters.api.spec.ts` does: search, grab, then strike the stall.
+ * the same way `seeker-radarr-filters.api.spec.ts` does: search, grab, then strike the stall.
  */
 
 /** A strike shows up within a couple of cycles, so this is generous. */
