@@ -13,6 +13,7 @@ import {
 } from '../helpers/app-api';
 import { resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
 /**
  * Regression guard for the orphaned-files cleanup safety bail.
@@ -38,6 +39,14 @@ const HOST_SCAN_DIR = join(HOST_DOWNLOADS, SLUG);
 const HOST_ORPHANED_DIR = join(HOST_DOWNLOADS, SLUG, 'orphaned');
 const APP_SCAN_DIR = `${APP_DOWNLOADS}/${SLUG}`;
 const APP_ORPHANED_DIR = `${APP_DOWNLOADS}/${SLUG}/orphaned`;
+
+const CONTROL_SLUG = 'qbittorrent-unreachable-control';
+const HOST_CONTROL_SCAN_DIR = join(HOST_DOWNLOADS, CONTROL_SLUG);
+const HOST_CONTROL_ORPHANED_DIR = join(HOST_CONTROL_SCAN_DIR, 'orphaned');
+const APP_CONTROL_SCAN_DIR = `${APP_DOWNLOADS}/${CONTROL_SLUG}`;
+const APP_CONTROL_ORPHANED_DIR = `${APP_CONTROL_SCAN_DIR}/orphaned`;
+
+const healthy = new QBittorrentDriver();
 
 function writeFile(dir: string, name: string, content = 'real-download'): string {
   mkdirShared(dir);
@@ -74,6 +83,8 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     });
 
     mkdirShared(HOST_DOWNLOADS);
+    await healthy.ready();
+    await healthy.clearAllTorrents();
   });
 
   test.beforeEach(async () => {
@@ -81,6 +92,8 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     // A scan that runs anyway lands it in HOST_ORPHANED_DIR.
     resetDirectory(HOST_SCAN_DIR);
     mkdirShared(HOST_ORPHANED_DIR);
+    resetDirectory(HOST_CONTROL_SCAN_DIR);
+    mkdirShared(HOST_CONTROL_ORPHANED_DIR);
 
     // Each test registers its own client; remove anything stale.
     const existing = await listDownloadClients(token);
@@ -116,7 +129,38 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     });
     expect(ofcRes.ok, `updateOrphanedFilesConfig: ${ofcRes.status}`).toBe(true);
 
+    // A healthy client with an empty torrent list still scans: it moves its own orphan.
+    const controlOrphan = writeFile(HOST_CONTROL_SCAN_DIR, 'control-orphan.mkv', 'orphan');
+    const controlRes = await createDownloadClient(token, {
+      enabled: true,
+      name: 'qBittorrent unreachable control',
+      typeName: healthy.typeName,
+      host: healthy.cleanuparrHost,
+      username: healthy.username ?? '',
+      password: healthy.password ?? '',
+      downloadDirectorySource: '/downloads',
+      downloadDirectoryTarget: APP_CONTROL_SCAN_DIR,
+    });
+    expect(controlRes.ok, `createControlDownloadClient: ${controlRes.status}`).toBe(true);
+    const control = await controlRes.json();
+    const controlOfc = await updateOrphanedFilesConfig(token, control.id, {
+      enabled: true,
+      scanDirectories: [APP_CONTROL_SCAN_DIR],
+      orphanedDirectory: APP_CONTROL_ORPHANED_DIR,
+      minFileAgeHours: 0,
+    });
+    expect(controlOfc.ok, `control updateOrphanedFilesConfig: ${controlOfc.status}`).toBe(true);
+
     await triggerAndSettle(token);
+    await expect
+      .poll(() => existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-orphan.mkv')), {
+        message: 'the healthy control client never moved its orphan',
+        timeout: 15_000,
+        intervals: [500],
+      })
+      .toBe(true);
+    expect(existsSync(controlOrphan)).toBe(false);
+    await deleteDownloadClient(token, control.id);
 
     expect(existsSync(realDownload)).toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'real-download.mkv'))).toBe(false);

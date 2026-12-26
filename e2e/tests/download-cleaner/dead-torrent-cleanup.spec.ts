@@ -294,9 +294,11 @@ test.describe.serial('Dead torrent cleanup', () => {
       expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
       await sleep(13_000); // ride out the job's ~10s Arr-sync delay + processing
       for (const s of active()) {
-        if (!moved.get(s.key)) {
-          moved.set(s.key, await s.isMoved(dead.get(s.key)!));
+        const isMoved = await s.isMoved(dead.get(s.key)!);
+        if (run < MAX_STRIKES - 1) {
+          expect(isMoved, `${s.key}: dead torrent was moved before the strike limit`).toBe(false);
         }
+        moved.set(s.key, isMoved);
       }
     }
 

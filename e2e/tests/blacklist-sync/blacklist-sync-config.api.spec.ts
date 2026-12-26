@@ -15,12 +15,11 @@ test.describe('BlacklistSync — config', () => {
     expectKeys(body, ['blacklistPath', 'cronExpression', 'enabled']);
   });
 
-  test('PUT toggles enabled + cron (requires blacklistPath when enabled)', async ({ api }) => {
+  test('PUT toggles enabled and stores the blacklist path without changing the schedule', async ({ api }) => {
     const before = await (await api.blacklistSync.getConfig()).json();
     const res = await api.blacklistSync.updateConfig({
       ...before,
       enabled: true,
-      cronExpression: '0 0 0/6 * * ?',
       blacklistPath: 'https://example.com/blacklist.txt',
     });
     expect(res.ok).toBe(true);
@@ -28,10 +27,7 @@ test.describe('BlacklistSync — config', () => {
     const after = await (await api.blacklistSync.getConfig()).json();
     expect(after.enabled).toBe(true);
     expect(after.blacklistPath).toBe('https://example.com/blacklist.txt');
-    // The backend normalises cron to a server-managed schedule rather than
-    // echoing the input expression verbatim — just check it's a non-empty cron.
-    expect(typeof after.cronExpression).toBe('string');
-    expect(after.cronExpression.length).toBeGreaterThan(0);
+    expect(after.cronExpression).toBe(before.cronExpression);
 
     await api.blacklistSync.updateConfig(before);
   });

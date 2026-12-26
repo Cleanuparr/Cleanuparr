@@ -13,7 +13,7 @@ import {
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared } from '../helpers/shared-volume';
+import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
 
 /**
  * An actively-seeding torrent whose display name
@@ -34,10 +34,13 @@ const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 // A subdirectory of the qbittorrent bind mount, isolated from the top-level
 // dir the client-matrix spec uses.
 const SCAN_SUBDIR = 'contentpath-scan';
+const CONTROL_SUBDIR = 'contentpath-scan-control';
 const HOST_SCAN_DIR = join(HOST_DOWNLOADS, 'qbittorrent', SCAN_SUBDIR);
+const HOST_CONTROL_DIR = join(HOST_DOWNLOADS, 'qbittorrent', CONTROL_SUBDIR);
 const HOST_ORPHANED_DIR = join(HOST_SCAN_DIR, 'orphaned');
 const CLIENT_SAVE_PATH = `/downloads/${SCAN_SUBDIR}`;
 const APP_SCAN_DIR = `/e2e-downloads/qbittorrent/${SCAN_SUBDIR}`;
+const APP_CONTROL_DIR = `/e2e-downloads/qbittorrent/${CONTROL_SUBDIR}`;
 const APP_ORPHANED_DIR = `${APP_SCAN_DIR}/orphaned`;
 
 async function waitForTorrent(driver: QBittorrentDriver, infoHash: string, timeoutMs = 15_000): Promise<void> {
@@ -82,7 +85,10 @@ test.describe.serial('Orphaned files cleanup — content path vs display name', 
     test.setTimeout(180_000);
 
     resetDirectory(HOST_SCAN_DIR);
+    resetDirectory(HOST_CONTROL_DIR);
     mkdirShared(HOST_ORPHANED_DIR);
+    const controlName = `control-orphan-${Date.now().toString(36)}.mkv`;
+    writeFileShared(join(HOST_CONTROL_DIR, controlName), 'orphan');
 
     const diskName = 'keep-renamed';
     const fx = buildFolderTorrent(HOST_SCAN_DIR, diskName);
@@ -102,7 +108,7 @@ test.describe.serial('Orphaned files cleanup — content path vs display name', 
 
     const ofcRes = await updateOrphanedFilesConfig(token, clientId, {
       enabled: true,
-      scanDirectories: [APP_SCAN_DIR],
+      scanDirectories: [APP_SCAN_DIR, APP_CONTROL_DIR],
       orphanedDirectory: APP_ORPHANED_DIR,
       minFileAgeHours: 0,
     });
@@ -126,10 +132,14 @@ test.describe.serial('Orphaned files cleanup — content path vs display name', 
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    // The move is async and lands ~6s after the trigger. Asserting a negative
-    // (data stays put) must wait well past that window, else a buggy build that
-    // does move the data races the assertion and false-passes.
-    await new Promise((r) => setTimeout(r, 20_000));
+    // The control dir scans after the first, so its moved orphan proves the first scan finished.
+    await expect
+      .poll(() => existsSync(join(HOST_ORPHANED_DIR, controlName)), {
+        message: 'the control orphan was not moved',
+        timeout: 30_000,
+        intervals: [500],
+      })
+      .toBe(true);
 
     // The fix: content_path keeps the data claimed, so it stays put.
     expect(existsSync(join(HOST_SCAN_DIR, diskName, 'data.bin'))).toBe(true);
