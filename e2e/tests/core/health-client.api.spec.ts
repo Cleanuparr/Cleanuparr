@@ -64,12 +64,17 @@ test.describe('Core: single client health', () => {
     const problem: { detail?: string } = await get.json();
     expect(problem.detail).toContain('not found');
 
-    const check = await api.client.post(`/api/health/check/${unknownId}`);
-    expect(check.status).toBe(200);
-    const status: HealthBody = await check.json();
-    expect(status.clientId).toBe(unknownId);
-    expect(status.isHealthy).toBe(false);
-    expect(status.errorMessage).toBe('Client not found in configuration');
-    expect(status.lastChecked).toEqual(expect.any(String));
+    try {
+      const check = await api.client.post(`/api/health/check/${unknownId}`);
+      expect(check.status).toBe(200);
+      const status: HealthBody = await check.json();
+      expect(status.clientId).toBe(unknownId);
+      expect(status.isHealthy).toBe(false);
+      expect(status.errorMessage).toBe('Client not found in configuration');
+      expect(status.lastChecked).toEqual(expect.any(String));
+    } finally {
+      // A full sweep drops the cached unhealthy status, which degrades readiness.
+      await api.health.checkAll();
+    }
   });
 });
