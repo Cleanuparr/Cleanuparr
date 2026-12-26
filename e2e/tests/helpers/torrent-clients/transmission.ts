@@ -173,4 +173,27 @@ export class TransmissionDriver implements TorrentClientDriver {
     const stats: Array<{ wanted: boolean }> = t?.fileStats ?? [];
     return stats.map((f) => (f.wanted ? 1 : 0));
   }
+
+  async setFilesUnwanted(infoHash: string, fileIndexes: number[]): Promise<void> {
+    await this.call('torrent-set', { ids: [infoHash], 'files-unwanted': fileIndexes });
+  }
+
+  async getTorrentInfo(infoHash: string): Promise<{
+    status?: number;
+    eta?: number;
+    rateDownload?: number;
+    uploadRatio?: number;
+  }> {
+    const args = await this.call('torrent-get', {
+      ids: [infoHash],
+      fields: ['status', 'eta', 'rateDownload', 'uploadRatio'],
+    });
+    const t = (args.torrents ?? [])[0] ?? {};
+    return {
+      status: t.status,
+      eta: t.eta,
+      rateDownload: t.rateDownload,
+      uploadRatio: t.uploadRatio,
+    };
+  }
 }

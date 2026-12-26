@@ -183,4 +183,13 @@ export class DelugeDriver implements TorrentClientDriver {
     );
     return result?.[infoHash]?.file_priorities ?? [];
   }
+
+  /** Adds a magnet unstopped, so Deluge keeps fetching its metadata. */
+  async addMagnet({ magnetUri, savePath }: { magnetUri: string; savePath: string }): Promise<void> {
+    await this.call('core.add_torrent_magnet', [magnetUri, { download_location: savePath, add_paused: false }]);
+  }
+
+  async setFilePriorities(infoHash: string, priorities: number[]): Promise<void> {
+    await this.call('core.set_torrent_options', [infoHash, { file_priorities: priorities }]);
+  }
 }
