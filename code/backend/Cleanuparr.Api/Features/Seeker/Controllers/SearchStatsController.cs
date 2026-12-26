@@ -49,7 +49,7 @@ public sealed class SearchStatsController : ControllerBase
         // History stats from DataContext
         int uniqueItemsSearched = await _eventsContext.SeekerHistory
             .AsNoTracking()
-            .Select(h => h.ExternalItemId)
+            .Select(h => new { h.ArrInstanceId, h.ExternalItemId })
             .Distinct()
             .CountAsync();
 
