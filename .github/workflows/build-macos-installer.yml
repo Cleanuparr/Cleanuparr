@@ -277,9 +277,26 @@ jobs:
           pkill -f "Cleanuparr" || true
           sleep 2
 
+          # The config directory is inside the app bundle, so it moves out before the bundle is removed
+          app="${3%/}/Applications/Cleanuparr.app"
+          config="$app/Contents/MacOS/config"
+          backup="${3%/}/Library/Application Support/Cleanuparr/config-backup"
+
+          if [[ -e "$config" ]]; then
+            if [[ -e "$backup" ]]; then
+              # An earlier installation did not finish
+              mv "$backup" "$backup-$(date +%Y%m%d%H%M%S)" || exit 1
+            fi
+
+            if ! mkdir -p "$(dirname "$backup")" || ! mv "$config" "$backup"; then
+              echo "Could not back up $config. Nothing was removed."
+              exit 1
+            fi
+          fi
+
           # Remove old installation if it exists
-          if [[ -d "/Applications/Cleanuparr.app" ]]; then
-            rm -rf "/Applications/Cleanuparr.app"
+          if [[ -d "$app" ]]; then
+            rm -rf "$app"
           fi
 
           # Remove old launch daemon plist if it exists
@@ -299,6 +316,15 @@ jobs:
           # Set proper permissions for the app bundle
           chmod -R 755 /Applications/Cleanuparr.app
           chmod +x /Applications/Cleanuparr.app/Contents/MacOS/Cleanuparr
+
+          # Restore after the chmod, which would make the config readable for every user
+          config="${3%/}/Applications/Cleanuparr.app/Contents/MacOS/config"
+          backup="${3%/}/Library/Application Support/Cleanuparr/config-backup"
+
+          if [[ -e "$backup" ]] && { [[ -e "$config" ]] || ! mv "$backup" "$config"; }; then
+            echo "Could not restore the configuration. It is in $backup."
+            exit 1
+          fi
 
           # Install the launch daemon
           cp /Applications/Cleanuparr.app/Contents/Resources/com.cleanuparr.daemon.plist /Library/LaunchDaemons/
