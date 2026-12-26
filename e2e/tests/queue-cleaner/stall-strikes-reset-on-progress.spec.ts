@@ -1,19 +1,18 @@
 import { CleanuparrApi } from '../helpers/api';
-import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  deleteAllQueueRules,
+  cleanupQueueCheckEnvironment,
   eventsFor,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   stubQbitMock,
   uniqueHash,
   waitForEventCount,
 } from '../helpers/queue-check';
-import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
+import { farFutureCron, test, expect } from '../fixtures/base';
 
 let baselineQc: Record<string, unknown>;
+let token: string;
 let admin: CleanuparrApi;
 const ruleIds: string[] = [];
 
@@ -50,32 +49,11 @@ async function createStallRule(overrides: Record<string, unknown>): Promise<void
 
 test.describe.serial('Queue Cleaner stall strikes reset on progress', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-    await deleteAllQueueRules(admin, 'stall');
-    await deleteAllQueueRules(admin, 'slow');
-
-    const client = await admin.downloadClient.create(
-      buildDownloadClientPayload('qbittorrent', {
-        name: `qbit-stall-reset-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
-      }),
-    );
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-stall-reset-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
-
+    await setupQueueCheckEnvironment(admin, { clientName: `qbit-stall-reset-${Date.now()}` });
     await setQueueCleaner();
   });
 
@@ -88,8 +66,7 @@ test.describe.serial('Queue Cleaner stall strikes reset on progress', () => {
 
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
   });
 
   test('progress resets strikes with the toggle on and leaves them with the toggle off', async ({ api, mocks }) => {
@@ -132,20 +109,14 @@ test.describe.serial('Queue Cleaner stall strikes reset on progress', () => {
       resetStrikesOnProgress: false,
     });
 
-    expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
+    await runJob(token, 'QueueCleaner');
     await waitForEventCount(api, 'StalledStrike', resetHash, 1);
     await waitForEventCount(api, 'StalledStrike', keepHash, 1);
 
     await stubQbitMock(mocks.downloadClient, torrents(2000), 1);
-    expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
+    await runJob(token, 'QueueCleaner');
 
-    await expect
-      .poll(async () => (await eventsFor(api, 'StrikeReset', resetHash)).length, {
-        message: 'progress never reset the strikes of the rule with reset on',
-        timeout: 30_000,
-      })
-      .toBe(1);
-
+    await waitForEventCount(api, 'StrikeReset', resetHash, 1);
     await waitForEventCount(api, 'StalledStrike', keepHash, 2);
 
     const resetStrikes = await eventsFor(api, 'StalledStrike', resetHash);
