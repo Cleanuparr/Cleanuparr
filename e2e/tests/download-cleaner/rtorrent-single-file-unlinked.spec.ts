@@ -103,7 +103,7 @@ test.describe.serial('rTorrent single-file unlinked cleanup', () => {
       downloadDirectorySource: '/downloads',
       downloadDirectoryTarget: '/e2e-downloads/rtorrent',
     });
-    expect(createRes.status, await createRes.text()).toBeLessThan(300);
+    expect(createRes.status).toBeLessThan(300);
     clientId = (await createRes.json()).id;
 
     const unlinkedRes = await updateUnlinkedConfig(token, clientId!, {
@@ -114,7 +114,7 @@ test.describe.serial('rTorrent single-file unlinked cleanup', () => {
       ignoredRootDirs: [],
       categories: [category],
     });
-    expect(unlinkedRes.ok, `updateUnlinkedConfig: ${unlinkedRes.status} ${await unlinkedRes.text()}`).toBe(true);
+    expect(unlinkedRes.ok, `updateUnlinkedConfig: ${unlinkedRes.status}`).toBe(true);
 
     await runJob(token, 'DownloadCleaner');
 
