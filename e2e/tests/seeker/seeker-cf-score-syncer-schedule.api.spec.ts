@@ -2,11 +2,6 @@ import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import type { CleanuparrApi } from '../helpers/api';
 import { ArrStubs } from '../helpers/mocks';
 
-interface SeekerConfig {
-  proactiveSearchEnabled: boolean;
-  instances: Array<{ arrInstanceId: string; enabled: boolean; useCustomFormatScore: boolean }>;
-}
-
 interface JobInfo {
   status: string;
   nextRunTime?: string | null;
