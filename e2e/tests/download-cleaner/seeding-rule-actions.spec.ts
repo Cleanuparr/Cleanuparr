@@ -134,7 +134,13 @@ test.describe.serial('Seeding rule actions', () => {
 
     await runJob(token, 'DownloadCleaner');
 
-    expect(await qbit.isStopped(stopFirst.infoHash), 'the stop-first torrent was not stopped').toBe(true);
+    await expect
+      .poll(() => qbit.isStopped(stopFirst.infoHash), {
+        message: 'the stop-first torrent was not stopped',
+        timeout: 30_000,
+        intervals: [500],
+      })
+      .toBe(true);
     expect(await isTorrentPresent(qbit, deleteFirst.infoHash), 'the delete-first torrent was not removed').toBe(false);
     expect(await isTorrentPresent(qbit, stopFirst.infoHash), 'the stop-first torrent was removed').toBe(true);
     expect(existsSync(stopFirst.contentPath), 'the stop-first torrent data was removed').toBe(true);
