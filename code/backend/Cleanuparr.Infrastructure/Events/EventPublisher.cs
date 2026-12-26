@@ -457,7 +457,7 @@ public class EventPublisher : IEventPublisher
     /// Publishes a search triggered event with context data and notifications.
     /// Returns the event ID so the SeekerCommandMonitor can update it on completion.
     /// </summary>
-    public async Task<Guid> PublishSearchTriggered(string itemTitle, SeekerSearchType searchType, SeekerSearchReason searchReason, Guid? cycleId = null, bool? isDryRun = null, SeekerContentKind? contentKind = null)
+    public async Task<Guid> PublishSearchTriggered(string itemTitle, SeekerSearchType searchType, SeekerSearchReason searchReason, Guid? cycleId = null, bool? isDryRun = null, SeekerContentKind? contentKind = null, bool isTracked = true)
     {
         bool dryRun = isDryRun ?? await _dryRunInterceptor.IsDryRunEnabled();
 
@@ -466,7 +466,7 @@ public class EventPublisher : IEventPublisher
             EventType = EventType.SearchTriggered,
             Message = $"Search triggered for {itemTitle}",
             Severity = EventSeverity.Information,
-            SearchStatus = dryRun ? null : SearchCommandStatus.Pending,
+            SearchStatus = dryRun || !isTracked ? null : SearchCommandStatus.Pending,
             JobRunId = ContextProvider.TryGetJobRunId(),
             ArrInstanceId = ContextProvider.Get(ContextProvider.Keys.ArrInstanceId) as Guid?,
             DownloadClientId = ContextProvider.Get(ContextProvider.Keys.DownloadClientId) as Guid?,

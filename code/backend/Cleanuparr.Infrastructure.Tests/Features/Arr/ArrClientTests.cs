@@ -203,26 +203,26 @@ public class ArrClientTests
     #region SearchItemAsync
 
     [Fact]
-    public async Task SearchItemAsync_DryRun_ReturnsFirstOrDefault()
+    public async Task SearchItemAsync_DryRun_EmptyIds_ReturnsNull()
     {
-        // Arrange — TestArrClient.SearchItemsAsync returns empty; dry-run path uses FirstOrDefault
+        // Arrange
         _dryRunInterceptor.IsDryRunEnabled().Returns(true);
 
         // Act
-        var result = await _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 });
+        long? result = await _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 });
 
         // Assert
-        result.ShouldBe(0);
+        result.ShouldBeNull();
     }
 
     [Fact]
-    public async Task SearchItemAsync_NotDryRun_EmptyIds_ThrowsInvalidOperation()
+    public async Task SearchItemAsync_NotDryRun_EmptyIds_ReturnsNull()
     {
-        // Arrange — non-dry-run path uses .First() which throws on empty
-        _dryRunInterceptor.IsDryRunEnabled().Returns(false);
+        // Act
+        long? result = await _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 });
 
-        // Act / Assert
-        await Should.ThrowAsync<InvalidOperationException>(() => _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 }));
+        // Assert
+        result.ShouldBeNull();
     }
 
     [Fact]

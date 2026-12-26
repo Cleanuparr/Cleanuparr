@@ -256,7 +256,7 @@ public class WhisparrV3ClientTests
         RouteResponses(commandIdForPost: 33);
 
         // Act
-        long id = await _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 });
+        long? id = await _client.SearchItemAsync(_arrInstance, new SearchItem { Id = 1 });
 
         // Assert
         id.ShouldBe(33);

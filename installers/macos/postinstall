@@ -1,0 +1,41 @@
+#!/bin/bash
+
+# The installer passes the target volume as the third argument
+root="${3%/}"
+app="$root/Applications/Cleanuparr.app"
+plist="$root/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
+
+config="$app/Contents/MacOS/config"
+backup="$root/Library/Application Support/Cleanuparr/config-backup"
+
+if [[ -e "$backup" && -e "$config" ]]; then
+  echo "Could not restore the configuration. It is in $backup."
+  exit 1
+fi
+
+# Set proper permissions for the app bundle
+chmod -R 755 "$app"
+chmod +x "$app/Contents/MacOS/Cleanuparr"
+
+# Restore after the chmod, which would make the config readable for every user
+if [[ -e "$backup" ]] && ! mv "$backup" "$config"; then
+  echo "Could not restore the configuration. It is in $backup."
+  exit 1
+fi
+
+# Install the launch daemon
+cp "$app/Contents/Resources/com.cleanuparr.daemon.plist" "$plist"
+chown root:wheel "$plist"
+chmod 644 "$plist"
+
+# Load and start the service
+launchctl load "$plist"
+launchctl start com.cleanuparr.daemon
+
+# Wait a moment for service to start
+sleep 3
+
+# Display as system notification
+osascript -e 'display notification "Cleanuparr service started! Visit http://localhost:11011 in your browser." with title "Installation Complete"' 2>/dev/null || true
+
+exit 0

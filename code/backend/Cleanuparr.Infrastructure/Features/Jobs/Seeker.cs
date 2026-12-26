@@ -166,16 +166,16 @@ public sealed class Seeker : IHandler
             IArrClient arrClient = _arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
             SearchItem searchItem = BuildSearchItem(item);
 
-            long commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
+            long? commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
 
             Guid eventId = await _eventPublisher.PublishSearchTriggered(
-                item.Title, SeekerSearchType.Replacement, SeekerSearchReason.Replacement, isDryRun: isDryRun);
+                item.Title, SeekerSearchType.Replacement, SeekerSearchReason.Replacement, isDryRun: isDryRun, isTracked: commandId.HasValue);
 
-            if (!isDryRun)
+            if (!isDryRun && commandId.HasValue)
             {
                 (long externalItemId, long episodeId, int seasonNumber) = ResolveTrackedIds(searchItem);
 
-                await SaveCommandTrackerAsync(commandId, eventId, arrInstance.Id, arrInstance.ArrConfig.Type,
+                await SaveCommandTrackerAsync(commandId.Value, eventId, arrInstance.Id, arrInstance.ArrConfig.Type,
                     externalItemId, item.Title, seasonNumber, episodeId);
             }
 
@@ -516,11 +516,11 @@ public sealed class Seeker : IHandler
                 },
             };
 
-            long commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
+            long? commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
             searchedAny = true;
 
             Guid eventId = await _eventPublisher.PublishSearchTriggered(
-                candidate.Name, SeekerSearchType.Proactive, candidate.Reason, result.Cycle.Id, isDryRun, candidate.ContentKind);
+                candidate.Name, SeekerSearchType.Proactive, candidate.Reason, result.Cycle.Id, isDryRun, candidate.ContentKind, isTracked: commandId.HasValue);
 
             _logger.LogInformation("Search triggered for {Item} ({Reason}) | {InstanceUrl}", candidate.Name, candidate.Reason, arrInstance.Url);
 
@@ -536,9 +536,9 @@ public sealed class Seeker : IHandler
 
             await UpdateSearchHistoryAsync(arrInstance.Id, instanceType, result.Cycle.Id, candidate, isDryRun);
 
-            if (!isDryRun)
+            if (!isDryRun && commandId.HasValue)
             {
-                await SaveCommandTrackerAsync(commandId, eventId, arrInstance.Id, instanceType,
+                await SaveCommandTrackerAsync(commandId.Value, eventId, arrInstance.Id, instanceType,
                     candidate.ItemId, candidate.Name, candidate.SeasonNumber, candidate.EpisodeId);
             }
         }
