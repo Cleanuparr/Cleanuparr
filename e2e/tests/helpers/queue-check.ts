@@ -48,6 +48,7 @@ function qbitTorrentMappings(torrent: MockQbitTorrent, priority: number): Mappin
             size,
             progress: torrent.progress,
             dlspeed: torrent.downloadSpeed ?? 0,
+            ...(torrent.eta !== undefined ? { eta: torrent.eta } : {}),
             upspeed: 0,
             ...(torrent.eta !== undefined ? { eta: torrent.eta } : {}),
             ratio: 0,
@@ -191,6 +192,7 @@ export interface ApiEvent {
   strikeCount?: number;
   deleteReason?: string;
   removeFromClient?: boolean;
+  isDryRun?: boolean;
 }
 
 async function queryEvents(api: CleanuparrApi, eventType: string): Promise<ApiEvent[]> {

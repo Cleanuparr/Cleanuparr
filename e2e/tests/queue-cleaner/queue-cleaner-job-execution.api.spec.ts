@@ -94,11 +94,11 @@ test.describe('QueueCleaner — job execution end-to-end', () => {
 // client through wiremock-dlc. QueueCleaner never deletes from the client itself for a
 // usenet job: it asks the arr to do it via DELETE /api/v3/queue/{id}?removeFromClient=.
 test.describe('QueueCleaner: SABnzbd job execution (mocked)', () => {
-  async function registerSabClient(api: import('../fixtures/base').CleanuparrApi): Promise<void> {
+  async function registerSabClient(api: import('../fixtures/base').CleanuparrApi, suffix = 'main', host: string = TEST_CONFIG.mocks.downloadClientUrl): Promise<void> {
     await api.downloadClient.create(
       buildDownloadClientPayload('sabnzbd', {
-        name: `sab-qc-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
+        name: `sab-qc-${suffix}-${Date.now()}`,
+        host,
         apiKey: 'e2e-key',
       }),
     );
@@ -145,12 +145,16 @@ test.describe('QueueCleaner: SABnzbd job execution (mocked)', () => {
   test('an in-progress queue job is left in the arr queue', async ({ api, mocks }) => {
     await ArrStubs.applyArrDefaults(mocks.arr);
     await mocks.downloadClient.stub(DownloadClientStubs.sabQueueStub([{ nzo_id: 'SAB-DOWNLOADING-1', status: 'Downloading' }]));
-    await mocks.downloadClient.stub(DownloadClientStubs.sabHistoryStub([]));
+    await mocks.downloadClient.stub(
+      DownloadClientStubs.sabHistoryStub([{ nzo_id: 'SAB-FAILED-CONTROL-1', status: 'Failed', fail_message: 'Download failed' }]),
+    );
     await mocks.arr.stub(
       ArrStubs.arrQueueStub([
         sabQueueRecord({ id: 502, title: 'sab.downloading.job', status: 'downloading', downloadId: 'SAB-DOWNLOADING-1', protocol: 'usenet' }),
+        sabQueueRecord({ id: 505, title: 'sab.failed.control', status: 'warning', downloadId: 'SAB-FAILED-CONTROL-1', protocol: 'usenet' }),
       ]),
     );
+    await mocks.arr.stub(ArrStubs.arrQueueDeleteStub());
 
     await registerSabClient(api);
     await api.arr.createInstance('sonarr', {
@@ -159,7 +163,13 @@ test.describe('QueueCleaner: SABnzbd job execution (mocked)', () => {
 
     const trigger = await api.jobs.trigger('QueueCleaner');
     expect(trigger.status).toBeLessThan(300);
-    await new Promise((r) => setTimeout(r, 4_000));
+
+    await expect
+      .poll(async () => (await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/505.*' })).length, {
+        message: 'the failed control job was never removed',
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(0);
 
     const deletes = await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/502.*' });
     expect(deletes).toEqual([]);
@@ -168,20 +178,33 @@ test.describe('QueueCleaner: SABnzbd job execution (mocked)', () => {
   test('an unreachable client surfaces as not-found rather than a silent removal', async ({ api, mocks }) => {
     await ArrStubs.applyArrDefaults(mocks.arr);
     await mocks.downloadClient.stub(DownloadClientStubs.sabUnreachableStub());
+    await mocks.blocklist.stub(DownloadClientStubs.sabQueueStub([]));
+    await mocks.blocklist.stub(
+      DownloadClientStubs.sabHistoryStub([{ nzo_id: 'SAB-HEALTHY-CONTROL-1', status: 'Failed', fail_message: 'Download failed' }]),
+    );
     await mocks.arr.stub(
       ArrStubs.arrQueueStub([
         sabQueueRecord({ id: 503, title: 'sab.unreachable.job', status: 'downloading', downloadId: 'SAB-UNREACHABLE-1', protocol: 'usenet' }),
+        sabQueueRecord({ id: 506, title: 'sab.healthy.control', status: 'warning', downloadId: 'SAB-HEALTHY-CONTROL-1', protocol: 'usenet' }),
       ]),
     );
+    await mocks.arr.stub(ArrStubs.arrQueueDeleteStub());
 
-    await registerSabClient(api);
+    await registerSabClient(api, 'unreachable', TEST_CONFIG.mocks.downloadClientUrl);
+    await registerSabClient(api, 'healthy', TEST_CONFIG.mocks.blocklistUrl);
     await api.arr.createInstance('sonarr', {
       name: 'sonarr-sab-qc-unreachable', url: TEST_CONFIG.mocks.arrUrl, apiKey: 'k', version: 3, enabled: true,
     });
 
     const trigger = await api.jobs.trigger('QueueCleaner');
     expect(trigger.status, 'an unreachable client must not fail the whole job run').toBeLessThan(300);
-    await new Promise((r) => setTimeout(r, 4_000));
+
+    await expect
+      .poll(async () => (await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/506.*' })).length, {
+        message: 'the healthy SAB client control was never removed',
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(0);
 
     const deletes = await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/503.*' });
     expect(deletes, 'an unreachable client must not be mistaken for "safe to remove"').toEqual([]);

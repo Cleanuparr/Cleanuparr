@@ -129,6 +129,7 @@ export interface SabHistorySlotStub {
   status?: string;
   storage?: string;
   fail_message?: string;
+  category?: string;
 }
 
 export function sabHistoryStub(slots: SabHistorySlotStub[] = []): Mapping {

@@ -5,6 +5,7 @@ import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
   cleanupQueueCheckEnvironment,
+  eventsFor,
   queueDeletes,
   setupQueueCheckEnvironment,
   stubArrQueue,
@@ -141,7 +142,9 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
       { id: 3002, title: controlName, downloadId: control.infoHash, seriesId: 1, episodeId: 2 },
     ]);
 
-    await runJob(token, 'QueueCleaner');
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 3002), {
         message: 'the all-files-skipped control was not removed',
@@ -151,6 +154,8 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
 
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 3001), 'the metadata-less magnet was removed')
       .toBe(false);
+    expect(await eventsFor(admin, 'DownloadingMetadataStrike', hash), 'a disabled metadata strike must not fire')
+      .toHaveLength(0);
     expect(await hasTorrent(qbit, hash), 'the metadata-less magnet left the client').toBe(true);
   });
 
@@ -187,7 +192,9 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
       { id: 3012, title: controlName, downloadId: control.infoHash, seriesId: 1, episodeId: 12 },
     ]);
 
-    await runJob(token, 'QueueCleaner');
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 3012), {
         message: 'the all-files-skipped control was not removed',
@@ -197,6 +204,8 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
 
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 3011), 'the metadata-less magnet was removed')
       .toBe(false);
+    expect(await eventsFor(admin, 'DownloadingMetadataStrike', hash), 'a disabled metadata strike must not fire')
+      .toHaveLength(0);
     expect(await hasTorrent(transmission, hash), 'the metadata-less magnet left the client').toBe(true);
   });
 
@@ -238,7 +247,9 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
       { id: 3022, title: controlName, downloadId: control.infoHash, seriesId: 1, episodeId: 22 },
     ]);
 
-    await runJob(token, 'QueueCleaner');
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 3022), {
         message: 'the all-files-skipped control was not removed',
@@ -248,6 +259,8 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
 
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 3021), 'the metadata-less magnet was removed')
       .toBe(false);
+    expect(await eventsFor(admin, 'DownloadingMetadataStrike', hash), 'a disabled metadata strike must not fire')
+      .toHaveLength(0);
     expect(await hasTorrent(deluge, hash), 'the metadata-less magnet left the client').toBe(true);
   });
 });
