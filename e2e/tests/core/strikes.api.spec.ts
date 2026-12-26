@@ -128,7 +128,7 @@ test.describe('Core — strikes', () => {
 
       const itemA = all[0];
       expect(itemA).toMatchObject({
-        downloadId: hashA,
+        downloadId: hashA.toLowerCase(),
         totalStrikes: 2,
         strikesByType: { FailedImport: 2 },
         isMarkedForRemoval: false,
