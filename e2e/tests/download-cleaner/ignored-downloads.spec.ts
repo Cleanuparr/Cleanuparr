@@ -11,7 +11,7 @@ import {
   deleteSeedingRule,
   getGeneralConfig,
   updateGeneralConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -187,16 +187,9 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
     expect((await (await getDownloadCleanerConfig(token)).json()).ignoredDownloads).toEqual([keepCleaner.infoHash]);
     expect((await getGeneralConfig(token)).ignoredDownloads).toEqual([keepGeneral.infoHash]);
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    await expect
-      .poll(() => isPresent(control.infoHash), {
-        message: 'the non-ignored control torrent survived the cleanup cycle',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(false);
+    await runJob(token, 'DownloadCleaner');
 
+    expect(await isPresent(control.infoHash), 'the non-ignored control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keepCleaner.infoHash), 'the Download Cleaner ignored torrent was removed').toBe(true);
     expect(await isPresent(keepGeneral.infoHash), 'the General ignored torrent was removed').toBe(true);
   });

@@ -10,7 +10,7 @@ import {
   getDownloadCleanerConfig,
   createSeedingRule,
   deleteSeedingRule,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -159,16 +159,9 @@ test.describe.serial('Seeding rule actions', () => {
     });
     const torrent = await addSeeding('keep-source-files', 'keep-source');
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    await expect
-      .poll(() => isPresent(torrent.infoHash), {
-        message: 'the torrent with deleteSourceFiles false survived',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(false);
+    await runJob(token, 'DownloadCleaner');
 
+    expect(await isPresent(torrent.infoHash), 'the torrent with deleteSourceFiles false survived').toBe(false);
     expect(existsSync(torrent.contentPath), 'the torrent data was removed').toBe(true);
     expect(existsSync(join(torrent.contentPath, 'data.bin')), 'the torrent file was removed').toBe(true);
   });
@@ -223,24 +216,10 @@ test.describe.serial('Seeding rule actions', () => {
     const deleteFirst = await addSeeding('priority-delete', 'prio-delete');
     const stopFirst = await addSeeding('priority-stop', 'prio-stop');
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
+    await runJob(token, 'DownloadCleaner');
 
-    await expect
-      .poll(() => qbit.isStopped(stopFirst.infoHash), {
-        message: 'the stop-first torrent was not stopped',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(true);
-    await expect
-      .poll(() => isPresent(deleteFirst.infoHash), {
-        message: 'the delete-first torrent was not removed',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(false);
-
+    expect(await qbit.isStopped(stopFirst.infoHash), 'the stop-first torrent was not stopped').toBe(true);
+    expect(await isPresent(deleteFirst.infoHash), 'the delete-first torrent was not removed').toBe(false);
     expect(await isPresent(stopFirst.infoHash), 'the stop-first torrent was removed').toBe(true);
     expect(existsSync(stopFirst.contentPath), 'the stop-first torrent data was removed').toBe(true);
     expect(existsSync(deleteFirst.contentPath), 'the delete-first torrent data was kept').toBe(false);

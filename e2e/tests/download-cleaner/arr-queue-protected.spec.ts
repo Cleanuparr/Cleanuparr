@@ -11,7 +11,7 @@ import {
   getDownloadCleanerConfig,
   createSeedingRule,
   deleteSeedingRule,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -201,16 +201,11 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     queueStub.priority = 1;
     await arr.stub(queueStub);
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    await expect
-      .poll(() => isPresent(control.infoHash), {
-        message: 'the torrent absent from the arr queue survived the cleanup cycle',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(false);
+    await runJob(token, 'DownloadCleaner');
 
+    expect(await isPresent(control.infoHash), 'the torrent absent from the arr queue survived the cleanup cycle').toBe(
+      false,
+    );
     expect(await isPresent(keep.infoHash), 'the torrent still in the arr queue was removed').toBe(true);
   });
 });

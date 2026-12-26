@@ -11,7 +11,7 @@ import {
   updateOrphanedFilesConfig,
   getGeneralConfig,
   updateGeneralConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -133,17 +133,12 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
     writeFileShared(existing, 'existing');
     writeFileShared(incoming, 'incoming');
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
+    await runJob(token, 'DownloadCleaner');
 
-    await expect
-      .poll(() => readdirSync(HOST_ORPHANED_DIR).some((name) => name.startsWith('collision.bin_')), {
-        message: 'the colliding orphan was never moved under a unique name',
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toBe(true);
-
+    expect(
+      readdirSync(HOST_ORPHANED_DIR).some((name) => name.startsWith('collision.bin_')),
+      'the colliding orphan was never moved under a unique name',
+    ).toBe(true);
     expect(readFileSync(existing, 'utf8'), 'the existing orphaned file was overwritten').toBe('existing');
     expect(existsSync(incoming), 'the orphan stayed in the scan directory').toBe(false);
     const moved = readdirSync(HOST_ORPHANED_DIR).filter((name) => name.startsWith('collision.bin_'));
@@ -178,17 +173,9 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
     symlinkSync('keep', symlinkPath, 'dir');
     writeFileShared(join(HOST_SLUG, 'orphan.bin'), 'orphan');
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
+    await runJob(token, 'DownloadCleaner');
 
-    await expect
-      .poll(() => existsSync(join(HOST_ORPHANED_DIR, 'orphan.bin')), {
-        message: 'the control orphan was never moved',
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toBe(true);
-
+    expect(existsSync(join(HOST_ORPHANED_DIR, 'orphan.bin')), 'the control orphan was never moved').toBe(true);
     expect(lstatSync(symlinkPath).isSymbolicLink(), 'the symlink was removed from the scan directory').toBe(true);
     expect(existsSync(join(HOST_SLUG, 'keep', 'data.bin')), 'the symlink target was moved').toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'keep-link')), 'the symlink was moved').toBe(false);

@@ -13,7 +13,7 @@ import {
   updateUnlinkedConfig,
   getGeneralConfig,
   updateGeneralConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
@@ -197,26 +197,12 @@ test.describe.serial('Download Cleaner dry run', () => {
 
     await updateGeneralConfig(token, { ...(previousGeneral as Record<string, unknown>), dryRun: true });
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-
-    await expect
-      .poll(
-        async () => {
-          const cleaned = await eventsFor('DownloadCleaned', seed.infoHash);
-          const changed = await eventsFor('CategoryChanged', unlinked.infoHash);
-          return cleaned.length > 0 && changed.length > 0;
-        },
-        {
-          message: 'the dry run events were not recorded',
-          timeout: 45_000,
-          intervals: [500],
-        },
-      )
-      .toBe(true);
+    await runJob(token, 'DownloadCleaner');
 
     const cleaned = await eventsFor('DownloadCleaned', seed.infoHash);
     const changed = await eventsFor('CategoryChanged', unlinked.infoHash);
+    expect(cleaned.length, 'the DownloadCleaned dry run event was not recorded').toBeGreaterThan(0);
+    expect(changed.length, 'the CategoryChanged dry run event was not recorded').toBeGreaterThan(0);
     expect(cleaned.every((e) => e.isDryRun === true), 'DownloadCleaned was not marked dry run').toBe(true);
     expect(changed.every((e) => e.isDryRun === true), 'CategoryChanged was not marked dry run').toBe(true);
     expect(changed[0].oldCategory).toBe(UNLINKED_CATEGORY);

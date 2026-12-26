@@ -8,7 +8,7 @@ import {
   updateDownloadCleanerConfig,
   getDownloadCleanerConfig,
   updateDeadTorrentConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
@@ -217,17 +217,14 @@ test.describe.serial('Dead torrent strike reset', () => {
     const controlBaseline = await countEvents('DeadTorrentStrike', control.infoHash);
     const resetBaseline = await countEvents('StrikeReset', target.infoHash);
 
-    const trig1 = await triggerJob(token, 'DownloadCleaner');
-    expect(trig1.ok, `triggerJob: ${trig1.status}`).toBe(true);
-    await expect
-      .poll(
-        async () => ({
-          target: await countEvents('DeadTorrentStrike', target.infoHash),
-          control: await countEvents('DeadTorrentStrike', control.infoHash),
-        }),
-        { message: 'the first cleanup cycle did not strike both dead torrents', timeout: 45_000, intervals: [500] },
-      )
-      .toEqual({ target: targetBaseline + 1, control: controlBaseline + 1 });
+    await runJob(token, 'DownloadCleaner');
+
+    expect(await countEvents('DeadTorrentStrike', target.infoHash), 'the target was not struck').toBe(
+      targetBaseline + 1,
+    );
+    expect(await countEvents('DeadTorrentStrike', control.infoHash), 'the control was not struck').toBe(
+      controlBaseline + 1,
+    );
 
     await removeStub(stubId);
     stubId = await stubAnnounce(5);
@@ -240,21 +237,14 @@ test.describe.serial('Dead torrent strike reset', () => {
       })
       .toBeGreaterThanOrEqual(5);
 
-    const trig2 = await triggerJob(token, 'DownloadCleaner');
-    expect(trig2.ok, `triggerJob: ${trig2.status}`).toBe(true);
-    await expect
-      .poll(
-        async () => ({
-          control: await countEvents('DeadTorrentStrike', control.infoHash),
-          reset: await countEvents('StrikeReset', target.infoHash),
-        }),
-        { message: 'the second cycle did not reset the recovered torrent strikes', timeout: 45_000, intervals: [500] },
-      )
-      .toEqual({
-        control: controlBaseline + 2,
-        reset: resetBaseline + 1,
-      });
+    await runJob(token, 'DownloadCleaner');
 
+    expect(await countEvents('DeadTorrentStrike', control.infoHash), 'the control was not struck again').toBe(
+      controlBaseline + 2,
+    );
+    expect(await countEvents('StrikeReset', target.infoHash), 'the recovered torrent strikes were not reset').toBe(
+      resetBaseline + 1,
+    );
     expect(await countEvents('DeadTorrentStrike', target.infoHash), 'the recovered torrent was struck again').toBe(
       targetBaseline + 1,
     );
@@ -264,7 +254,7 @@ test.describe.serial('Dead torrent strike reset', () => {
     );
 
     if (stubId) {
-      await removeStub(stubId).catch(() => {});
+      await removeStub(stubId);
     }
   });
 });

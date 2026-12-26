@@ -9,7 +9,7 @@ import {
   getDownloadCleanerConfig,
   createSeedingRule,
   deleteSeedingRule,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -186,18 +186,6 @@ test.describe.serial('Seeding rule guards', () => {
     return (await qbit.listTorrents()).some((t) => t.hash.toLowerCase() === want);
   }
 
-  async function runJobUntilControlRemoved(controlHash: string): Promise<void> {
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    await expect
-      .poll(() => isPresent(controlHash), {
-        message: 'the control torrent survived the cleanup cycle',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(false);
-  }
-
   test('keeps a torrent below minSeeders while removing a control above it', async () => {
     test.setTimeout(90_000);
 
@@ -214,7 +202,8 @@ test.describe.serial('Seeding rule guards', () => {
       })
       .toBeGreaterThanOrEqual(1);
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent below minSeeders was removed').toBe(true);
   });
 
@@ -225,7 +214,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('ratio-keep', 'guard-ratio', DEAD_ANNOUNCE);
     const control = await addSeeding('ratio-control', CONTROL_CATEGORY, DEAD_ANNOUNCE);
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent below maxRatio was removed').toBe(true);
   });
 
@@ -238,7 +228,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('min-time-keep', 'guard-min-time', DEAD_ANNOUNCE);
     const control = await addSeeding('min-time-control', CONTROL_CATEGORY, DEAD_ANNOUNCE);
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent below minSeedTime was removed').toBe(true);
   });
 
@@ -251,7 +242,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('max-time-keep', 'guard-max-time', DEAD_ANNOUNCE);
     const control = await addSeeding('max-time-control', CONTROL_CATEGORY, DEAD_ANNOUNCE);
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent below maxSeedTime was removed').toBe(true);
   });
 
@@ -262,7 +254,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('privacy-keep', 'guard-privacy', DEAD_ANNOUNCE, { isPrivate: true });
     const control = await addSeeding('privacy-control', 'guard-privacy', ALIVE_ANNOUNCE, { isPrivate: false });
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the private torrent matched a public-only rule').toBe(true);
   });
 
@@ -275,7 +268,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('tags-keep', 'guard-tags', DEAD_ANNOUNCE, { tags: ['alpha'] });
     const control = await addSeeding('tags-control', 'guard-tags', DEAD_ANNOUNCE, { tags: ['alpha', 'beta'] });
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent missing a tagsAll entry was removed').toBe(true);
   });
 
@@ -285,7 +279,8 @@ test.describe.serial('Seeding rule guards', () => {
     const keep = await addSeeding('unruled-keep', 'guard-unruled', DEAD_ANNOUNCE);
     const control = await addSeeding('unruled-control', CONTROL_CATEGORY, DEAD_ANNOUNCE);
 
-    await runJobUntilControlRemoved(control.infoHash);
+    await runJob(token, 'DownloadCleaner');
+    expect(await isPresent(control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
     expect(await isPresent(keep.infoHash), 'the torrent in a category without a rule was removed').toBe(true);
   });
 });

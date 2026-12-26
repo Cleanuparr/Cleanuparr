@@ -9,7 +9,7 @@ import {
   updateDownloadCleanerConfig,
   getDownloadCleanerConfig,
   updateUnlinkedConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, chmodIgnoringEPERM, resetDirectory } from '../helpers/torrent-fixtures';
@@ -159,17 +159,12 @@ test.describe.serial('Unlinked downloads ignored root dirs', () => {
     });
     expect(unlinkedRes.ok, `updateUnlinkedConfig: ${unlinkedRes.status}`).toBe(true);
 
-    const trig = await triggerJob(token, 'DownloadCleaner');
-    expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
+    await runJob(token, 'DownloadCleaner');
 
-    await expect
-      .poll(() => qbit.getTorrentCategory(inside.infoHash), {
-        message: 'the torrent hardlinked inside the ignored root was not moved',
-        timeout: 45_000,
-        intervals: [500],
-      })
-      .toBe(TARGET_CATEGORY);
-
+    expect(
+      await qbit.getTorrentCategory(inside.infoHash),
+      'the torrent hardlinked inside the ignored root was not moved',
+    ).toBe(TARGET_CATEGORY);
     expect(await qbit.getTorrentCategory(outside.infoHash), 'the hardlinked torrent outside the ignored root moved').toBe(
       CATEGORY,
     );
