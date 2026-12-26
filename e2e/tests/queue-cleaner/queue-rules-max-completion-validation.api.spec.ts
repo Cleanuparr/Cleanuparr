@@ -7,6 +7,7 @@ function rulePayload(kind: QueueRuleKind, name: string, maxCompletionPercentage:
     enabled: true,
     maxStrikes: 3,
     privacyType: 'Public',
+    contentType: 'All',
     minCompletionPercentage: 0,
     maxCompletionPercentage,
     deletePrivateTorrentsFromClient: false,
@@ -26,6 +27,15 @@ function rulePayload(kind: QueueRuleKind, name: string, maxCompletionPercentage:
 }
 
 test.describe('QueueCleaner: rule max completion validation', () => {
+  test.beforeEach(async ({ api }) => {
+    for (const kind of ['stall', 'slow'] as QueueRuleKind[]) {
+      const rules = await (await api.queueCleaner.listRules(kind)).json();
+      for (const rule of rules as Array<{ id: string }>) {
+        await api.queueCleaner.deleteRule(kind, rule.id);
+      }
+    }
+  });
+
   for (const kind of ['stall', 'slow'] as QueueRuleKind[]) {
     test(`${kind}: maxCompletionPercentage 0 returns 400 while 100 is accepted`, async ({ api }) => {
       const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
