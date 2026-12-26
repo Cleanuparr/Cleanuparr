@@ -84,4 +84,6 @@ E2E tests do not run automatically. Trigger them on a pull request by commenting
 
 Only the accounts in the allowlist in `.github/workflows/pr-build.yml` can trigger a run. A command from any other account does nothing and gets no reply. Ask a maintainer to run the suite for you.
 
-The suite runs as four matrix legs split by service dependency: `core` covers the 13 folders that need only the app and its mocks, `clients` covers `download-cleaner` and `malware-blocker`, which drive the real torrent clients, and `live-arr` plus `live-arr-fast` cover the folders that drive real Sonarr and Radarr containers. The `live-arr-fast` leg builds the app from patched sources; every other leg builds it clean.
+The suite runs as a matrix of legs, defined in `e2e/scripts/ci-matrix.sh`. Each leg starts only the services its folders need. `seeker-fast` and `live-arr-fast` build the app from patched sources; every other leg builds it clean.
+
+`live-arr-fast` runs as two legs. Playwright assigns whole files to a leg by test count, so split a spec file that takes more than a few minutes.
