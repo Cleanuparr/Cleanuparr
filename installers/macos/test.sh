@@ -27,7 +27,8 @@ plist="$root/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
 failed=0
 
 run_script() {
-  PATH="$tmp/stubs:$PATH" bash "$here/$1" Cleanuparr.pkg "$root/Applications" "$root/" / > "$tmp/output" 2>&1
+  local script="$1"
+  PATH="$tmp/stubs:$PATH" bash "$here/$script" Cleanuparr.pkg "$root/Applications" "$root/" / > "$tmp/output" 2>&1
 }
 
 copy_app() {
@@ -63,8 +64,16 @@ check() {
 }
 
 fails() { ! "$@"; }
-missing() { [[ ! -e "$1" ]]; }
-contains() { grep -qsx "$2" "$1/cleanuparr.db"; }
+missing() {
+  local path="$1"
+  [[ ! -e "$path" ]]
+}
+
+contains() {
+  local dir="$1" text="$2"
+  grep -qsx "$text" "$dir/cleanuparr.db"
+}
+
 is_private() { [[ -n "$(find "$config/cleanuparr.db" -perm 600)" ]]; }
 
 reset
