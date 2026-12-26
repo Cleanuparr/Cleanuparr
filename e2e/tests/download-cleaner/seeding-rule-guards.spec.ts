@@ -222,4 +222,23 @@ test.describe.serial('Seeding rule guards', () => {
       true,
     );
   });
+
+  test('keeps a recently active torrent within maxInactiveDays while removing a control', async () => {
+    test.setTimeout(90_000);
+
+    testRuleIds.push(
+      await addSeedingRule(token, clientId, {
+        name: 'max inactive days guard',
+        categories: ['guard-inactive'],
+        maxSeedTime: 0,
+        maxInactiveDays: 1,
+      }),
+    );
+    const keep = await addTorrent('inactive-keep', 'guard-inactive');
+    const control = await addTorrent('inactive-control', CONTROL_CATEGORY);
+
+    await runJob(token, 'DownloadCleaner');
+    expect(await isTorrentPresent(qbit, control.infoHash), 'the control torrent survived the cleanup cycle').toBe(false);
+    expect(await isTorrentPresent(qbit, keep.infoHash), 'the recently active torrent was removed').toBe(true);
+  });
 });
