@@ -1,12 +1,10 @@
 import { CleanuparrApi } from '../helpers/api';
-import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  deleteAllQueueRules,
+  cleanupQueueCheckEnvironment,
   eventsFor,
   queueDeletes,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   stubQbitMock,
   uniqueHash,
@@ -17,6 +15,7 @@ import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
 
 let baselineQc: Record<string, unknown>;
 let baselineGeneral: Record<string, unknown>;
+let token: string;
 let admin: CleanuparrApi;
 const ruleIds: string[] = [];
 
@@ -64,32 +63,12 @@ async function createSlowRule(): Promise<void> {
 
 test.describe.serial('Queue Cleaner internet connectivity check', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
     baselineGeneral = await admin.general.getJsonConfig();
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-    await deleteAllQueueRules(admin, 'slow');
-    await deleteAllQueueRules(admin, 'stall');
-
-    const client = await admin.downloadClient.create(
-      buildDownloadClientPayload('qbittorrent', {
-        name: `qbit-connectivity-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
-      }),
-    );
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-connectivity-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
+    await setupQueueCheckEnvironment(admin, { clientName: `qbit-connectivity-${Date.now()}` });
   });
 
   test.afterEach(async () => {
@@ -103,8 +82,7 @@ test.describe.serial('Queue Cleaner internet connectivity check', () => {
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
     await admin.general.updateConfig(baselineGeneral).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
   });
 
   test('strikes and removes nothing when connectivity probes fail', async ({ api, mocks }) => {
@@ -132,17 +110,17 @@ test.describe.serial('Queue Cleaner internet connectivity check', () => {
     await setQueueCleaner();
     await createSlowRule();
 
-    for (let run = 1; run <= 2; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-      await waitForEventCount(api, 'SlowSpeedStrike', hash, run);
+    for (let run = 0; run < 2; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'SlowSpeedStrike', hash, 2);
     expect(await queueDeletes(mocks.arr)).toHaveLength(0);
 
     await setConnectivity([probeFail]);
 
     const startedAt = new Date().toISOString();
     const queueGetsBefore = (await mocks.arr.findRequests({ method: 'GET', urlPath: '/api/v3/queue' })).length;
-    expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
+    await runJob(token, 'QueueCleaner');
 
     await expect
       .poll(async () => (await mocks.downloadClient.findRequests({ method: 'GET', urlPath: '/probe-fail' })).length, {
