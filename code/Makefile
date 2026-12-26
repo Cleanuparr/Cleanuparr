@@ -84,15 +84,42 @@ endif
 		.
 
 STRESS_WORKTREE ?= /tmp/cleanuparr-stress-wt
+STRESS_PROJECT_NAME ?= cleanuparr-stress
+STRESS_APP_IMAGE ?= cleanuparr-stress-app
+STRESS_MOCK_IMAGE ?= cleanuparr-stress-mock
+STRESS_APP_PORT ?= 5000
+STRESS_MEM_LIMIT ?= 512m
+STRESS_CPU_LIMIT ?= 1.0
+STRESS_DB ?= sqlite
+STRESS_ITEMS_SERIES ?= $(if $(STRESS_SERIES),$(STRESS_SERIES),1000)
+STRESS_ITEMS_MOVIES ?= $(if $(STRESS_MOVIES),$(STRESS_MOVIES),1000)
+STRESS_ITEMS_EPISODES ?= $(if $(STRESS_EPISODES_PER_SERIES),$(STRESS_EPISODES_PER_SERIES),20)
+STRESS_ITEMS_QUEUE ?= 100
+STRESS_SEED ?= 42
+STRESS_SEED_PRESET ?= small
+STRESS_SEED_ARGS ?= --preset $(STRESS_SEED_PRESET)
+STRESS_PUID ?= 1000
+STRESS_PGID ?= 1000
+STRESS_POSTGRES_USER ?= cleanuparr
+STRESS_POSTGRES_PASS ?= cleanuparr
+STRESS_POSTGRES_DB ?= cleanuparr
+STRESS_POSTGRES_PORT ?= 55432
 STRESS_SCENARIO ?= cfsync-sonarr
-STRESS_SERIES ?= 1000
-STRESS_MOVIES ?= 1000
+STRESS_REPEAT ?= 1
 STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_SCENARIO)
 
-.PHONY: stress-build-mock stress-build-app stress-up stress-run stress-down stress
+STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
+
+export STRESS_PROJECT_NAME STRESS_APP_IMAGE STRESS_MOCK_IMAGE STRESS_APP_PORT
+export STRESS_MEM_LIMIT STRESS_CPU_LIMIT STRESS_DB
+export STRESS_ITEMS_SERIES STRESS_ITEMS_MOVIES STRESS_ITEMS_EPISODES STRESS_ITEMS_QUEUE
+export STRESS_SEED STRESS_SEED_PRESET STRESS_PUID STRESS_PGID
+export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
+
+.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress
 
 stress-build-mock:
-	docker build -f Dockerfile.stress-mock -t cleanuparr-stress-mock \
+	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) \
 		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
 		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) .
 
@@ -105,19 +132,27 @@ stress-build-app:
 	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
 		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
 		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) \
-		-t cleanuparr-stress-app $(STRESS_WORKTREE)/code
+		-t $(STRESS_APP_IMAGE) $(STRESS_WORKTREE)/code
+
+stress-seed:
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed run --rm --user 0 --entrypoint sh seeder -c 'dotnet Cleanuparr.StressTests.dll --mode seed $(STRESS_SEED_ARGS) && chown -R $$PUID:$$PGID /config'
 
 stress-up:
-	STRESS_SERIES=$(STRESS_SERIES) STRESS_MOVIES=$(STRESS_MOVIES) \
-	docker compose -f docker-compose.stress.yml up -d --remove-orphans
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) up -d --remove-orphans
 
 stress-run:
 	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
 		--mode driver --scenario $(STRESS_SCENARIO) \
-		--items $(STRESS_SERIES) --output $(STRESS_OUTPUT)
+		--items $(STRESS_ITEMS_SERIES) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
+		--queue-items $(STRESS_ITEMS_QUEUE) --seed $(STRESS_SEED) \
+		--repeat $(STRESS_REPEAT) --output $(STRESS_OUTPUT) \
+		--app-url http://localhost:$(STRESS_APP_PORT) \
+		--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \
+		--postgres-user $(STRESS_POSTGRES_USER) --postgres-password $(STRESS_POSTGRES_PASS) \
+		--postgres-database $(STRESS_POSTGRES_DB)
 
 stress-down:
-	docker compose -f docker-compose.stress.yml down -v
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed down -v
 	-git worktree remove --force $(STRESS_WORKTREE)
 
-stress: stress-build-mock stress-build-app stress-up stress-run stress-down
+stress: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down

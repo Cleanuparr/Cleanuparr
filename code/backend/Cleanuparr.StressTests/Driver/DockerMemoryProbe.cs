@@ -15,7 +15,7 @@ public sealed class DockerMemoryProbe
     {
         try
         {
-            await RunDockerExecAsync("sh", "-c", "echo 0 > /sys/fs/cgroup/memory.peak");
+            await DockerCli.ExecAsync(_container, "sh", "-c", "echo 0 > /sys/fs/cgroup/memory.peak");
         }
         catch (InvalidOperationException)
         {
@@ -24,26 +24,53 @@ public sealed class DockerMemoryProbe
 
     public async Task<long> ReadPeakBytesAsync()
     {
-        string output = await RunDockerExecAsync("cat", "/sys/fs/cgroup/memory.peak");
+        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.peak");
         return long.Parse(output.Trim());
     }
 
     public async Task<long> ReadCurrentBytesAsync()
     {
-        string output = await RunDockerExecAsync("cat", "/sys/fs/cgroup/memory.current");
+        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.current");
         return long.Parse(output.Trim());
     }
 
     public async Task<long> ReadAnonBytesAsync()
     {
-        string output = await RunDockerExecAsync("cat", "/sys/fs/cgroup/memory.stat");
-        return ParseStatLine(output, "anon");
+        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.stat");
+        return CgroupStatsParser.ParseMemoryStat(output, "anon");
     }
 
     public async Task<long> ReadFileBytesAsync()
     {
-        string output = await RunDockerExecAsync("cat", "/sys/fs/cgroup/memory.stat");
-        return ParseStatLine(output, "file");
+        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.stat");
+        return CgroupStatsParser.ParseMemoryStat(output, "file");
+    }
+
+    public async Task<long> ReadCpuUsageUsecAsync()
+    {
+        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/cpu.stat");
+        return CgroupStatsParser.ParseUsageUsec(output);
+    }
+
+    public async Task<MemoryTimelinePoint> SampleOnceAsync(Stopwatch clock)
+    {
+        long current = await ReadCurrentBytesAsync();
+        string stat = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.stat");
+        long anon = CgroupStatsParser.ParseMemoryStat(stat, "anon");
+        long file = CgroupStatsParser.ParseMemoryStat(stat, "file");
+        return new MemoryTimelinePoint(clock.ElapsedMilliseconds, current, anon, file);
+    }
+
+    public async Task<MemoryTimelinePoint?> TrySampleOnceAsync(Stopwatch clock)
+    {
+        try
+        {
+            return await SampleOnceAsync(clock);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     public async Task<IReadOnlyList<MemoryTimelinePoint>> SampleUntilAsync(
@@ -54,16 +81,10 @@ public sealed class DockerMemoryProbe
         List<MemoryTimelinePoint> points = new(1024);
         while (true)
         {
-            try
+            MemoryTimelinePoint? point = await TrySampleOnceAsync(clock);
+            if (point is not null)
             {
-                long current = await ReadCurrentBytesAsync();
-                string stat = await RunDockerExecAsync("cat", "/sys/fs/cgroup/memory.stat");
-                long anon = ParseStatLine(stat, "anon");
-                long file = ParseStatLine(stat, "file");
-                points.Add(new MemoryTimelinePoint(clock.ElapsedMilliseconds, current, anon, file));
-            }
-            catch (InvalidOperationException)
-            {
+                points.Add(point);
             }
 
             if (await isDone())
@@ -77,49 +98,39 @@ public sealed class DockerMemoryProbe
         return points;
     }
 
-    private static long ParseStatLine(string statOutput, string key)
+    public async Task<MemoryTimelinePoint?> SampleForAsync(
+        int durationMs,
+        int intervalMs,
+        Stopwatch clock,
+        List<MemoryTimelinePoint> timeline)
     {
-        foreach (string line in statOutput.Split('\n'))
+        long deadline = clock.ElapsedMilliseconds + durationMs;
+        MemoryTimelinePoint? last = null;
+        while (clock.ElapsedMilliseconds < deadline)
         {
-            string[] parts = line.Split(' ', 2);
-            if (parts.Length == 2 && parts[0] == key)
+            MemoryTimelinePoint? point = await TrySampleOnceAsync(clock);
+            if (point is not null)
             {
-                return long.Parse(parts[1].Trim());
+                timeline.Add(point);
+                last = point;
             }
+
+            long remaining = deadline - clock.ElapsedMilliseconds;
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            await Task.Delay((int)Math.Min(intervalMs, remaining));
         }
 
-        throw new InvalidOperationException($"memory.stat missing '{key}' line");
-    }
-
-    private async Task<string> RunDockerExecAsync(params string[] execArgs)
-    {
-        ProcessStartInfo psi = new()
+        MemoryTimelinePoint? final = await TrySampleOnceAsync(clock);
+        if (final is not null)
         {
-            FileName = "docker",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        psi.ArgumentList.Add("exec");
-        psi.ArgumentList.Add(_container);
-        foreach (string arg in execArgs)
-        {
-            psi.ArgumentList.Add(arg);
+            timeline.Add(final);
+            last = final;
         }
 
-        using Process process = Process.Start(psi)
-            ?? throw new InvalidOperationException("failed to start docker");
-        string stdout = await process.StandardOutput.ReadToEndAsync();
-        string stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"docker exec failed ({process.ExitCode}): {stderr}");
-        }
-
-        return stdout;
+        return last;
     }
 }
-
-public sealed record MemoryTimelinePoint(long TimestampMs, long CurrentBytes, long AnonBytes, long FileBytes);
