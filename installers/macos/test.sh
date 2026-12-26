@@ -10,7 +10,7 @@ if grep -nE '(^|[ "=^])/(Applications|Library)' "$here/preinstall" "$here/postin
 fi
 
 tmp="$(mktemp -d)"
-trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
 mkdir "$tmp/stubs"
 for name in launchctl pkill chown osascript sleep; do
@@ -80,11 +80,12 @@ check "upgrade keeps the config private" is_private
 check "upgrade removes the old app" missing "$app/old-file"
 check "upgrade leaves no backup" missing "$backup"
 
-run_script preinstall
+check "interrupted install backs up the config" run_script preinstall
+check "interrupted install moves the config" missing "$config"
 check "retry after an interrupted install succeeds" install_pkg
 check "retry restores the config" contains "$config" original
 
-run_script preinstall
+check "second interrupted install backs up the config" run_script preinstall
 copy_app
 write_config newer
 check "retry after a manual start succeeds" install_pkg
@@ -95,11 +96,10 @@ check "retry keeps the older config" contains "$older" original
 reset
 copy_app
 write_config original
-mkdir -p "$support"
-chmod 500 "$support"
+mkdir -p "$(dirname "$support")"
+touch "$support"
 check "failed backup stops the install" fails run_script preinstall
 check "failed backup keeps the config" contains "$config" original
-chmod 700 "$support"
 
 reset
 copy_app
