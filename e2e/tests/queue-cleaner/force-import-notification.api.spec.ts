@@ -135,8 +135,9 @@ test.describe.serial('Notifications: force import', () => {
         version: 4,
         enabled: true,
       });
-      expect(created.ok, await created.text()).toBe(true);
-      instanceId = (await created.json()).id;
+      const createdBody = await created.text();
+      expect(created.ok, createdBody).toBe(true);
+      instanceId = (JSON.parse(createdBody) as { id: string }).id;
 
       await expect
         .poll(
