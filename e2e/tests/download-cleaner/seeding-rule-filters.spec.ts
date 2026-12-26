@@ -79,9 +79,7 @@ test.describe.serial('Seeding rule filters', () => {
     });
   }
 
-  test('matches tagsAny, rejects a non-matching tracker and removes private torrents only', async () => {
-    test.setTimeout(120_000);
-
+  test('tagsAny removes only torrents with one of the tags', async () => {
     ruleIds.push(
       await addSeedingRule(token, clientId, {
         name: 'tags any filter',
@@ -90,6 +88,16 @@ test.describe.serial('Seeding rule filters', () => {
         maxSeedTime: 0,
       }),
     );
+    const match = await addTorrent('filters-tags-match', 'filter-tags', { tags: ['beta'] });
+    const miss = await addTorrent('filters-tags-miss', 'filter-tags', { tags: ['gamma'] });
+
+    await runJob(token, 'DownloadCleaner');
+
+    expect(await isTorrentPresent(qbit, match.infoHash), 'the tagsAny torrent was kept').toBe(false);
+    expect(await isTorrentPresent(qbit, miss.infoHash), 'the torrent with none of the tagsAny tags was removed').toBe(true);
+  });
+
+  test('trackerPatterns removes only torrents on a matching tracker', async () => {
     ruleIds.push(
       await addSeedingRule(token, clientId, {
         name: 'tracker filter',
@@ -98,6 +106,16 @@ test.describe.serial('Seeding rule filters', () => {
         maxSeedTime: 0,
       }),
     );
+    const match = await addTorrent('filters-tracker-match', 'filter-tracker', { announce: DEAD_ANNOUNCE });
+    const miss = await addTorrent('filters-tracker-miss', 'filter-tracker', { announce: ALIVE_ANNOUNCE });
+
+    await runJob(token, 'DownloadCleaner');
+
+    expect(await isTorrentPresent(qbit, match.infoHash), 'the tracker-matching torrent was kept').toBe(false);
+    expect(await isTorrentPresent(qbit, miss.infoHash), 'the torrent on another tracker was removed').toBe(true);
+  });
+
+  test('a private rule removes only private torrents', async () => {
     ruleIds.push(
       await addSeedingRule(token, clientId, {
         name: 'private filter',
@@ -106,31 +124,12 @@ test.describe.serial('Seeding rule filters', () => {
         maxSeedTime: 0,
       }),
     );
-
-    const tagsMatch = await addTorrent('filters-tags-match', 'filter-tags', { tags: ['beta'] });
-    const tagsMiss = await addTorrent('filters-tags-miss', 'filter-tags', { tags: ['gamma'] });
-    const trackerMatch = await addTorrent('filters-tracker-match', 'filter-tracker', {
-      announce: DEAD_ANNOUNCE,
-    });
-    const trackerMiss = await addTorrent('filters-tracker-miss', 'filter-tracker', {
-      announce: ALIVE_ANNOUNCE,
-    });
-    const privateMatch = await addTorrent('filters-private-match', 'filter-privacy', {
-      announce: DEAD_ANNOUNCE,
-      isPrivate: true,
-    });
-    const publicMiss = await addTorrent('filters-public-miss', 'filter-privacy', {
-      announce: ALIVE_ANNOUNCE,
-      isPrivate: false,
-    });
+    const match = await addTorrent('filters-private-match', 'filter-privacy', { isPrivate: true });
+    const miss = await addTorrent('filters-public-miss', 'filter-privacy', { isPrivate: false });
 
     await runJob(token, 'DownloadCleaner');
 
-    expect(await isTorrentPresent(qbit, tagsMatch.infoHash), 'the tagsAny torrent was kept').toBe(false);
-    expect(await isTorrentPresent(qbit, tagsMiss.infoHash), 'the torrent with none of the tagsAny tags was removed').toBe(true);
-    expect(await isTorrentPresent(qbit, trackerMatch.infoHash), 'the tracker-matching torrent was kept').toBe(false);
-    expect(await isTorrentPresent(qbit, trackerMiss.infoHash), 'the torrent on another tracker was removed').toBe(true);
-    expect(await isTorrentPresent(qbit, privateMatch.infoHash), 'the private torrent was kept').toBe(false);
-    expect(await isTorrentPresent(qbit, publicMiss.infoHash), 'the public torrent was removed by a private rule').toBe(true);
+    expect(await isTorrentPresent(qbit, match.infoHash), 'the private torrent was kept').toBe(false);
+    expect(await isTorrentPresent(qbit, miss.infoHash), 'the public torrent was removed by a private rule').toBe(true);
   });
 });
