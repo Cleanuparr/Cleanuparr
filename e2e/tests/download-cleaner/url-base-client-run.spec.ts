@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { createServer, request as httpRequest, type Server } from 'node:http';
 import { loginAndGetToken, runJob, createDownloadClient } from '../helpers/app-api';
 import {
   CleanerConfigSnapshot,
@@ -15,6 +14,8 @@ import {
 } from '../helpers/download-cleaner';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared } from '../helpers/shared-volume';
+import { WireMockClient } from '../helpers/mocks/wiremock-client';
+import { TEST_CONFIG } from '../helpers/test-config';
 import { DelugeDriver } from '../helpers/torrent-clients/deluge';
 import { TransmissionDriver } from '../helpers/torrent-clients/transmission';
 import { test, expect } from '@playwright/test';
@@ -22,52 +23,20 @@ import { test, expect } from '@playwright/test';
 const transmission = new TransmissionDriver();
 const deluge = new DelugeDriver();
 
-async function startDelugeProxy(): Promise<{ port: number; server: Server }> {
-  const server = createServer((req, res) => {
-    if (req.url !== '/deluge/json') {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    const upstream = httpRequest(
-      {
-        host: '127.0.0.1',
-        port: 8112,
-        path: '/json',
-        method: req.method,
-        headers: { ...req.headers, host: '127.0.0.1:8112' },
-      },
-      (upstreamRes) => {
-        res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
-        upstreamRes.pipe(res);
-      },
-    );
-    upstream.on('error', () => {
-      res.writeHead(502);
-      res.end();
-    });
-    req.pipe(upstream);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (address === null || typeof address === 'string') {
-    throw new Error('proxy did not bind to a TCP port');
-  }
-  return { port: address.port, server };
-}
-
 test.describe.serial('Download client urlBase run', () => {
+  const dlc = new WireMockClient(TEST_CONFIG.mocks.downloadClientAdminUrl);
   let token: string;
   let previousCleaner: CleanerConfigSnapshot | undefined;
   let clientId: string | undefined;
   let ruleId: string | undefined;
-  let proxy: { port: number; server: Server } | undefined;
 
   test.beforeAll(async () => {
     test.setTimeout(120_000);
     token = await loginAndGetToken();
     await clearDownloadClients(token);
     previousCleaner = await enableDownloadCleaner(token);
+    await dlc.waitReady();
+    await dlc.resetAll();
     await transmission.ready();
     await deluge.ready();
     await transmission.clearAllTorrents();
@@ -81,12 +50,7 @@ test.describe.serial('Download client urlBase run', () => {
       () => deluge.clearAllTorrents(),
       () => deleteRule(token, ruleId),
       () => deleteClient(token, clientId),
-      async () => {
-        if (proxy) {
-          await new Promise<void>((resolve) => proxy!.server.close(() => resolve()));
-          proxy = undefined;
-        }
-      },
+      () => dlc.resetAll(),
     ]);
     clientId = undefined;
     ruleId = undefined;
@@ -165,12 +129,15 @@ test.describe.serial('Download client urlBase run', () => {
       })
       .toBe('Seeding');
 
-    proxy = await startDelugeProxy();
+    await dlc.stub({
+      request: { method: 'POST', urlPath: '/deluge/json' },
+      response: { proxyBaseUrl: deluge.cleanuparrHost, proxyUrlPrefixToRemove: '/deluge' },
+    });
     const createRes = await createDownloadClient(token, {
       enabled: true,
       name: `Deluge urlBase ${slug}`,
       typeName: deluge.typeName,
-      host: `http://localhost:${proxy.port}`,
+      host: TEST_CONFIG.mocks.downloadClientUrl,
       urlBase: 'deluge',
       username: deluge.username,
       password: deluge.password,
