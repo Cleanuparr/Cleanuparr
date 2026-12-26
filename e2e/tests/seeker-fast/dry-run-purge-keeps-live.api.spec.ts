@@ -139,7 +139,6 @@ test.describe('Dry-run purge keeps live rows', () => {
 
       await mocks.arr.stub({ ...ArrStubs.arrQueueDeleteStub(), priority: 1 });
 
-      // Live search event, history row and cycle.
       await triggerSeekerAndWait(api);
       await waitForSearchEvent(api, instanceId, title);
       const liveStat = await instanceStat(api, instanceId);
@@ -148,7 +147,6 @@ test.describe('Dry-run purge keeps live rows', () => {
       expect(liveStat?.totalSearchCount).toBe(1);
       const liveCycleId = liveStat!.currentCycleId as string;
 
-      // Live queued replacement search and manual event, alongside live events.
       await queueCleanerRows(mocks, [liveContent, liveManual], 2);
       await runQueueCleanerRemoval(api, token);
       await expect.poll(async () => (await manualEventsFor(api, RUN_TAG)).length).toBe(1);
@@ -163,7 +161,6 @@ test.describe('Dry-run purge keeps live rows', () => {
 
       await api.general.updateConfig({ ...originalGeneral, dryRun: true });
 
-      // Dry search event, history row and cycle.
       await triggerSeekerAndWait(api);
       await expect
         .poll(async () => (await listSearchEvents(api, instanceId)).filter((event) => event.isDryRun).length)
@@ -175,7 +172,6 @@ test.describe('Dry-run purge keeps live rows', () => {
       expect(dryStat?.totalSearchCount).toBe(2);
       const dryCycleId = dryStat!.currentCycleId as string;
 
-      // Dry queued replacement search and manual event, plus dry events.
       await queueCleanerRows(mocks, [dryContent, dryManual], 1);
       await runQueueCleanerRemoval(api, token);
       await expect

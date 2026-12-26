@@ -11,7 +11,6 @@ const UNKNOWN_ID = '00000000-0000-0000-0000-000000000000';
 const ARR_TYPES = ['sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'sportarr', 'lazylibrarian', 'chaptarr'];
 
 const ROUTES: ProtectedRoute[] = [
-  // Account
   { method: 'GET', path: '/api/account' },
   { method: 'PUT', path: '/api/account/password' },
   { method: 'PUT', path: '/api/account/username' },
@@ -29,7 +28,6 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'POST', path: '/api/account/oidc/link' },
   { method: 'DELETE', path: '/api/account/oidc/link' },
   { method: 'POST', path: '/api/account/feature-views' },
-  // Seeker
   { method: 'GET', path: '/api/configuration/seeker' },
   { method: 'PUT', path: '/api/configuration/seeker' },
   { method: 'GET', path: '/api/seeker/cf-scores' },
@@ -41,7 +39,6 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'GET', path: '/api/seeker/search-stats/events' },
   { method: 'POST', path: `/api/seeker/cycles/${UNKNOWN_ID}/reset` },
   { method: 'GET', path: `/api/seeker/preview/${UNKNOWN_ID}` },
-  // Config groups
   { method: 'GET', path: '/api/configuration/general' },
   { method: 'PUT', path: '/api/configuration/general' },
   { method: 'POST', path: '/api/configuration/strikes/purge' },
@@ -65,7 +62,6 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'PUT', path: `/api/configuration/notification_providers/gotify/${UNKNOWN_ID}` },
   { method: 'DELETE', path: `/api/configuration/notification_providers/${UNKNOWN_ID}` },
   { method: 'POST', path: '/api/configuration/notification_providers/gotify/test' },
-  // Download cleaner rules and configs
   { method: 'GET', path: `/api/dead-torrent-config/${UNKNOWN_ID}` },
   { method: 'PUT', path: `/api/dead-torrent-config/${UNKNOWN_ID}` },
   { method: 'PUT', path: `/api/orphaned-files-config/${UNKNOWN_ID}` },
@@ -76,7 +72,6 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'PUT', path: `/api/seeding-rules/${UNKNOWN_ID}` },
   { method: 'PUT', path: `/api/seeding-rules/${UNKNOWN_ID}/reorder` },
   { method: 'DELETE', path: `/api/seeding-rules/${UNKNOWN_ID}` },
-  // Queue rules
   { method: 'GET', path: '/api/queue-rules/stall' },
   { method: 'POST', path: '/api/queue-rules/stall' },
   { method: 'PUT', path: `/api/queue-rules/stall/${UNKNOWN_ID}` },
@@ -85,7 +80,6 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'POST', path: '/api/queue-rules/slow' },
   { method: 'PUT', path: `/api/queue-rules/slow/${UNKNOWN_ID}` },
   { method: 'DELETE', path: `/api/queue-rules/slow/${UNKNOWN_ID}` },
-  // Events and health
   { method: 'GET', path: '/api/events' },
   { method: 'GET', path: `/api/events/${UNKNOWN_ID}` },
   { method: 'GET', path: '/api/events/types' },
@@ -97,13 +91,11 @@ const ROUTES: ProtectedRoute[] = [
   { method: 'POST', path: '/api/health/check-all' },
   { method: 'POST', path: `/api/health/check/${UNKNOWN_ID}` },
   { method: 'GET', path: '/health/detailed' },
-  // Jobs
   { method: 'GET', path: '/api/jobs' },
   { method: 'GET', path: '/api/jobs/QueueCleaner' },
   { method: 'POST', path: '/api/jobs/QueueCleaner/start' },
   { method: 'POST', path: '/api/jobs/QueueCleaner/trigger' },
   { method: 'PUT', path: '/api/jobs/QueueCleaner/schedule' },
-  // Manual events, status, stats and strikes
   { method: 'GET', path: '/api/ManualEvents' },
   { method: 'GET', path: `/api/ManualEvents/${UNKNOWN_ID}` },
   { method: 'POST', path: `/api/ManualEvents/${UNKNOWN_ID}/resolve` },
