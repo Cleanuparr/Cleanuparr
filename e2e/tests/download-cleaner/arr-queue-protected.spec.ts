@@ -67,8 +67,18 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
       ignoredDownloads: [],
     });
 
+    const sonarrConfigRes = await fetch(`${TEST_CONFIG.appUrl}/api/configuration/sonarr`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (sonarrConfigRes.ok) {
+      const sonarrConfig = (await sonarrConfigRes.json()) as { instances?: Array<{ id: string }> };
+      for (const instance of sonarrConfig.instances ?? []) {
+        await deleteArrInstance(token, 'sonarr', instance.id);
+      }
+    }
+
     await arr.resetMappings();
-    await ArrStubs.applyArrDefaults(arr);
+    await arr.stub(ArrStubs.arrHealthStub());
 
     mkdirShared(HOST_SLUG);
     await qbit.ready();
