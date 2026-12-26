@@ -206,6 +206,31 @@ public class ArrConfigControllerTests : IDisposable
             () => _controller.CreateSonarrInstance(request));
     }
 
+    [Theory]
+    [InlineData("not a url", null, "URL is not a valid URL")]
+    [InlineData("http://sonarr.test:8989", "not a url", "External URL is not a valid URL")]
+    public async Task CreateSonarrInstance_MalformedUrl_ThrowsValidationException(string url, string? externalUrl, string message)
+    {
+        // Arrange
+        ArrInstanceRequest request = new()
+        {
+            Name = "test",
+            Url = url,
+            ExternalUrl = externalUrl,
+            ApiKey = "k",
+            Version = 4f,
+        };
+
+        // Act
+        Cleanuparr.Domain.Exceptions.CustomValidationException exception =
+            await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+                () => _controller.CreateSonarrInstance(request));
+
+        // Assert
+        exception.Message.ShouldBe(message);
+        (await _dataContext.ArrInstances.CountAsync()).ShouldBe(0);
+    }
+
     #endregion
 
     #region Update instance
@@ -263,6 +288,45 @@ public class ArrConfigControllerTests : IDisposable
         saved.Name.ShouldBe("renamed");
         saved.Enabled.ShouldBeFalse();
         saved.ApiKey.ShouldBe("newkey");
+    }
+
+    [Theory]
+    [InlineData("not a url", null, "URL is not a valid URL")]
+    [InlineData("http://renamed:8989", "not a url", "External URL is not a valid URL")]
+    public async Task UpdateSonarrInstance_MalformedUrl_ThrowsValidationException(string url, string? externalUrl, string message)
+    {
+        // Arrange
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance instance = new()
+        {
+            Name = "orig",
+            Url = new Uri("http://orig:8989"),
+            ApiKey = "k",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(instance);
+        await _dataContext.SaveChangesAsync();
+
+        ArrInstanceRequest request = new()
+        {
+            Name = "renamed",
+            Url = url,
+            ExternalUrl = externalUrl,
+            ApiKey = "k",
+            Version = 4f,
+        };
+
+        // Act
+        Cleanuparr.Domain.Exceptions.CustomValidationException exception =
+            await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+                () => _controller.UpdateSonarrInstance(instance.Id, request));
+
+        // Assert
+        exception.Message.ShouldBe(message);
+        ArrInstance saved = await _dataContext.ArrInstances.AsNoTracking().FirstAsync(i => i.Id == instance.Id);
+        saved.Name.ShouldBe("orig");
+        saved.Url.ShouldBe(new Uri("http://orig:8989"));
     }
 
     #endregion
