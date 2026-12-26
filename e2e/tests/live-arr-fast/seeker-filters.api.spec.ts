@@ -9,7 +9,6 @@ import {
   WHISPARR,
   WHISPARR2,
   arrangeInstance,
-  expectNoSearch,
   firstSearchEvent,
   isolateSportarrGrabbableEvent,
   listSearchEvents,
@@ -21,7 +20,8 @@ import {
   teardownInstances,
   triggerSeeker,
 } from '../helpers/seeker-live';
-import { grabbableRelease, torznabSearchStub } from '../helpers/mocks/torznab-stubs';
+import { grabbableRelease, torznabSearchStub, type TorznabSearchMode } from '../helpers/mocks/torznab-stubs';
+import { triggerSeekerAndWait } from '../helpers/seeker-fast';
 
 /**
  * The per-instance filters that decide whether the Seeker searches at all.
@@ -34,6 +34,19 @@ const SKIP_TAG = 'e2e-seeker-skip';
 
 /** A search event shows up within a second of the run, so this is generous. */
 const SETTLE_MS = 20_000;
+
+async function searchReturnsNothing(mode: TorznabSearchMode): Promise<void> {
+  await indexerMock.resetAll();
+  await indexerMock.stub(torznabSearchStub(mode, []));
+}
+
+async function expectControlSearch(api: import('../helpers/api').CleanuparrApi, controlId: string, targetId: string): Promise<void> {
+  await triggerSeekerAndWait(api);
+  await expect
+    .poll(async () => (await listSearchEvents(api, controlId)).length, { timeout: SETTLE_MS })
+    .toBeGreaterThan(0);
+  expect(await listSearchEvents(api, targetId)).toHaveLength(0);
+}
 
 test.describe('Seeker monitored-only filters on Sonarr', () => {
   /**
@@ -65,8 +78,21 @@ test.describe('Seeker monitored-only filters on Sonarr', () => {
   });
 
   test('skips the season while its only gap is unmonitored', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, SONARR, { instance: { monitoredOnly: true } });
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    await searchReturnsNothing(SONARR.searchMode);
+    const skipTagId = await SONARR.arr.ensureTag(SKIP_TAG);
+    for (const other of library.filter((series) => series.id !== SONARR.itemId)) {
+      await SONARR.arr.put(`/api/v3/series/${other.id}`, { ...other, tags: [skipTagId] });
+    }
+
+    const instanceId = await arrangeInstance(api, SONARR, {
+      instance: { monitoredOnly: true },
+      config: { useRoundRobin: false },
+    });
+    const controlId = await arrangeInstance(api, SONARR, {
+      instance: { monitoredOnly: false, skipTags: [SKIP_TAG] },
+      config: { useRoundRobin: false },
+    });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('searches the season once monitoredOnly lets the unmonitored gap count', async ({ api }) => {
@@ -120,17 +146,30 @@ test.describe('Seeker candidate filters on Whisparr v3', () => {
 
   test('skips a movie carrying a skipped tag', async ({ api }) => {
     const tagId = await WHISPARR.arr.ensureTag(SKIP_TAG);
-    const instanceId = await arrangeInstance(api, WHISPARR, { instance: { skipTags: [SKIP_TAG] } });
+    await searchReturnsNothing(WHISPARR.searchMode);
+    const instanceId = await arrangeInstance(api, WHISPARR, {
+      instance: { skipTags: [SKIP_TAG] },
+      config: { useRoundRobin: false },
+    });
 
     await mutateWhisparrMovie((movie) => ({ ...movie, tags: [tagId] }));
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, WHISPARR, { config: { useRoundRobin: false } });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('skips an unmonitored movie when monitoredOnly is on', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, WHISPARR, { instance: { monitoredOnly: true } });
+    await searchReturnsNothing(WHISPARR.searchMode);
+    const instanceId = await arrangeInstance(api, WHISPARR, {
+      instance: { monitoredOnly: true },
+      config: { useRoundRobin: false },
+    });
 
     await mutateWhisparrMovie((movie) => ({ ...movie, monitored: false }));
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, WHISPARR, {
+      instance: { monitoredOnly: false },
+      config: { useRoundRobin: false },
+    });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('searches a movie released long ago at the longest grace period', async ({ api }) => {
@@ -178,18 +217,29 @@ test.describe('Seeker candidate filters on Whisparr v2', () => {
 
   test('skips a site carrying a skipped tag', async ({ api }) => {
     const tagId = await WHISPARR2.arr.ensureTag(SKIP_TAG);
-    const instanceId = await arrangeInstance(api, WHISPARR2, { instance: { skipTags: [SKIP_TAG] } });
+    const instanceId = await arrangeInstance(api, WHISPARR2, {
+      instance: { skipTags: [SKIP_TAG] },
+      config: { useRoundRobin: false },
+    });
 
     const site = await WHISPARR2.arr.get<Record<string, unknown>>(`/api/v3/series/${WHISPARR2.itemId}`);
     await WHISPARR2.arr.put(`/api/v3/series/${WHISPARR2.itemId}`, { ...site, tags: [tagId] });
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, WHISPARR2, { config: { useRoundRobin: false } });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('skips the site while every scene is unmonitored and monitoredOnly is on', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, WHISPARR2, { instance: { monitoredOnly: true } });
+    const instanceId = await arrangeInstance(api, WHISPARR2, {
+      instance: { monitoredOnly: true },
+      config: { useRoundRobin: false },
+    });
 
     await WHISPARR2.arr.put('/api/v3/episode/monitor', { episodeIds: scenes.map((scene) => scene.id), monitored: false });
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, WHISPARR2, {
+      instance: { monitoredOnly: false },
+      config: { useRoundRobin: false },
+    });
+    await expectControlSearch(api, controlId, instanceId);
   });
 });
 
@@ -230,19 +280,32 @@ test.describe('Seeker candidate filters on Lidarr', () => {
 
   test('skips an artist carrying a skipped tag', async ({ api }) => {
     const tagId = await LIDARR.arr.ensureTag(SKIP_TAG);
-    const instanceId = await arrangeInstance(api, LIDARR, { instance: { skipTags: [SKIP_TAG] } });
+    await searchReturnsNothing(LIDARR.searchMode);
+    const instanceId = await arrangeInstance(api, LIDARR, {
+      instance: { skipTags: [SKIP_TAG] },
+      config: { useRoundRobin: false },
+    });
 
     await mutateLidarrArtist((artist) => ({ ...artist, tags: [tagId] }));
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, LIDARR, { config: { useRoundRobin: false } });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('skips an unmonitored album when monitoredOnly is on', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, LIDARR, { instance: { monitoredOnly: true } });
+    await searchReturnsNothing(LIDARR.searchMode);
+    const instanceId = await arrangeInstance(api, LIDARR, {
+      instance: { monitoredOnly: true },
+      config: { useRoundRobin: false },
+    });
 
     for (const album of albums) {
       await LIDARR.arr.put(`/api/v1/album/${album.id}`, { ...album, monitored: false });
     }
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, LIDARR, {
+      instance: { monitoredOnly: false },
+      config: { useRoundRobin: false },
+    });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('searches an album released long ago at the longest grace period', async ({ api }) => {
@@ -306,17 +369,30 @@ test.describe('Seeker candidate filters on Chaptarr', () => {
 
   test('skips the book when both sides carry a skipped tag', async ({ api }) => {
     const tagId = await CHAPTARR.arr.ensureTag(SKIP_TAG);
-    const instanceId = await arrangeInstance(api, CHAPTARR, { instance: { skipTags: [SKIP_TAG] } });
+    await searchReturnsNothing(CHAPTARR.searchMode);
+    const instanceId = await arrangeInstance(api, CHAPTARR, {
+      instance: { skipTags: [SKIP_TAG] },
+      config: { useRoundRobin: false },
+    });
 
     await setSideTags([tagId], [tagId]);
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, CHAPTARR, { config: { useRoundRobin: false } });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('skips unmonitored rows when monitoredOnly is on', async ({ api }) => {
-    const instanceId = await arrangeInstance(api, CHAPTARR, { instance: { monitoredOnly: true } });
+    await searchReturnsNothing(CHAPTARR.searchMode);
+    const instanceId = await arrangeInstance(api, CHAPTARR, {
+      instance: { monitoredOnly: true },
+      config: { useRoundRobin: false },
+    });
 
     await setRowsMonitored(false);
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const controlId = await arrangeInstance(api, CHAPTARR, {
+      instance: { monitoredOnly: false },
+      config: { useRoundRobin: false },
+    });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('searches a book released long ago at the longest grace period', async ({ api }) => {
@@ -366,6 +442,11 @@ test.describe('Seeker candidate filters on Sportarr', () => {
   });
 
   test('skips every event once none is monitored', async ({ api }) => {
+    await indexerMock.resetAll();
+    await indexerMock.stubMany([
+      torznabSearchStub(SPORTARR.searchMode, []),
+      torznabSearchStub(SONARR.searchMode, []),
+    ]);
     await setSportarrEventsMonitored(
       [
         SPORTARR_EVENTS.missing,
@@ -375,9 +456,9 @@ test.describe('Seeker candidate filters on Sportarr', () => {
       ],
       false,
     );
-    const instanceId = await arrangeInstance(api, SPORTARR);
-
-    await expectNoSearch(api, instanceId, SETTLE_MS);
+    const instanceId = await arrangeInstance(api, SPORTARR, { config: { useRoundRobin: false } });
+    const controlId = await arrangeInstance(api, SONARR, { config: { useRoundRobin: false } });
+    await expectControlSearch(api, controlId, instanceId);
   });
 
   test('searches an event released long ago at the longest grace period', async ({ api }) => {
