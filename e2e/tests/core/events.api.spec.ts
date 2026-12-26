@@ -1,4 +1,57 @@
-import { test, expect } from '../fixtures/base';
+import { test, expect, TEST_CONFIG } from '../fixtures/base';
+import type { CleanuparrApi } from '../helpers/api';
+import { ArrStubs, type MockServers } from '../helpers/mocks';
+
+interface EventItem {
+  id: string;
+  eventType: string;
+  severity: string;
+  message: string;
+  timestamp: string;
+  isDryRun: boolean;
+}
+
+async function listEvents(api: CleanuparrApi, query: Record<string, unknown>): Promise<EventItem[]> {
+  const res = await api.events.list({ page: 1, pageSize: 100, ...query });
+  expect(res.status).toBe(200);
+  const body = await res.json();
+  return (body.items ?? []) as EventItem[];
+}
+
+async function seedArrHealthEvents(
+  api: CleanuparrApi,
+  mocks: MockServers,
+): Promise<{ name: string; instanceId: string }> {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const name = `events-filter-${suffix}`;
+  const apiKey = `events-filter-key-${suffix}`;
+  const created = await api.arr.createInstance('radarr', {
+    name,
+    url: 'http://localhost:1',
+    apiKey,
+    version: 3,
+    enabled: true,
+  });
+  expect(created.status).toBeLessThan(300);
+  const instanceId = (await created.json()).id as string;
+
+  await mocks.arr.stub(ArrStubs.arrHealthStub());
+  await api.health.checkAll();
+  await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(1);
+
+  const updated = await api.arr.updateInstance('radarr', instanceId, {
+    name,
+    url: TEST_CONFIG.mocks.arrUrl,
+    apiKey,
+    version: 3,
+    enabled: true,
+  });
+  expect(updated.ok).toBe(true);
+  await api.health.checkAll();
+  await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(2);
+
+  return { name, instanceId };
+}
 
 test.describe('Core — events', () => {
   test('GET /api/events returns paginated payload', async ({ api }) => {
@@ -24,17 +77,60 @@ test.describe('Core — events', () => {
     expect(Array.isArray(body)).toBe(true);
   });
 
-  test('GET /api/events accepts severity filter', async ({ api }) => {
-    const res = await api.events.list({ severity: 'info', page: 1, pageSize: 5 });
-    expect(res.status).toBe(200);
+  test('GET /api/events filters by severity, event type and search', async ({ api, mocks }) => {
+    const { name, instanceId } = await seedArrHealthEvents(api, mocks);
+    try {
+      const all = await listEvents(api, { search: name });
+      expect(all).toHaveLength(2);
+      expect(all.map((event) => event.eventType).sort()).toEqual(['ArrRecovered', 'ArrUnreachable']);
+      expect(all.every((event) => event.message.includes(name))).toBe(true);
+      expect(Date.parse(all[0].timestamp)).toBeGreaterThanOrEqual(Date.parse(all[1].timestamp));
+
+      const warnings = await listEvents(api, { search: name, severity: 'Warning' });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatchObject({ eventType: 'ArrUnreachable', severity: 'Warning' });
+
+      const infos = await listEvents(api, { search: name, severity: 'Information' });
+      expect(infos).toHaveLength(1);
+      expect(infos[0]).toMatchObject({ eventType: 'ArrRecovered', severity: 'Information' });
+
+      const unreachable = await listEvents(api, { search: name, eventType: 'ArrUnreachable' });
+      expect(unreachable).toHaveLength(1);
+      expect(unreachable[0].severity).toBe('Warning');
+
+      const recovered = await listEvents(api, { search: name, eventType: 'ArrRecovered' });
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0].severity).toBe('Information');
+    } finally {
+      await api.arr.deleteInstance('radarr', instanceId);
+    }
   });
 
-  test('GET /api/events accepts date range filter', async ({ api }) => {
-    const res = await api.events.list({
-      fromDate: '2024-01-01T00:00:00Z',
-      toDate: '2099-01-01T00:00:00Z',
-    });
-    expect(res.status).toBe(200);
+  test('GET /api/events filters by date range', async ({ api, mocks }) => {
+    const { name, instanceId } = await seedArrHealthEvents(api, mocks);
+    try {
+      const now = Date.now();
+      const inRange = await listEvents(api, {
+        search: name,
+        fromDate: new Date(now - 60_000).toISOString(),
+        toDate: new Date(now + 60_000).toISOString(),
+      });
+      expect(inRange).toHaveLength(2);
+
+      const future = await listEvents(api, {
+        search: name,
+        fromDate: new Date(now + 60_000).toISOString(),
+      });
+      expect(future).toHaveLength(0);
+
+      const past = await listEvents(api, {
+        search: name,
+        toDate: new Date(now - 60 * 60 * 1000).toISOString(),
+      });
+      expect(past).toHaveLength(0);
+    } finally {
+      await api.arr.deleteInstance('radarr', instanceId);
+    }
   });
 
   test('GET unknown id returns 404', async ({ api }) => {

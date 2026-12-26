@@ -2,6 +2,7 @@ import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import { buildHubConnection, waitForEvent } from '../helpers/api/signalr';
 import { expectKeys } from '../helpers/contract';
+import { ArrStubs } from '../helpers/mocks';
 import { adminTokens } from '../helpers/test-lifecycle';
 
 const HUB_URL = '/api/hubs/health';
@@ -71,6 +72,78 @@ test.describe('SignalR health hub', () => {
 
       expect(await removed).toBe(clientId);
     } finally {
+      await connection.stop();
+    }
+  });
+
+  test('arr instance health changes and removal broadcast to the health hub', async ({ api, mocks }) => {
+    await mocks.arr.stub(ArrStubs.arrHealthStub());
+
+    const connection = buildHubConnection({
+      accessToken: adminTokens().accessToken,
+      hubUrl: HUB_URL,
+    });
+    await connection.start();
+
+    const name = `health-hub-arr-${Date.now()}`;
+    let instanceId = '';
+    try {
+      const created = await (
+        await api.arr.createInstance('radarr', {
+          name,
+          url: 'http://localhost:1',
+          apiKey: 'health-hub-arr-key',
+          version: 3,
+          enabled: true,
+        })
+      ).json();
+      instanceId = created.id as string;
+
+      const downPromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'ArrHealthStatusChanged',
+        (payload) => payload.instanceId === instanceId && payload.isHealthy === false,
+      );
+      await api.health.checkAll();
+      const down = await downPromise;
+      expectKeys(down, [
+        'instanceId', 'instanceName', 'instanceType', 'isHealthy', 'lastChecked', 'errorMessage',
+      ]);
+      expect(down).toMatchObject({ instanceId, instanceName: name, isHealthy: false });
+      expect(String(down.errorMessage)).toBeTruthy();
+
+      const upPromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'ArrHealthStatusChanged',
+        (payload) => payload.instanceId === instanceId && payload.isHealthy === true,
+      );
+      const updated = await api.arr.updateInstance('radarr', instanceId, {
+        name,
+        url: TEST_CONFIG.mocks.arrUrl,
+        apiKey: 'health-hub-arr-key',
+        version: 3,
+        enabled: true,
+      });
+      expect(updated.ok).toBe(true);
+      await api.health.checkAll();
+      const up = await upPromise;
+      expect(up).toMatchObject({ instanceId, instanceName: name, isHealthy: true });
+
+      const removedId = instanceId;
+      const removedPromise = waitForEvent<string>(
+        connection,
+        'ArrInstanceRemoved',
+        (id) => id === removedId,
+      );
+      const deleted = await api.arr.deleteInstance('radarr', instanceId);
+      expect(deleted.status).toBe(204);
+      instanceId = '';
+      await api.health.checkAll();
+      expect(await removedPromise).toBe(removedId);
+    } finally {
+      if (instanceId) {
+        await api.arr.deleteInstance('radarr', instanceId);
+      }
       await connection.stop();
     }
   });

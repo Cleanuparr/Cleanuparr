@@ -1,5 +1,6 @@
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { adminTokens } from '../helpers/test-lifecycle';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import { ArrStubs, DownloadClientStubs, type MockServers } from '../helpers/mocks';
 
@@ -166,5 +167,82 @@ test.describe.serial('Core: manual event resolution', () => {
 
     const statsAfter: { unresolvedEvents: number } = await (await api.manualEvents.stats()).json();
     expect(statsAfter.unresolvedEvents).toBe(0);
+  });
+
+  test('suppresses duplicate unresolved manual events and resolved events within the cooldown', async ({ mocks }) => {
+    const token = await loginAndGetToken();
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const prefix = `manual-duplicate-${suffix}`;
+    const titleA = `${prefix}-a`;
+    const titleB = `${prefix}-b`;
+    const titleC = `${prefix}-c`;
+    const hashA = `E2E-MANUAL-DUPLICATE-A-${suffix}`.replace(/[^A-Za-z0-9_-]/g, '');
+    const hashB = `E2E-MANUAL-DUPLICATE-B-${suffix}`.replace(/[^A-Za-z0-9_-]/g, '');
+    const hashC = `E2E-MANUAL-DUPLICATE-C-${suffix}`.replace(/[^A-Za-z0-9_-]/g, '');
+
+    const listEvents = async (): Promise<ManualEventEntry[]> => {
+      const body = await (await api.manualEvents.list({ search: prefix, pageSize: 100 })).json();
+      return (body.items ?? []) as ManualEventEntry[];
+    };
+
+    const stage = async (records: Array<{ id: number; title: string; downloadId: string }>): Promise<void> => {
+      await mocks.arr.resetMappings();
+      await ArrStubs.applyArrDefaults(mocks.arr);
+      await mocks.arr.stub(
+        ArrStubs.arrQueueStub(
+          records.map((record) => ({ ...record, status: 'warning', protocol: 'usenet' })),
+        ),
+      );
+      await mocks.arr.stub(ArrStubs.arrQueueDeleteStub());
+      await mocks.downloadClient.resetMappings();
+      await mocks.downloadClient.stub(DownloadClientStubs.sabQueueStub([]));
+      await mocks.downloadClient.stub(
+        DownloadClientStubs.sabHistoryStub(
+          records.map((record) => ({
+            nzo_id: record.downloadId,
+            status: 'Failed',
+            fail_message: 'Download failed',
+          })),
+        ),
+      );
+    };
+
+    await stage([{ id: 6201, title: titleA, downloadId: hashA }]);
+    await runJob(token, 'QueueCleaner');
+    await expect.poll(async () => (await listEvents()).some((event) => event.itemTitle === titleA)).toBe(true);
+
+    await stage([
+      { id: 6201, title: titleA, downloadId: hashA },
+      { id: 6202, title: titleB, downloadId: hashB },
+    ]);
+    await runJob(token, 'QueueCleaner');
+    await expect.poll(async () => (await listEvents()).some((event) => event.itemTitle === titleB)).toBe(true);
+
+    const afterSecondRun = await listEvents();
+    const aEvents = afterSecondRun.filter((event) => event.itemTitle === titleA);
+    const bEvents = afterSecondRun.filter((event) => event.itemTitle === titleB);
+    expect(aEvents).toHaveLength(1);
+    expect(bEvents).toHaveLength(1);
+    expect(aEvents[0].type).toBe('SearchNotTriggered');
+    expect(aEvents[0].severity).toBe('Warning');
+    expect(aEvents[0].isResolved).toBe(false);
+    expect(aEvents[0].resolvedAt ?? null).toBeNull();
+
+    const resolved = await api.manualEvents.resolve(aEvents[0].id);
+    expect(resolved.status).toBe(200);
+
+    await stage([
+      { id: 6201, title: titleA, downloadId: hashA },
+      { id: 6202, title: titleB, downloadId: hashB },
+      { id: 6203, title: titleC, downloadId: hashC },
+    ]);
+    await runJob(token, 'QueueCleaner');
+    await expect.poll(async () => (await listEvents()).some((event) => event.itemTitle === titleC)).toBe(true);
+
+    const afterResolvedRun = await listEvents();
+    expect(afterResolvedRun.filter((event) => event.itemTitle === titleA)).toHaveLength(1);
+    expect(afterResolvedRun.filter((event) => event.itemTitle === titleB)).toHaveLength(1);
+    expect(afterResolvedRun.filter((event) => event.itemTitle === titleC)).toHaveLength(1);
+    expect(afterResolvedRun.find((event) => event.itemTitle === titleA)?.isResolved).toBe(true);
   });
 });

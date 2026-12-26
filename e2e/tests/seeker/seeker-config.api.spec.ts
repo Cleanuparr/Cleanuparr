@@ -149,7 +149,12 @@ test.describe.serial('Seeker — config', () => {
   test('rejects invalid search interval (not a divisor of 60)', async ({ api }) => {
     const current = await (await api.seeker.getConfig()).json();
     const res = await api.seeker.updateConfig({ ...current, searchInterval: 7 });
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(400);
+    expect((await res.json()).detail).toContain('Invalid search interval');
+
+    const after = await (await api.seeker.getConfig()).json();
+    expect(after.searchInterval).toBe(current.searchInterval);
+    expect(after.searchEnabled).toBe(current.searchEnabled);
   });
 
   test('round-trips quiet hours', async ({ api }) => {
@@ -196,26 +201,37 @@ test.describe.serial('Seeker — config', () => {
     const res = await api.seeker.getSearchStatsSummary();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toHaveProperty('totalSearchesAllTime');
-    expect(body).toHaveProperty('searchesLast7Days');
-    expect(body).toHaveProperty('searchesLast30Days');
-    expect(body).toHaveProperty('uniqueItemsSearched');
-    expect(body.totalSearchesAllTime).toBeGreaterThanOrEqual(0);
+    expect(body).toMatchObject({
+      totalSearchesAllTime: 0,
+      searchesLast7Days: 0,
+      searchesLast30Days: 0,
+      uniqueItemsSearched: 0,
+      pendingReplacementSearches: 0,
+      enabledInstances: 0,
+      perInstanceStats: [],
+    });
   });
 
   test('returns empty CF scores list initially', async ({ api }) => {
     const res = await api.seeker.listCustomFormatScores();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Array.isArray(body) || Array.isArray(body.items)).toBe(true);
+    expect(body.items).toEqual([]);
+    expect(body.totalCount).toBe(0);
   });
 
   test('returns CF score stats with zero values initially', async ({ api }) => {
     const res = await api.seeker.getCustomFormatScoreStats();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toHaveProperty('totalTracked');
-    expect(body).toHaveProperty('belowCutoff');
-    expect(body.totalTracked).toBeGreaterThanOrEqual(0);
+    expect(body).toMatchObject({
+      totalTracked: 0,
+      belowCutoff: 0,
+      atOrAboveCutoff: 0,
+      monitored: 0,
+      unmonitored: 0,
+      recentUpgrades: 0,
+      perInstanceStats: [],
+    });
   });
 });

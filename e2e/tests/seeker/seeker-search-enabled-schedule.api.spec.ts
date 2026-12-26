@@ -44,4 +44,40 @@ test.describe('Seeker: searchEnabled controls the job schedule', () => {
       expect(restore.ok).toBe(true);
     }
   });
+
+  test('reschedules the Seeker trigger when the interval changes while enabled', async ({ api }) => {
+    const original = await (await api.seeker.getConfig()).json();
+
+    try {
+      const first = await api.seeker.updateConfig({
+        ...original,
+        searchEnabled: true,
+        proactiveSearchEnabled: false,
+        searchInterval: 120,
+      });
+      expect(first.status).toBe(200);
+
+      const firstJob: JobInfo = await (await api.jobs.get('Seeker')).json();
+      expect(firstJob.schedule).toBe('0 0 */2 * * ?');
+      expect(firstJob.nextRunTime).toBeTruthy();
+
+      const second = await api.seeker.updateConfig({
+        ...original,
+        searchEnabled: true,
+        proactiveSearchEnabled: false,
+        searchInterval: 360,
+      });
+      expect(second.status).toBe(200);
+
+      const secondJob: JobInfo = await (await api.jobs.get('Seeker')).json();
+      expect(secondJob.schedule).toBe('0 0 */6 * * ?');
+      expect(secondJob.nextRunTime).toBeTruthy();
+
+      const stored = await (await api.seeker.getConfig()).json();
+      expect(stored.searchInterval).toBe(360);
+    } finally {
+      const restore = await api.seeker.updateConfig(original);
+      expect(restore.ok).toBe(true);
+    }
+  });
 });
