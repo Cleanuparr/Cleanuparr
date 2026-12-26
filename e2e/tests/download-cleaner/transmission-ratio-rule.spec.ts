@@ -78,8 +78,9 @@ test.describe.serial('Transmission seeding ratio rule', () => {
     test.setTimeout(120_000);
 
     const torrents = [
-      transmissionTorrent(101, 'a'.repeat(40), 'ratio-match', 1.0, 0, 1024),
+      // The control goes first, so the job has judged it by the time 101 stops
       transmissionTorrent(102, 'b'.repeat(40), 'ratio-control', 0.1, 2048, 1024),
+      transmissionTorrent(101, 'a'.repeat(40), 'ratio-match', 1.0, 0, 1024),
     ];
     const mappings: Mapping[] = [
       {
