@@ -111,8 +111,8 @@ test.describe.serial('Transmission seeding ratio rule', () => {
       typeName: 'Transmission',
       host: TEST_CONFIG.mocks.downloadClientUrl,
       urlBase: 'transmission',
-      username: '',
-      password: '',
+      username: 'transmission',
+      password: 'transmission',
     });
     expect(createRes.status).toBeLessThan(300);
     clientId = (await createRes.json()).id;
