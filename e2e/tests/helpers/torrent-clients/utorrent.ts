@@ -204,4 +204,12 @@ export class UTorrentDriver implements TorrentClientDriver {
     const rows = body.files?.[1] ?? [];
     return rows.map((row) => Number(row[3]));
   }
+
+  async setFilePriority(infoHash: string, fileIndex: number, priority: number): Promise<void> {
+    const url = `${this.directHost}/gui/?token=${encodeURIComponent(this.token)}&action=setprio&hash=${infoHash.toUpperCase()}&p=${priority}&f=${fileIndex}`;
+    const res = await fetch(url, { headers: this.requestHeaders() });
+    if (!res.ok) {
+      throw new Error(`uTorrent setprio: ${res.status}`);
+    }
+  }
 }

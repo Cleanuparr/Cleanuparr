@@ -303,6 +303,25 @@ export class QBittorrentDriver implements TorrentClientDriver {
     return items.map((f) => f.priority);
   }
 
+  async setFilePriority(infoHash: string, fileIndex: number, priority: number): Promise<void> {
+    const body = new URLSearchParams({
+      hash: infoHash.toLowerCase(),
+      id: String(fileIndex),
+      priority: String(priority),
+    });
+    const res = await fetch(`${this.directHost}/api/v2/torrents/filePrio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+      },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent filePrio failed: ${res.status} ${await res.text()}`);
+    }
+  }
+
   async getExcludedFileNames(): Promise<string> {
     const res = await fetch(`${this.directHost}/api/v2/app/preferences`, {
       headers: this.cookie ? { Cookie: this.cookie } : undefined,

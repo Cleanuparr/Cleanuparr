@@ -113,7 +113,20 @@ export class DelugeDriver implements TorrentClientDriver {
    * Add a started, complete (seed_mode) torrent and assign it a label.
    * Enables the Label plugin and creates the label if needed.
    */
-  async addSeedingTorrent({ metainfo, savePath, category, name }: { metainfo: Buffer; savePath: string; category: string; name: string; infoHash: string }): Promise<void> {
+  async addSeedingTorrent({
+    metainfo,
+    savePath,
+    category,
+    name,
+    seedMode = true,
+  }: {
+    metainfo: Buffer;
+    savePath: string;
+    category: string;
+    name: string;
+    infoHash: string;
+    seedMode?: boolean;
+  }): Promise<void> {
     await this.ensureLabel(category);
     const hash = await this.call<string>('core.add_torrent_file', [
       `${name}.torrent`,
@@ -121,7 +134,7 @@ export class DelugeDriver implements TorrentClientDriver {
       {
         download_location: savePath,
         add_paused: false,
-        seed_mode: true,
+        seed_mode: seedMode,
       },
     ]);
     await this.call('label.set_torrent', [hash, category]);
@@ -182,5 +195,31 @@ export class DelugeDriver implements TorrentClientDriver {
       [{ id: [infoHash] }, ['file_priorities']],
     );
     return result?.[infoHash]?.file_priorities ?? [];
+  }
+
+  /** Adds a magnet unstopped, so Deluge keeps fetching its metadata. */
+  async addMagnet({ magnetUri, savePath }: { magnetUri: string; savePath: string }): Promise<void> {
+    await this.call('core.add_torrent_magnet', [magnetUri, { download_location: savePath, add_paused: false }]);
+  }
+
+  async setFilePriorities(infoHash: string, priorities: number[]): Promise<void> {
+    await this.call('core.set_torrent_options', [[infoHash], { file_priorities: priorities }]);
+  }
+
+  async getTorrentFileTreePriorities(infoHash: string): Promise<number[]> {
+    type TreeNode = { type?: string; priority?: number; contents?: Record<string, TreeNode> };
+    const root = await this.call<TreeNode | null>('web.get_torrent_files', [infoHash]);
+    const priorities: number[] = [];
+    const walk = (nodes: Record<string, TreeNode> | undefined): void => {
+      for (const node of Object.values(nodes ?? {})) {
+        if (node.type === 'file') {
+          priorities.push(Number(node.priority ?? 0));
+        } else if (node.type === 'dir') {
+          walk(node.contents);
+        }
+      }
+    };
+    walk(root?.contents);
+    return priorities;
   }
 }
