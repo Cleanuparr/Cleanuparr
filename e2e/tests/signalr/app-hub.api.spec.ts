@@ -52,6 +52,8 @@ const EVENT_KEYS = [
   'message',
   'newCategory',
   'oldCategory',
+  'orphanedDestinationPath',
+  'orphanedSourcePath',
   'removeFromClient',
   'searchReason',
   'searchStatus',
