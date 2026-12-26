@@ -1,24 +1,26 @@
 import { test, expect } from '@playwright/test';
-import { join, resolve } from 'node:path';
-import {
-  loginAndGetToken,
-  createDownloadClient,
-  listDownloadClients,
-  deleteDownloadClient,
-  updateDownloadCleanerConfig,
-  getDownloadCleanerConfig,
-  updateDeadTorrentConfig,
-  runJob,
-} from '../helpers/app-api';
+import { join } from 'node:path';
+import { loginAndGetToken, runJob, updateDeadTorrentConfig } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
-import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared } from '../helpers/shared-volume';
+import {
+  CleanerConfigSnapshot,
+  DEAD_ANNOUNCE,
+  HOST_DOWNLOADS,
+  addSeedingTorrent,
+  clearDownloadClients,
+  countEvents,
+  createCleanerQBitClient,
+  deleteClient,
+  enableDownloadCleaner,
+  prepareQBit,
+  resetQBitWorkspace,
+  restoreDownloadCleaner,
+  runCleanup,
+} from '../helpers/download-cleaner';
 import { WireMockClient } from '../helpers/mocks/wiremock-client';
 import { TEST_CONFIG } from '../helpers/test-config';
-import { farFutureCron } from '../helpers/test-config';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
-const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const SLUG = 'qbittorrent-strike-reset';
 const HOST_SLUG = join(HOST_DOWNLOADS, 'qbittorrent', SLUG);
 const CLIENT_SAVE_PATH = `/downloads/${SLUG}`;
@@ -26,16 +28,8 @@ const CATEGORY = 'strike-reset';
 const TARGET_CATEGORY = 'cleanuparr-dead';
 const MAX_STRIKES = 3;
 const TRACKER_ANNOUNCE = 'http://127.0.0.1:9200/announce';
-const DEAD_ANNOUNCE = 'http://tracker.invalid/announce';
 
 const qbit = new QBittorrentDriver();
-
-interface CleanerConfigSnapshot {
-  enabled: boolean;
-  cronExpression: string;
-  useAdvancedScheduling: boolean;
-  ignoredDownloads: string[];
-}
 
 function announceBody(complete: number): string {
   return `d8:completei${complete}e10:incompletei0e8:intervali60e5:peers0:e`;
@@ -54,93 +48,39 @@ test.describe.serial('Dead torrent strike reset', () => {
     token = await loginAndGetToken();
     api = new CleanuparrApi({ token });
 
-    for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
-    }
-
-    const current = await (await getDownloadCleanerConfig(token)).json();
-    previousCleaner = {
-      enabled: current.enabled,
-      cronExpression: current.cronExpression || '0 0 * * * ?',
-      useAdvancedScheduling: current.useAdvancedScheduling ?? false,
-      ignoredDownloads: current.ignoredDownloads ?? [],
-    };
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: farFutureCron(),
-      useAdvancedScheduling: true,
-      ignoredDownloads: [],
-    });
-
+    await clearDownloadClients(token);
+    previousCleaner = await enableDownloadCleaner(token);
     await dlc.resetMappings();
-    mkdirShared(HOST_SLUG);
-    await qbit.ready();
-    await qbit.clearAllTorrents();
-
-    const createRes = await createDownloadClient(token, {
-      enabled: true,
-      name: 'qBittorrent strike reset e2e',
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
-    });
-    expect(createRes.status).toBeGreaterThanOrEqual(200);
-    expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
+    await prepareQBit(qbit, HOST_SLUG);
+    clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent strike reset e2e');
   });
 
   test.beforeEach(async () => {
-    await qbit.clearAllTorrents();
-    resetDirectory(HOST_SLUG);
-    mkdirShared(HOST_SLUG);
+    await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
+  test.afterEach(async (_args, testInfo) => {
+    await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    await api.general.purgeStrikes().catch(() => {});
-    await dlc.resetMappings().catch(() => {});
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => {});
-    }
-    if (previousCleaner) {
-      await updateDownloadCleanerConfig(token, {
-        enabled: previousCleaner.enabled,
-        cronExpression: previousCleaner.cronExpression,
-        useAdvancedScheduling: previousCleaner.useAdvancedScheduling,
-        ignoredDownloads: previousCleaner.ignoredDownloads,
-      }).catch(() => {});
-    }
+  test.afterAll(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => api.general.purgeStrikes(),
+      () => dlc.resetMappings(),
+      () => deleteClient(token, clientId),
+      () => restoreDownloadCleaner(token, previousCleaner),
+    ]);
   });
 
-  async function addSeeding(name: string, announce: string): Promise<GeneratedTorrent> {
-    const fx = buildFolderTorrent(HOST_SLUG, name, 32_768, announce);
-    await qbit.addSeedingTorrent({
-      metainfo: fx.metainfo,
-      savePath: CLIENT_SAVE_PATH,
+  async function addSeeding(name: string, announce: string) {
+    return addSeedingTorrent(qbit, {
+      hostSavePath: HOST_SLUG,
+      clientSavePath: CLIENT_SAVE_PATH,
+      name,
       category: CATEGORY,
-      infoHash: fx.infoHash,
+      announce,
     });
-    await expect
-      .poll(() => qbit.getState(fx.infoHash), {
-        message: `${name} never started seeding`,
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
-    return fx;
-  }
-
-  async function countEvents(eventType: string, infoHash: string): Promise<number> {
-    const res = await api.events.list({ eventType, page: 1, pageSize: 500 });
-    expect(res.status, 'events query failed').toBe(200);
-    const body = (await res.json()) as { items?: Array<{ itemHash?: string }> };
-    const want = infoHash.toLowerCase();
-    return (body.items ?? []).filter((e) => (e.itemHash ?? '').toLowerCase() === want).length;
   }
 
   async function stubAnnounce(complete: number): Promise<string> {
@@ -213,16 +153,16 @@ test.describe.serial('Dead torrent strike reset', () => {
       )
       .toBe(true);
 
-    const targetBaseline = await countEvents('DeadTorrentStrike', target.infoHash);
-    const controlBaseline = await countEvents('DeadTorrentStrike', control.infoHash);
-    const resetBaseline = await countEvents('StrikeReset', target.infoHash);
+    const targetBaseline = await countEvents(api, 'DeadTorrentStrike', target.infoHash);
+    const controlBaseline = await countEvents(api, 'DeadTorrentStrike', control.infoHash);
+    const resetBaseline = await countEvents(api, 'StrikeReset', target.infoHash);
 
     await runJob(token, 'DownloadCleaner');
 
-    expect(await countEvents('DeadTorrentStrike', target.infoHash), 'the target was not struck').toBe(
+    expect(await countEvents(api, 'DeadTorrentStrike', target.infoHash), 'the target was not struck').toBe(
       targetBaseline + 1,
     );
-    expect(await countEvents('DeadTorrentStrike', control.infoHash), 'the control was not struck').toBe(
+    expect(await countEvents(api, 'DeadTorrentStrike', control.infoHash), 'the control was not struck').toBe(
       controlBaseline + 1,
     );
 
@@ -239,13 +179,13 @@ test.describe.serial('Dead torrent strike reset', () => {
 
     await runJob(token, 'DownloadCleaner');
 
-    expect(await countEvents('DeadTorrentStrike', control.infoHash), 'the control was not struck again').toBe(
+    expect(await countEvents(api, 'DeadTorrentStrike', control.infoHash), 'the control was not struck again').toBe(
       controlBaseline + 2,
     );
-    expect(await countEvents('StrikeReset', target.infoHash), 'the recovered torrent strikes were not reset').toBe(
+    expect(await countEvents(api, 'StrikeReset', target.infoHash), 'the recovered torrent strikes were not reset').toBe(
       resetBaseline + 1,
     );
-    expect(await countEvents('DeadTorrentStrike', target.infoHash), 'the recovered torrent was struck again').toBe(
+    expect(await countEvents(api, 'DeadTorrentStrike', target.infoHash), 'the recovered torrent was struck again').toBe(
       targetBaseline + 1,
     );
     expect(await qbit.getTorrentCategory(target.infoHash), 'the recovered torrent was moved').toBe(CATEGORY);

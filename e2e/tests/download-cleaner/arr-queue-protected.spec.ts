@@ -1,46 +1,44 @@
 import { test, expect } from '@playwright/test';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import {
-  loginAndGetToken,
-  createDownloadClient,
-  listDownloadClients,
-  deleteDownloadClient,
   createArrInstance,
   deleteArrInstance,
-  updateDownloadCleanerConfig,
-  getDownloadCleanerConfig,
-  createSeedingRule,
-  deleteSeedingRule,
+  loginAndGetToken,
   runJob,
 } from '../helpers/app-api';
-import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared } from '../helpers/shared-volume';
+import {
+  CleanerConfigSnapshot,
+  DEAD_ANNOUNCE,
+  HOST_DOWNLOADS,
+  addSeedingRule,
+  addSeedingTorrent,
+  clearDownloadClients,
+  createCleanerQBitClient,
+  deleteClient,
+  deleteRule,
+  enableDownloadCleaner,
+  isTorrentPresent,
+  prepareQBit,
+  resetQBitWorkspace,
+  restoreDownloadCleaner,
+  runCleanup,
+} from '../helpers/download-cleaner';
 import { ArrStubs } from '../helpers/mocks';
 import { WireMockClient } from '../helpers/mocks/wiremock-client';
 import { TEST_CONFIG } from '../helpers/test-config';
-import { farFutureCron } from '../helpers/test-config';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
-const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const SLUG = 'qbittorrent-arr-queue';
 const HOST_SLUG = join(HOST_DOWNLOADS, 'qbittorrent', SLUG);
 const CLIENT_SAVE_PATH = `/downloads/${SLUG}`;
 const CATEGORY = 'arr-queue-guard';
-const DEAD_ANNOUNCE = 'http://tracker.invalid/announce';
 
 const qbit = new QBittorrentDriver();
-
-interface CleanerConfigSnapshot {
-  enabled: boolean;
-  cronExpression: string;
-  useAdvancedScheduling: boolean;
-  ignoredDownloads: string[];
-}
 
 test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
   let token: string;
   let clientId: string;
-  let arrInstanceId: string;
+  let arrInstanceId: string | undefined;
   let ruleId: string | undefined;
   let previousCleaner: CleanerConfigSnapshot | undefined;
   const arr = new WireMockClient(TEST_CONFIG.mocks.arrAdminUrl);
@@ -49,23 +47,8 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     test.setTimeout(120_000);
 
     token = await loginAndGetToken();
-    for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
-    }
-
-    const current = await (await getDownloadCleanerConfig(token)).json();
-    previousCleaner = {
-      enabled: current.enabled,
-      cronExpression: current.cronExpression || '0 0 * * * ?',
-      useAdvancedScheduling: current.useAdvancedScheduling ?? false,
-      ignoredDownloads: current.ignoredDownloads ?? [],
-    };
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: farFutureCron(),
-      useAdvancedScheduling: true,
-      ignoredDownloads: [],
-    });
+    await clearDownloadClients(token);
+    previousCleaner = await enableDownloadCleaner(token);
 
     const sonarrConfigRes = await fetch(`${TEST_CONFIG.appUrl}/api/configuration/sonarr`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -80,21 +63,8 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     await arr.resetMappings();
     await arr.stub(ArrStubs.arrHealthStub());
 
-    mkdirShared(HOST_SLUG);
-    await qbit.ready();
-    await qbit.clearAllTorrents();
-
-    const createRes = await createDownloadClient(token, {
-      enabled: true,
-      name: 'qBittorrent arr queue guard e2e',
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
-    });
-    expect(createRes.status).toBeGreaterThanOrEqual(200);
-    expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
+    await prepareQBit(qbit, HOST_SLUG);
+    clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent arr queue guard e2e');
 
     const arrRes = await createArrInstance(token, 'sonarr', {
       name: 'sonarr arr queue guard e2e',
@@ -102,90 +72,53 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
       apiKey: 'e2e-arr-key',
       version: 3,
     });
-    expect(arrRes.status).toBeGreaterThanOrEqual(200);
-    expect(arrRes.status).toBeLessThan(300);
-    arrInstanceId = (await arrRes.json()).id;
+    expect(arrRes.status, `createArrInstance: ${arrRes.status}`).toBeLessThan(300);
+    arrInstanceId = (await arrRes.json()).id as string;
   });
 
   test.beforeEach(async () => {
-    await qbit.clearAllTorrents();
-    resetDirectory(HOST_SLUG);
-    mkdirShared(HOST_SLUG);
+    await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    if (ruleId) {
-      await deleteSeedingRule(token, ruleId).catch(() => {});
-      ruleId = undefined;
-    }
+  test.afterEach(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => deleteRule(token, ruleId),
+    ]);
+    ruleId = undefined;
   });
 
-  test.afterAll(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    await arr.resetMappings().catch(() => {});
-    if (arrInstanceId) {
-      await deleteArrInstance(token, 'sonarr', arrInstanceId).catch(() => {});
-    }
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => {});
-    }
-    if (previousCleaner) {
-      await updateDownloadCleanerConfig(token, {
-        enabled: previousCleaner.enabled,
-        cronExpression: previousCleaner.cronExpression,
-        useAdvancedScheduling: previousCleaner.useAdvancedScheduling,
-        ignoredDownloads: previousCleaner.ignoredDownloads,
-      }).catch(() => {});
-    }
+  test.afterAll(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => arr.resetMappings(),
+      () => (arrInstanceId ? deleteArrInstance(token, 'sonarr', arrInstanceId) : Promise.resolve()),
+      () => deleteClient(token, clientId),
+      () => restoreDownloadCleaner(token, previousCleaner),
+    ]);
   });
 
-  async function addSeeding(name: string): Promise<GeneratedTorrent> {
-    const fx = buildFolderTorrent(HOST_SLUG, name, 32_768, DEAD_ANNOUNCE);
-    await qbit.addSeedingTorrent({
-      metainfo: fx.metainfo,
-      savePath: CLIENT_SAVE_PATH,
+  async function addTorrent(name: string) {
+    return addSeedingTorrent(qbit, {
+      hostSavePath: HOST_SLUG,
+      clientSavePath: CLIENT_SAVE_PATH,
+      name,
       category: CATEGORY,
-      infoHash: fx.infoHash,
+      announce: DEAD_ANNOUNCE,
     });
-    await expect
-      .poll(() => qbit.getState(fx.infoHash), {
-        message: `${name} never started seeding`,
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
-    return fx;
-  }
-
-  async function isPresent(infoHash: string): Promise<boolean> {
-    const want = infoHash.toLowerCase();
-    return (await qbit.listTorrents()).some((t) => t.hash.toLowerCase() === want);
   }
 
   test('keeps a torrent an arr queue still lists while removing a control', async () => {
     test.setTimeout(120_000);
 
-    const ruleRes = await createSeedingRule(token, clientId, {
+    ruleId = await addSeedingRule(token, clientId, {
       name: 'arr queue control rule',
       categories: [CATEGORY],
-      trackerPatterns: [],
-      tagsAny: [],
-      tagsAll: [],
-      privacyType: 'Both',
-      maxRatio: -1,
-      minSeedTime: 0,
       maxSeedTime: 0,
-      minSeeders: 0,
-      maxInactiveDays: -1,
-      action: 'Delete',
-      deleteSourceFiles: true,
     });
-    expect(ruleRes.status).toBe(201);
-    ruleId = (await ruleRes.json()).id as string;
 
-    const keep = await addSeeding('arr-queue-keep');
-    const control = await addSeeding('arr-queue-control');
+    const keep = await addTorrent('arr-queue-keep');
+    const control = await addTorrent('arr-queue-control');
 
     const queueStub = ArrStubs.arrQueueStub([
       {
@@ -203,9 +136,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
 
     await runJob(token, 'DownloadCleaner');
 
-    expect(await isPresent(control.infoHash), 'the torrent absent from the arr queue survived the cleanup cycle').toBe(
-      false,
-    );
-    expect(await isPresent(keep.infoHash), 'the torrent still in the arr queue was removed').toBe(true);
+    expect(await isTorrentPresent(qbit, control.infoHash), 'the torrent absent from the arr queue survived').toBe(false);
+    expect(await isTorrentPresent(qbit, keep.infoHash), 'the torrent still in the arr queue was removed').toBe(true);
   });
 });

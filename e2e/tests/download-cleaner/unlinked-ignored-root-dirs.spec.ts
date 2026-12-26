@@ -1,22 +1,25 @@
 import { test, expect } from '@playwright/test';
 import { linkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { loginAndGetToken, runJob, updateUnlinkedConfig } from '../helpers/app-api';
 import {
-  loginAndGetToken,
-  createDownloadClient,
-  listDownloadClients,
-  deleteDownloadClient,
-  updateDownloadCleanerConfig,
-  getDownloadCleanerConfig,
-  updateUnlinkedConfig,
-  runJob,
-} from '../helpers/app-api';
-import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { buildFolderTorrent, chmodIgnoringEPERM, resetDirectory } from '../helpers/torrent-fixtures';
+  CleanerConfigSnapshot,
+  DEAD_ANNOUNCE,
+  HOST_DOWNLOADS,
+  addSeedingTorrent,
+  clearDownloadClients,
+  createCleanerQBitClient,
+  deleteClient,
+  enableDownloadCleaner,
+  prepareQBit,
+  resetQBitWorkspace,
+  restoreDownloadCleaner,
+  runCleanup,
+} from '../helpers/download-cleaner';
 import { mkdirShared } from '../helpers/shared-volume';
-import { farFutureCron } from '../helpers/test-config';
+import { chmodIgnoringEPERM } from '../helpers/torrent-fixtures';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
-const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const SLUG = 'qbittorrent-unlinked-ignored';
 const HOST_SLUG = join(HOST_DOWNLOADS, 'qbittorrent', SLUG);
 const HOST_IGNORED_ROOT = join(HOST_SLUG, 'ignored-root');
@@ -25,16 +28,8 @@ const APP_IGNORED_ROOT = `${APP_SLUG}/ignored-root`;
 const CLIENT_SAVE_PATH = `/downloads/${SLUG}`;
 const CATEGORY = 'unlinked-ignored';
 const TARGET_CATEGORY = 'cleanuparr-unlinked';
-const DEAD_ANNOUNCE = 'http://tracker.invalid/announce';
 
 const qbit = new QBittorrentDriver();
-
-interface CleanerConfigSnapshot {
-  enabled: boolean;
-  cronExpression: string;
-  useAdvancedScheduling: boolean;
-  ignoredDownloads: string[];
-}
 
 test.describe.serial('Unlinked downloads ignored root dirs', () => {
   let token: string;
@@ -45,91 +40,42 @@ test.describe.serial('Unlinked downloads ignored root dirs', () => {
     test.setTimeout(120_000);
 
     token = await loginAndGetToken();
-    for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
-    }
-
-    const current = await (await getDownloadCleanerConfig(token)).json();
-    previousCleaner = {
-      enabled: current.enabled,
-      cronExpression: current.cronExpression || '0 0 * * * ?',
-      useAdvancedScheduling: current.useAdvancedScheduling ?? false,
-      ignoredDownloads: current.ignoredDownloads ?? [],
-    };
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: farFutureCron(),
-      useAdvancedScheduling: true,
-      ignoredDownloads: [],
-    });
-
+    await clearDownloadClients(token);
+    previousCleaner = await enableDownloadCleaner(token);
     mkdirShared(HOST_IGNORED_ROOT);
-    await qbit.ready();
-    await qbit.clearAllTorrents();
-
-    const createRes = await createDownloadClient(token, {
-      enabled: true,
-      name: 'qBittorrent unlinked ignored root e2e',
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
-      downloadDirectorySource: '/downloads',
-      downloadDirectoryTarget: '/e2e-downloads/qbittorrent',
+    await prepareQBit(qbit, HOST_SLUG);
+    clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent unlinked ignored root e2e', {
+      remapTarget: '/e2e-downloads/qbittorrent',
     });
-    expect(createRes.status).toBeGreaterThanOrEqual(200);
-    expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
   });
 
   test.beforeEach(async () => {
-    await qbit.clearAllTorrents();
-    resetDirectory(HOST_SLUG);
-    mkdirShared(HOST_SLUG);
+    await resetQBitWorkspace(qbit, HOST_SLUG);
     mkdirShared(HOST_IGNORED_ROOT);
     chmodIgnoringEPERM(HOST_SLUG, 0o777);
     chmodIgnoringEPERM(HOST_IGNORED_ROOT, 0o777);
   });
 
-  test.afterEach(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
+  test.afterEach(async (_args, testInfo) => {
+    await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => {});
-    }
-    if (previousCleaner) {
-      await updateDownloadCleanerConfig(token, {
-        enabled: previousCleaner.enabled,
-        cronExpression: previousCleaner.cronExpression,
-        useAdvancedScheduling: previousCleaner.useAdvancedScheduling,
-        ignoredDownloads: previousCleaner.ignoredDownloads,
-      }).catch(() => {});
-    }
+  test.afterAll(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => deleteClient(token, clientId),
+      () => restoreDownloadCleaner(token, previousCleaner),
+    ]);
   });
 
-  async function addSeeding(
-    hostSavePath: string,
-    clientSavePath: string,
-    name: string,
-  ): Promise<{ infoHash: string; contentPath: string }> {
-    const fx = buildFolderTorrent(hostSavePath, name, 32_768, DEAD_ANNOUNCE);
-    await qbit.addSeedingTorrent({
-      metainfo: fx.metainfo,
-      savePath: clientSavePath,
+  async function addSeeding(hostSavePath: string, clientSavePath: string, name: string) {
+    return addSeedingTorrent(qbit, {
+      hostSavePath,
+      clientSavePath,
+      name,
       category: CATEGORY,
-      infoHash: fx.infoHash,
+      announce: DEAD_ANNOUNCE,
     });
-    await expect
-      .poll(() => qbit.getState(fx.infoHash), {
-        message: `${name} never started seeding`,
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
-    return fx;
   }
 
   test('ignoredRootDirs moves a hardlinked torrent whose links sit inside the ignored root', async () => {
@@ -137,11 +83,7 @@ test.describe.serial('Unlinked downloads ignored root dirs', () => {
 
     const insideRoot = join(HOST_IGNORED_ROOT, 'inside');
     mkdirShared(insideRoot);
-    const inside = await addSeeding(
-      insideRoot,
-      `${CLIENT_SAVE_PATH}/ignored-root/inside`,
-      'inside-torrent',
-    );
+    const inside = await addSeeding(insideRoot, `${CLIENT_SAVE_PATH}/ignored-root/inside`, 'inside-torrent');
     linkSync(join(inside.contentPath, 'data.bin'), join(HOST_IGNORED_ROOT, 'cross-link.bin'));
 
     const outsideRoot = join(HOST_SLUG, 'outside');

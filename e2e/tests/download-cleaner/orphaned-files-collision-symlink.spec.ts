@@ -1,24 +1,27 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, lstatSync, readFileSync, readdirSync, symlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { loginAndGetToken, runJob, updateOrphanedFilesConfig } from '../helpers/app-api';
 import {
-  loginAndGetToken,
-  createDownloadClient,
-  listDownloadClients,
-  deleteDownloadClient,
-  updateDownloadCleanerConfig,
-  getDownloadCleanerConfig,
-  updateOrphanedFilesConfig,
-  getGeneralConfig,
-  updateGeneralConfig,
-  runJob,
-} from '../helpers/app-api';
-import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
+  CleanerConfigSnapshot,
+  HOST_DOWNLOADS,
+  applyGeneralConfig,
+  clearDownloadClients,
+  createCleanerQBitClient,
+  deleteClient,
+  enableDownloadCleaner,
+  isTorrentPresent,
+  prepareQBit,
+  resetQBitWorkspace,
+  restoreDownloadCleaner,
+  restoreGeneralConfig,
+  runCleanup,
+  snapshotGeneralConfig,
+} from '../helpers/download-cleaner';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
-import { farFutureCron } from '../helpers/test-config';
+import { buildFolderTorrent } from '../helpers/torrent-fixtures';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
-const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const SLUG = 'qbittorrent-orphan-safety';
 const HOST_SLUG = join(HOST_DOWNLOADS, 'qbittorrent', SLUG);
 const HOST_ORPHANED_DIR = join(HOST_SLUG, 'orphaned');
@@ -27,13 +30,6 @@ const APP_ORPHANED_DIR = `${APP_SCAN_DIR}/orphaned`;
 const CLIENT_SAVE_PATH = `/downloads/${SLUG}`;
 
 const qbit = new QBittorrentDriver();
-
-interface CleanerConfigSnapshot {
-  enabled: boolean;
-  cronExpression: string;
-  useAdvancedScheduling: boolean;
-  ignoredDownloads: string[];
-}
 
 test.describe.serial('Orphaned files collision and symlink safety', () => {
   let token: string;
@@ -45,45 +41,15 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
     test.setTimeout(120_000);
 
     token = await loginAndGetToken();
-    for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
-    }
+    await clearDownloadClients(token);
+    previousCleaner = await enableDownloadCleaner(token);
+    previousGeneral = await snapshotGeneralConfig(token);
+    await applyGeneralConfig(token, previousGeneral, { dryRun: false });
 
-    const current = await (await getDownloadCleanerConfig(token)).json();
-    previousCleaner = {
-      enabled: current.enabled,
-      cronExpression: current.cronExpression || '0 0 * * * ?',
-      useAdvancedScheduling: current.useAdvancedScheduling ?? false,
-      ignoredDownloads: current.ignoredDownloads ?? [],
-    };
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: farFutureCron(),
-      useAdvancedScheduling: true,
-      ignoredDownloads: [],
+    await prepareQBit(qbit, HOST_SLUG);
+    clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent orphan safety e2e', {
+      remapTarget: '/e2e-downloads/qbittorrent',
     });
-
-    const general = await getGeneralConfig(token);
-    previousGeneral = general;
-    await updateGeneralConfig(token, { ...general, dryRun: false });
-
-    mkdirShared(HOST_SLUG);
-    await qbit.ready();
-    await qbit.clearAllTorrents();
-
-    const createRes = await createDownloadClient(token, {
-      enabled: true,
-      name: 'qBittorrent orphan safety e2e',
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
-      downloadDirectorySource: '/downloads',
-      downloadDirectoryTarget: '/e2e-downloads/qbittorrent',
-    });
-    expect(createRes.status).toBeGreaterThanOrEqual(200);
-    expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
 
     const orphanedRes = await updateOrphanedFilesConfig(token, clientId, {
       enabled: true,
@@ -97,32 +63,21 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
   });
 
   test.beforeEach(async () => {
-    await qbit.clearAllTorrents();
-    resetDirectory(HOST_SLUG);
-    mkdirShared(HOST_SLUG);
+    await resetQBitWorkspace(qbit, HOST_SLUG);
     mkdirShared(HOST_ORPHANED_DIR);
   });
 
-  test.afterEach(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
+  test.afterEach(async (_args, testInfo) => {
+    await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => {});
-    }
-    if (previousCleaner) {
-      await updateDownloadCleanerConfig(token, {
-        enabled: previousCleaner.enabled,
-        cronExpression: previousCleaner.cronExpression,
-        useAdvancedScheduling: previousCleaner.useAdvancedScheduling,
-        ignoredDownloads: previousCleaner.ignoredDownloads,
-      }).catch(() => {});
-    }
-    if (previousGeneral) {
-      await updateGeneralConfig(token, previousGeneral).catch(() => {});
-    }
+  test.afterAll(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => deleteClient(token, clientId),
+      () => restoreDownloadCleaner(token, previousCleaner),
+      () => restoreGeneralConfig(token, previousGeneral),
+    ]);
   });
 
   test('a name collision in the orphaned directory overwrites nothing', async () => {
@@ -159,10 +114,7 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
       infoHash: keep.infoHash,
     });
     await expect
-      .poll(async () => {
-        const want = keep.infoHash.toLowerCase();
-        return (await qbit.listTorrents()).some((t) => t.hash.toLowerCase() === want);
-      }, {
+      .poll(() => isTorrentPresent(qbit, keep.infoHash), {
         message: 'the active torrent never registered',
         timeout: 20_000,
         intervals: [500],

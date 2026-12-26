@@ -1,50 +1,38 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import {
-  loginAndGetToken,
-  createDownloadClient,
-  listDownloadClients,
-  deleteDownloadClient,
-  updateDownloadCleanerConfig,
-  getDownloadCleanerConfig,
-  createSeedingRule,
-  deleteSeedingRule,
-  updateUnlinkedConfig,
-  getGeneralConfig,
-  updateGeneralConfig,
-  runJob,
-} from '../helpers/app-api';
+import { join } from 'node:path';
+import { loginAndGetToken, runJob, updateUnlinkedConfig } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
+import {
+  CleanerConfigSnapshot,
+  DEAD_ANNOUNCE,
+  HOST_DOWNLOADS,
+  addSeedingRule,
+  addSeedingTorrent,
+  applyGeneralConfig,
+  clearDownloadClients,
+  createCleanerQBitClient,
+  deleteClient,
+  deleteRule,
+  enableDownloadCleaner,
+  eventsFor,
+  prepareQBit,
+  resetQBitWorkspace,
+  restoreDownloadCleaner,
+  restoreGeneralConfig,
+  runCleanup,
+  snapshotGeneralConfig,
+} from '../helpers/download-cleaner';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
-import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared } from '../helpers/shared-volume';
-import { farFutureCron } from '../helpers/test-config';
 
-const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const SLUG = 'qbittorrent-dry-run';
 const HOST_SLUG = join(HOST_DOWNLOADS, 'qbittorrent', SLUG);
 const CLIENT_SAVE_PATH = `/downloads/${SLUG}`;
 const SEED_CATEGORY = 'dry-seed';
 const UNLINKED_CATEGORY = 'dry-unlinked';
 const TARGET_CATEGORY = 'cleanuparr-dry-target';
-const DEAD_ANNOUNCE = 'http://tracker.invalid/announce';
 
 const qbit = new QBittorrentDriver();
-
-interface CleanerConfigSnapshot {
-  enabled: boolean;
-  cronExpression: string;
-  useAdvancedScheduling: boolean;
-  ignoredDownloads: string[];
-}
-
-interface EventRow {
-  itemHash?: string;
-  isDryRun?: boolean;
-  oldCategory?: string;
-  newCategory?: string;
-}
 
 test.describe.serial('Download Cleaner dry run', () => {
   let token: string;
@@ -60,127 +48,57 @@ test.describe.serial('Download Cleaner dry run', () => {
     token = await loginAndGetToken();
     api = new CleanuparrApi({ token });
 
-    for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
-    }
-
-    const current = await (await getDownloadCleanerConfig(token)).json();
-    previousCleaner = {
-      enabled: current.enabled,
-      cronExpression: current.cronExpression || '0 0 * * * ?',
-      useAdvancedScheduling: current.useAdvancedScheduling ?? false,
-      ignoredDownloads: current.ignoredDownloads ?? [],
-    };
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: farFutureCron(),
-      useAdvancedScheduling: true,
-      ignoredDownloads: [],
+    await clearDownloadClients(token);
+    previousCleaner = await enableDownloadCleaner(token);
+    previousGeneral = await snapshotGeneralConfig(token);
+    await applyGeneralConfig(token, previousGeneral, { dryRun: false });
+    await prepareQBit(qbit, HOST_SLUG);
+    clientId = await createCleanerQBitClient(token, qbit, 'qBittorrent dry run e2e', {
+      remapTarget: '/e2e-downloads/qbittorrent',
     });
-
-    previousGeneral = await getGeneralConfig(token);
-    await updateGeneralConfig(token, { ...previousGeneral, dryRun: false });
-
-    mkdirShared(HOST_SLUG);
-    await qbit.ready();
-    await qbit.clearAllTorrents();
-
-    const createRes = await createDownloadClient(token, {
-      enabled: true,
-      name: 'qBittorrent dry run e2e',
-      typeName: qbit.typeName,
-      host: qbit.cleanuparrHost,
-      username: qbit.username ?? '',
-      password: qbit.password ?? '',
-      downloadDirectorySource: '/downloads',
-      downloadDirectoryTarget: '/e2e-downloads/qbittorrent',
-    });
-    expect(createRes.status).toBeGreaterThanOrEqual(200);
-    expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
   });
 
   test.beforeEach(async () => {
-    await qbit.clearAllTorrents();
-    resetDirectory(HOST_SLUG);
-    mkdirShared(HOST_SLUG);
+    await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    if (ruleId) {
-      await deleteSeedingRule(token, ruleId).catch(() => {});
-      ruleId = undefined;
-    }
-    if (previousGeneral) {
-      await updateGeneralConfig(token, previousGeneral).catch(() => {});
-    }
+  test.afterEach(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => deleteRule(token, ruleId),
+      () => restoreGeneralConfig(token, previousGeneral),
+    ]);
+    ruleId = undefined;
   });
 
-  test.afterAll(async () => {
-    await qbit.clearAllTorrents().catch(() => {});
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => {});
-    }
-    if (previousCleaner) {
-      await updateDownloadCleanerConfig(token, {
-        enabled: previousCleaner.enabled,
-        cronExpression: previousCleaner.cronExpression,
-        useAdvancedScheduling: previousCleaner.useAdvancedScheduling,
-        ignoredDownloads: previousCleaner.ignoredDownloads,
-      }).catch(() => {});
-    }
-    if (previousGeneral) {
-      await updateGeneralConfig(token, previousGeneral).catch(() => {});
-    }
+  test.afterAll(async (_args, testInfo) => {
+    await runCleanup(testInfo, [
+      () => qbit.clearAllTorrents(),
+      () => deleteRule(token, ruleId),
+      () => deleteClient(token, clientId),
+      () => restoreDownloadCleaner(token, previousCleaner),
+      () => restoreGeneralConfig(token, previousGeneral),
+    ]);
   });
 
-  async function addSeeding(name: string, category: string): Promise<GeneratedTorrent> {
-    const fx = buildFolderTorrent(HOST_SLUG, name, 32_768, DEAD_ANNOUNCE);
-    await qbit.addSeedingTorrent({
-      metainfo: fx.metainfo,
-      savePath: CLIENT_SAVE_PATH,
+  async function addTorrent(name: string, category: string) {
+    return addSeedingTorrent(qbit, {
+      hostSavePath: HOST_SLUG,
+      clientSavePath: CLIENT_SAVE_PATH,
+      name,
       category,
-      infoHash: fx.infoHash,
+      announce: DEAD_ANNOUNCE,
     });
-    await expect
-      .poll(() => qbit.getState(fx.infoHash), {
-        message: `${name} never started seeding`,
-        timeout: 30_000,
-        intervals: [500],
-      })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
-    return fx;
-  }
-
-  async function eventsFor(eventType: string, infoHash: string): Promise<EventRow[]> {
-    const res = await api.events.list({ eventType, page: 1, pageSize: 500 });
-    expect(res.status, 'events query failed').toBe(200);
-    const body = (await res.json()) as { items?: EventRow[] };
-    const want = infoHash.toLowerCase();
-    return (body.items ?? []).filter((e) => (e.itemHash ?? '').toLowerCase() === want);
   }
 
   test('records dry run events without deleting a torrent or changing a category', async () => {
     test.setTimeout(120_000);
 
-    const ruleRes = await createSeedingRule(token, clientId, {
+    ruleId = await addSeedingRule(token, clientId, {
       name: 'dry run delete rule',
       categories: [SEED_CATEGORY],
-      trackerPatterns: [],
-      tagsAny: [],
-      tagsAll: [],
-      privacyType: 'Both',
-      maxRatio: -1,
-      minSeedTime: 0,
       maxSeedTime: 0,
-      minSeeders: 0,
-      maxInactiveDays: -1,
-      action: 'Delete',
-      deleteSourceFiles: true,
     });
-    expect(ruleRes.status).toBe(201);
-    ruleId = (await ruleRes.json()).id as string;
 
     const unlinkedRes = await updateUnlinkedConfig(token, clientId, {
       enabled: true,
@@ -192,15 +110,15 @@ test.describe.serial('Download Cleaner dry run', () => {
     });
     expect(unlinkedRes.ok, `updateUnlinkedConfig: ${unlinkedRes.status}`).toBe(true);
 
-    const seed = await addSeeding('dry-seed-torrent', SEED_CATEGORY);
-    const unlinked = await addSeeding('dry-unlinked-torrent', UNLINKED_CATEGORY);
+    const seed = await addTorrent('dry-seed-torrent', SEED_CATEGORY);
+    const unlinked = await addTorrent('dry-unlinked-torrent', UNLINKED_CATEGORY);
 
-    await updateGeneralConfig(token, { ...(previousGeneral as Record<string, unknown>), dryRun: true });
+    await applyGeneralConfig(token, previousGeneral as Record<string, unknown>, { dryRun: true });
 
     await runJob(token, 'DownloadCleaner');
 
-    const cleaned = await eventsFor('DownloadCleaned', seed.infoHash);
-    const changed = await eventsFor('CategoryChanged', unlinked.infoHash);
+    const cleaned = await eventsFor(api, 'DownloadCleaned', seed.infoHash);
+    const changed = await eventsFor(api, 'CategoryChanged', unlinked.infoHash);
     expect(cleaned.length, 'the DownloadCleaned dry run event was not recorded').toBeGreaterThan(0);
     expect(changed.length, 'the CategoryChanged dry run event was not recorded').toBeGreaterThan(0);
     expect(cleaned.every((e) => e.isDryRun === true), 'DownloadCleaned was not marked dry run').toBe(true);
