@@ -284,7 +284,9 @@ test.describe.serial('WireMock LazyLibrarian: Download Cleaner claims and Queue 
       const searchIds = (await calls('searchBook')).map((params) => params.get('id'));
       expect(searchIds.sort()).toEqual([bookA, bookB].sort());
     } finally {
-      await deleteRule(token, ruleId);
+      if (ruleId) {
+        await api.queueCleaner.deleteRule('stall', ruleId).catch(() => undefined);
+      }
       await deleteClient(token, clientId);
       if (instanceId) {
         await api.arr.deleteInstance('lazylibrarian', instanceId).catch(() => undefined);
@@ -354,7 +356,7 @@ test.describe.serial('WireMock LazyLibrarian: Download Cleaner claims and Queue 
       ).toEqual([]);
     } finally {
       for (const id of ruleIds) {
-        await deleteRule(token, id);
+        await api.queueCleaner.deleteRule('stall', id).catch(() => undefined);
       }
       await deleteClient(token, clientId);
       if (instanceId) {
