@@ -876,6 +876,15 @@ public class SeekerTests : IDisposable
         await CreateSut().ExecuteAsync();
 
         // Assert
+        await _fixture.EventPublisher.Received(1)
+            .PublishSearchTriggered(
+                "Movie",
+                SeekerSearchType.Proactive,
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>(),
+                isTracked: false);
         SeekerHistory history = await _fixture.EventsContext.SeekerHistory.SingleAsync();
         history.ExternalItemId.ShouldBe(1);
         (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(0);
