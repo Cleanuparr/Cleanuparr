@@ -48,30 +48,29 @@ const transmission = new TransmissionDriver();
  * Stubs the *arr queue the way Sonarr reports a torrent its client has errored:
  * `status: ok` with `trackedDownloadState: downloading`.
  */
-async function stubHealthyLookingQueue(mocks: MockServers, downloadId: string): Promise<void> {
+async function stubHealthyLookingQueue(mocks: MockServers, downloadIds: string | string[]): Promise<void> {
+  const ids = Array.isArray(downloadIds) ? downloadIds : [downloadIds];
   await ArrStubs.applyArrDefaults(mocks.arr);
   await mocks.arr.stub(
     ArrStubs.arrRawQueueStub(
       JSON.stringify({
         page: 1,
         pageSize: 50,
-        totalRecords: 1,
-        records: [
-          {
-            id: QUEUE_ITEM_ID,
-            // Without a content id the Queue Cleaner skips the item before any check runs.
-            seriesId: SERIES_ID,
-            episodeId: EPISODE_ID,
-            title: 'errored.test.s01e01',
-            status: 'ok',
-            trackedDownloadStatus: 'ok',
-            trackedDownloadState: 'downloading',
-            downloadId,
-            protocol: 'torrent',
-            size: 32768,
-            sizeleft: 32768,
-          },
-        ],
+        totalRecords: ids.length,
+        records: ids.map((downloadId, index) => ({
+          id: QUEUE_ITEM_ID + index,
+          // Without a content id the Queue Cleaner skips the item before any check runs.
+          seriesId: SERIES_ID,
+          episodeId: EPISODE_ID + index,
+          title: `errored.test.s01e0${index + 1}`,
+          status: 'ok',
+          trackedDownloadStatus: 'ok',
+          trackedDownloadState: 'downloading',
+          downloadId,
+          protocol: 'torrent',
+          size: 32768,
+          sizeleft: 32768,
+        })),
       }),
     ),
   );
@@ -190,11 +189,20 @@ async function queueGetCount(mocks: MockServers): Promise<number> {
 async function arrangeErroredTransmissionTorrent(
   mocks: MockServers,
   label: string,
+  options: { isPrivate?: boolean; clear?: boolean; stubQueue?: boolean } = {},
 ): Promise<{ infoHash: string }> {
   await transmission.ready();
-  await transmission.clearAllTorrents();
+  if (options.clear ?? true) {
+    await transmission.clearAllTorrents();
+  }
 
-  const torrent = buildFolderTorrent(join(HOST_DOWNLOADS, 'transmission'), `${label}-${Date.now()}`);
+  const torrent = buildFolderTorrent(
+    join(HOST_DOWNLOADS, 'transmission'),
+    `${label}-${Date.now()}`,
+    32_768,
+    'http://tracker.invalid/announce',
+    options.isPrivate ?? true,
+  );
   await transmission.addSeedingTorrent({
     metainfo: torrent.metainfo,
     savePath: CLIENT_DOWNLOADS,
@@ -212,7 +220,9 @@ async function arrangeErroredTransmissionTorrent(
     })
     .toBe(3);
 
-  await stubHealthyLookingQueue(mocks, torrent.infoHash);
+  if (options.stubQueue ?? true) {
+    await stubHealthyLookingQueue(mocks, torrent.infoHash);
+  }
 
   return { infoHash: torrent.infoHash };
 }
@@ -457,7 +467,13 @@ test.describe('Queue Cleaner errored downloads', () => {
   test('Transmission: ignore private skips the check entirely', async ({ api, mocks }) => {
     test.setTimeout(300_000);
 
-    const torrent = await arrangeErroredTransmissionTorrent(mocks, 'errored-ignore');
+    const torrent = await arrangeErroredTransmissionTorrent(mocks, 'errored-ignore', { stubQueue: false });
+    const publicTorrent = await arrangeErroredTransmissionTorrent(mocks, 'errored-ignore-public', {
+      clear: false,
+      isPrivate: false,
+      stubQueue: false,
+    });
+    await stubHealthyLookingQueue(mocks, [torrent.infoHash, publicTorrent.infoHash]);
     let arranged: Arrangement | undefined;
 
     try {
@@ -474,8 +490,22 @@ test.describe('Queue Cleaner errored downloads', () => {
       // starts only after the last strike run has finished
       await runQueueCleaner(api, mocks);
 
+      await expect
+        .poll(() => countEvents(api, 'ErroredStrike', publicTorrent.infoHash), {
+          message: 'the public errored control was never struck to the limit',
+          timeout: 60_000,
+        })
+        .toBe(MAX_STRIKES);
       expect(await countEvents(api, 'ErroredStrike', torrent.infoHash)).toBe(0);
-      expect(await queueDeletes(mocks)).toHaveLength(0);
+
+      await expect
+        .poll(async () => (await queueDeletes(mocks)).some((call) => call.url.includes(`/api/v3/queue/${QUEUE_ITEM_ID + 1}`)), {
+          message: 'the public control was never removed',
+          timeout: 60_000,
+        })
+        .toBe(true);
+      const deletes = await queueDeletes(mocks);
+      expect(deletes.some((call) => call.url.includes(`/api/v3/queue/${QUEUE_ITEM_ID}`)), 'the private download must stay').toBe(false);
     } finally {
       await restore(api, arranged);
       await transmission.clearAllTorrents();
