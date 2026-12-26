@@ -83,10 +83,10 @@ endif
 		-t cleanuparr:$(tag) \
 		.
 
-STRESS_WORKTREE ?= /tmp/cleanuparr-stress-wt
 STRESS_PROJECT_NAME ?= cleanuparr-stress
-STRESS_APP_IMAGE ?= cleanuparr-stress-app
-STRESS_MOCK_IMAGE ?= cleanuparr-stress-mock
+STRESS_WORKTREE ?= /tmp/$(STRESS_PROJECT_NAME)-wt
+STRESS_APP_IMAGE ?= $(STRESS_PROJECT_NAME)-app
+STRESS_MOCK_IMAGE ?= $(STRESS_PROJECT_NAME)-mock
 STRESS_APP_PORT ?= 5000
 STRESS_MEM_LIMIT ?= 512m
 STRESS_CPU_LIMIT ?= 1.0
@@ -106,7 +106,7 @@ STRESS_POSTGRES_DB ?= cleanuparr
 STRESS_POSTGRES_PORT ?= 55432
 STRESS_SCENARIO ?= cfsync-sonarr
 STRESS_REPEAT ?= 1
-STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_SCENARIO)
+STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)/$(STRESS_SCENARIO)
 
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
 

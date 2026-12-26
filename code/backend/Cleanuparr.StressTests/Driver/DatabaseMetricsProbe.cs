@@ -32,6 +32,93 @@ public sealed class DatabaseMetricsProbe
             null);
     }
 
+    public async Task<JobRunSnapshot?> ReadLatestJobRunAsync(string jobType, CancellationToken cancellationToken = default)
+    {
+        if (_provider is DatabaseProvider.Postgres)
+        {
+            return await ReadPostgresLatestJobRunAsync(jobType, cancellationToken);
+        }
+
+        return await ReadSqliteLatestJobRunAsync(jobType, cancellationToken);
+    }
+
+    private async Task<JobRunSnapshot?> ReadSqliteLatestJobRunAsync(string jobType, CancellationToken cancellationToken)
+    {
+        const string script = """
+            import sqlite3, sys, json
+            db = sqlite3.connect('file:/config/events.db?mode=ro', uri=True)
+            row = db.execute(
+                "select id, started_at, completed_at, status, error_message from job_runs where type = ? order by started_at desc, id desc limit 1",
+                (sys.argv[1],)
+            ).fetchone()
+            print(json.dumps(list(row)) if row else '')
+            """;
+        string output = await DockerCli.ExecAsync(
+            _container,
+            "python3",
+            "-c",
+            script,
+            jobType.ToLowerInvariant());
+        string trimmed = output.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        using JsonDocument document = JsonDocument.Parse(trimmed);
+        JsonElement row = document.RootElement;
+        if (row.ValueKind is not JsonValueKind.Array || row.GetArrayLength() < 5)
+        {
+            return null;
+        }
+
+        Guid id = Guid.Parse(row[0].GetString()!);
+        DateTimeOffset startedAt = ParseSqliteTimestamp(row[1].GetString()!);
+        DateTimeOffset? completedAt = row[2].ValueKind is JsonValueKind.Null
+            ? null
+            : ParseSqliteTimestamp(row[2].GetString()!);
+        string? status = row[3].ValueKind is JsonValueKind.Null ? null : row[3].GetString();
+        string? errorMessage = row[4].ValueKind is JsonValueKind.Null ? null : row[4].GetString();
+        return new JobRunSnapshot(id, startedAt, completedAt, status, errorMessage);
+    }
+
+    private async Task<JobRunSnapshot?> ReadPostgresLatestJobRunAsync(string jobType, CancellationToken cancellationToken)
+    {
+        await using NpgsqlConnection connection = new(_postgresConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using NpgsqlCommand command = new(
+            "select id, started_at, completed_at, status, error_message from events.job_runs where type = @type order by started_at desc, id desc limit 1",
+            connection);
+        command.Parameters.AddWithValue("type", jobType.ToLowerInvariant());
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        Guid id = reader.GetGuid(0);
+        DateTime started = reader.GetDateTime(1);
+        DateTime? completed = reader.IsDBNull(2) ? null : reader.GetDateTime(2);
+        string? status = reader.IsDBNull(3) ? null : reader.GetString(3);
+        string? errorMessage = reader.IsDBNull(4) ? null : reader.GetString(4);
+        DateTimeOffset startedOffset = new(DateTime.SpecifyKind(started, DateTimeKind.Utc));
+        DateTimeOffset? completedOffset = completed is null
+            ? null
+            : new DateTimeOffset(DateTime.SpecifyKind(completed.Value, DateTimeKind.Utc));
+        return new JobRunSnapshot(id, startedOffset, completedOffset, status, errorMessage);
+    }
+
+    private static DateTimeOffset ParseSqliteTimestamp(string raw)
+    {
+        return DateTimeOffset.ParseExact(
+            raw,
+            SqliteDateQueryFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+    }
+
     public async Task<long?> ReadJobDurationMsAsync(string jobType, DateTimeOffset since, CancellationToken cancellationToken = default)
     {
         try

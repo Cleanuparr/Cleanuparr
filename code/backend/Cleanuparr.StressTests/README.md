@@ -63,9 +63,10 @@ standalone.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `STRESS_PROJECT_NAME` | `cleanuparr-stress` | Compose project and container/network/volume prefix. |
-| `STRESS_APP_IMAGE` | `cleanuparr-stress-app` | App image tag; point at any image that serves the same API. |
-| `STRESS_MOCK_IMAGE` | `cleanuparr-stress-mock` | Mock/seeder image tag. |
+| `STRESS_PROJECT_NAME` | `cleanuparr-stress` | Compose project and container/network/volume prefix. The defaults for images, worktree and output directory follow it, so two stacks with different names run side by side. |
+| `STRESS_WORKTREE` | `/tmp/<project>-wt` | Throwaway worktree used by `stress-build-app`. |
+| `STRESS_APP_IMAGE` | `<project>-app` | App image tag; point at any image that serves the same API. |
+| `STRESS_MOCK_IMAGE` | `<project>-mock` | Mock/seeder image tag. |
 | `STRESS_APP_PORT` | `5000` | Host port for the app. |
 | `STRESS_MEM_LIMIT` | `512m` | App container memory limit. |
 | `STRESS_CPU_LIMIT` | `1.0` | App container CPU limit. |
@@ -79,7 +80,7 @@ standalone.
 | `STRESS_SEED` | `42` | Deterministic generator seed. |
 | `STRESS_SCENARIO` | `cfsync-sonarr` | Scenario to run. |
 | `STRESS_REPEAT` | `1` | Run the scenario N times and aggregate metrics. |
-| `STRESS_OUTPUT` | `stress-reports/<scenario>` | Report output directory. |
+| `STRESS_OUTPUT` | `stress-reports/<project>/<scenario>` | Report output directory. |
 | `STRESS_SEED_PRESET` | `small` | Seeder preset (`small`, `medium`, `large`). |
 | `STRESS_SEED_ARGS` | `--preset $(STRESS_SEED_PRESET)` | Extra arguments passed to `--mode seed`. |
 
@@ -118,6 +119,23 @@ job and its 30 second settle window.
 
 `--repeat N` runs the scenario N times and reports the aggregated min, median and max for every
 metric in `summary.json` and the console.
+
+The driver detects the end of a job from the job's `JobRuns` row, so a fast job does not wait out
+a polling grace period. CPU time covers only the job, not the settle window. The driver exits
+non-zero when a job times out, never starts, ends as Failed, or when a scenario outcome check
+fails.
+
+## Running two stacks side by side
+
+Set different `STRESS_PROJECT_NAME`, `STRESS_APP_PORT` and `STRESS_POSTGRES_PORT` for each stack.
+Compose scopes containers, networks and named volumes by project name; the default image tags,
+build worktree and output directory also follow the project name:
+
+```bash
+STRESS_PROJECT_NAME=stack-a STRESS_APP_PORT=5001 STRESS_POSTGRES_PORT=55433 make stress &
+STRESS_PROJECT_NAME=stack-b STRESS_APP_PORT=5002 STRESS_POSTGRES_PORT=55434 make stress &
+wait
+```
 
 ## Background: memory.peak
 

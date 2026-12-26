@@ -61,17 +61,23 @@ public static class StressDriver
 
         List<StressRunMetrics> runs = new();
         List<MemoryTimelinePoint> timeline = new();
+        List<string> failures = new();
         foreach (int iteration in Enumerable.Range(1, options.Repeat))
         {
             StressRunMetrics run = await RunOnceAsync(
-                options, scenario, api, probe, databaseProbe, iteration, timeline);
+                options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
             runs.Add(run);
         }
 
         DateTimeOffset startedAt = runs.Count > 0 ? runs[0].StartedAtUtc : DateTimeOffset.UtcNow;
         ContainerStressReport report = BuildReport(options, scenario, runs, startedAt);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
-        return 0;
+        foreach (string failure in failures)
+        {
+            Console.Error.WriteLine($"failure: {failure}");
+        }
+
+        return failures.Count == 0 ? 0 : 1;
     }
 
     private static async Task<StressRunMetrics> RunOnceAsync(
@@ -81,8 +87,19 @@ public static class StressDriver
         DockerMemoryProbe probe,
         DatabaseMetricsProbe databaseProbe,
         int iteration,
-        List<MemoryTimelinePoint> timeline)
+        List<MemoryTimelinePoint> timeline,
+        List<string> failures)
     {
+        JobRunSnapshot? baselineRun = null;
+        try
+        {
+            baselineRun = await databaseProbe.ReadLatestJobRunAsync(scenario.JobType);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"warning: could not read baseline job run: {ex.Message}");
+        }
+
         long baselineAnon = await probe.ReadAnonBytesAsync();
         long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
@@ -92,37 +109,30 @@ public static class StressDriver
         await api.TriggerJobAsync(scenario.JobType);
 
         Stopwatch clock = Stopwatch.StartNew();
-        bool sawRunning = false;
-        bool timedOut = false;
+        JobRunSnapshot? latestRun = null;
+        JobRunWaitState waitState = JobRunWaitState.Waiting;
         TimeSpan maxWait = TimeSpan.FromSeconds(options.MaxWaitSeconds);
         TimeSpan noStartGrace = TimeSpan.FromSeconds(NoStartGraceSeconds);
 
         async Task<bool> IsJobDoneAsync()
         {
-            if (clock.Elapsed > maxWait)
+            try
             {
-                timedOut = true;
-                return true;
+                latestRun = await databaseProbe.ReadLatestJobRunAsync(scenario.JobType);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"warning: could not poll job run row: {ex.Message}");
             }
 
-            string status = await api.GetJobStatusAsync(scenario.JobType);
-            if (status == "Running")
-            {
-                sawRunning = true;
-                return false;
-            }
-
-            if (sawRunning)
-            {
-                return true;
-            }
-
-            if (clock.Elapsed > noStartGrace)
-            {
-                return true;
-            }
-
-            return false;
+            waitState = JobRunWaitPolicy.Evaluate(
+                latestRun,
+                baselineRun?.Id,
+                startedAt,
+                clock.Elapsed,
+                maxWait,
+                noStartGrace);
+            return waitState is not JobRunWaitState.Waiting;
         }
 
         IReadOnlyList<MemoryTimelinePoint> jobTimeline =
@@ -133,13 +143,20 @@ public static class StressDriver
         long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
         long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
 
-        if (timedOut)
+        if (waitState is JobRunWaitState.TimedOut)
         {
-            Console.Error.WriteLine($"warning: job {scenario.JobType} did not report completion within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
+            failures.Add($"job {scenario.JobType} did not complete within {options.MaxWaitSeconds}s");
+            Console.Error.WriteLine($"warning: job {scenario.JobType} did not complete within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
         }
-        else if (!sawRunning)
+        else if (waitState is JobRunWaitState.NeverStarted)
         {
-            Console.WriteLine($"note: job {scenario.JobType} finished faster than the {options.SampleIntervalMs}ms poll could observe Running; treated as done after {NoStartGraceSeconds}s grace");
+            failures.Add($"job {scenario.JobType} did not start within {NoStartGraceSeconds}s");
+        }
+        else if (waitState is JobRunWaitState.Failed)
+        {
+            string error = latestRun?.ErrorMessage ?? "unknown error";
+            failures.Add($"job {scenario.JobType} failed: {error}");
+            Console.Error.WriteLine($"warning: job {scenario.JobType} ended as Failed: {error}");
         }
 
         MemoryTimelinePoint? settledPoint = await probe.SampleForAsync(
