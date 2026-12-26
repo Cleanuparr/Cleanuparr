@@ -199,15 +199,21 @@ test.describe.serial('SABnzbd live: download client + QueueCleaner', () => {
   });
 
   test('a completed job is left alone (no slow-rule strike applies to SABnzbd)', async () => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     const nzoId = await driver.addWorkingNzb('qc-completed.bin', 300_000, 'e2e-qc');
     await driver.waitForHistoryStatus(nzoId, 'Completed', 60_000);
 
-    await stubArrQueue(arr, [{ id: 9003, downloadId: nzoId, title: 'qc-completed' }]);
+    const failedNzoId = await driver.addMissingSegmentNzb('qc-completed-control.bin', 'e2e-qc');
+    await driver.waitForHistoryStatus(failedNzoId, 'Failed', 120_000);
+
+    await stubArrQueue(arr, [
+      { id: 9003, downloadId: nzoId, title: 'qc-completed' },
+      { id: 9004, downloadId: failedNzoId, title: 'qc-failed-control' },
+    ]);
     const trig = await triggerJob(token, 'QueueCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
-    await new Promise((r) => setTimeout(r, 4_000));
 
+    expect(await deleteCallSeen(arr, 9004, POLL_TIMEOUT_MS), 'the failed SABnzbd control was not removed').toBe(true);
     expect(await deleteCallSeen(arr, 9003, 4_000)).toBe(false);
   });
 });
