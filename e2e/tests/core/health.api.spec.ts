@@ -14,7 +14,7 @@ test.describe('Core: health endpoints', () => {
     const res = await anonymousApi.health.readiness();
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/plain');
-    expect((await res.text()).trim()).toBe('ready');
+    expect((await res.text()).trim()).toBe('healthy');
   });
 
   test('GET /health/detailed returns full health info', async ({ api }) => {
@@ -138,7 +138,7 @@ test.describe('Core: health endpoints', () => {
 
       const recovered = await anonymousApi.health.readiness();
       expect(recovered.status).toBe(200);
-      expect((await recovered.text()).trim()).toBe('ready');
+      expect((await recovered.text()).trim()).toBe('healthy');
     } finally {
       if (!removed) {
         await api.downloadClient.delete(client.id).catch(() => undefined);
