@@ -22,7 +22,7 @@ E2E tests use a real Keycloak instance and Playwright browser automation to vali
 cd e2e
 
 # Prepare test-data/ and start the stack, waiting for containers to become healthy.
-# Use up-clients instead for the download-cleaner and malware-blocker specs.
+# Use up-clients instead for the download-cleaner, malware-blocker and queue-cleaner specs.
 make up-core
 
 # Install dependencies and browser
