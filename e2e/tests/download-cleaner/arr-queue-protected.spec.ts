@@ -80,7 +80,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => deleteRule(token, ruleId),
@@ -88,7 +88,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     ruleId = undefined;
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => arr.resetMappings(),

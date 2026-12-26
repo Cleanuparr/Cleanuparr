@@ -67,11 +67,11 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
     mkdirShared(HOST_ORPHANED_DIR);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => deleteClient(token, clientId),

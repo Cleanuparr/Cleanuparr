@@ -59,7 +59,7 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
     await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => updateCleanerIgnoredDownloads(token, []),
@@ -70,7 +70,7 @@ test.describe.serial('Download Cleaner ignored downloads', () => {
     ]);
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => deleteRule(token, ruleId),

@@ -47,14 +47,14 @@ test.describe.serial('Seeding rule actions', () => {
     await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       ...ruleIds.splice(0).map((id) => () => deleteRule(token, id)),
     ]);
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       ...ruleIds.map((id) => () => deleteRule(token, id)),

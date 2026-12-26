@@ -59,11 +59,11 @@ test.describe.serial('Dead torrent strike reset', () => {
     await resetQBitWorkspace(qbit, HOST_SLUG);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => api.general.purgeStrikes(),

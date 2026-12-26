@@ -56,11 +56,11 @@ test.describe.serial('Unlinked downloads ignored root dirs', () => {
     chmodIgnoringEPERM(HOST_IGNORED_ROOT, 0o777);
   });
 
-  test.afterEach(async (_args, testInfo) => {
+  test.afterEach(async ({}, testInfo) => {
     await runCleanup(testInfo, [() => qbit.clearAllTorrents()]);
   });
 
-  test.afterAll(async (_args, testInfo) => {
+  test.afterAll(async ({}, testInfo) => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => deleteClient(token, clientId),
