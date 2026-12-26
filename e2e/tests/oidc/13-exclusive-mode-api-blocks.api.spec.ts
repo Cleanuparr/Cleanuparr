@@ -37,7 +37,7 @@ test.describe.serial('OIDC: exclusive mode blocks credential and Plex APIs', () 
   test('login/2fa is refused', async ({ anonymousApi }) => {
     const res = await anonymousApi.auth.loginTwoFactor('not-a-login-token', '000000');
     expect(res.status).toBe(403);
-    expect((await res.json()).detail).toContain('OIDC exclusive mode');
+    expect((await res.json()).detail).toBe('Login with credentials is disabled. Use OIDC to sign in.');
   });
 
   test('Plex link, link verify and unlink are refused', async () => {
