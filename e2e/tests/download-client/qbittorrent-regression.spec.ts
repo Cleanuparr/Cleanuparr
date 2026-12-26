@@ -139,7 +139,7 @@ test.describe.serial('qBittorrent regressions', () => {
       request: {
         method: 'GET',
         urlPath: '/api/v2/torrents/trackers',
-        queryParameters: { hashes: { equalTo: hash } },
+        queryParameters: { hash: { equalTo: hash } },
       },
       response: {
         status: 200,
