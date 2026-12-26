@@ -177,34 +177,194 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     expect(await torrentDeleteRequests(mocks)).toBe(0);
   });
 
-  test('per-arr failedImportMaxStrikes overrides the queue cleaner limit', async ({ api, mocks }) => {
-    const hash = uniqueHash();
+  test('skipIfNotFoundInClient true skips an item absent from every client', async ({ api, mocks }) => {
+    const absentHash = uniqueHash();
+    const controlHash = uniqueHash();
 
     await stubQbitMock(mocks.downloadClient, [
-      { hash, name: 'failed-arr-override', progress: 0.5, isPrivate: false },
+      { hash: controlHash, name: 'skip-not-found-control', progress: 0.5, isPrivate: false },
     ]);
-    await stubArrQueue(mocks, [failedImportRecord(7031, 'failed-arr-override', hash)]);
-    await setQueueCleaner({ maxStrikes: 5 });
+    await mocks.downloadClient.stub({
+      request: { method: 'GET', urlPath: '/api/v2/torrents/info' },
+      response: { status: 200, jsonBody: [] },
+      priority: 20,
+    });
+    await stubArrQueue(mocks, [
+      failedImportRecord(7041, 'absent-from-client', absentHash),
+      failedImportRecord(7042, 'skip-not-found-control', controlHash),
+    ]);
+    await setQueueCleaner({ skipIfNotFoundInClient: true });
 
-    const arrUpdate = await api.arr.updateConfig('sonarr', { failedImportMaxStrikes: 3 });
-    expect(arrUpdate.ok, `sonarr config update: ${arrUpdate.status} ${await arrUpdate.text()}`).toBe(true);
-
-    for (let run = 0; run < 2; run++) {
+    for (let run = 0; run < 3; run++) {
       await runJob(token, 'QueueCleaner');
     }
-    await waitForEventCount(api, 'FailedImportStrike', hash, 2);
-
-    expect(await queueDeletes(mocks.arr), 'the queue cleaner limit of 5 must not remove it after 2 strikes')
-      .toHaveLength(0);
-
-    await runJob(token, 'QueueCleaner');
-    await waitForEventCount(api, 'FailedImportStrike', hash, 3);
+    await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
 
     await expect
-      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7031), {
-        message: 'the per-arr strike limit of 3 was never reached',
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7042), {
+        message: 'the found failed import control was never removed',
         timeout: 30_000,
       })
       .toBe(true);
+
+    expect(await eventsFor(api, 'FailedImportStrike', absentHash), 'an absent download must be skipped')
+      .toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7041)).toBe(false);
+  });
+
+  test('Exclude mode skips a matching pattern while a non-matching control is struck', async ({ api, mocks }) => {
+    const excludedHash = uniqueHash();
+    const controlHash = uniqueHash();
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: excludedHash, name: 'excluded-message', progress: 0.5, isPrivate: false },
+      { hash: controlHash, name: 'exclude-control', progress: 0.5, isPrivate: false },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7051, 'excluded-message', excludedHash),
+      failedImportRecord(7052, 'exclude-control', controlHash, {
+        statusMessages: [{ title: 'exclude-control', messages: ['Other import problem'] }],
+      }),
+    ]);
+    await setQueueCleaner({ patternMode: 'Exclude', patterns: ['Unable to import'] });
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
+
+    await expect
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7052), {
+        message: 'the non-matching control was never removed',
+        timeout: 30_000,
+      })
+      .toBe(true);
+
+    expect(await eventsFor(api, 'FailedImportStrike', excludedHash), 'an excluded pattern must be skipped')
+      .toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7051)).toBe(false);
+  });
+
+  test('Include mode skips an unmatched pattern while a matching control is struck', async ({ api, mocks }) => {
+    const unmatchedHash = uniqueHash();
+    const controlHash = uniqueHash();
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: unmatchedHash, name: 'unmatched-message', progress: 0.5, isPrivate: false },
+      { hash: controlHash, name: 'include-control', progress: 0.5, isPrivate: false },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7061, 'unmatched-message', unmatchedHash, {
+        statusMessages: [{ title: 'unmatched-message', messages: ['Other import problem'] }],
+      }),
+      failedImportRecord(7062, 'include-control', controlHash),
+    ]);
+    await setQueueCleaner({ patternMode: 'Include', patterns: ['Unable to import'] });
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
+
+    await expect
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7062), {
+        message: 'the matching control was never removed',
+        timeout: 30_000,
+      })
+      .toBe(true);
+
+    expect(await eventsFor(api, 'FailedImportStrike', unmatchedHash), 'an unmatched include pattern must be skipped')
+      .toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7061)).toBe(false);
+  });
+
+  test('deletePrivate on removes a private failed import from the client', async ({ api, mocks }) => {
+    const privateHash = uniqueHash();
+    const publicHash = uniqueHash();
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: privateHash, name: 'private-failed-delete', progress: 0.5, isPrivate: true },
+      { hash: publicHash, name: 'public-failed-delete', progress: 0.5, isPrivate: false },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7071, 'private-failed-delete', privateHash),
+      failedImportRecord(7072, 'public-failed-delete', publicHash),
+    ]);
+    await setQueueCleaner({ deletePrivate: true });
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', privateHash, 3);
+    await waitForEventCount(api, 'FailedImportStrike', publicHash, 3);
+
+    await expect
+      .poll(async () => {
+        const deletes = await queueDeletes(mocks.arr);
+        return deletes.some((call) => call.id === 7071) && deletes.some((call) => call.id === 7072);
+      }, { message: 'both failed imports should be removed at the strike limit', timeout: 30_000 })
+      .toBe(true);
+
+    const deletes = await queueDeletes(mocks.arr);
+    expect(deletes.find((call) => call.id === 7071)?.removeFromClient).toBe(true);
+    expect(deletes.find((call) => call.id === 7072)?.removeFromClient).toBe(true);
+  });
+
+  test('per-arr failedImportMaxStrikes 0 disables failed-import checks despite a global limit', async ({ api, mocks }) => {
+    const disabledHash = uniqueHash();
+    const slowHash = uniqueHash();
+
+    const rule = await admin.queueCleaner.createRule('slow', {
+      name: `failed-import-disable-control-${Date.now()}`,
+      enabled: true,
+      maxStrikes: 3,
+      privacyType: 'Both',
+      contentType: 'All',
+      minCompletionPercentage: 0,
+      maxCompletionPercentage: 100,
+      deletePrivateTorrentsFromClient: true,
+      changeCategory: false,
+      resetStrikesOnProgress: false,
+      minSpeed: '100KB',
+      maxTimeHours: 0,
+      ignoreAboveSize: null,
+      ignoreWhileAltSpeedActive: false,
+    });
+    const ruleBody = await rule.text();
+    expect(rule.status, ruleBody).toBeLessThan(300);
+    const ruleId = (JSON.parse(ruleBody) as { id: string }).id;
+
+    try {
+      await stubQbitMock(mocks.downloadClient, [
+        { hash: disabledHash, name: 'arr-limit-zero', progress: 0.5, isPrivate: false },
+        { hash: slowHash, name: 'arr-limit-zero-control', progress: 0.5, downloadSpeed: 1024, size: 100 * 1024, downloaded: 50 * 1024, isPrivate: false },
+      ]);
+      await stubArrQueue(mocks, [
+        failedImportRecord(7081, 'arr-limit-zero', disabledHash),
+        { id: 7082, title: 'arr-limit-zero-control', downloadId: slowHash, seriesId: 9, episodeId: 93 },
+      ]);
+      await setQueueCleaner({ maxStrikes: 5 });
+
+      const arrUpdate = await api.arr.updateConfig('sonarr', { failedImportMaxStrikes: 0 });
+      expect(arrUpdate.ok, `sonarr config update: ${arrUpdate.status} ${await arrUpdate.text()}`).toBe(true);
+
+      for (let run = 0; run < 3; run++) {
+        await runJob(token, 'QueueCleaner');
+      }
+      await waitForEventCount(api, 'SlowSpeedStrike', slowHash, 3);
+
+      await expect
+        .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7082), {
+          message: 'the slow-rule control was never removed',
+          timeout: 30_000,
+        })
+        .toBe(true);
+
+      expect(await eventsFor(api, 'FailedImportStrike', disabledHash), 'failed import checks must be disabled')
+        .toHaveLength(0);
+      expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7081)).toBe(false);
+    } finally {
+      await admin.queueCleaner.deleteRule('slow', ruleId).catch(() => undefined);
+    }
   });
 });
