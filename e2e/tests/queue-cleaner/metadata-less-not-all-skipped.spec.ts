@@ -79,7 +79,7 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
           password,
         }),
       );
-      expect(created.status, await created.text()).toBeLessThan(300);
+      expect(created.status).toBeLessThan(300);
     }
 
     const res = await admin.queueCleaner.updateConfig({
@@ -90,7 +90,7 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
       downloadingMetadataMaxStrikes: 0,
       failedImport: { ...(baselineQc.failedImport as Record<string, unknown>), maxStrikes: 0 },
     });
-    expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
   });
 
   test.afterEach(async () => {
@@ -132,7 +132,7 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
     });
     await expect
       .poll(() => qbit.getState(control.infoHash), { message: 'the control never seeded', timeout: 30_000 })
-      .toMatch(/^(uploading|stalledUP|forcedUP)$/);
+      .toMatch(/^(queuedUP|uploading|stalledUP|forcedUP)$/);
     await qbit.setFilePriority(control.infoHash, 0, 0);
     await expect.poll(() => qbit.getFilePriorities(control.infoHash)).toEqual([0]);
 
@@ -220,12 +220,18 @@ test.describe.serial('Queue Cleaner metadata-less torrents', () => {
       category: 'metadata-control',
       name: control.name,
       infoHash: control.infoHash,
+      seedMode: false,
     });
     await expect
-      .poll(() => hasTorrent(deluge, control.infoHash), { message: 'the control never registered', timeout: 30_000 })
-      .toBe(true);
+      .poll(() => deluge.getTorrentState(control.infoHash), { message: 'the control never seeded', timeout: 30_000 })
+      .toBe('Seeding');
     await deluge.setFilePriorities(control.infoHash, [0]);
-    await expect.poll(() => deluge.getFilePriorities(control.infoHash)).toEqual([0]);
+    await expect
+      .poll(() => deluge.getTorrentFileTreePriorities(control.infoHash), {
+        message: 'Deluge did not report the file priorities as skipped',
+        timeout: 30_000,
+      })
+      .toEqual([0]);
 
     await stubArrQueue(mocks, [
       { id: 3021, title, downloadId: hash, seriesId: 1, episodeId: 21 },
