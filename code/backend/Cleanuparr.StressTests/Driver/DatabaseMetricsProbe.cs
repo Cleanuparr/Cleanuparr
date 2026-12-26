@@ -428,6 +428,14 @@ public sealed class DatabaseMetricsProbe
             cancellationToken);
     }
 
+    public Task<long> CountSyncedScoresAsync(DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        return ScalarAsync(
+            $"SELECT COUNT(*) FROM {EventsTable("custom_format_score_entries")} WHERE last_synced_at >= ?",
+            [since],
+            cancellationToken);
+    }
+
     private string EventsTable(string table)
     {
         return _provider is DatabaseProvider.Postgres ? $"events.{table}" : table;

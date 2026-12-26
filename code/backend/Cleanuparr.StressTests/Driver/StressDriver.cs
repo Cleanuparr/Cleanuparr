@@ -320,6 +320,16 @@ public static class StressDriver
     {
         switch (scenario.Kind)
         {
+            case ScenarioKind.Seeker:
+                long searches = await databaseProbe.CountEventsByTypeAsync("searchtriggered", scenarioStartedAt);
+                AddCheck(checks, failures, "seeker-searches-triggered", searches > 0, $"searches={searches}");
+                scenarioMetrics["seekerSearches"] = searches;
+                break;
+            case ScenarioKind.CustomFormatScoreSync:
+                long syncedScores = await databaseProbe.CountSyncedScoresAsync(scenarioStartedAt);
+                AddCheck(checks, failures, "cfsync-scores-synced", syncedScores > 0, $"syncedScores={syncedScores}");
+                scenarioMetrics["cfsyncSyncedScores"] = syncedScores;
+                break;
             case ScenarioKind.QueueCleaner:
                 await ValidateQueueCleanerAsync(
                     options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
