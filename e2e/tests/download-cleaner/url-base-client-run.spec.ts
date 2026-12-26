@@ -124,7 +124,7 @@ test.describe.serial('Download client urlBase run', () => {
       username: transmission.username,
       password: transmission.password,
     });
-    expect(createRes.status, await createRes.text()).toBeLessThan(300);
+    expect(createRes.status).toBeLessThan(300);
     clientId = (await createRes.json()).id;
     ruleId = await addSeedingRule(token, clientId!, {
       name: `transmission urlBase ${slug}`,
@@ -175,7 +175,7 @@ test.describe.serial('Download client urlBase run', () => {
       username: deluge.username,
       password: deluge.password,
     });
-    expect(createRes.status, await createRes.text()).toBeLessThan(300);
+    expect(createRes.status).toBeLessThan(300);
     clientId = (await createRes.json()).id;
     ruleId = await addSeedingRule(token, clientId!, {
       name: `deluge urlBase ${slug}`,
