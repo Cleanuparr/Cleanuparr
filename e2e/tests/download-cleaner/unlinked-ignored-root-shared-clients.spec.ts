@@ -14,11 +14,19 @@ import { buildFolderTorrent } from '../helpers/torrent-fixtures';
 import { mkdirShared } from '../helpers/shared-volume';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { TransmissionDriver } from '../helpers/torrent-clients/transmission';
+import { CleanuparrApi } from '../helpers/api';
 import { test, expect } from '@playwright/test';
 
 const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const qbit = new QBittorrentDriver();
 const transmission = new TransmissionDriver();
+
+async function finishedRuns(token: string): Promise<number> {
+  const res = await new CleanuparrApi({ token }).stats.get({ hours: 24 });
+  const body: { jobs: { byType: Record<string, { completed: number; failed: number } | undefined> } } = await res.json();
+  const stats = body.jobs.byType.DownloadCleaner;
+  return (stats?.completed ?? 0) + (stats?.failed ?? 0);
+}
 
 test.describe.serial('Unlinked cleanup with shared ignored root directories', () => {
   let token: string;
@@ -149,7 +157,11 @@ test.describe.serial('Unlinked cleanup with shared ignored root directories', ()
       })
       .toBe(6);
 
+    const runsBefore = await finishedRuns(token);
     await runJob(token, 'DownloadCleaner');
+    await expect
+      .poll(() => finishedRuns(token), { message: 'the Download Cleaner run never finished', timeout: 60_000 })
+      .toBeGreaterThan(runsBefore);
 
     await expect
       .poll(() => qbit.getTorrentCategory(qbitControl.infoHash), {
