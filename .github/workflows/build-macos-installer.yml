@@ -282,6 +282,9 @@ jobs:
           echo "Removing application..."
           rm -rf /Applications/Cleanuparr.app
 
+          echo "Removing configuration backups..."
+          rm -rf "/Library/Application Support/Cleanuparr"
+
           echo "Removing logs..."
           rm -f /var/log/cleanuparr.log
           rm -f /var/log/cleanuparr.error.log
