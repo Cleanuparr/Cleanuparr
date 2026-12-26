@@ -1,21 +1,20 @@
 import { CleanuparrApi } from '../helpers/api';
-import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  deleteAllQueueRules,
+  cleanupQueueCheckEnvironment,
   eventsFor,
   queueDeletes,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   stubQbitMock,
   uniqueHash,
   waitForEventCount,
 } from '../helpers/queue-check';
-import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
+import { farFutureCron, test, expect } from '../fixtures/base';
 
 let baselineQc: Record<string, unknown>;
 let baselineGeneral: Record<string, unknown>;
+let token: string;
 let admin: CleanuparrApi;
 const ruleIds: string[] = [];
 
@@ -59,32 +58,12 @@ async function createSlowRule(): Promise<void> {
 
 test.describe.serial('Queue Cleaner ignored downloads', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
     baselineGeneral = await admin.general.getJsonConfig();
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-    await deleteAllQueueRules(admin, 'slow');
-    await deleteAllQueueRules(admin, 'stall');
-
-    const client = await admin.downloadClient.create(
-      buildDownloadClientPayload('qbittorrent', {
-        name: `qbit-ignored-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
-      }),
-    );
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-ignored-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
+    await setupQueueCheckEnvironment(admin, { clientName: `qbit-ignored-${Date.now()}` });
   });
 
   test.afterEach(async () => {
@@ -98,8 +77,7 @@ test.describe.serial('Queue Cleaner ignored downloads', () => {
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
     await admin.general.updateConfig(baselineGeneral).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
   });
 
   for (const source of ['queue-cleaner', 'general'] as const) {
@@ -120,14 +98,10 @@ test.describe.serial('Queue Cleaner ignored downloads', () => {
       await setQueueCleaner(source === 'queue-cleaner' ? [ignored] : []);
       await createSlowRule();
 
-      for (let run = 1; run <= 3; run++) {
-        expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-
-        await waitForEventCount(api, 'SlowSpeedStrike', control, run);
-
-        expect(await eventsFor(api, 'SlowSpeedStrike', ignored), 'the ignored download must not be struck')
-          .toHaveLength(0);
+      for (let run = 0; run < 3; run++) {
+        await runJob(token, 'QueueCleaner');
       }
+      await waitForEventCount(api, 'SlowSpeedStrike', control, 3);
 
       await expect
         .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 5002), {
@@ -136,6 +110,8 @@ test.describe.serial('Queue Cleaner ignored downloads', () => {
         })
         .toBe(true);
 
+      expect(await eventsFor(api, 'SlowSpeedStrike', ignored), 'the ignored download must not be struck')
+        .toHaveLength(0);
       expect((await queueDeletes(mocks.arr)).some((call) => call.id === 5001)).toBe(false);
     });
   }
