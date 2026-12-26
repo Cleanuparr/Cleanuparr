@@ -77,7 +77,7 @@ const CASES: ProviderCase[] = [
       headers: ['X-Api-Key: webhook-secret'],
     },
     checks: {
-      url: `${TEST_CONFIG.mocks.notifyUrl}/hook`,
+      url: '••••••••',
       method: 'Post',
       headers: ['X-Api-Key: ••••••••'],
     },
