@@ -58,7 +58,7 @@ test.describe.serial('Queue Cleaner Transmission stalled download with unknown E
       downloadingMetadataMaxStrikes: 0,
       failedImport: { ...(baselineQc.failedImport as Record<string, unknown>), maxStrikes: 0 },
     });
-    expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+    expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
   });
 
   test.afterAll(async () => {
