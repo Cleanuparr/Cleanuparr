@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/base';
 
-test.describe('QueueCleaner — downloading metadata max strikes', () => {
+test.describe('QueueCleaner: downloading metadata max strikes', () => {
   test('rejects 1 and 2 and accepts 0', async ({ api }) => {
     const before = await api.queueCleaner.getConfig().then((res) => res.json());
 
