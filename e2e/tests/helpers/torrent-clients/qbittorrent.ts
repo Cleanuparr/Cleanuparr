@@ -148,6 +148,22 @@ export class QBittorrentDriver implements TorrentClientDriver {
     }
   }
 
+  /** Forces a tracker announce using the logged-in session cookie. */
+  async reannounce(infoHash: string): Promise<void> {
+    const body = new URLSearchParams({ hashes: infoHash.toLowerCase() });
+    const res = await fetch(`${this.directHost}/api/v2/torrents/reannounce`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+      },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      throw new Error(`qBittorrent reannounce failed: ${res.status} ${await res.text()}`);
+    }
+  }
+
   /** Returns the torrent's category, or undefined if not found. */
   async getTorrentCategory(infoHash: string): Promise<string | undefined> {
     const t = await this.getTorrent(infoHash);

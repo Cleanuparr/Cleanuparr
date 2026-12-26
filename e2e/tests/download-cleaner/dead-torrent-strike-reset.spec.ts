@@ -102,25 +102,6 @@ test.describe.serial('Dead torrent strike reset', () => {
     expect(res.ok, `remove WireMock stub: ${res.status}`).toBe(true);
   }
 
-  async function reannounceQbittorrent(infoHash: string): Promise<void> {
-    const loginRes = await fetch('http://localhost:8090/api/v2/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ username: 'admin', password: 'adminadmin' }).toString(),
-    });
-    expect(loginRes.ok, `qBittorrent login: ${loginRes.status}`).toBe(true);
-    const cookie = (loginRes.headers.get('set-cookie') ?? '').split(';')[0];
-    const res = await fetch('http://localhost:8090/api/v2/torrents/reannounce', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        ...(cookie ? { Cookie: cookie } : {}),
-      },
-      body: new URLSearchParams({ hashes: infoHash }).toString(),
-    });
-    expect(res.ok, `qBittorrent reannounce: ${res.status}`).toBe(true);
-  }
-
   test('resets strikes when seeders return while an unrecovered dead torrent keeps striking', async () => {
     test.setTimeout(120_000);
 
@@ -168,7 +149,7 @@ test.describe.serial('Dead torrent strike reset', () => {
 
     await removeStub(stubId);
     stubId = await stubAnnounce(5);
-    await reannounceQbittorrent(target.infoHash);
+    await qbit.reannounce(target.infoHash);
     await expect
       .poll(async () => (await qbit.getSwarmSeeds(target.infoHash)) ?? 0, {
         message: 'the target torrent never reported the returned seeders',
