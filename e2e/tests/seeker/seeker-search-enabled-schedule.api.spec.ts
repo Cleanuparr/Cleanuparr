@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures/base';
 
 interface JobInfo {
   status: string;
-  schedule?: string | null;
+  schedule?: string;
   nextRunTime?: string | null;
 }
 
@@ -21,7 +21,7 @@ test.describe('Seeker: searchEnabled controls the job schedule', () => {
       const offJob: JobInfo = await (await api.jobs.get('Seeker')).json();
       expect(offJob.status).toBe('Not Scheduled');
       expect(offJob.nextRunTime ?? null).toBeNull();
-      expect(offJob.schedule ?? null).toBeNull();
+      expect(offJob.schedule).toBe('');
 
       const enabled = await api.seeker.updateConfig({
         ...original,
