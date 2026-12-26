@@ -2,6 +2,7 @@ import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   eventsFor,
   queueDeletes,
   setupQueueCheckEnvironment,
@@ -10,7 +11,7 @@ import {
   waitForEventCount,
 } from '../helpers/queue-check';
 import { ArrStubs } from '../helpers/mocks';
-import { farFutureCron, test, expect } from '../fixtures/base';
+import { test, expect } from '../fixtures/base';
 
 const NO_TITLE_ID = 7501;
 const EMPTY_ID = 7502;
@@ -106,16 +107,8 @@ test.describe.serial('QueueCleaner: queue record validity', () => {
       });
       await mocks.arr.stub({ ...ArrStubs.arrQueueDeleteStub(), priority: 1 });
 
-      const config = await admin.queueCleaner.updateConfig({
-        ...baseline,
-        cronExpression: farFutureCron(),
-        useAdvancedScheduling: true,
-        ignoredDownloads: [],
-        processNoContentId: false,
-        downloadingMetadataMaxStrikes: 0,
-        errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
+      await configureQuietQueueCleaner(admin, {
         failedImport: {
-          ...(baseline.failedImport as Record<string, unknown>),
           maxStrikes: 3,
           skipIfNotFoundInClient: false,
           patternMode: 'Include',
@@ -126,7 +119,6 @@ test.describe.serial('QueueCleaner: queue record validity', () => {
           changeCategory: false,
         },
       });
-      expect(config.ok, `queue cleaner config update: ${config.status} ${await config.text()}`).toBe(true);
 
       const rule = await admin.queueCleaner.createRule('slow', {
         name: `slow-validity-${Date.now()}`,

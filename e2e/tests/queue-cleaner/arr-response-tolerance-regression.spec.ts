@@ -2,13 +2,14 @@ import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   queueDeletes,
   setupQueueCheckEnvironment,
   stubQbitMock,
   uniqueHash,
 } from '../helpers/queue-check';
 import { ArrStubs } from '../helpers/mocks';
-import { farFutureCron, test, expect } from '../fixtures/base';
+import { test, expect } from '../fixtures/base';
 
 const MALFORMED_ID = 7601;
 const CONTROL_ID = 7602;
@@ -16,20 +17,6 @@ const CONTROL_ID = 7602;
 let token: string;
 let admin: CleanuparrApi;
 let baseline: Record<string, unknown>;
-
-async function setQueueCleaner(): Promise<void> {
-  const res = await admin.queueCleaner.updateConfig({
-    ...baseline,
-    cronExpression: farFutureCron(),
-    useAdvancedScheduling: true,
-    ignoredDownloads: [],
-    processNoContentId: false,
-    downloadingMetadataMaxStrikes: 0,
-    errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
-    failedImport: { ...(baseline.failedImport as Record<string, unknown>), maxStrikes: 0 },
-  });
-  expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
-}
 
 test.describe.serial('QueueCleaner: arr response tolerance', () => {
   test.beforeAll(async () => {
@@ -101,7 +88,7 @@ test.describe.serial('QueueCleaner: arr response tolerance', () => {
       priority: 1,
     });
     await mocks.arr.stub({ ...ArrStubs.arrQueueDeleteStub(), priority: 1 });
-    await setQueueCleaner();
+    await configureQuietQueueCleaner(admin);
 
     await runJob(token, 'QueueCleaner');
 

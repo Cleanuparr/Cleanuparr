@@ -1,9 +1,10 @@
-import { test, expect, TEST_CONFIG, farFutureCron } from '../fixtures/base';
+import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { ArrStubs } from '../helpers/mocks';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   setupQueueCheckEnvironment,
   stubQbitMock,
   uniqueHash,
@@ -81,16 +82,8 @@ test.describe('Notifications: arr item without a poster', () => {
         priority: 1,
       });
 
-      const config = await admin.queueCleaner.updateConfig({
-        ...baseline,
-        cronExpression: farFutureCron(),
-        useAdvancedScheduling: true,
-        ignoredDownloads: [],
-        processNoContentId: false,
-        downloadingMetadataMaxStrikes: 0,
-        errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
+      await configureQuietQueueCleaner(admin, {
         failedImport: {
-          ...(baseline.failedImport as Record<string, unknown>),
           maxStrikes: 3,
           skipIfNotFoundInClient: true,
           patternMode: 'Include',
@@ -101,7 +94,6 @@ test.describe('Notifications: arr item without a poster', () => {
           changeCategory: false,
         },
       });
-      expect(config.ok, `queue cleaner config update: ${config.status} ${await config.text()}`).toBe(true);
 
       await runJob(token, 'QueueCleaner');
 

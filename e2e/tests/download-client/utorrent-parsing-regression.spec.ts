@@ -3,13 +3,13 @@ import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import {
+  configureQuietQueueCleaner,
   queueDeletes,
   setupQueueCheckEnvironment,
   cleanupQueueCheckEnvironment,
   stubArrQueue,
   uniqueHash,
 } from '../helpers/queue-check';
-import { farFutureCron } from '../fixtures/base';
 
 test.describe('uTorrent response parsing regression', () => {
   test('quoted numbers and decimal values in the torrent and file lists are parsed', async ({ mocks }) => {
@@ -136,17 +136,7 @@ test.describe('uTorrent response parsing regression', () => {
         { id: 7801, title: 'utorrent-quoted', downloadId: hash, seriesId: 1, episodeId: 1 },
       ]);
 
-      const config = await admin.queueCleaner.updateConfig({
-        ...baseline,
-        cronExpression: farFutureCron(),
-        useAdvancedScheduling: true,
-        ignoredDownloads: [],
-        processNoContentId: false,
-        downloadingMetadataMaxStrikes: 0,
-        errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
-        failedImport: { ...(baseline.failedImport as Record<string, unknown>), maxStrikes: 0 },
-      });
-      expect(config.ok, `queue cleaner config update: ${config.status} ${await config.text()}`).toBe(true);
+      await configureQuietQueueCleaner(admin);
 
       await runJob(token, 'QueueCleaner');
 

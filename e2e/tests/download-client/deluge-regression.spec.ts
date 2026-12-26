@@ -1,10 +1,11 @@
-import { test, expect, TEST_CONFIG, farFutureCron } from '../fixtures/base';
+import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import type { Mapping, MockServers } from '../helpers/mocks';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   queueDeletes,
   setupQueueCheckEnvironment,
   stubArrQueue,
@@ -140,17 +141,7 @@ test.describe('Deluge regressions', () => {
         { id: 7903, title: 'deluge-control', downloadId: controlHash, seriesId: 1, episodeId: 3 },
       ]);
 
-      const config = await admin.queueCleaner.updateConfig({
-        ...baseline,
-        cronExpression: farFutureCron(),
-        useAdvancedScheduling: true,
-        ignoredDownloads: [],
-        processNoContentId: false,
-        downloadingMetadataMaxStrikes: 0,
-        errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
-        failedImport: { ...(baseline.failedImport as Record<string, unknown>), maxStrikes: 0 },
-      });
-      expect(config.ok, `queue cleaner config update: ${config.status} ${await config.text()}`).toBe(true);
+      await configureQuietQueueCleaner(admin);
 
       await runJob(token, 'QueueCleaner');
 

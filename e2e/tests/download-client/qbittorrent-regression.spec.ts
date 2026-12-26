@@ -5,6 +5,7 @@ import { applyArrDefaults, arrQueueDeleteStub, arrRawQueueStub } from '../helper
 import type { Mapping } from '../helpers/mocks/wiremock-client';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   queueDeletes,
   setupQueueCheckEnvironment,
   stubArrQueue,
@@ -12,25 +13,10 @@ import {
   uniqueHash,
 } from '../helpers/queue-check';
 import { appLogsSince } from '../helpers/test-lifecycle';
-import { farFutureCron } from '../fixtures/base';
 
 let token: string;
 let admin: CleanuparrApi;
 let baseline: Record<string, unknown>;
-
-async function setQueueCleaner(ignoredDownloads: string[]): Promise<void> {
-  const res = await admin.queueCleaner.updateConfig({
-    ...baseline,
-    cronExpression: farFutureCron(),
-    useAdvancedScheduling: true,
-    ignoredDownloads,
-    processNoContentId: false,
-    downloadingMetadataMaxStrikes: 0,
-    errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
-    failedImport: { ...(baseline.failedImport as Record<string, unknown>), maxStrikes: 0 },
-  });
-  expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
-}
 
 test.describe.serial('qBittorrent regressions', () => {
   test.beforeAll(async () => {
@@ -117,7 +103,7 @@ test.describe.serial('qBittorrent regressions', () => {
     });
     await mocks.arr.stub({ ...arrQueueDeleteStub(), priority: 1 });
 
-    await setQueueCleaner([]);
+    await configureQuietQueueCleaner(admin, { ignoredDownloads: [] });
     await runJob(token, 'QueueCleaner');
 
     await expect
@@ -167,7 +153,7 @@ test.describe.serial('qBittorrent regressions', () => {
     };
     await mocks.downloadClient.stub(trackers);
 
-    await setQueueCleaner(['** [DHT] **', 'unrelated.example']);
+    await configureQuietQueueCleaner(admin, { ignoredDownloads: ['** [DHT] **', 'unrelated.example'] });
     await runJob(token, 'QueueCleaner');
 
     await expect

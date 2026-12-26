@@ -5,12 +5,12 @@ import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import type { Mapping } from '../helpers/mocks/wiremock-client';
 import {
   cleanupQueueCheckEnvironment,
+  configureQuietQueueCleaner,
   queueDeletes,
   setupQueueCheckEnvironment,
   stubArrQueue,
   uniqueHash,
 } from '../helpers/queue-check';
-import { farFutureCron } from '../fixtures/base';
 
 const SESSION_ID = 'transmission-float-session';
 
@@ -97,17 +97,7 @@ test.describe('Transmission float limit regressions', () => {
         { id: 7901, title: 'transmission-float', downloadId: hash, seriesId: 1, episodeId: 1 },
       ]);
 
-      const config = await admin.queueCleaner.updateConfig({
-        ...baseline,
-        cronExpression: farFutureCron(),
-        useAdvancedScheduling: true,
-        ignoredDownloads: [],
-        processNoContentId: false,
-        downloadingMetadataMaxStrikes: 0,
-        errored: { ...(baseline.errored as Record<string, unknown>), maxStrikes: 0 },
-        failedImport: { ...(baseline.failedImport as Record<string, unknown>), maxStrikes: 0 },
-      });
-      expect(config.ok, `queue cleaner config update: ${config.status} ${await config.text()}`).toBe(true);
+      await configureQuietQueueCleaner(admin);
 
       await runJob(token, 'QueueCleaner');
 
