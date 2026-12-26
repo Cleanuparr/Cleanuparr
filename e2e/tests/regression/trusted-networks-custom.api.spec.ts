@@ -33,7 +33,7 @@ test.describe.serial('Custom trusted networks', () => {
     await api.general.setAuthBypass({
       disableAuthForLocalAddresses: true,
       trustForwardedHeaders: true,
-      trustedNetworks: ['10.20.30.0/24', 'fd00:1234::/64'],
+      trustedNetworks: ['203.0.113.0/24', '2001:db8:1234::/64'],
     });
   });
 
@@ -47,22 +47,22 @@ test.describe.serial('Custom trusted networks', () => {
   });
 
   test('IPv4 CIDR trusts an address inside and rejects one outside', async ({ request }) => {
-    expect(await forwardedAuth(request, '10.20.30.40')).toEqual({
+    expect(await forwardedAuth(request, '203.0.113.40')).toEqual({
       authBypassActive: true,
       configStatus: 200,
     });
-    expect(await forwardedAuth(request, '10.20.31.40')).toEqual({
+    expect(await forwardedAuth(request, '198.51.100.40')).toEqual({
       authBypassActive: false,
       configStatus: 401,
     });
   });
 
   test('IPv6 CIDR trusts an address inside and rejects one outside', async ({ request }) => {
-    expect(await forwardedAuth(request, 'fd00:1234::5')).toEqual({
+    expect(await forwardedAuth(request, '2001:db8:1234::5')).toEqual({
       authBypassActive: true,
       configStatus: 200,
     });
-    expect(await forwardedAuth(request, 'fd00:1235::5')).toEqual({
+    expect(await forwardedAuth(request, '2001:db8:1235::5')).toEqual({
       authBypassActive: false,
       configStatus: 401,
     });
@@ -73,7 +73,7 @@ test.describe.serial('Custom trusted networks', () => {
     const auth = before.auth as Record<string, unknown>;
     const valid = auth.trustedNetworks as string[];
 
-    for (const bad of ['not-an-ip', '10.20.30.0/33', 'fd00:1234::/129']) {
+    for (const bad of ['not-an-ip', '203.0.113.0/33', '2001:db8:1234::/129']) {
       const res = await api.general.updateConfig({
         ...before,
         auth: { ...auth, trustedNetworks: [...valid, bad] },
@@ -83,7 +83,7 @@ test.describe.serial('Custom trusted networks', () => {
       expect(await api.general.getJsonConfig()).toEqual(before);
     }
 
-    expect(await forwardedAuth(request, '10.20.30.40')).toEqual({
+    expect(await forwardedAuth(request, '203.0.113.40')).toEqual({
       authBypassActive: true,
       configStatus: 200,
     });
