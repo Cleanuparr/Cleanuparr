@@ -1,20 +1,19 @@
 import { CleanuparrApi } from '../helpers/api';
-import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { loginAndGetToken } from '../helpers/app-api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import {
-  deleteAllDownloadClients,
-  deleteAllInstances,
-  deleteAllQueueRules,
+  cleanupQueueCheckEnvironment,
   eventsFor,
   queueDeletes,
+  setupQueueCheckEnvironment,
   stubArrQueue,
   stubQbitMock,
   uniqueHash,
   waitForEventCount,
 } from '../helpers/queue-check';
-import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
+import { farFutureCron, test, expect } from '../fixtures/base';
 
 let baselineQc: Record<string, unknown>;
+let token: string;
 let admin: CleanuparrApi;
 const ruleIds: string[] = [];
 
@@ -58,31 +57,11 @@ function slowTorrent(hash: string, name: string) {
 
 test.describe.serial('Queue Cleaner processNoContentId', () => {
   test.beforeAll(async () => {
-    admin = new CleanuparrApi({ token: await loginAndGetToken() });
+    token = await loginAndGetToken();
+    admin = new CleanuparrApi({ token });
     baselineQc = await admin.queueCleaner.getJsonConfig();
 
-    await deleteAllDownloadClients(admin);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllInstances(admin, 'radarr');
-    await deleteAllQueueRules(admin, 'slow');
-    await deleteAllQueueRules(admin, 'stall');
-
-    const client = await admin.downloadClient.create(
-      buildDownloadClientPayload('qbittorrent', {
-        name: `qbit-content-id-${Date.now()}`,
-        host: TEST_CONFIG.mocks.downloadClientUrl,
-      }),
-    );
-    expect(client.status, await client.text()).toBeLessThan(300);
-
-    const instance = await admin.arr.createInstance('sonarr', {
-      name: `sonarr-content-id-${Date.now()}`,
-      url: TEST_CONFIG.mocks.arrUrl,
-      apiKey: 'k',
-      version: 4,
-      enabled: true,
-    });
-    expect(instance.status, await instance.text()).toBeLessThan(300);
+    await setupQueueCheckEnvironment(admin, { clientName: `qbit-content-id-${Date.now()}` });
   });
 
   test.afterEach(async () => {
@@ -94,8 +73,7 @@ test.describe.serial('Queue Cleaner processNoContentId', () => {
 
   test.afterAll(async () => {
     await admin.queueCleaner.updateConfig(baselineQc).catch(() => undefined);
-    await deleteAllInstances(admin, 'sonarr');
-    await deleteAllDownloadClients(admin);
+    await cleanupQueueCheckEnvironment(admin);
   });
 
   test('off: skips a queue record without a content id while removing its control', async ({ api, mocks }) => {
@@ -113,14 +91,10 @@ test.describe.serial('Queue Cleaner processNoContentId', () => {
     await setQueueCleaner(false);
     await createSlowRule();
 
-    for (let run = 1; run <= 3; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-
-      await waitForEventCount(api, 'SlowSpeedStrike', control, run);
-
-      expect(await eventsFor(api, 'SlowSpeedStrike', noContent), 'a record without a content id must be skipped')
-        .toHaveLength(0);
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'SlowSpeedStrike', control, 3);
 
     await expect
       .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 6002), {
@@ -129,6 +103,8 @@ test.describe.serial('Queue Cleaner processNoContentId', () => {
       })
       .toBe(true);
 
+    expect(await eventsFor(api, 'SlowSpeedStrike', noContent), 'a record without a content id must be skipped')
+      .toHaveLength(0);
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 6001)).toBe(false);
   });
 
@@ -147,12 +123,11 @@ test.describe.serial('Queue Cleaner processNoContentId', () => {
     await setQueueCleaner(true);
     await createSlowRule();
 
-    for (let run = 1; run <= 3; run++) {
-      expect((await api.jobs.trigger('QueueCleaner')).status).toBeLessThan(300);
-
-      await waitForEventCount(api, 'SlowSpeedStrike', control, run);
-      await waitForEventCount(api, 'SlowSpeedStrike', noContent, run);
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
     }
+    await waitForEventCount(api, 'SlowSpeedStrike', control, 3);
+    await waitForEventCount(api, 'SlowSpeedStrike', noContent, 3);
 
     await expect
       .poll(async () => {
