@@ -8,7 +8,7 @@ namespace Cleanuparr.Infrastructure.Features.Files;
 public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposable
 {
     private readonly ILogger<WindowsHardLinkFileService> _logger;
-    private readonly ConcurrentDictionary<ulong, (int Count, ConcurrentBag<string> Files)> _fileIndexCounts = new();
+    private readonly ConcurrentDictionary<(uint Volume, ulong FileIndex), (int Count, ConcurrentBag<string> Files)> _fileIndexCounts = new();
     private readonly ConcurrentDictionary<string, byte> _processedPaths = new();
 
     public WindowsHardLinkFileService(ILogger<WindowsHardLinkFileService> logger)
@@ -40,7 +40,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
             
             // get the number of hardlinks in the same root directory
             int linksInIgnoredDir;
-            if (_fileIndexCounts.TryGetValue(fileIndex, out var indexData))
+            if (_fileIndexCounts.TryGetValue((file.VolumeSerialNumber, fileIndex), out var indexData))
             {
                 linksInIgnoredDir = indexData.Count;
                 _logger.LogDebug("stat file | hardlinks: {links} | ignored: {ignored} | {file}", file.NumberOfLinks, linksInIgnoredDir, filePath);
@@ -93,7 +93,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
             {
                 ulong fileIndex = ((ulong)file.FileIndexHigh << 32) | file.FileIndexLow;
                 _fileIndexCounts.AddOrUpdate(
-                    fileIndex,
+                    (file.VolumeSerialNumber, fileIndex),
                     _ => (1, new ConcurrentBag<string> { path }),
                     (_, existing) =>
                     {
