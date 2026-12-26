@@ -318,7 +318,7 @@ test.describe('Core — stats v2', () => {
       const dryEvent = (await eventsMatching(api, strikeTitle))[0];
       expect(dryEvent.eventType).toBe('FailedImportStrike');
       expect(dryEvent.isDryRun).toBe(true);
-      expect(String(dryEvent.itemHash).toUpperCase()).toBe(strikeHash);
+      expect(dryEvent.itemHash).toBe(strikeHash.toLowerCase());
 
       const defaultStats = await stats(api);
       const allStats = await stats(api, true);
