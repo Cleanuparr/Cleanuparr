@@ -195,6 +195,7 @@ public static class MockQBittorrentEndpoints
 
         app.MapGet("/api/v2/transfer/speedLimitsMode", () => Results.Text("0"));
         app.MapGet("/api/v2/app/defaultSavePath", () => Results.Text("/downloads"));
+        app.MapGet("/stress/blocklist", () => Results.Text(string.Join('\n', generator.GenerateBlocklist())));
 
         app.MapPost("/api/v2/app/setPreferences", () => Results.Ok());
         app.MapPost("/api/v2/torrents/createCategory", () => Results.Ok());

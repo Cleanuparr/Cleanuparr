@@ -366,4 +366,131 @@ public sealed class DatabaseMetricsProbe
         object? result = await command.ExecuteScalarAsync(cancellationToken);
         return result is null ? null : Convert.ToInt64(result, CultureInfo.InvariantCulture);
     }
+
+    public Task<long> CountEventsAsync(
+        string? eventType,
+        DateTimeOffset? since,
+        DateTimeOffset? before,
+        CancellationToken cancellationToken = default)
+    {
+        List<string> conditions = [];
+        List<object?> parameters = [];
+        if (eventType is not null)
+        {
+            conditions.Add("event_type = ?");
+            parameters.Add(eventType.ToLowerInvariant());
+        }
+
+        if (since is not null)
+        {
+            conditions.Add("\"timestamp\" >= ?");
+            parameters.Add(since.Value);
+        }
+
+        if (before is not null)
+        {
+            conditions.Add("\"timestamp\" < ?");
+            parameters.Add(before.Value);
+        }
+
+        string where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+        return ScalarAsync($"SELECT COUNT(*) FROM {EventsTable("events")}{where}", parameters, cancellationToken);
+    }
+
+    public Task<long> CountEventsByTypeAsync(string eventType, DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        return CountEventsAsync(eventType, since, null, cancellationToken);
+    }
+
+    public Task<long> CountEventsOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+    {
+        return CountEventsAsync(null, null, cutoff, cancellationToken);
+    }
+
+    public Task<long> CountEventsTotalAsync(CancellationToken cancellationToken = default)
+    {
+        return CountEventsAsync(null, null, null, cancellationToken);
+    }
+
+    public Task<long> CountStrikesAsync(string? strikeType, DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        if (strikeType is null)
+        {
+            return ScalarAsync(
+                $"SELECT COUNT(*) FROM {EventsTable("strikes")} WHERE created_at >= ?",
+                [since],
+                cancellationToken);
+        }
+
+        return ScalarAsync(
+            $"SELECT COUNT(*) FROM {EventsTable("strikes")} WHERE type = ? AND created_at >= ?",
+            [strikeType.ToLowerInvariant(), since],
+            cancellationToken);
+    }
+
+    private string EventsTable(string table)
+    {
+        return _provider is DatabaseProvider.Postgres ? $"events.{table}" : table;
+    }
+
+    private async Task<long> ScalarAsync(
+        string sql,
+        IReadOnlyList<object?> parameters,
+        CancellationToken cancellationToken)
+    {
+        if (_provider is DatabaseProvider.Postgres)
+        {
+            await using NpgsqlConnection connection = new(_postgresConnectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            List<string> replaced = [];
+            int parameterIndex = 0;
+            foreach (char character in sql)
+            {
+                if (character == '?')
+                {
+                    replaced.Add($"@p{parameterIndex}");
+                    parameterIndex++;
+                }
+                else
+                {
+                    replaced.Add(character.ToString());
+                }
+            }
+
+            await using NpgsqlCommand command = new(string.Concat(replaced), connection);
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                command.Parameters.AddWithValue($"p{i}", parameters[i] ?? DBNull.Value);
+            }
+
+            object? result = await command.ExecuteScalarAsync(cancellationToken);
+            return result is null ? 0 : Convert.ToInt64(result, CultureInfo.InvariantCulture);
+        }
+
+        const string script = """
+            import sqlite3, sys
+            db = sqlite3.connect('file:/config/events.db?mode=ro', uri=True)
+            row = db.execute(sys.argv[1], tuple(sys.argv[2:])).fetchone()
+            print(row[0] if row else 0)
+            """;
+        string[] args = new string[parameters.Count + 3];
+        args[0] = "-c";
+        args[1] = script;
+        args[2] = sql;
+        for (int i = 0; i < parameters.Count; i++)
+        {
+            object? value = parameters[i];
+            args[i + 3] = value switch
+            {
+                null => string.Empty,
+                DateTimeOffset timestamp => timestamp.UtcDateTime.ToString(SqliteDateQueryFormat, CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                _ => value.ToString() ?? string.Empty,
+            };
+        }
+
+        string output = await DockerCli.ExecAsync(_container, ["python3", .. args]);
+        return long.Parse(output.Trim(), CultureInfo.InvariantCulture);
+    }
 }

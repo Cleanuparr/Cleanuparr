@@ -22,7 +22,13 @@ public sealed record DriverOptions(
     string PostgresPort,
     string PostgresUser,
     string PostgresPassword,
-    string PostgresDatabase)
+    string PostgresDatabase,
+    int TorrentCount,
+    int TorrentFiles,
+    double BlockedFileShare,
+    int PageRequests,
+    int PageConcurrency,
+    int EventRetentionDays)
 {
     public static DriverOptions? Parse(string[] args)
     {
@@ -48,7 +54,7 @@ public sealed record DriverOptions(
 
         if (!map.TryGetValue("--scenario", out string? scenario) || !map.TryGetValue("--output", out string? output))
         {
-            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...]");
+            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--torrents N] [--files-per-torrent N] [--blocked-file-share F] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--page-requests N] [--page-concurrency N] [--event-retention-days N] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...]");
             return null;
         }
 
@@ -86,7 +92,26 @@ public sealed record DriverOptions(
             map.GetValueOrDefault("--postgres-port", Environment.GetEnvironmentVariable("POSTGRES_PORT") ?? Environment.GetEnvironmentVariable("STRESS_POSTGRES_PORT") ?? "55432"),
             map.GetValueOrDefault("--postgres-user", Environment.GetEnvironmentVariable("POSTGRES_USER") ?? "cleanuparr"),
             map.GetValueOrDefault("--postgres-password", Environment.GetEnvironmentVariable("POSTGRES_PASS") ?? "cleanuparr"),
-            map.GetValueOrDefault("--postgres-database", Environment.GetEnvironmentVariable("POSTGRES_DB") ?? "cleanuparr"));
+            map.GetValueOrDefault("--postgres-database", Environment.GetEnvironmentVariable("POSTGRES_DB") ?? "cleanuparr"),
+            ParseInt(map, "--torrents", "STRESS_ITEMS_TORRENTS", null, 100),
+            ParseInt(map, "--files-per-torrent", "STRESS_ITEMS_TORRENT_FILES", null, 4),
+            ParseDouble(map, "--blocked-file-share", "STRESS_BLOCKED_FILE_SHARE", 0.25),
+            ParseInt(map, "--page-requests", "STRESS_PAGE_REQUESTS", null, 50),
+            ParseInt(map, "--page-concurrency", "STRESS_PAGE_CONCURRENCY", null, 4),
+            ParseInt(map, "--event-retention-days", "STRESS_EVENT_RETENTION_DAYS", null, 7));
+    }
+
+    private static double ParseDouble(
+        Dictionary<string, string> map,
+        string cliKey,
+        string envKey,
+        double fallback)
+    {
+        string? raw = map.GetValueOrDefault(cliKey) ?? Environment.GetEnvironmentVariable(envKey);
+        return raw is not null
+            && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value)
+            ? value
+            : fallback;
     }
 
     private static int ParseInt(

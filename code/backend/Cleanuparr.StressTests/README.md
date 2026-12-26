@@ -90,6 +90,9 @@ standalone.
 | `STRESS_SEED` | `42` | Deterministic generator seed. |
 | `STRESS_SCENARIO` | `cfsync-sonarr` | Scenario to run. |
 | `STRESS_REPEAT` | `1` | Run the scenario N times and aggregate metrics. |
+| `STRESS_PAGE_REQUESTS` | `50` | Requests per endpoint for `api-pages`. |
+| `STRESS_PAGE_CONCURRENCY` | `4` | Concurrent requests for `api-pages`. |
+| `STRESS_EVENT_RETENTION_DAYS` | `7` | Event retention configured by `event-cleanup`. |
 | `STRESS_OUTPUT` | `stress-reports/<project>/<scenario>` | Report output directory. |
 | `STRESS_SEED_PRESET` | `small` | Seeder preset (`small`, `medium`, `large`). |
 | `STRESS_SEED_ARGS` | `--preset $(STRESS_SEED_PRESET)` | Extra arguments passed to `--mode seed`. |
@@ -100,12 +103,41 @@ plus `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASS`, `POSTGR
 
 ## Scenarios
 
-| `STRESS_SCENARIO` | Arr type | Job |
+| `STRESS_SCENARIO` | Arr type | Job / action |
 | --- | --- | --- |
 | `seeker-sonarr` | sonarr | `Seeker` |
 | `seeker-radarr` | radarr | `Seeker` |
 | `cfsync-sonarr` | sonarr | `CustomFormatScoreSyncer` |
 | `cfsync-radarr` | radarr | `CustomFormatScoreSyncer` |
+| `queue-cleaner` | sonarr | `QueueCleaner` |
+| `malware-blocker` | sonarr | `MalwareBlocker` |
+| `download-cleaner` | none | `DownloadCleaner` |
+| `api-pages` | none | API page benchmark |
+| `event-cleanup` | none | startup `EventCleanupService` run |
+| `startup` | none | container start to healthy |
+
+Each job scenario creates a mock qBittorrent client. `queue-cleaner` creates a stall rule and a slow
+rule over the whole queue and runs the job three times (the rule minimum), so only the stalled and
+slow torrents reach the strike limit. `malware-blocker` configures a Sonarr blocklist served by the
+mock (`/stress/blocklist`), deletes on any blocked file and checks the removal events.
+`download-cleaner` creates seeding rules with category, tracker and tag filters over the completed
+torrents and checks the `DownloadCleaned` events.
+
+`api-pages` sends `STRESS_PAGE_REQUESTS` requests per endpoint with `STRESS_PAGE_CONCURRENCY`
+workers to the stats, stats timeline, events, filtered events, events timeline, strikes, recent
+strikes, search stats, search events and jobs endpoints. It records min, median, p95 and max
+latency per endpoint as `api.<endpoint>.*` scenario metrics, and fails when any response is not
+200.
+
+`event-cleanup` sets `HistoryRetentionDays` to `STRESS_EVENT_RETENTION_DAYS`, restarts the app and
+times until rows older than the retention are gone. `EventCleanupService` runs one pass at startup
+and then every 4 hours, so the scenario uses the startup pass. `startup` restarts the app on the
+seeded database and times from the container start timestamp to the first healthy `/health`
+response.
+
+Every scenario writes `checks` to `summary.json` and exits non-zero when an outcome check fails:
+strikes written, items removed, files matched, cleanups published, events pruned, or a healthy
+app reached after a real workload.
 
 ## Metrics and reports
 

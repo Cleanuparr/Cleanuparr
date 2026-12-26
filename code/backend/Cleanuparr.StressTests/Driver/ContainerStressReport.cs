@@ -21,4 +21,6 @@ public sealed record ContainerStressReport(
     string? GitSha,
     DateTimeOffset StartedAtUtc,
     IReadOnlyList<StressRunMetrics> Runs,
-    IReadOnlyDictionary<string, MetricStatistics> Aggregates);
+    IReadOnlyDictionary<string, MetricStatistics> Aggregates,
+    IReadOnlyDictionary<string, double> ScenarioMetrics,
+    IReadOnlyList<ScenarioCheck> Checks);

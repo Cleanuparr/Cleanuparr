@@ -45,6 +45,16 @@ public static class ContainerReportWriter
             Console.WriteLine($"aggregate {pair.Key}: min={FormatMetric(pair.Value.Min)} median={FormatMetric(pair.Value.Median)} max={FormatMetric(pair.Value.Max)}");
         }
 
+        foreach (KeyValuePair<string, double> pair in report.ScenarioMetrics.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            Console.WriteLine($"metric {pair.Key}: {FormatMetric(pair.Value)}");
+        }
+
+        foreach (ScenarioCheck check in report.Checks)
+        {
+            Console.WriteLine($"check {check.Name}: {(check.Passed ? "passed" : "FAILED")} {check.Detail}");
+        }
+
         Console.WriteLine($"reports written to {outputDir}");
     }
 

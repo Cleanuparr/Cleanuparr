@@ -12,7 +12,7 @@ public static class JobRunWaitPolicy
     {
         bool isNewRun = latest is not null
             && latest.Id != baselineId
-            && latest.StartedAt >= triggeredAt.AddSeconds(-2);
+            && latest.StartedAt >= triggeredAt.AddSeconds(-5);
 
         if (isNewRun && latest!.CompletedAt is not null)
         {

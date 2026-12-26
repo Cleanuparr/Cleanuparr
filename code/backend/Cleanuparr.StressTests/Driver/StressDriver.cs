@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using Cleanuparr.StressTests.Generators;
 
 namespace Cleanuparr.StressTests.Driver;
 
@@ -26,11 +28,90 @@ public static class StressDriver
         Console.WriteLine($"waiting for app at {options.AppUrl}");
         await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
 
+        List<string> failures = [];
+        List<ScenarioCheck> checks = [];
+        Dictionary<string, double> scenarioMetrics = [];
+        List<StressRunMetrics> runs = [];
+        List<MemoryTimelinePoint> timeline = [];
+        DateTimeOffset startedAt = DateTimeOffset.UtcNow;
+
+        if (scenario.Kind is ScenarioKind.Startup)
+        {
+            await RunStartupScenarioAsync(options, api, databaseProbe, checks, scenarioMetrics, failures);
+            return await FinishAsync(options, scenario, runs, startedAt, timeline, scenarioMetrics, checks, failures);
+        }
+
         await api.EnsureAdminAsync(options.AdminUser, options.AdminPass);
         await api.LoginAsync(options.AdminUser, options.AdminPass);
 
-        Guid instanceId = await api.CreateArrInstanceAsync(
-            scenario.ArrType, "stress", options.MockUrl, $"{scenario.ArrType}-api-key", 3f);
+        switch (scenario.Kind)
+        {
+            case ScenarioKind.ApiPages:
+                await RunApiPagesScenarioAsync(options, api, probe, checks, scenarioMetrics, failures);
+                break;
+            case ScenarioKind.EventCleanup:
+                await RunEventCleanupScenarioAsync(options, api, databaseProbe, checks, scenarioMetrics, failures);
+                break;
+            default:
+                await SetupJobScenarioAsync(options, scenario, api);
+                DateTimeOffset scenarioStartedAt = DateTimeOffset.UtcNow;
+                foreach (int iteration in Enumerable.Range(1, options.Repeat))
+                {
+                    StressRunMetrics run = await RunOnceAsync(
+                        options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
+                    runs.Add(run);
+                }
+
+                await ValidateJobScenarioAsync(
+                    options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
+                break;
+        }
+
+        return await FinishAsync(options, scenario, runs, startedAt, timeline, scenarioMetrics, checks, failures);
+    }
+
+    private static async Task SetupJobScenarioAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        AppApiClient api)
+    {
+        switch (scenario.Kind)
+        {
+            case ScenarioKind.Seeker:
+            case ScenarioKind.CustomFormatScoreSync:
+                await SetupSeekerLikeScenarioAsync(options, scenario, api);
+                break;
+            case ScenarioKind.QueueCleaner:
+                await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                await CreateArrInstanceAsync(api, options, scenario);
+                await api.EnsureStallRuleAsync(StressTorrentRules.StallRuleName, StressTorrentRules.QueueMaxStrikes);
+                await api.EnsureSlowRuleAsync(StressTorrentRules.SlowRuleName, StressTorrentRules.QueueMaxStrikes, StressTorrentRules.SlowMinSpeed);
+                break;
+            case ScenarioKind.MalwareBlocker:
+                await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                await CreateArrInstanceAsync(api, options, scenario);
+                await api.UpdateMalwareBlockerConfigAsync($"{options.MockUrl.TrimEnd('/')}/stress/blocklist");
+                break;
+            case ScenarioKind.DownloadCleaner:
+                Guid clientId = await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                await api.UpdateDownloadCleanerConfigAsync();
+                foreach (SeedingRuleDescription rule in StressTorrentRules.SeedingRules)
+                {
+                    await api.EnsureSeedingRuleAsync(clientId, rule.Name, StressTorrentRules.BuildSeedingRulePayload(rule));
+                }
+
+                break;
+            default:
+                throw new InvalidOperationException($"scenario {scenario.Name} has no job setup");
+        }
+    }
+
+    private static async Task SetupSeekerLikeScenarioAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        AppApiClient api)
+    {
+        Guid instanceId = await CreateArrInstanceAsync(api, options, scenario);
 
         object seekerRequest = new
         {
@@ -58,26 +139,19 @@ public static class StressDriver
         };
 
         await api.UpdateSeekerConfigAsync(seekerRequest);
+    }
 
-        List<StressRunMetrics> runs = new();
-        List<MemoryTimelinePoint> timeline = new();
-        List<string> failures = new();
-        foreach (int iteration in Enumerable.Range(1, options.Repeat))
-        {
-            StressRunMetrics run = await RunOnceAsync(
-                options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
-            runs.Add(run);
-        }
-
-        DateTimeOffset startedAt = runs.Count > 0 ? runs[0].StartedAtUtc : DateTimeOffset.UtcNow;
-        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt);
-        await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
-        foreach (string failure in failures)
-        {
-            Console.Error.WriteLine($"failure: {failure}");
-        }
-
-        return failures.Count == 0 ? 0 : 1;
+    private static async Task<Guid> CreateArrInstanceAsync(
+        AppApiClient api,
+        DriverOptions options,
+        ScenarioDescriptor scenario)
+    {
+        return await api.CreateArrInstanceAsync(
+            scenario.ArrType,
+            "stress",
+            options.MockUrl,
+            $"{scenario.ArrType}-api-key",
+            3f);
     }
 
     private static async Task<StressRunMetrics> RunOnceAsync(
@@ -90,15 +164,8 @@ public static class StressDriver
         List<MemoryTimelinePoint> timeline,
         List<string> failures)
     {
-        JobRunSnapshot? baselineRun = null;
-        try
-        {
-            baselineRun = await databaseProbe.ReadLatestJobRunAsync(scenario.JobType);
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"warning: could not read baseline job run: {ex.Message}");
-        }
+        string jobType = scenario.JobType
+            ?? throw new InvalidOperationException($"scenario {scenario.Name} has no job type");
 
         long baselineAnon = await probe.ReadAnonBytesAsync();
         long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
@@ -106,65 +173,93 @@ public static class StressDriver
         await probe.ResetPeakAsync();
 
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
-        await api.TriggerJobAsync(scenario.JobType);
-
         Stopwatch clock = Stopwatch.StartNew();
-        JobRunSnapshot? latestRun = null;
-        JobRunWaitState waitState = JobRunWaitState.Waiting;
-        TimeSpan maxWait = TimeSpan.FromSeconds(options.MaxWaitSeconds);
-        TimeSpan noStartGrace = TimeSpan.FromSeconds(NoStartGraceSeconds);
+        List<MemoryTimelinePoint> jobTimeline = [];
+        long totalJobDurationTicks = 0;
+        bool hasJobDuration = false;
 
-        async Task<bool> IsJobDoneAsync()
+        for (int pass = 1; pass <= scenario.JobPasses; pass++)
         {
-            try
+            JobRunSnapshot? baselineRun = await TryReadLatestJobRunAsync(databaseProbe, jobType);
+            DateTimeOffset triggeredAt = DateTimeOffset.UtcNow;
+            await api.TriggerJobAsync(jobType);
+
+            Stopwatch passClock = Stopwatch.StartNew();
+            JobRunSnapshot? latestRun = null;
+            JobRunWaitState waitState = JobRunWaitState.Waiting;
+            TimeSpan maxWait = TimeSpan.FromSeconds(options.MaxWaitSeconds);
+            TimeSpan noStartGrace = TimeSpan.FromSeconds(NoStartGraceSeconds);
+
+            async Task<bool> IsJobDoneAsync()
             {
-                latestRun = await databaseProbe.ReadLatestJobRunAsync(scenario.JobType);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"warning: could not poll job run row: {ex.Message}");
+                try
+                {
+                    latestRun = await databaseProbe.ReadLatestJobRunAsync(jobType);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"warning: could not poll job run row: {ex.Message}");
+                }
+
+                waitState = JobRunWaitPolicy.Evaluate(
+                    latestRun,
+                    baselineRun?.Id,
+                    triggeredAt,
+                    passClock.Elapsed,
+                    maxWait,
+                    noStartGrace);
+                return waitState is not JobRunWaitState.Waiting;
             }
 
-            waitState = JobRunWaitPolicy.Evaluate(
-                latestRun,
-                baselineRun?.Id,
-                startedAt,
-                clock.Elapsed,
-                maxWait,
-                noStartGrace);
-            return waitState is not JobRunWaitState.Waiting;
+            IReadOnlyList<MemoryTimelinePoint> passTimeline =
+                await probe.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
+            jobTimeline.AddRange(passTimeline);
+
+            if (waitState is JobRunWaitState.Completed)
+            {
+                if (latestRun?.CompletedAt is not null)
+                {
+                    totalJobDurationTicks += (latestRun.CompletedAt.Value - latestRun.StartedAt).Ticks;
+                    hasJobDuration = true;
+                }
+
+                continue;
+            }
+
+            string passLabel = scenario.JobPasses > 1 ? $" pass {pass}" : string.Empty;
+            if (waitState is JobRunWaitState.TimedOut)
+            {
+                failures.Add($"job {jobType}{passLabel} did not complete within {options.MaxWaitSeconds}s");
+                Console.Error.WriteLine($"warning: job {jobType}{passLabel} did not complete within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
+            }
+            else if (waitState is JobRunWaitState.NeverStarted)
+            {
+                failures.Add($"job {jobType}{passLabel} did not start within {NoStartGraceSeconds}s");
+            }
+            else if (waitState is JobRunWaitState.Failed)
+            {
+                string error = latestRun?.ErrorMessage ?? "unknown error";
+                failures.Add($"job {jobType}{passLabel} failed: {error}");
+                Console.Error.WriteLine($"warning: job {jobType}{passLabel} ended as Failed: {error}");
+            }
+
+            break;
         }
 
-        IReadOnlyList<MemoryTimelinePoint> jobTimeline =
-            await probe.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
-        List<MemoryTimelinePoint> runTimeline = new(jobTimeline);
         long jobWallMs = clock.ElapsedMilliseconds;
 
         long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
         long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
 
-        if (waitState is JobRunWaitState.TimedOut)
-        {
-            failures.Add($"job {scenario.JobType} did not complete within {options.MaxWaitSeconds}s");
-            Console.Error.WriteLine($"warning: job {scenario.JobType} did not complete within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
-        }
-        else if (waitState is JobRunWaitState.NeverStarted)
-        {
-            failures.Add($"job {scenario.JobType} did not start within {NoStartGraceSeconds}s");
-        }
-        else if (waitState is JobRunWaitState.Failed)
-        {
-            string error = latestRun?.ErrorMessage ?? "unknown error";
-            failures.Add($"job {scenario.JobType} failed: {error}");
-            Console.Error.WriteLine($"warning: job {scenario.JobType} ended as Failed: {error}");
-        }
-
+        List<MemoryTimelinePoint> runTimeline = new(jobTimeline);
         MemoryTimelinePoint? settledPoint = await probe.SampleForAsync(
             SettleSeconds * 1000,
             options.SampleIntervalMs,
             clock,
             runTimeline);
-        long? jobDurationMs = await databaseProbe.ReadJobDurationMsAsync(scenario.JobType, startedAt);
+        long? jobDurationMs = hasJobDuration
+            ? (long)Math.Round(totalJobDurationTicks / (double)TimeSpan.TicksPerMillisecond)
+            : await databaseProbe.ReadJobDurationMsAsync(jobType, startedAt);
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
         clock.Stop();
 
@@ -173,9 +268,9 @@ public static class StressDriver
         long settledCurrent = lastPoint?.CurrentBytes ?? 0;
         long settledFile = lastPoint?.FileBytes ?? 0;
 
-        long peakAnon = runTimeline.Count > 0 ? runTimeline.Max(p => p.AnonBytes) : 0;
-        long peakCurrent = runTimeline.Count > 0 ? runTimeline.Max(p => p.CurrentBytes) : 0;
-        long peakFile = runTimeline.Count > 0 ? runTimeline.Max(p => p.FileBytes) : 0;
+        long peakAnon = runTimeline.Count > 0 ? runTimeline.Max(point => point.AnonBytes) : 0;
+        long peakCurrent = runTimeline.Count > 0 ? runTimeline.Max(point => point.CurrentBytes) : 0;
+        long peakFile = runTimeline.Count > 0 ? runTimeline.Max(point => point.FileBytes) : 0;
 
         foreach (MemoryTimelinePoint point in runTimeline)
         {
@@ -199,13 +294,372 @@ public static class StressDriver
             startedAt);
     }
 
+    private static async Task<JobRunSnapshot?> TryReadLatestJobRunAsync(
+        DatabaseMetricsProbe databaseProbe,
+        string jobType)
+    {
+        try
+        {
+            return await databaseProbe.ReadLatestJobRunAsync(jobType);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"warning: could not read baseline job run: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static async Task ValidateJobScenarioAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        DatabaseMetricsProbe databaseProbe,
+        DateTimeOffset scenarioStartedAt,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        switch (scenario.Kind)
+        {
+            case ScenarioKind.QueueCleaner:
+                await ValidateQueueCleanerAsync(
+                    options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
+                break;
+            case ScenarioKind.MalwareBlocker:
+                await ValidateMalwareBlockerAsync(
+                    options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
+                break;
+            case ScenarioKind.DownloadCleaner:
+                await ValidateDownloadCleanerAsync(
+                    options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
+                break;
+        }
+    }
+
+    private static async Task ValidateQueueCleanerAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        DatabaseMetricsProbe databaseProbe,
+        DateTimeOffset scenarioStartedAt,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
+        int effective = StressTorrentRules.EffectiveQueueItems(options);
+        int totalPasses = options.Repeat * scenario.JobPasses;
+        int limitItems = StressTorrentRules.CountQueueLimitItems(generator, effective);
+        int stalledItems = generator.GenerateTorrents()
+            .Where(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.StalledDownloading)
+            .Count();
+        int slowItems = generator.GenerateTorrents()
+            .Where(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.SlowDownloading)
+            .Count();
+        int expectedStalledStrikes = stalledItems * totalPasses;
+        int expectedSlowStrikes = slowItems * totalPasses;
+        int deletionsPerItem = totalPasses >= StressTorrentRules.QueueMaxStrikes
+            ? totalPasses - StressTorrentRules.QueueMaxStrikes + 1
+            : 0;
+        int expectedDeleted = limitItems * deletionsPerItem;
+
+        long stalledStrikes = await databaseProbe.CountStrikesAsync("stalled", scenarioStartedAt);
+        long slowStrikes = await databaseProbe.CountStrikesAsync("slowspeed", scenarioStartedAt);
+        long deleted = await WaitForCountAsync(
+            () => databaseProbe.CountEventsByTypeAsync("queueitemdeleted", scenarioStartedAt),
+            expectedDeleted,
+            TimeSpan.FromSeconds(60));
+
+        AddCheck(checks, failures, "queue-stall-strikes", stalledStrikes == expectedStalledStrikes,
+            $"expected={expectedStalledStrikes} actual={stalledStrikes}");
+        AddCheck(checks, failures, "queue-slow-strikes", slowStrikes == expectedSlowStrikes,
+            $"expected={expectedSlowStrikes} actual={slowStrikes}");
+        AddCheck(checks, failures, "queue-limit-share", limitItems > 0 && limitItems < effective,
+            $"limit={limitItems} effective={effective}");
+        AddCheck(checks, failures, "queue-items-deleted", deleted == expectedDeleted,
+            $"expected={expectedDeleted} actual={deleted}");
+
+        scenarioMetrics["queueLimitItems"] = limitItems;
+        scenarioMetrics["queueDeletedItems"] = deleted;
+    }
+
+    private static async Task ValidateMalwareBlockerAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        DatabaseMetricsProbe databaseProbe,
+        DateTimeOffset scenarioStartedAt,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
+        int effective = StressTorrentRules.EffectiveQueueItems(options);
+        int totalPasses = options.Repeat * scenario.JobPasses;
+        int blockedTorrents = StressTorrentRules.CountBlockedTorrents(generator, effective);
+        int blockedFiles = StressTorrentRules.CountBlockedFiles(generator, effective);
+        int unblockedFiles = StressTorrentRules.CountUnblockedFiles(generator, effective);
+        int expected = blockedTorrents * totalPasses;
+
+        long marked = await databaseProbe.CountEventsByTypeAsync("downloadmarkedfordeletion", scenarioStartedAt);
+        long deleted = await WaitForCountAsync(
+            () => databaseProbe.CountEventsByTypeAsync("queueitemdeleted", scenarioStartedAt),
+            expected,
+            TimeSpan.FromSeconds(60));
+
+        AddCheck(checks, failures, "malware-blocked-share",
+            blockedFiles > 0 && unblockedFiles > 0 && blockedTorrents > 0,
+            $"blockedFiles={blockedFiles} unblockedFiles={unblockedFiles} blockedTorrents={blockedTorrents} effective={effective}");
+        AddCheck(checks, failures, "malware-marked-for-deletion", marked == expected,
+            $"expected={expected} actual={marked}");
+        AddCheck(checks, failures, "malware-items-deleted", deleted == expected,
+            $"expected={expected} actual={deleted}");
+
+        scenarioMetrics["malwareBlockedFiles"] = blockedFiles;
+        scenarioMetrics["malwareBlockedTorrents"] = blockedTorrents;
+        scenarioMetrics["malwareDeletedItems"] = deleted;
+    }
+
+    private static async Task ValidateDownloadCleanerAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        DatabaseMetricsProbe databaseProbe,
+        DateTimeOffset scenarioStartedAt,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
+        int expectedPerPass = StressTorrentRules.CountSeedingCleanups(generator);
+        int totalPasses = options.Repeat * scenario.JobPasses;
+        int expected = expectedPerPass * totalPasses;
+
+        long cleaned = await WaitForCountAsync(
+            () => databaseProbe.CountEventsByTypeAsync("downloadcleaned", scenarioStartedAt),
+            expected,
+            TimeSpan.FromSeconds(60));
+
+        AddCheck(checks, failures, "download-cleaner-expected", expectedPerPass > 0,
+            $"expectedPerPass={expectedPerPass} torrents={options.TorrentCount}");
+        AddCheck(checks, failures, "download-cleaner-cleanups", cleaned == expected,
+            $"expected={expected} actual={cleaned}");
+
+        scenarioMetrics["downloadCleanerExpectedPerPass"] = expectedPerPass;
+        scenarioMetrics["downloadCleanerCleanups"] = cleaned;
+    }
+
+    private static async Task<long> WaitForCountAsync(
+        Func<Task<long>> read,
+        long expected,
+        TimeSpan timeout)
+    {
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
+        long value = await read();
+        while (value < expected && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+            value = await read();
+        }
+
+        return value;
+    }
+
+    private static async Task RunApiPagesScenarioAsync(
+        DriverOptions options,
+        AppApiClient api,
+        DockerMemoryProbe probe,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        ApiPageEndpoint[] endpoints =
+        [
+            new ApiPageEndpoint("stats", "/api/v2/stats?hours=720"),
+            new ApiPageEndpoint("stats-timeline", "/api/v2/stats/timeline?metric=events&hours=720"),
+            new ApiPageEndpoint("events", "/api/events?page=1&pageSize=50"),
+            new ApiPageEndpoint("events-filtered", "/api/events?page=2&pageSize=25&severity=Warning&eventType=ArrUnreachable&search=1"),
+            new ApiPageEndpoint("events-timeline", "/api/events/timeline?hours=720"),
+            new ApiPageEndpoint("strikes", "/api/strikes?page=1&pageSize=50"),
+            new ApiPageEndpoint("strikes-recent", "/api/strikes/recent?count=20"),
+            new ApiPageEndpoint("search-stats", "/api/seeker/search-stats/summary"),
+            new ApiPageEndpoint("search-events", "/api/seeker/search-stats/events?page=1&pageSize=50"),
+            new ApiPageEndpoint("jobs", "/api/jobs"),
+            new ApiPageEndpoint("job-page", "/api/jobs/QueueCleaner"),
+        ];
+
+        ConcurrentDictionary<string, ConcurrentBag<double>> latencies = new();
+        foreach (ApiPageEndpoint endpoint in endpoints)
+        {
+            latencies[endpoint.Name] = [];
+        }
+
+        ConcurrentBag<string> statusErrors = [];
+        List<ApiPageRequest> requests = [];
+        foreach (ApiPageEndpoint endpoint in endpoints)
+        {
+            for (int i = 0; i < options.PageRequests; i++)
+            {
+                requests.Add(new ApiPageRequest(endpoint.Name, endpoint.Path));
+            }
+        }
+
+        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        Stopwatch benchmarkClock = Stopwatch.StartNew();
+        await Parallel.ForEachAsync(
+            requests,
+            new ParallelOptions { MaxDegreeOfParallelism = options.PageConcurrency },
+            async (request, cancellationToken) =>
+            {
+                Stopwatch requestClock = Stopwatch.StartNew();
+                try
+                {
+                    int status = await api.GetStatusCodeAsync(request.Path);
+                    requestClock.Stop();
+                    latencies[request.EndpointName].Add(requestClock.Elapsed.TotalMilliseconds);
+                    if (status != 200)
+                    {
+                        statusErrors.Add($"{request.EndpointName}: status {status}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    requestClock.Stop();
+                    latencies[request.EndpointName].Add(requestClock.Elapsed.TotalMilliseconds);
+                    statusErrors.Add($"{request.EndpointName}: {ex.Message}");
+                }
+            });
+        benchmarkClock.Stop();
+        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
+
+        scenarioMetrics["apiRequests"] = requests.Count;
+        scenarioMetrics["apiCpuTimeMs"] = cpuMs;
+        scenarioMetrics["apiDurationMs"] = benchmarkClock.Elapsed.TotalMilliseconds;
+
+        foreach (ApiPageEndpoint endpoint in endpoints)
+        {
+            LatencySummary summary = LatencyStatistics.Calculate(latencies[endpoint.Name].ToList());
+            scenarioMetrics[$"api.{endpoint.Name}.min"] = summary.Min;
+            scenarioMetrics[$"api.{endpoint.Name}.median"] = summary.Median;
+            scenarioMetrics[$"api.{endpoint.Name}.p95"] = summary.P95;
+            scenarioMetrics[$"api.{endpoint.Name}.max"] = summary.Max;
+
+            List<string> endpointErrors = statusErrors
+                .Where(error => error.StartsWith($"{endpoint.Name}:", StringComparison.Ordinal))
+                .ToList();
+            AddCheck(checks, failures, $"api-{endpoint.Name}", endpointErrors.Count == 0,
+                endpointErrors.Count == 0
+                    ? $"requests={options.PageRequests} p95={summary.P95:0.##}ms"
+                    : $"failed={endpointErrors.Count} first={endpointErrors[0]}");
+        }
+    }
+
+    private static async Task RunEventCleanupScenarioAsync(
+        DriverOptions options,
+        AppApiClient api,
+        DatabaseMetricsProbe databaseProbe,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        await api.UpdateHistoryRetentionDaysAsync(options.EventRetentionDays);
+        DateTimeOffset plannedRestartAt = DateTimeOffset.UtcNow;
+        DateTimeOffset cutoff = plannedRestartAt.AddDays(-options.EventRetentionDays);
+        DateTimeOffset keepCutoff = cutoff.AddHours(1);
+
+        long oldBefore = await databaseProbe.CountEventsOlderThanAsync(cutoff);
+        long keptBefore = await databaseProbe.CountEventsAsync(null, keepCutoff, null);
+        if (oldBefore == 0)
+        {
+            AddCheck(checks, failures, "cleanup-seeded-old-rows", false,
+                $"no events older than {options.EventRetentionDays} days; reseed the database before running event-cleanup");
+            return;
+        }
+
+        DateTimeOffset startedAt = await DockerCli.RestartAndReadStartedAtAsync(options.AppContainer);
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(options.MaxWaitSeconds);
+        long oldAfter = oldBefore;
+        while (oldAfter > 0 && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+            oldAfter = await databaseProbe.CountEventsOlderThanAsync(cutoff);
+        }
+
+        DateTimeOffset doneAt = DateTimeOffset.UtcNow;
+        long keptAfter = await databaseProbe.CountEventsAsync(null, keepCutoff, null);
+        double cleanupMs = Math.Max(0, (doneAt - startedAt).TotalMilliseconds);
+
+        scenarioMetrics["cleanupMs"] = cleanupMs;
+        scenarioMetrics["eventsPruned"] = oldBefore - oldAfter;
+        AddCheck(checks, failures, "cleanup-seeded-old-rows", oldBefore > 0,
+            $"oldBefore={oldBefore} retentionDays={options.EventRetentionDays}");
+        AddCheck(checks, failures, "cleanup-old-events-pruned", oldAfter == 0,
+            $"oldBefore={oldBefore} oldAfter={oldAfter}");
+        AddCheck(checks, failures, "cleanup-recent-events-kept", keptBefore > 0 && keptAfter == keptBefore,
+            $"keptBefore={keptBefore} keptAfter={keptAfter}");
+        AddCheck(checks, failures, "cleanup-finished", oldAfter == 0,
+            $"cleanupMs={cleanupMs:0.##} startedAt={startedAt:O} doneAt={doneAt:O}");
+    }
+
+    private static async Task RunStartupScenarioAsync(
+        DriverOptions options,
+        AppApiClient api,
+        DatabaseMetricsProbe databaseProbe,
+        List<ScenarioCheck> checks,
+        Dictionary<string, double> scenarioMetrics,
+        List<string> failures)
+    {
+        DateTimeOffset startedAt = await DockerCli.RestartAndReadStartedAtAsync(options.AppContainer);
+        DateTimeOffset healthyAt = await api.WaitForHealthAsync(TimeSpan.FromMinutes(3), 25);
+        double startupMs = Math.Max(0, (healthyAt - startedAt).TotalMilliseconds);
+        long events = await databaseProbe.CountEventsTotalAsync();
+
+        scenarioMetrics["startupMs"] = startupMs;
+        AddCheck(checks, failures, "startup-healthy", healthyAt >= startedAt,
+            $"startupMs={startupMs:0.##} startedAt={startedAt:O} healthyAt={healthyAt:O}");
+        AddCheck(checks, failures, "startup-seeded-database", events > 0, $"events={events}");
+    }
+
+    private static void AddCheck(
+        List<ScenarioCheck> checks,
+        List<string> failures,
+        string name,
+        bool passed,
+        string detail)
+    {
+        checks.Add(new ScenarioCheck(name, passed, detail));
+        if (!passed)
+        {
+            failures.Add($"{name}: {detail}");
+        }
+    }
+
+    private static async Task<int> FinishAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        List<StressRunMetrics> runs,
+        DateTimeOffset startedAt,
+        List<MemoryTimelinePoint> timeline,
+        Dictionary<string, double> scenarioMetrics,
+        List<ScenarioCheck> checks,
+        List<string> failures)
+    {
+        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt, scenarioMetrics, checks);
+        await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
+        foreach (string failure in failures)
+        {
+            Console.Error.WriteLine($"failure: {failure}");
+        }
+
+        return failures.Count == 0 ? 0 : 1;
+    }
+
     private static ContainerStressReport BuildReport(
         DriverOptions options,
         ScenarioDescriptor scenario,
         List<StressRunMetrics> runs,
-        DateTimeOffset startedAt)
+        DateTimeOffset startedAt,
+        Dictionary<string, double> scenarioMetrics,
+        List<ScenarioCheck> checks)
     {
-        StressRunMetrics first = runs[0];
+        StressRunMetrics? first = runs.Count > 0 ? runs[0] : null;
         return new ContainerStressReport(
             scenario.Name,
             scenario.ArrType,
@@ -213,20 +667,22 @@ public static class StressDriver
             options.EpisodesPerSeries,
             options.QueueItems,
             options.Seed,
-            runs.Count,
-            first.PeakAnonBytes,
-            first.BaselineAnonBytes,
-            first.PeakCurrentBytes,
-            first.PeakFileBytes,
-            first.SettledAnonBytes,
-            first.DurationMs,
-            first.JobDurationMs,
-            first.CpuTimeMs,
-            first.DatabaseSizeBeforeBytes,
-            first.DatabaseSizeAfterBytes,
+            runs.Count > 0 ? runs.Count : 1,
+            first?.PeakAnonBytes ?? 0,
+            first?.BaselineAnonBytes ?? 0,
+            first?.PeakCurrentBytes ?? 0,
+            first?.PeakFileBytes ?? 0,
+            first?.SettledAnonBytes ?? 0,
+            first?.DurationMs ?? 0,
+            first?.JobDurationMs,
+            first?.CpuTimeMs ?? 0,
+            first?.DatabaseSizeBeforeBytes,
+            first?.DatabaseSizeAfterBytes,
             ContainerReportWriter.TryReadGitSha(),
             startedAt,
             runs,
-            MetricAggregator.Aggregate(runs));
+            MetricAggregator.Aggregate(runs),
+            scenarioMetrics,
+            checks);
     }
 }
