@@ -155,7 +155,7 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
     "total": 13,
     "byReason": {
       "Stalled": 1,
-      "FailedImport": 2,
+      "FailedImport": 1,
       "DownloadingMetadata": 1,
       "SlowSpeed": 1,
       "SlowTime": 1,
@@ -164,7 +164,8 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
       "AllFilesBlocked": 2,
       "AtLeastOneFileBlocked": 1,
       "DownloadFailed": 1,
-      "Errored": 1
+      "Errored": 1,
+      "None": 1
     }
   },
   "cleaned": {
@@ -346,7 +347,7 @@ Strike activity in the timeframe.
 
 Downloads removed from the queue in the timeframe, broken down by reason. This is the single source of truth for removals.
 
-- **total**: Total removals in the timeframe. Removals without a reason count toward the total but not toward `byReason`.
+- **total**: Total removals in the timeframe.
 - **byReason**: Removals grouped by reason. Possible reasons:
   - `Stalled`: Removed for being stalled (not downloading).
   - `FailedImport`: Removed for being stuck at `failed to import` in the *arrs.
@@ -359,6 +360,7 @@ Downloads removed from the queue in the timeframe, broken down by reason. This i
   - `AtLeastOneFileBlocked`: Removed because at least one file matched the malware blocklist.
   - `DownloadFailed`: Removed because SABnzbd moved the job to history as `Failed`.
   - `Errored`: Removed because the download reported an error.
+  - `None`: Removed by a version older than v2.9.16, which did not store the reason.
 
 <Note>
 The number of **Malware blocked** can be derived from the sum of the `AllFilesBlocked` and `AtLeastOneFileBlocked`.

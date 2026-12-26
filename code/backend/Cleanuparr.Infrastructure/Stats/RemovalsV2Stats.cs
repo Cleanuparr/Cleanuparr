@@ -15,6 +15,7 @@ public class RemovalsV2Stats
     /// <summary>
     /// Removals grouped by delete reason (Stalled, FailedImport, AllFilesBlocked, ...).
     /// Keys are PascalCase delete-reason names; only reasons with activity are present.
+    /// Removals recorded without a reason are under None.
     /// </summary>
     public Dictionary<string, int> ByReason { get; set; } = new();
 }

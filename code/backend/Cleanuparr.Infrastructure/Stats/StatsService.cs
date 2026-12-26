@@ -151,9 +151,9 @@ public class StatsService : IStatsService
     {
         var grouped = await _eventsContext.Events
             .Where(e => e.Timestamp >= cutoff && (includeDryRun || !e.IsDryRun)
-                && e.EventType == EventType.QueueItemDeleted
-                && e.DeleteReason != null && e.DeleteReason != DeleteReason.None)
-            .GroupBy(e => e.DeleteReason!.Value)
+                && e.EventType == EventType.QueueItemDeleted)
+            // Events from before the reason column have none
+            .GroupBy(e => e.DeleteReason ?? DeleteReason.None)
             .Select(g => new { Reason = g.Key, Count = g.Count() })
             .ToListAsync();
 

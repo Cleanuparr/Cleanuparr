@@ -128,6 +128,21 @@ public class StatsServiceV2Tests : IDisposable
     }
 
     [Fact]
+    public async Task GetStatsV2Async_RemovalsWithoutAReasonAreGroupedUnderNone()
+    {
+        _context.Events.Add(Event(EventType.QueueItemDeleted, deleteReason: DeleteReason.Stalled));
+        _context.Events.Add(Event(EventType.QueueItemDeleted, deleteReason: DeleteReason.None));
+        _context.Events.Add(Event(EventType.QueueItemDeleted));
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        stats.Removals.ByReason["Stalled"].ShouldBe(1);
+        stats.Removals.ByReason["None"].ShouldBe(2);
+        stats.Removals.Total.ShouldBe(stats.Removals.ByReason.Values.Sum());
+    }
+
+    [Fact]
     public async Task GetStatsV2Async_StrikesRespectTimeframe()
     {
         _context.Events.Add(Event(EventType.StalledStrike));
