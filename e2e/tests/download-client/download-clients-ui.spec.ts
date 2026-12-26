@@ -1,5 +1,5 @@
 import { test, expect, Locator } from '@playwright/test';
-import { loginAndGotoSettings, selectOption } from '../helpers/ui';
+import { loginAndGotoSettings, selectOption, recordPosts } from '../helpers/ui';
 
 // Behavior-parity spec for the Download Clients create/edit modal (client-type driven fields).
 
@@ -68,13 +68,22 @@ test.describe('Download Clients UI', () => {
     await expect(field(modal, 'Password')).toHaveCount(0);
     await expect(field(modal, 'API Key')).toBeVisible();
 
+    const createRequests = recordPosts(page, '/api/configuration/download_client');
+
+    const apiKeyField = field(modal, 'API Key');
     const save = modal.getByRole('button', { name: 'Save' });
+    await expect(save).toBeEnabled();
     await modal.locator('app-input').first().locator('input').fill('E2E SAB Client'); // Name
     await modal.locator('app-input').filter({ hasText: 'Host' }).locator('input').fill('http://localhost:8090');
-    await expect(save).toBeDisabled();
+    await expect(apiKeyField.locator('.input-error')).toHaveCount(0);
 
-    await field(modal, 'API Key').locator('input').fill('sab-api-key');
-    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(modal).toBeVisible();
+    await expect(apiKeyField.locator('.input-error')).toHaveText('API key is required');
+    expect(createRequests).toEqual([]);
+
+    await apiKeyField.locator('input').fill('sab-api-key');
+    await expect(apiKeyField.locator('.input-error')).toHaveCount(0);
   });
 
   test('aMule shows only the Password field', async ({ page }) => {
@@ -90,19 +99,37 @@ test.describe('Download Clients UI', () => {
     await expect(field(modal, 'Password')).toBeVisible();
   });
 
-  test('name and host required gate the modal Save button', async ({ page }) => {
+  test('name and host required block saving with errors', async ({ page }) => {
     await loginAndGotoSettings(page, 'download-clients');
     await page.getByRole('button', { name: 'Add Client' }).click();
     const modal = page.getByRole('dialog', { name: 'Add Client' });
+    await expect(modal).toBeVisible();
 
+    const createRequests = recordPosts(page, '/api/configuration/download_client');
+
+    const nameField = modal.locator('app-input').first();
+    const hostField = modal.locator('app-input').filter({ hasText: 'Host' });
     const save = modal.getByRole('button', { name: 'Save' });
-    await expect(save).toBeDisabled();
-
-    await modal.locator('app-input').first().locator('input').fill('E2E Client'); // Name
-    await expect(save).toBeDisabled();
-
-    await modal.locator('app-input').filter({ hasText: 'Host' }).locator('input').fill('http://localhost:8090');
     await expect(save).toBeEnabled();
+    await expect(modal.locator('.input-error')).toHaveCount(0);
+
+    await save.click();
+    await expect(modal).toBeVisible();
+    await expect(nameField.locator('.input-error')).toHaveText('Name is required');
+    await expect(hostField.locator('.input-error')).toHaveText('Host is required');
+    expect(createRequests).toEqual([]);
+
+    await nameField.locator('input').fill('E2E Client'); // Name
+    await expect(nameField.locator('.input-error')).toHaveCount(0);
+    await expect(hostField.locator('.input-error')).toHaveText('Host is required');
+
+    await save.click();
+    await expect(modal).toBeVisible();
+    await expect(hostField.locator('.input-error')).toHaveText('Host is required');
+    expect(createRequests).toEqual([]);
+
+    await hostField.locator('input').fill('http://localhost:8090');
+    await expect(hostField.locator('.input-error')).toHaveCount(0);
   });
 
   test('a failed types load shows the error state and recovers on retry', async ({ page }) => {

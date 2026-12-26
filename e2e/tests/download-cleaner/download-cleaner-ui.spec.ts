@@ -5,8 +5,7 @@ import {
   deleteDownloadClient,
   listDownloadClients,
 } from '../helpers/app-api';
-import {
-  loginAndGotoSettings,
+import { loginAndGotoSettings,
   toggle,
   select,
   selectOption,
@@ -14,8 +13,7 @@ import {
   ensureAccordionExpanded,
   textInput,
   numberInput,
-  addChip,
-} from '../helpers/ui';
+  addChip, recordPosts } from '../helpers/ui';
 
 const CLIENT_A = 'E2E DC One';
 const CLIENT_B = 'E2E DC Two';
@@ -126,14 +124,22 @@ test.describe.serial('Download Cleaner UI', () => {
     const modal = page.getByRole('dialog', { name: 'Add Seeding Rule' });
     await expect(modal).toBeVisible();
 
-    const nameCard = modal.locator('app-input').filter({ hasText: 'Rule Name' });
-    await expect(nameCard.locator('.input-error')).toBeVisible();
+    const createRequests = recordPosts(page, '/api/seeding-rules/');
 
+    const nameCard = modal.locator('app-input').filter({ hasText: 'Rule Name' });
     const catCard = modal.locator('app-chip-input').filter({ hasText: 'Categories' });
-    await expect(catCard.locator('.chip-error')).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveCount(0);
+    await expect(catCard.locator('.chip-error')).toHaveCount(0);
+
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(modal).toBeVisible();
+    await expect(nameCard.locator('.input-error')).toHaveText('Name is required');
+    await expect(catCard.locator('.chip-error')).toHaveText('At least one category is required');
+    expect(createRequests).toEqual([]);
 
     await nameCard.locator('input').fill('My Rule');
     await expect(nameCard.locator('.input-error')).toHaveCount(0);
+    await expect(catCard.locator('.chip-error')).toHaveText('At least one category is required');
   });
 
   test('saves Max Inactive Days and shows it on the rule card', async ({ page }) => {

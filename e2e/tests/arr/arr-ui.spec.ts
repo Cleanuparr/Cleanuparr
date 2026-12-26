@@ -1,25 +1,45 @@
 import { test, expect } from '@playwright/test';
-import { loginAndGotoSettings } from '../helpers/ui';
+import { loginAndGotoSettings, recordPosts } from '../helpers/ui';
 import { CleanuparrApi } from '../helpers/api';
 import { adminTokens } from '../helpers/test-lifecycle';
 
 // Behavior-parity spec for the Arr (Sonarr) instance create/edit modal.
 test.describe('Arr Settings UI', () => {
-  test('required fields gate the modal Save button', async ({ page }) => {
+  test('required fields block saving with errors', async ({ page }) => {
     await loginAndGotoSettings(page, 'arr');
     await page.getByRole('button', { name: 'Sonarr', exact: true }).click();
     const modal = page.getByRole('dialog', { name: 'Add Sonarr Instance' });
     await expect(modal).toBeVisible();
 
+    const createRequests = recordPosts(page, '/api/configuration/sonarr/instances');
+
+    const nameField = modal.locator('app-input').first();
+    const urlField = modal.locator('app-input').filter({ hasText: 'URL' }).first();
+    const apiKeyField = modal.locator('app-input').filter({ hasText: 'API Key' });
     const save = modal.getByRole('button', { name: 'Save' });
-    await expect(save).toBeDisabled();
-
-    await modal.locator('app-input').first().locator('input').fill('E2E Sonarr'); // Name
-    await modal.locator('app-input').filter({ hasText: 'URL' }).first().locator('input').fill('http://localhost:9999');
-    await expect(save).toBeDisabled();
-
-    await modal.locator('app-input').filter({ hasText: 'API Key' }).locator('input').fill('0123456789abcdef0123456789abcdef');
     await expect(save).toBeEnabled();
+    await expect(modal.locator('.input-error')).toHaveCount(0);
+
+    await save.click();
+    await expect(modal).toBeVisible();
+    await expect(nameField.locator('.input-error')).toHaveText('Name is required');
+    await expect(urlField.locator('.input-error')).toHaveText('URL is required');
+    await expect(apiKeyField.locator('.input-error')).toHaveText('API key is required');
+    expect(createRequests).toEqual([]);
+
+    await nameField.locator('input').fill('E2E Sonarr'); // Name
+    await urlField.locator('input').fill('http://localhost:9999');
+    await expect(nameField.locator('.input-error')).toHaveCount(0);
+    await expect(urlField.locator('.input-error')).toHaveCount(0);
+    await expect(apiKeyField.locator('.input-error')).toHaveText('API key is required');
+
+    await save.click();
+    await expect(modal).toBeVisible();
+    await expect(apiKeyField.locator('.input-error')).toHaveText('API key is required');
+    expect(createRequests).toEqual([]);
+
+    await apiKeyField.locator('input').fill('0123456789abcdef0123456789abcdef');
+    await expect(apiKeyField.locator('.input-error')).toHaveCount(0);
   });
 
   test('create then delete an instance round-trip', async ({ page }) => {
