@@ -50,6 +50,7 @@ test.describe('Transmission float limit regressions', () => {
         host: TEST_CONFIG.mocks.downloadClientUrl,
         username: 'user',
         password: 'pass',
+        urlBase: 'transmission',
       }),
     );
     expect(res.status, await res.text()).toBe(200);
@@ -70,6 +71,7 @@ test.describe('Transmission float limit regressions', () => {
           host: TEST_CONFIG.mocks.downloadClientUrl,
           username: 'user',
           password: 'pass',
+          urlBase: 'transmission',
         }),
       });
 
