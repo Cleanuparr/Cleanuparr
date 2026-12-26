@@ -19,6 +19,14 @@ test.describe('Arr — base config CRUD', () => {
         failedImportMaxStrikes: 3,
       });
       expect(res.status).toBe(200);
+
+      try {
+        const stored = await (await api.arr.getConfig(type)).json();
+        expect(stored.failedImportMaxStrikes).toBe(3);
+      } finally {
+        const restore = await api.arr.updateConfig(type, current);
+        expect(restore.status).toBe(200);
+      }
     });
 
     test(`GET /api/configuration/${type} requires auth`, async ({ anonymousApi }) => {
