@@ -1,64 +1,91 @@
 # Cleanuparr.StressTests
 
-A container-based harness for measuring the real memory footprint of
-`Seeker` and `CustomFormatScoreSyncer` under large-library loads, using the
-actual production Docker image rather than an in-process test host.
+A container-based harness for measuring the real memory, CPU and database footprint of
+`Seeker` and `CustomFormatScoreSyncer` under large-library loads, using the production Docker
+image rather than an in-process test host.
 
-This project is deliberately excluded from `dotnet test` discovery. It's a
-console app with two modes, described below.
+The project is excluded from `dotnet test` discovery (`IsTestProject=false`, no test SDK).
+Its unit tests live in `Cleanuparr.StressTests.Tests`.
 
-## The two modes
+## Modes
 
-- `--mode mock`: an env-driven Kestrel server that generates and streams
-  fake Sonarr/Radarr JSON. This is what runs inside the `mock-arr`
-  container.
-- `--mode driver`: a host-side orchestrator. It seeds arr/download-client
-  config into the running app via its REST API, triggers the target job,
-  polls the app container's memory, and writes a report.
+`Program.cs` dispatches on `--mode`:
 
-`Program.cs` dispatches on `--mode`; there's no other entry point.
+- `--mode mock`: an env-driven Kestrel server that generates and streams fake Sonarr/Radarr JSON.
+  This is what runs inside the `mock-arr` container.
+- `--mode driver`: a host-side orchestrator. It seeds arr config into the running app through its
+  REST API, triggers the target job, samples the app container's cgroup metrics, reads the job run
+  from the events database, and writes a report.
+- `--mode seed`: fills the events database with deterministic sample data before the app starts.
+  See [Seeding](#seeding).
 
 ## Topology
 
-`docker-compose.stress.yml` defines two containers:
+`docker-compose.stress.yml` defines these containers:
 
-- `mock-arr` (image `cleanuparr-stress-mock`): serves generated Sonarr and
-  Radarr library data, sized by `STRESS_SERIES` / `STRESS_MOVIES`.
-- `app` (image `cleanuparr-stress-app`): the real production image, built
-  from a throwaway git worktree with `stress-fast.patch` applied (see
-  below), memory-limited via `STRESS_MEM_LIMIT` (default `512m`).
+- `mock-arr` (image `cleanuparr-stress-mock`): serves generated Sonarr and Radarr library data,
+  wanted lists, queue, history, commands and score endpoints. Library and queue sizes come from
+  `STRESS_ITEMS_SERIES`, `STRESS_ITEMS_MOVIES`, `STRESS_ITEMS_EPISODES` and `STRESS_ITEMS_QUEUE`.
+- `app` (image `cleanuparr-stress-app`): the production image, normally built from a throwaway git
+  worktree with `stress-fast.patch` applied (see below). `/config` is a named volume.
+- `postgres` (image `postgres:17-alpine`, profile `postgres`): optional database backend.
+- `seeder` (profile `seed`): runs `--mode seed` inside the mock image against the config volume or
+  the Postgres service.
 
-The driver itself runs on the host, not in a container. It talks to `app`
-over its published REST port and to Docker directly to read memory stats.
+The driver runs on the host. It talks to `app` over its published REST port, to Docker for cgroup
+reads (`docker exec cat`) and database copy fallbacks, and reads Postgres directly when
+`STRESS_DB=postgres`.
 
-## Running
+## Building and running
 
-All commands run from the `code` directory. Both image builds pull the
-private FLM.QBittorrent / FLM.Transmission feed, so `PACKAGES_USERNAME` and
-`PACKAGES_PAT` must be set:
+Both image builds pull the private FLM.QBittorrent / FLM.Transmission feed, so
+`PACKAGES_USERNAME` and `PACKAGES_PAT` must be set (dummy values work for local builds):
 
 ```bash
 export PACKAGES_USERNAME=... PACKAGES_PAT=...
 make stress
 ```
 
-`make stress` chains the full pipeline: `stress-build-mock`,
-`stress-build-app`, `stress-up`, `stress-run`, `stress-down`. Each is also a
-standalone target, useful for iterating without rebuilding images every
-time:
+All commands run from the `code` directory. `make stress` chains `stress-build-mock`,
+`stress-build-app`, `stress-seed`, `stress-up`, `stress-run`, `stress-down`. Each target is also
+standalone.
 
 | Target | Does |
 | --- | --- |
 | `stress-build-mock` | Builds the `cleanuparr-stress-mock` image. |
-| `stress-build-app` | Creates a throwaway worktree at `HEAD`, applies `stress-fast.patch`, builds `cleanuparr-stress-app` from it. |
-| `stress-up` | Starts both containers via `docker-compose.stress.yml`. |
+| `stress-build-app` | Creates a throwaway worktree at `HEAD`, applies `stress-fast.patch`, builds the app image from it. |
+| `stress-seed` | Runs the seeder against the `config` volume or Postgres service before the app starts. |
+| `stress-up` | Starts the containers via `docker-compose.stress.yml`. |
 | `stress-run` | Runs the driver (`--mode driver`) against the running containers. |
-| `stress-down` | Tears down the containers and removes the worktree. |
+| `stress-down` | Tears down containers and the named volumes, removes the worktree. |
 
-Override with environment variables: `STRESS_SCENARIO` (default
-`cfsync-sonarr`), `STRESS_SERIES` / `STRESS_MOVIES` (default `1000` each),
-`STRESS_MEM_LIMIT` (default `512m`), `STRESS_OUTPUT` (default
-`stress-reports/<scenario>`).
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `STRESS_PROJECT_NAME` | `cleanuparr-stress` | Compose project and container/network/volume prefix. |
+| `STRESS_APP_IMAGE` | `cleanuparr-stress-app` | App image tag; point at any image that serves the same API. |
+| `STRESS_MOCK_IMAGE` | `cleanuparr-stress-mock` | Mock/seeder image tag. |
+| `STRESS_APP_PORT` | `5000` | Host port for the app. |
+| `STRESS_MEM_LIMIT` | `512m` | App container memory limit. |
+| `STRESS_CPU_LIMIT` | `1.0` | App container CPU limit. |
+| `STRESS_DB` | `sqlite` | `sqlite` or `postgres`. Postgres enables the `postgres` compose profile. |
+| `STRESS_POSTGRES_USER` / `PASS` / `DB` / `PORT` | `cleanuparr` / `cleanuparr` / `cleanuparr` / `55432` | Postgres credentials, database and host port. |
+| `STRESS_PUID` / `STRESS_PGID` | `1000` / `1000` | File owner used for the config volume. |
+| `STRESS_ITEMS_SERIES` | `1000` | Generated Sonarr series count. `STRESS_SERIES` is accepted as an alias. |
+| `STRESS_ITEMS_MOVIES` | `1000` | Generated Radarr movie count. `STRESS_MOVIES` is accepted as an alias. |
+| `STRESS_ITEMS_EPISODES` | `20` | Generated episodes per series. `STRESS_EPISODES_PER_SERIES` is accepted as an alias. |
+| `STRESS_ITEMS_QUEUE` | `100` | Generated queue records per arr. |
+| `STRESS_SEED` | `42` | Deterministic generator seed. |
+| `STRESS_SCENARIO` | `cfsync-sonarr` | Scenario to run. |
+| `STRESS_REPEAT` | `1` | Run the scenario N times and aggregate metrics. |
+| `STRESS_OUTPUT` | `stress-reports/<scenario>` | Report output directory. |
+| `STRESS_SEED_PRESET` | `small` | Seeder preset (`small`, `medium`, `large`). |
+| `STRESS_SEED_ARGS` | `--preset $(STRESS_SEED_PRESET)` | Extra arguments passed to `--mode seed`. |
+
+Postgres connection variables follow `docs/docs/installation/database.mdx`: `DATABASE_PROVIDER=postgres`
+plus `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASS`, `POSTGRES_DB`.
+`STRESS_DB=postgres` selects the service in composes and passes these variables to both containers.
 
 ## Scenarios
 
@@ -69,41 +96,92 @@ Override with environment variables: `STRESS_SCENARIO` (default
 | `cfsync-sonarr` | sonarr | `CustomFormatScoreSyncer` |
 | `cfsync-radarr` | radarr | `CustomFormatScoreSyncer` |
 
-## Reports
+## Metrics and reports
 
-Each run writes `summary.json` and `timeline.csv` under
-`code/stress-reports/<scenario>/`. These are generated artifacts and are
-gitignored, not committed.
+Each run writes `summary.json` and `timeline.csv` under `code/stress-reports/<scenario>/`.
 
-`summary.json` carries the headline `peakBytes` plus run metadata
-(`scenario`, `gitSha`, timings). `timeline.csv` is a `memory.current`
-sample series over the run, useful for spotting the shape of the curve
-(e.g. a steady climb vs. a spike-and-release).
+`summary.json` contains the existing headline memory fields, per-run metrics under `runs` and
+min/median/max per metric under `aggregates`:
 
-## What `memory.peak` means
+- Memory from cgroup v2: baseline, peak anon, peak current, peak file, and settled values sampled
+  30 seconds after the job ended.
+- `cpuTimeMs`: cgroup `cpu.stat` `usage_usec` delta across the job.
+- `jobDurationMs`: duration of the latest matching `JobRuns` row (`CompletedAt - StartedAt`) as the
+  app reports it. For SQLite the driver queries `/config/events.db` (Python sqlite3 inside the
+  container, with a `docker cp` fallback); for Postgres it queries `events.job_runs`.
+- `databaseSizeBeforeBytes` / `databaseSizeAfterBytes`: total SQLite database files under `/config`
+  (including WAL/SHM) or `pg_database_size(current_database())`.
+- `durationMs`: driver wall time from trigger to observed job completion.
 
-The app-only headline number is the `app` container's cgroup v2
-`memory.peak`, read via `docker exec`. This is the actual resident memory
-of the real production process under real container limits, not a managed
-heap estimate, so it captures native allocations, thread stacks, and
-everything else a process actually costs, not just what .NET's GC tracks.
+`timeline.csv` has `run,timestamp_ms,current_bytes,anon_bytes,file_bytes` columns sampled over the
+job and its 30 second settle window.
 
-For reference, a 200-series smoke run measured peaks around 354 MB for
-`cfsync-sonarr` and 375 MB for `seeker-sonarr`.
+`--repeat N` runs the scenario N times and reports the aggregated min, median and max for every
+metric in `summary.json` and the console.
+
+## Background: memory.peak
+
+The app-only headline number is the `app` container's cgroup v2 `memory.peak`, read via
+`docker exec cat`. It captures resident memory under the real container limits, including native
+allocations and thread stacks.
+
+## Seeding
+
+`--mode seed` fills the events database with events, manual events, strikes, download items, job
+runs, Seeker history, Seeker cycles, custom format score entries and custom format score history.
+
+```bash
+dotnet run --project Cleanuparr.StressTests -- --mode seed \
+  --preset large --seed 42 --now 2026-12-01T00:00:00Z --config /tmp/cleanuparr-seed
+```
+
+Options:
+
+| Option | Env | Meaning |
+| --- | --- | --- |
+| `--preset small\|medium\|large` | `STRESS_SEED_PRESET` | Size preset. Default `small`. |
+| `--seed N` | `STRESS_SEED` | Deterministic seed. Default `42`. |
+| `--now ISO8601` | `STRESS_NOW` | Reference time. Default now (UTC), truncated to microseconds. |
+| `--config DIR` | `CLEANUPARR_CONFIG_PATH` | SQLite config directory. Default `/config` in a container. |
+| `--db sqlite\|postgres` | `STRESS_DB` / `DATABASE_PROVIDER` | Database backend. |
+| `--force` | | Replace existing events rows. Without it the seeder refuses to run when events exist. |
+| `--verify` | | Print row counts and checksums without inserting. |
+| `--items-<table> N` | `STRESS_ITEMS_<TABLE>` | Override one table count: `events`, `manual-events`, `strikes`, `download-items`, `job-runs`, `seeker-history`, `seeker-cycles`, `cf-entries`, `cf-history`. |
+
+Presets:
+
+| Table | small | medium | large |
+| --- | ---: | ---: | ---: |
+| events | 10,000 | 100,000 | 1,000,000 |
+| manual_events | 100 | 1,000 | 10,000 |
+| strikes | 2,500 | 25,000 | 250,000 |
+| download_items | 1,000 | 10,000 | 100,000 |
+| job_runs | 3,000 | 30,000 | 300,000 |
+| seeker_history | 1,000 | 10,000 | 100,000 |
+| seeker_cycles | 100 | 1,000 | 10,000 |
+| custom_format_score_entries | 1,000 | 10,000 | 100,000 |
+| custom_format_score_history | 1,000 | 10,000 | 100,000 |
+
+Rows use deterministic ids and timestamps over the 30 day retention window, with links between
+tables and realistic message and title lengths. The same seed, sizes and `--now` produce identical
+rows and checksums on SQLite and Postgres; the database schema comes from the real EF migrations
+and the `IDatabaseProvider` abstraction. Inserts run in transactions in batches of 5,000 rows.
+
+The seeder writes the SQLite database as root in the seeder container and `make stress-seed`
+chowns `/config` to `PUID:PGID` so the app container can open it.
+
+The unit tests for seeder determinism and cgroup metric parsing live in
+`Cleanuparr.StressTests.Tests`.
 
 ## The fast-path patch
 
-`stress-fast.patch` makes two changes so the harness can drive jobs that
-are otherwise gated or artificially slow:
+`stress-fast.patch` makes two changes so the harness can drive jobs that are otherwise gated or
+artificially slow:
 
-- Removes the manual-trigger guard on `Seeker` in `JobsController`, so the
-  driver can hit `POST /api/jobs/Seeker/trigger` directly.
-- Removes `CustomFormatScoreSyncer`'s artificial per-series delay, so a
-  large-library run finishes in a reasonable time instead of being
-  rate-limited by design.
+- Removes the manual-trigger guard on `Seeker` in `JobsController`, so the driver can hit
+  `POST /api/jobs/Seeker/trigger` directly.
+- Removes the random pre-search jitter from `Seeker.ApplyJitter`, so timings are not distorted.
 
-This patch is applied only inside the throwaway worktree that
-`stress-build-app` creates, and is never merged into `main` or shipped in
-the release image. The product intentionally has no built-in stress
-affordance: end users should never be able to force-trigger `Seeker` or
-disable its rate limiting from the outside.
+`CustomFormatScoreSyncer` no longer has a per-series delay in production, so the patch does not
+touch it. The patch is applied only inside the throwaway worktree that `stress-build-app` creates
+and is never merged or shipped in the release image.
