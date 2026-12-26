@@ -24,7 +24,7 @@ async function setQueueCleaner(): Promise<void> {
     ignoredDownloads: [],
     failedImport: { ...(baselineQc.failedImport as Record<string, unknown>), maxStrikes: 0 },
   });
-  expect(res.ok, `queue cleaner config update: ${res.status} ${await res.text()}`).toBe(true);
+  expect(res.ok, `queue cleaner config update: ${res.status}`).toBe(true);
 }
 
 async function createSlowRule(overrides: Record<string, unknown>): Promise<void> {
