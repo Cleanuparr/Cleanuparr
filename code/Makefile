@@ -85,6 +85,7 @@ endif
 
 STRESS_PROJECT_NAME ?= cleanuparr-stress
 STRESS_WORKTREE ?= /tmp/$(STRESS_PROJECT_NAME)-wt
+STRESS_APP_REF ?= HEAD
 STRESS_APP_IMAGE ?= $(STRESS_PROJECT_NAME)-app
 STRESS_MOCK_IMAGE ?= $(STRESS_PROJECT_NAME)-mock
 STRESS_APP_PORT ?= 5000
@@ -117,7 +118,7 @@ STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)/$(STRESS_SCENAR
 
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
 
-export STRESS_PROJECT_NAME STRESS_APP_IMAGE STRESS_MOCK_IMAGE STRESS_APP_PORT
+export STRESS_PROJECT_NAME STRESS_APP_REF STRESS_APP_IMAGE STRESS_MOCK_IMAGE STRESS_APP_PORT
 export STRESS_MEM_LIMIT STRESS_CPU_LIMIT STRESS_DB
 export STRESS_ITEMS_SERIES STRESS_ITEMS_MOVIES STRESS_ITEMS_EPISODES STRESS_ITEMS_QUEUE
 export STRESS_ITEMS_TORRENTS STRESS_ITEMS_TORRENT_FILES STRESS_BLOCKED_FILE_SHARE
@@ -135,7 +136,7 @@ stress-build-mock:
 stress-build-app:
 	rm -rf $(STRESS_WORKTREE)
 	git worktree prune
-	git worktree add --detach $(STRESS_WORKTREE) HEAD
+	git worktree add --detach $(STRESS_WORKTREE) $(STRESS_APP_REF)
 	git -C $(STRESS_WORKTREE) apply --check code/backend/Cleanuparr.StressTests/stress-fast.patch
 	git -C $(STRESS_WORKTREE) apply code/backend/Cleanuparr.StressTests/stress-fast.patch
 	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \

@@ -73,6 +73,7 @@ standalone.
 | --- | --- | --- |
 | `STRESS_PROJECT_NAME` | `cleanuparr-stress` | Compose project and container/network/volume prefix. The defaults for images, worktree and output directory follow it, so two stacks with different names run side by side. |
 | `STRESS_WORKTREE` | `/tmp/<project>-wt` | Throwaway worktree used by `stress-build-app`. |
+| `STRESS_APP_REF` | `HEAD` | Git ref checked out into the throwaway worktree by `stress-build-app`; set a commit to build a baseline image for comparison. |
 | `STRESS_APP_IMAGE` | `<project>-app` | App image tag; point at any image that serves the same API. |
 | `STRESS_MOCK_IMAGE` | `<project>-mock` | Mock/seeder image tag. |
 | `STRESS_APP_PORT` | `5000` | Host port for the app. |
@@ -173,6 +174,42 @@ volumes, seeds a fresh database, starts the stack, runs the driver and tears dow
 images are built once. At the end `--mode summary --root <reports-dir> <scenario...>` prints one
 table with result, check count, key metric and first failure per scenario, and returns non-zero
 when any report is missing or failed.
+
+## Regression check: large job history (#947)
+
+Commit 651a6eb6 removed the full-history sort behind the last-run lookups. The regression shows
+up in scenario `api-pages` on a large seeded events database (`STRESS_SEED_PRESET=large`, 300,000
+`job_runs`): the `/api/jobs` page and `/api/v2/stats` page read the same job-run history on every
+request. The metrics to compare are the latency fields for those endpoints, `api.jobs.p95`,
+`api.jobs.max`, `api.stats.p95` and `api.stats.max`, together with `apiCpuTimeMs` in
+`summary.json`. With the bug the job and stats p95 and CPU grow sharply from `small` to `large` and
+from the old image to the fixed one; after the fix they stay near flat across presets.
+
+Compare two app images without touching the branch:
+
+```bash
+export PACKAGES_USERNAME=... PACKAGES_PAT=...
+
+# baseline image from the commit before the fix
+STRESS_APP_REF=651a6eb6^ STRESS_WORKTREE=/tmp/cleanuparr-before-wt \
+  STRESS_APP_IMAGE=cleanuparr-stress-app-before make stress-build-app
+
+# fixed image from HEAD
+STRESS_APP_IMAGE=cleanuparr-stress-app-after make stress-build-app
+
+# same scenario, seed preset and database on each image, fresh stacks and reports
+STRESS_SEED_PRESET=large STRESS_PROJECT_NAME=regress-before \
+  STRESS_APP_IMAGE=cleanuparr-stress-app-before STRESS_DB=sqlite make stress
+STRESS_SEED_PRESET=large STRESS_PROJECT_NAME=regress-after \
+  STRESS_APP_IMAGE=cleanuparr-stress-app-after STRESS_DB=sqlite make stress
+```
+
+Read `code/stress-reports/regress-before/api-pages/summary.json` and
+`code/stress-reports/regress-after/api-pages/summary.json` and compare `scenarioMetrics`:
+`api.jobs.median`, `api.jobs.p95`, `api.jobs.max`, `api.stats.median`, `api.stats.p95`,
+`api.stats.max` and `apiCpuTimeMs`. Running the same `STRESS_SEED_PRESET=large` comparison twice on
+the fixed image should show the same shape; no bug is committed or reverted in the repository,
+only the baseline image is built from the older ref.
 
 ## Running two stacks side by side
 
