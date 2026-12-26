@@ -73,7 +73,7 @@ public sealed class HealthCheckServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_client_id_reports_unhealthy_and_is_cached()
+    public async Task An_unknown_client_id_reports_unhealthy_and_is_not_cached()
     {
         Guid missing = Guid.NewGuid();
 
@@ -82,7 +82,7 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Client not found in configuration");
-        service.GetClientHealth(missing).ShouldBe(status);
+        service.GetClientHealth(missing).ShouldBeNull();
     }
 
     [Fact]
@@ -577,7 +577,7 @@ public sealed class HealthCheckServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_arr_instance_id_reports_unhealthy_and_is_cached()
+    public async Task An_unknown_arr_instance_id_reports_unhealthy_and_is_not_cached()
     {
         Guid missing = Guid.NewGuid();
 
@@ -586,7 +586,7 @@ public sealed class HealthCheckServiceTests : IDisposable
 
         status.IsHealthy.ShouldBeFalse();
         status.ErrorMessage.ShouldBe("Arr instance not found in configuration");
-        service.GetArrInstanceHealth(missing).ShouldBe(status);
+        service.GetArrInstanceHealth(missing).ShouldBeNull();
     }
 
     [Fact]
