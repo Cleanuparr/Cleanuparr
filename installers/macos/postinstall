@@ -1,12 +1,17 @@
 #!/bin/bash
 
+# The installer passes the target volume as the third argument
+root="${3%/}"
+app="$root/Applications/Cleanuparr.app"
+plist="$root/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
+
 # Set proper permissions for the app bundle
-chmod -R 755 /Applications/Cleanuparr.app
-chmod +x /Applications/Cleanuparr.app/Contents/MacOS/Cleanuparr
+chmod -R 755 "$app"
+chmod +x "$app/Contents/MacOS/Cleanuparr"
 
 # Restore after the chmod, which would make the config readable for every user
-config="${3%/}/Applications/Cleanuparr.app/Contents/MacOS/config"
-backup="${3%/}/Library/Application Support/Cleanuparr/config-backup"
+config="$app/Contents/MacOS/config"
+backup="$root/Library/Application Support/Cleanuparr/config-backup"
 
 if [[ -e "$backup" ]] && { [[ -e "$config" ]] || ! mv "$backup" "$config"; }; then
   echo "Could not restore the configuration. It is in $backup."
@@ -14,12 +19,12 @@ if [[ -e "$backup" ]] && { [[ -e "$config" ]] || ! mv "$backup" "$config"; }; th
 fi
 
 # Install the launch daemon
-cp /Applications/Cleanuparr.app/Contents/Resources/com.cleanuparr.daemon.plist /Library/LaunchDaemons/
-chown root:wheel /Library/LaunchDaemons/com.cleanuparr.daemon.plist
-chmod 644 /Library/LaunchDaemons/com.cleanuparr.daemon.plist
+cp "$app/Contents/Resources/com.cleanuparr.daemon.plist" "$plist"
+chown root:wheel "$plist"
+chmod 644 "$plist"
 
 # Load and start the service
-launchctl load /Library/LaunchDaemons/com.cleanuparr.daemon.plist
+launchctl load "$plist"
 launchctl start com.cleanuparr.daemon
 
 # Wait a moment for service to start

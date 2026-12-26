@@ -1,9 +1,14 @@
 #!/bin/bash
 
+# The installer passes the target volume as the third argument
+root="${3%/}"
+app="$root/Applications/Cleanuparr.app"
+plist="$root/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
+
 # Stop and unload existing launch daemon if it exists
 if launchctl list | grep -q "com.cleanuparr.daemon"; then
   launchctl stop com.cleanuparr.daemon 2>/dev/null || true
-  launchctl unload /Library/LaunchDaemons/com.cleanuparr.daemon.plist 2>/dev/null || true
+  launchctl unload "$plist" 2>/dev/null || true
 fi
 
 # Stop any running instances of Cleanuparr
@@ -11,9 +16,8 @@ pkill -f "^/Applications/Cleanuparr.app/Contents/MacOS/Cleanuparr" || true
 sleep 2
 
 # The config directory is inside the app bundle, so it moves out before the bundle is removed
-app="${3%/}/Applications/Cleanuparr.app"
 config="$app/Contents/MacOS/config"
-backup="${3%/}/Library/Application Support/Cleanuparr/config-backup"
+backup="$root/Library/Application Support/Cleanuparr/config-backup"
 
 if [[ -e "$config" ]]; then
   if [[ -e "$backup" ]]; then
@@ -35,8 +39,8 @@ if [[ -d "$app" ]]; then
 fi
 
 # Remove old launch daemon plist if it exists
-if [[ -f "/Library/LaunchDaemons/com.cleanuparr.daemon.plist" ]]; then
-  rm -f "/Library/LaunchDaemons/com.cleanuparr.daemon.plist"
+if [[ -f "$plist" ]]; then
+  rm -f "$plist"
 fi
 
 exit 0
