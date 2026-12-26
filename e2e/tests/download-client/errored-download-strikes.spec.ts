@@ -487,8 +487,6 @@ test.describe('Queue Cleaner errored downloads', () => {
       );
 
       await strikeToTheLimit(api, mocks);
-      // starts only after the last strike run has finished
-      await runQueueCleaner(api, mocks);
 
       await expect
         .poll(() => countEvents(api, 'ErroredStrike', publicTorrent.infoHash), {
