@@ -97,7 +97,7 @@ test.describe.serial('Download Cleaner with two download clients', () => {
       username: transmission.username,
       password: transmission.password,
     });
-    expect(trCreate.status, await trCreate.text()).toBeLessThan(300);
+    expect(trCreate.status).toBeLessThan(300);
     transmissionClientId = (await trCreate.json()).id;
     const trRule = await addSeedingRule(token, transmissionClientId!, {
       name: 'transmission multi client delete',
