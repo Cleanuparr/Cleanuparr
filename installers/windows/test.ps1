@@ -11,6 +11,8 @@ $config = Join-Path $app 'config'
 $userName = 'cleanuparr-test'
 $system = 'S-1-5-18'
 $administrators = 'S-1-5-32-544'
+# Inno Setup's exit code when it stops before the installation
+$stopped = 7
 
 if ((Test-Path $app) -or (Get-Service Cleanuparr -ErrorAction SilentlyContinue)) {
     throw 'Cleanuparr is already installed here.'
@@ -51,6 +53,7 @@ function Install-WithoutDesktopUser([string]$ConfigUser = '', [string]$Folder = 
             $result = (Get-ScheduledTaskInfo $task).LastTaskResult
             # 267009 still runs, 267011 has not started
             if ($result -notin 267009, 267011) {
+                Write-Host "setup without a desktop user returned $result"
                 return $result
             }
         }
@@ -143,8 +146,8 @@ try {
     Assert ($unexpected.Count -eq 0) "only the chosen account has access in addition $($unexpected -join '; ')"
     Assert ((Get-ReadResult) -eq 5) 'a standard user still cannot read the config'
 
-    Assert ((Install-WithoutDesktopUser) -eq 8) 'setup stops when it cannot tell who will use the app'
-    Assert ((Install-WithoutDesktopUser "$env:COMPUTERNAME\no-such-user") -eq 8) 'setup stops when the given user does not exist'
+    Assert ((Install-WithoutDesktopUser) -eq $stopped) 'setup stops when it cannot tell who will use the app'
+    Assert ((Install-WithoutDesktopUser "$env:COMPUTERNAME\no-such-user") -eq $stopped) 'setup stops when the given user does not exist'
     Assert (Wait-ForHealth) 'setup starts the service again after it stopped'
     Stop-Service Cleanuparr
 
@@ -175,7 +178,7 @@ try {
     Assert (-not (Get-Service Cleanuparr -ErrorAction SilentlyContinue)) 'the uninstaller removes the service'
     Assert (Test-Path (Join-Path $config 'users.db')) 'a silent uninstall keeps the config'
 
-    Assert ((Install-WithoutDesktopUser -Folder 'C:\CleanuparrStopped') -eq 8) 'a new install stops when it cannot tell who will use the app'
+    Assert ((Install-WithoutDesktopUser -Folder 'C:\CleanuparrStopped') -eq $stopped) 'a new install stops when it cannot tell who will use the app'
     Assert (-not (Test-Path 'C:\CleanuparrStopped')) 'a stopped install leaves nothing behind'
 
     $app = 'C:\CleanuparrCustom'
