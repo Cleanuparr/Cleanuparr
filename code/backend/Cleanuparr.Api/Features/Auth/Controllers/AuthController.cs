@@ -373,7 +373,7 @@ public sealed class AuthController : ControllerBase
             }
             else
             {
-                codeValid = _totpService.ValidateCode(user.TotpSecret, request.Code);
+                codeValid = _totpService.TryUseCode(user.TotpSecret, request.Code);
             }
 
             if (!codeValid)
