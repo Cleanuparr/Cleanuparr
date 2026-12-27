@@ -39,8 +39,8 @@ public sealed class RadarrDataGenerator
         DeterministicRandom random = DeterministicRandom.Create(_seed, "movie-text", id);
         Faker faker = new();
         faker.Random = new Randomizer((int)(random.NextUInt64() & 0x7FFFFFFF));
-        DateTimeOffset added = GeneratorTimeline.PastDate(random, 5 * 365);
-        DateTimeOffset digitalRelease = GeneratorTimeline.PastDate(random, 3 * 365);
+        DateTimeOffset added = GeneratorTimeline.PastDate(ref random, 5 * 365);
+        DateTimeOffset digitalRelease = GeneratorTimeline.PastDate(ref random, 3 * 365);
 
         return new SearchableMovie
         {

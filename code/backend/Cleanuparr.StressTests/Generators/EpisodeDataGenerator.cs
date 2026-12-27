@@ -166,7 +166,7 @@ public sealed class EpisodeDataGenerator
         bool monitored = random.NextBool(0.9);
         bool hasFile = random.NextBool(0.8);
         bool cutoffNotMet = hasFile && random.NextBool(0.25);
-        DateTimeOffset airDate = GeneratorTimeline.PastDate(random, 5 * 365);
+        DateTimeOffset airDate = GeneratorTimeline.PastDate(ref random, 5 * 365);
         int seasonNumber = random.NextInt(1, 6);
         return new EpisodeTraits(monitored, hasFile, cutoffNotMet, seasonNumber, airDate);
     }

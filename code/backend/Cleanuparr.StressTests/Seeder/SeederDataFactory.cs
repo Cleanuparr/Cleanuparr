@@ -141,7 +141,7 @@ public sealed class SeederDataFactory
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "job-runs", index);
         JobType type = JobTypes[random.NextInt(JobTypes.Length)];
-        DateTimeOffset startedAt = RandomTimestamp(random, RetentionDays, guardMinutes: 10);
+        DateTimeOffset startedAt = RandomTimestamp(ref random, RetentionDays, guardMinutes: 10);
         int durationSeconds = random.NextInt(1, 300);
         bool failed = random.NextBool(0.04);
         return new JobRun
@@ -151,7 +151,7 @@ public sealed class SeederDataFactory
             StartedAt = startedAt,
             CompletedAt = Clamp(startedAt.AddSeconds(durationSeconds)),
             Status = failed ? JobRunStatus.Failed : JobRunStatus.Completed,
-            ErrorMessage = failed ? Pick(random, "Connection refused", "Request timed out", "Unexpected response from arr", "Database is locked") : null,
+            ErrorMessage = failed ? Pick(ref random, "Connection refused", "Request timed out", "Unexpected response from arr", "Database is locked") : null,
         };
     }
 
@@ -163,8 +163,8 @@ public sealed class SeederDataFactory
         int episode = 1 + random.NextInt(1, 25);
         bool sonarrStyle = index % 2 == 0;
         string title = sonarrStyle
-            ? $"{SeriesTitle(seriesId)} S{season:D2}E{episode:D2} {ReleaseSuffix(random)}"
-            : $"{MovieTitle(1 + index % 1500)} ({2018 + random.NextInt(0, 8)}) {ReleaseSuffix(random)}";
+            ? $"{SeriesTitle(seriesId)} S{season:D2}E{episode:D2} {ReleaseSuffix(ref random)}"
+            : $"{MovieTitle(1 + index % 1500)} ({2018 + random.NextInt(0, 8)}) {ReleaseSuffix(ref random)}";
         bool removed = index % 7 == 0;
         bool marked = removed || index % 11 == 0;
         return new DownloadItem
@@ -190,7 +190,7 @@ public sealed class SeederDataFactory
             DownloadItemId = Id("download-items", downloadItemIndex),
             JobRunId = Id("job-runs", jobRunIndex),
             Type = type,
-            CreatedAt = RandomTimestamp(random),
+            CreatedAt = RandomTimestamp(ref random),
             LastDownloadedBytes = type is StrikeType.Stalled or StrikeType.DownloadingMetadata
                 ? random.NextInt(0, 500_000) * 1024L
                 : null,
@@ -202,7 +202,7 @@ public sealed class SeederDataFactory
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "events", index);
         int bucket = random.NextInt(100);
-        DateTimeOffset timestamp = RandomTimestamp(random);
+        DateTimeOffset timestamp = RandomTimestamp(ref random);
         int slot = random.NextInt(4);
         Guid arrInstanceId = Id("arr-instance", slot);
         Guid downloadClientId = Id("download-client", random.NextInt(4));
@@ -237,7 +237,7 @@ public sealed class SeederDataFactory
             appEvent.ItemHash = itemHash;
             appEvent.StrikeCount = strikeCount;
             appEvent.FailedImportReasons = eventType == EventType.FailedImportStrike
-                ? [Pick(random, ImportFailureReasons), Pick(random, ImportFailureReasons)]
+                ? [Pick(ref random, ImportFailureReasons), Pick(ref random, ImportFailureReasons)]
                 : [];
             return appEvent;
         }
@@ -252,13 +252,13 @@ public sealed class SeederDataFactory
             appEvent.SearchType = random.NextBool(0.25) ? SeekerSearchType.Replacement : SeekerSearchType.Proactive;
             appEvent.SearchReason = SearchReasons[random.NextInt(SearchReasons.Length)];
             appEvent.ContentKind = ContentKinds[random.NextInt(ContentKinds.Length)];
-            appEvent.SearchStatus = PickSearchStatus(random);
+            appEvent.SearchStatus = PickSearchStatus(ref random);
             appEvent.CycleId = _sizes.SeekerCycles > 0 ? Id("seeker-cycles", Mod(index, _sizes.SeekerCycles)) : null;
             appEvent.CompletedAt = appEvent.SearchStatus is SearchCommandStatus.Completed or SearchCommandStatus.Failed
                 ? Clamp(timestamp.AddMinutes(random.NextInt(1, 31)))
                 : null;
             appEvent.GrabbedItems = appEvent.SearchStatus is SearchCommandStatus.Completed && random.NextBool(0.45)
-                ? [$"{itemTitle} {ReleaseSuffix(random)}"]
+                ? [$"{itemTitle} {ReleaseSuffix(ref random)}"]
                 : [];
             return appEvent;
         }
@@ -436,7 +436,7 @@ public sealed class SeederDataFactory
         long itemIndex = Mod(index, _sizes.DownloadItems);
         string itemTitle = ItemTitle(itemIndex, index);
         string itemHash = unresolved ? random.NextHex(20) : ItemHash(itemIndex, index);
-        DateTimeOffset timestamp = unresolved ? RandomTimestamp(random, 7) : RandomTimestamp(random, RetentionDays - 2);
+        DateTimeOffset timestamp = unresolved ? RandomTimestamp(ref random, 7) : RandomTimestamp(ref random, RetentionDays - 2);
         int slot = random.NextInt(4);
         DateTimeOffset? resolvedAt = unresolved
             ? null
@@ -472,7 +472,7 @@ public sealed class SeederDataFactory
         bool isOpen = index % 20 == 0;
         DateTimeOffset startedAt = isOpen
             ? Clamp(_now.AddMinutes(-random.NextInt(1, 600)))
-            : RandomTimestamp(random, RetentionDays, guardMinutes: 180);
+            : RandomTimestamp(ref random, RetentionDays, guardMinutes: 180);
         DateTimeOffset? completedAt = isOpen ? null : Clamp(startedAt.AddMinutes(random.NextInt(1, 180)));
         int libraryItems = random.NextInt(100, 5000);
         int releasedItems = (int)(libraryItems * (0.75 + random.NextDouble() * 0.25));
@@ -493,7 +493,7 @@ public sealed class SeederDataFactory
             ArrInstanceId = Id("arr-instance", slot),
             StartedAt = startedAt,
             CompletedAt = completedAt,
-            CompletionReason = isOpen ? null : Pick(random, SeekerCycleCompletionReason.Completed, SeekerCycleCompletionReason.Reset),
+            CompletionReason = isOpen ? null : Pick(ref random, SeekerCycleCompletionReason.Completed, SeekerCycleCompletionReason.Reset),
             NotifiedAt = completedAt is null ? null : Clamp(completedAt.Value.AddSeconds(random.NextInt(1, 30))),
             EligibleAtStart = eligibleAtStart,
             EligibleNow = eligibleNow,
@@ -538,7 +538,7 @@ public sealed class SeederDataFactory
             title = $"{SeriesTitle(seriesId)} S{seasonNumber:D2}E{episode:D2}";
         }
 
-        DateTimeOffset lastSearchedAt = TimestampForCycle(random, index);
+        DateTimeOffset lastSearchedAt = TimestampForCycle(ref random, index);
         int searchCount = random.NextInt(1, 7);
         int grabs = random.NextInt(0, searchCount + 1);
         int consecutiveMisses = grabs == searchCount ? 0 : random.NextInt(0, 5);
@@ -560,7 +560,7 @@ public sealed class SeederDataFactory
             Grabs = grabs,
             ConsecutiveMisses = consecutiveMisses,
             LastMissAt = consecutiveMisses > 0 ? Clamp(lastSearchedAt.AddMinutes(-random.NextInt(1, 240))) : null,
-            LastOutcome = PickOutcome(random, consecutiveMisses),
+            LastOutcome = PickOutcome(ref random, consecutiveMisses),
             IsDryRun = random.NextBool(0.05),
         };
     }
@@ -592,8 +592,8 @@ public sealed class SeederDataFactory
             seasonNumber = 1 + (int)(index % 5);
             externalItemId = seriesId;
             episodeId = seriesId * 10000 + episode;
-            airDateUtc = GeneratorTimelineDate(random);
-            lastSearchTime = random.NextBool(0.3) ? RandomTimestamp(random, RetentionDays) : null;
+            airDateUtc = GeneratorTimelineDate(ref random);
+            lastSearchTime = random.NextBool(0.3) ? RandomTimestamp(ref random, RetentionDays) : null;
             title = $"{SeriesTitle(seriesId)} S{seasonNumber:D2}E{episode:D2}";
         }
 
@@ -613,8 +613,8 @@ public sealed class SeederDataFactory
             CutoffScore = cutoff,
             QualityProfileName = QualityProfiles[random.NextInt(QualityProfiles.Length)],
             IsMonitored = random.NextBool(0.9),
-            LastSyncedAt = RandomTimestamp(random),
-            LastUpgradedAt = currentScore > cutoff && random.NextBool(0.4) ? RandomTimestamp(random) : null,
+            LastSyncedAt = RandomTimestamp(ref random),
+            LastUpgradedAt = currentScore > cutoff && random.NextBool(0.4) ? RandomTimestamp(ref random) : null,
             SeasonNumber = seasonNumber,
             AirDateUtc = airDateUtc,
             LastSearchTime = lastSearchTime,
@@ -643,11 +643,11 @@ public sealed class SeederDataFactory
         };
     }
 
-    private DateTimeOffset TimestampForCycle(DeterministicRandom random, long index)
+    private DateTimeOffset TimestampForCycle(ref DeterministicRandom random, long index)
     {
         if (_sizes.SeekerCycles == 0)
         {
-            return RandomTimestamp(random);
+            return RandomTimestamp(ref random);
         }
 
         SeekerCycle cycle = BuildSeekerCycle(Mod(index, _sizes.SeekerCycles));
@@ -658,7 +658,7 @@ public sealed class SeederDataFactory
         return new DateTimeOffset(cycle.StartedAt.UtcTicks + offset, TimeSpan.Zero);
     }
 
-    private DateTimeOffset RandomTimestamp(DeterministicRandom random, int maxDaysBack = RetentionDays, int guardMinutes = 0)
+    private DateTimeOffset RandomTimestamp(ref DeterministicRandom random, int maxDaysBack = RetentionDays, int guardMinutes = 0)
     {
         long maxTicks = ((long)maxDaysBack * 86400 - guardMinutes * 60) * TimeSpan.TicksPerSecond;
         long offset = (long)(random.NextDouble() * Math.Max(1, maxTicks));
@@ -682,7 +682,7 @@ public sealed class SeederDataFactory
         return new DateTimeOffset(ticks - (ticks % 10), TimeSpan.Zero);
     }
 
-    private DateTimeOffset GeneratorTimelineDate(DeterministicRandom random)
+    private DateTimeOffset GeneratorTimelineDate(ref DeterministicRandom random)
     {
         DateTimeOffset origin = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
         DateTimeOffset date = origin.AddDays(random.NextInt(0, 5 * 365));
@@ -713,8 +713,8 @@ public sealed class SeederDataFactory
             DeterministicRandom random = DeterministicRandom.Create(_seed, "item-title", itemIndex);
             bool sonarrStyle = itemIndex % 2 == 0;
             return sonarrStyle
-                ? $"{SeriesTitle(1 + itemIndex % 2000)} S{random.NextInt(1, 6):D2}E{random.NextInt(1, 25):D2} {ReleaseSuffix(random)}"
-                : $"{MovieTitle(1 + itemIndex % 1500)} ({2018 + random.NextInt(0, 8)}) {ReleaseSuffix(random)}";
+                ? $"{SeriesTitle(1 + itemIndex % 2000)} S{random.NextInt(1, 6):D2}E{random.NextInt(1, 25):D2} {ReleaseSuffix(ref random)}"
+                : $"{MovieTitle(1 + itemIndex % 1500)} ({2018 + random.NextInt(0, 8)}) {ReleaseSuffix(ref random)}";
         }
 
         return $"{AdjectiveWord(fallbackIndex)} {NounWord(fallbackIndex)}";
@@ -750,7 +750,7 @@ public sealed class SeederDataFactory
         return Nouns[(int)(Mod(index, Nouns.Length))];
     }
 
-    private string ReleaseSuffix(DeterministicRandom random)
+    private string ReleaseSuffix(ref DeterministicRandom random)
     {
         string[] resolutions = ["720p", "1080p", "2160p"];
         string[] sources = ["WEB-DL", "BluRay", "HDTV", "WEBRip"];
@@ -778,12 +778,12 @@ public sealed class SeederDataFactory
         return new string(chars, 0, length).Trim('.');
     }
 
-    private static string Pick(DeterministicRandom random, params string[] values)
+    private static string Pick(ref DeterministicRandom random, params string[] values)
     {
         return values[random.NextInt(values.Length)];
     }
 
-    private static TEnum Pick<TEnum>(DeterministicRandom random, params TEnum[] values) where TEnum : struct, Enum
+    private static TEnum Pick<TEnum>(ref DeterministicRandom random, params TEnum[] values) where TEnum : struct, Enum
     {
         return values[random.NextInt(values.Length)];
     }
@@ -799,7 +799,7 @@ public sealed class SeederDataFactory
         _ => EventType.ErroredStrike,
     };
 
-    private static SearchCommandStatus PickSearchStatus(DeterministicRandom random)
+    private static SearchCommandStatus PickSearchStatus(ref DeterministicRandom random)
     {
         int value = random.NextInt(100);
         if (value < 65)
@@ -825,7 +825,7 @@ public sealed class SeederDataFactory
         return SearchCommandStatus.TimedOut;
     }
 
-    private static SeekerSearchOutcome? PickOutcome(DeterministicRandom random, int consecutiveMisses)
+    private static SeekerSearchOutcome? PickOutcome(ref DeterministicRandom random, int consecutiveMisses)
     {
         if (consecutiveMisses > 0)
         {

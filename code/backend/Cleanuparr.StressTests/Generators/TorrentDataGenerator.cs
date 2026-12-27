@@ -69,9 +69,9 @@ public sealed class TorrentDataGenerator
         bool isCompleted = profile is TorrentLoadProfile.Seeding or TorrentLoadProfile.StalledSeeding;
         IReadOnlyList<TorrentFileData> files = GenerateFiles(index);
         long totalSize = files.Sum(file => file.Size);
-        double progress = GetProgress(profile, random);
+        double progress = GetProgress(profile, ref random);
         long downloaded = (long)Math.Round(totalSize * progress);
-        DateTimeOffset addedOn = GeneratorTimeline.PastDate(random, 365);
+        DateTimeOffset addedOn = GeneratorTimeline.PastDate(ref random, 365);
         long seedingTimeSeconds = isCompleted ? random.NextInt(0, 48 * 3600) : 0;
         DateTimeOffset completedOn = isCompleted ? addedOn.AddSeconds(seedingTimeSeconds) : addedOn;
         int categorySlot = random.NextInt(3);
@@ -153,7 +153,7 @@ public sealed class TorrentDataGenerator
         };
     }
 
-    private static double GetProgress(TorrentLoadProfile profile, DeterministicRandom random)
+    private static double GetProgress(TorrentLoadProfile profile, ref DeterministicRandom random)
     {
         return profile switch
         {

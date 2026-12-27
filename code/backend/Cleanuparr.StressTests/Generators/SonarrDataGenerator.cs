@@ -46,8 +46,8 @@ public sealed class SonarrDataGenerator
             QualityProfileId = random.NextInt(1, 4),
             Monitored = random.NextBool(0.85),
             Tags = [],
-            Added = GeneratorTimeline.PastDate(random, 5 * 365),
-            Status = Pick(random, "continuing", "ended", "released"),
+            Added = GeneratorTimeline.PastDate(ref random, 5 * 365),
+            Status = Pick(ref random, "continuing", "ended", "released"),
             SeriesType = "standard",
             Statistics = new SeriesStatistics
             {
@@ -67,7 +67,7 @@ public sealed class SonarrDataGenerator
         return QualityProfileData.Generate();
     }
 
-    private static string Pick(DeterministicRandom random, params string[] values)
+    private static string Pick(ref DeterministicRandom random, params string[] values)
     {
         return values[random.NextInt(values.Length)];
     }

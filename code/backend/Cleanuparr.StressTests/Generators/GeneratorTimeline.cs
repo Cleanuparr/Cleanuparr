@@ -10,7 +10,7 @@ public static class GeneratorTimeline
 {
     private static readonly DateTimeOffset Origin = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    public static DateTimeOffset PastDate(DeterministicRandom random, int maxDaysAgo)
+    public static DateTimeOffset PastDate(ref DeterministicRandom random, int maxDaysAgo)
     {
         return Origin.AddMinutes(random.NextInt(maxDaysAgo * 24 * 60));
     }
