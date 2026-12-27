@@ -17,7 +17,7 @@ const TOTP: TotpSetupResponse = {
 const STATUS: AuthStatus = { setupCompleted: true, plexLinked: false };
 
 interface SetupOptions {
-  createAccount?: Observable<{ userId: string }>;
+  createAccount?: Observable<{ userId: string; setupToken: string }>;
   generateTotp?: Observable<TotpSetupResponse>;
   verifyTotp?: Observable<{ message: string }>;
   completeSetup?: Observable<{ message: string }>;
@@ -57,7 +57,7 @@ describe('SetupComponent', () => {
       },
       createAccount: (username: string, password: string) => {
         createAccountCalls.push([username, password]);
-        return options.createAccount ?? of({ userId: 'user-1' });
+        return options.createAccount ?? of({ userId: 'user-1', setupToken: 'setup-token' });
       },
       generateTotpSetup: () => options.generateTotp ?? of(TOTP),
       verifyTotpSetup: (code: string) => {

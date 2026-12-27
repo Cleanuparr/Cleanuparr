@@ -43,6 +43,7 @@ describe('AuthService', () => {
   function setup(options: SetupOptions = {}) {
     const gets: string[] = [];
     const posts: { url: string; body: unknown }[] = [];
+    const setupTokens: Record<string, string | undefined> = {};
     const navigations: unknown[][] = [];
 
     const http = {
@@ -50,8 +51,9 @@ describe('AuthService', () => {
         gets.push(url);
         return options.status ?? of(status());
       },
-      post: (url: string, body: unknown): Observable<unknown> => {
+      post: (url: string, body: unknown, request?: { headers?: Record<string, string> }): Observable<unknown> => {
         posts.push({ url, body });
+        setupTokens[url] = request?.headers?.['X-Setup-Token'];
         return options.responses?.[url] ?? of({});
       },
     };
@@ -75,7 +77,7 @@ describe('AuthService', () => {
 
     const postsTo = (url: string) => posts.filter((post) => post.url === url);
 
-    return { service, gets, posts, postsTo, navigations };
+    return { service, gets, posts, postsTo, setupTokens, navigations };
   }
 
   beforeEach(() => {
@@ -307,7 +309,7 @@ describe('AuthService', () => {
 
     it('posts the credentials when creating the account', () => {
       const { service, posts } = setup({
-        responses: { '/api/auth/setup/account': of({ userId: 'u1' }) },
+        responses: { '/api/auth/setup/account': of({ userId: 'u1', setupToken: 'setup-token' }) },
       });
 
       service.createAccount('user', 'pass').subscribe();
@@ -316,6 +318,33 @@ describe('AuthService', () => {
         url: '/api/auth/setup/account',
         body: { username: 'user', password: 'pass' },
       });
+    });
+
+    it('sends the setup token with the two factor and Plex steps until setup completes', () => {
+      const { service, setupTokens } = setup({
+        responses: { '/api/auth/setup/account': of({ userId: 'u1', setupToken: 'setup-token' }) },
+      });
+
+      const runSteps = (): void => {
+        service.generateTotpSetup().subscribe();
+        service.verifyTotpSetup('123456').subscribe();
+        service.requestSetupPlexPin().subscribe();
+        service.verifySetupPlexPin(1).subscribe();
+      };
+      const sentTokens = (): (string | undefined)[] => [
+        setupTokens['/api/auth/setup/2fa/generate'],
+        setupTokens['/api/auth/setup/2fa/verify'],
+        setupTokens['/api/auth/setup/plex/pin'],
+        setupTokens['/api/auth/setup/plex/verify'],
+      ];
+
+      service.createAccount('user', 'pass').subscribe();
+      runSteps();
+      expect(sentTokens()).toEqual(['setup-token', 'setup-token', 'setup-token', 'setup-token']);
+
+      service.completeSetup().subscribe();
+      runSteps();
+      expect(sentTokens()).toEqual(['', '', '', '']);
     });
 
     it('does not authenticate from the two factor setup endpoints', () => {
