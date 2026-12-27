@@ -10,6 +10,8 @@ public sealed class PlexAuthService : IPlexAuthService
     private const string PlexApiBaseUrl = "https://plex.tv/api/v2";
     private const string PlexProduct = "Cleanuparr";
 
+    private static readonly Lock ClientIdentifierLock = new();
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<PlexAuthService> _logger;
     private readonly string _clientIdentifier;
@@ -117,27 +119,30 @@ public sealed class PlexAuthService : IPlexAuthService
 
     private static string GetOrCreateClientIdentifier()
     {
-        var path = Path.Combine(ConfigurationPathProvider.GetConfigPath(), "plex-client-id.txt");
-
-        if (File.Exists(path))
+        lock (ClientIdentifierLock)
         {
-            return File.ReadAllText(path).Trim();
+            var path = Path.Combine(ConfigurationPathProvider.GetConfigPath(), "plex-client-id.txt");
+
+            if (File.Exists(path))
+            {
+                return File.ReadAllText(path).Trim();
+            }
+
+            var clientId = Guid.NewGuid().ToString("N");
+
+            var directory = Path.GetDirectoryName(path);
+            if (directory is not null && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            using (StreamWriter writer = new(path, ConfigFilePermissions.CreateNewFileOptions()))
+            {
+                writer.Write(clientId);
+            }
+
+            return clientId;
         }
-
-        var clientId = Guid.NewGuid().ToString("N");
-
-        var directory = Path.GetDirectoryName(path);
-        if (directory is not null && !Directory.Exists(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        using (StreamWriter writer = new(path, ConfigFilePermissions.CreateNewFileOptions()))
-        {
-            writer.Write(clientId);
-        }
-
-        return clientId;
     }
 
     // JSON deserialization models
