@@ -1,6 +1,7 @@
 using Cleanuparr.Infrastructure.Features.DatabaseMigration;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Api.Commands;
 
@@ -22,6 +23,13 @@ public static class MigrateToPostgresCommand
         bool force = args.Contains(ForceFlag);
         SqliteToPostgresMigrator migrator = new();
         MigrationResult result = await migrator.RunAsync(force, new ConsoleProgress(), CancellationToken.None);
+
+        using (ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole()))
+        {
+            ConfigFilePermissions.Restrict(
+                ConfigurationPathProvider.GetConfigPath(),
+                loggerFactory.CreateLogger(nameof(ConfigFilePermissions)));
+        }
 
         if (!result.Success)
         {

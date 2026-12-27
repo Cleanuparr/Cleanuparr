@@ -96,8 +96,17 @@ public static class HostExtensions
         }
         await provider.OnPostMigrateAsync(usersContext.Database, DbContextKind.Users, CancellationToken.None);
         await ApplyConfiguredApiKeyAsync(usersContext);
+        RestrictConfigFilePermissions();
 
         return builder;
+    }
+
+    private static void RestrictConfigFilePermissions()
+    {
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+        ConfigFilePermissions.Restrict(
+            ConfigurationPathProvider.GetConfigPath(),
+            loggerFactory.CreateLogger(nameof(ConfigFilePermissions)));
     }
 
     /// <summary>

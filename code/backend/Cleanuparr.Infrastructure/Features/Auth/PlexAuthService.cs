@@ -132,7 +132,11 @@ public sealed class PlexAuthService : IPlexAuthService
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllText(path, clientId);
+        using (StreamWriter writer = new(path, ConfigFilePermissions.CreateNewFileOptions()))
+        {
+            writer.Write(clientId);
+        }
+
         return clientId;
     }
 

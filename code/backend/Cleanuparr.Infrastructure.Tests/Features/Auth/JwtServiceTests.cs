@@ -150,6 +150,23 @@ public sealed class JwtServiceTests : IDisposable
         jwtService.ValidateLoginToken(jwtService.GenerateSetupToken(Guid.NewGuid())).ShouldBeNull();
     }
 
+    [SkippableFact]
+    public void GetOrCreateSigningKey_CreatesKeyWithoutOtherPermissions()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Unix permissions are not available on Windows");
+
+        JwtService jwtService = new(new FakeTimeProvider(Now));
+
+        jwtService.GetOrCreateSigningKey();
+
+        UnixFileMode mode = File.GetUnixFileMode(Path.Combine(_configDir, "jwt-key.bin"));
+        UnixFileMode otherPermissions =
+            UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        (mode & otherPermissions).ShouldBe(UnixFileMode.None);
+        mode.HasFlag(UnixFileMode.UserRead).ShouldBeTrue();
+        mode.HasFlag(UnixFileMode.UserWrite).ShouldBeTrue();
+    }
+
     [Fact]
     public void ValidateLoginToken_ForALoginAudienceTokenWithAccessType_ReturnsNull()
     {
