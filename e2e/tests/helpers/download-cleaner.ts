@@ -61,15 +61,22 @@ export interface AddSeedingOptions {
   isPrivate?: boolean;
 }
 
+async function requireOk(request: Promise<Response>, action: string, allowMissing = false): Promise<void> {
+  const res = await request;
+  if (!res.ok && !(allowMissing && res.status === 404)) {
+    throw new Error(`${action}: ${res.status} ${await res.text()}`);
+  }
+}
+
 export async function clearDownloadClients(token: string): Promise<void> {
   for (const client of await listDownloadClients(token)) {
-    await deleteDownloadClient(token, client.id);
+    await deleteClient(token, client.id);
   }
 }
 
 export async function deleteClient(token: string, clientId: string | undefined): Promise<void> {
   if (clientId) {
-    await deleteDownloadClient(token, clientId);
+    await requireOk(deleteDownloadClient(token, clientId), 'deleteDownloadClient', true);
   }
 }
 
@@ -115,12 +122,7 @@ export async function enableDownloadCleaner(token: string): Promise<CleanerConfi
     useAdvancedScheduling: current.useAdvancedScheduling ?? false,
     ignoredDownloads: current.ignoredDownloads ?? [],
   };
-  await updateDownloadCleanerConfig(token, {
-    enabled: true,
-    cronExpression: farFutureCron(),
-    useAdvancedScheduling: true,
-    ignoredDownloads: [],
-  });
+  await updateCleanerIgnoredDownloads(token, []);
   return snapshot;
 }
 
@@ -131,21 +133,19 @@ export async function restoreDownloadCleaner(
   if (!snapshot) {
     return;
   }
-  await updateDownloadCleanerConfig(token, {
-    enabled: snapshot.enabled,
-    cronExpression: snapshot.cronExpression,
-    useAdvancedScheduling: snapshot.useAdvancedScheduling,
-    ignoredDownloads: snapshot.ignoredDownloads,
-  });
+  await requireOk(updateDownloadCleanerConfig(token, { ...snapshot }), 'restoreDownloadCleaner');
 }
 
 export async function updateCleanerIgnoredDownloads(token: string, ignoredDownloads: string[]): Promise<void> {
-  await updateDownloadCleanerConfig(token, {
-    enabled: true,
-    cronExpression: farFutureCron(),
-    useAdvancedScheduling: true,
-    ignoredDownloads,
-  });
+  await requireOk(
+    updateDownloadCleanerConfig(token, {
+      enabled: true,
+      cronExpression: farFutureCron(),
+      useAdvancedScheduling: true,
+      ignoredDownloads,
+    }),
+    'updateDownloadCleanerConfig',
+  );
 }
 
 export async function snapshotGeneralConfig(token: string): Promise<Record<string, unknown>> {
@@ -255,7 +255,7 @@ export async function countEvents(api: CleanuparrApi, eventType: string, infoHas
 
 export async function deleteRule(token: string, ruleId: string | undefined): Promise<void> {
   if (ruleId) {
-    await deleteSeedingRule(token, ruleId);
+    await requireOk(deleteSeedingRule(token, ruleId), 'deleteSeedingRule', true);
   }
 }
 
