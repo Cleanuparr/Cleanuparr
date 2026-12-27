@@ -2,6 +2,8 @@ using System.Text.Json;
 using Cleanuparr.Api.Features.Arr.Contracts.Requests;
 using Cleanuparr.Api.Features.DownloadCleaner.Contracts.Requests;
 using Cleanuparr.Api.Features.General.Contracts.Requests;
+using Cleanuparr.Api.Features.QueueCleaner.Contracts.Requests;
+using Cleanuparr.Api.Features.Seeker.Contracts.Requests;
 using Cleanuparr.Api.Json;
 using Cleanuparr.Domain.Enums;
 using Shouldly;
@@ -77,5 +79,45 @@ public class InboundValueValidationTests
     public void EnumMember_ByNumberOrName_IsRead(string value)
     {
         Read<SeedingRuleRequest>($$"""{"privacyType": {{value}}}""").PrivacyType.ShouldBe(TorrentPrivacyType.Private);
+    }
+
+    private sealed class ListModel
+    {
+        public List<string?> NullableItems { get; set; } = [];
+    }
+
+    [Fact]
+    public void NullItem_InTextList_IsRejected()
+    {
+        JsonException general = Should.Throw<JsonException>(
+            () => Read<UpdateGeneralConfigRequest>("""{"ignoredDownloads": ["a", null]}"""));
+        JsonException queueCleaner = Should.Throw<JsonException>(
+            () => Read<UpdateQueueCleanerConfigRequest>("""{"failedImport": {"patterns": [null]}}"""));
+
+        general.Path.ShouldBe("$.ignoredDownloads");
+        general.Message.ShouldStartWith(
+            "The JSON value could not be converted to System.Collections.Generic.List`1[System.String]. Path: $.ignoredDownloads");
+        queueCleaner.Path.ShouldBe("$.failedImport.patterns");
+    }
+
+    [Fact]
+    public void NullItem_InObjectList_IsRejected()
+    {
+        JsonException exception = Should.Throw<JsonException>(
+            () => Read<UpdateSeekerConfigRequest>("""{"instances": [null]}"""));
+
+        exception.Path.ShouldBe("$.instances");
+    }
+
+    [Fact]
+    public void NullItem_InListOfNullableItems_IsRead()
+    {
+        Read<ListModel>("""{"nullableItems": [null]}""").NullableItems.ShouldBe([null]);
+    }
+
+    [Fact]
+    public void TextList_WithoutNullItems_IsRead()
+    {
+        Read<UpdateGeneralConfigRequest>("""{"ignoredDownloads": ["a", ""]}""").IgnoredDownloads.ShouldBe(["a", ""]);
     }
 }

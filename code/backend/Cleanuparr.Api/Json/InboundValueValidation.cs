@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -26,10 +28,11 @@ public static class InboundValueValidation
                 continue;
             }
 
+            bool hasNonNullableItems = HasNonNullableItems(property);
             Action<object, object?> originalSet = property.Set;
             property.Set = (obj, value) =>
             {
-                if (!IsValid(value))
+                if (!IsValid(value) || (hasNonNullableItems && ContainsNull(value)))
                 {
                     // The serializer adds the message and the path only when the exception has no message.
                     throw new JsonException();
@@ -47,4 +50,20 @@ public static class InboundValueValidation
         Enum member => Enum.IsDefined(member.GetType(), member),
         _ => true,
     };
+
+    private static bool HasNonNullableItems(JsonPropertyInfo property)
+    {
+        if (property.PropertyType == typeof(string)
+            || !property.PropertyType.IsAssignableTo(typeof(IEnumerable))
+            || property.AttributeProvider is not PropertyInfo propertyInfo)
+        {
+            return false;
+        }
+
+        NullabilityInfo[] items = new NullabilityInfoContext().Create(propertyInfo).GenericTypeArguments;
+        return items is [{ ReadState: NullabilityState.NotNull }];
+    }
+
+    private static bool ContainsNull(object? value) =>
+        value is IEnumerable items && items.Cast<object?>().Any(item => item is null);
 }
