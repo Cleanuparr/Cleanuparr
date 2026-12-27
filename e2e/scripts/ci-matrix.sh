@@ -41,6 +41,7 @@ suites+=('{
 suites+=('{
   "name": "download-cleaner",
   "budget-minutes": 20,
+  "shards": 2,
   "stack-target": "up-stack-clients",
   "image-variant": "plain",
   "projects": "--project=download-cleaner"
