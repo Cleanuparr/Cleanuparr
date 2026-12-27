@@ -71,6 +71,13 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 continue;
             }
 
+            string? pathError = config.GetPathError();
+            if (pathError is not null)
+            {
+                _logger.LogWarning("skip | {Error}", pathError);
+                continue;
+            }
+
             scannableConfigs.Add(config);
         }
 
