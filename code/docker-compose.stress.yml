@@ -40,7 +40,7 @@ services:
         condition: service_healthy
         required: false
     ports:
-      - "${STRESS_APP_PORT:-5000}:5000"
+      - "127.0.0.1:${STRESS_APP_PORT:-5000}:5000"
     environment:
       PORT: "5000"
       HTTP_PORTS: "5000"
