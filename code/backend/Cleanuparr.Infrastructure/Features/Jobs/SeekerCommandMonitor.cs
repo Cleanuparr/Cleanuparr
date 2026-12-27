@@ -25,6 +25,15 @@ public class SeekerCommandMonitor : BackgroundService
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan AbandonAfter = TimeSpan.FromMinutes(90);
 
+    // A failed import stays queued while the unit is searched again, so it is not a grab of this search.
+    private static readonly HashSet<string> FailedQueueStates = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "importFailed",
+        "failedPending",
+        "failed",
+        "ignored"
+    };
+
     private readonly ILogger<SeekerCommandMonitor> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
@@ -492,6 +501,7 @@ public class SeekerCommandMonitor : BackgroundService
     {
         List<string> grabbedTitles = queue
             .Where(r => MatchesTracker(r, tracker, arrInstance))
+            .Where(r => !FailedQueueStates.Contains(r.TrackedDownloadState))
             .Where(r => !string.IsNullOrEmpty(r.DownloadId))
             .GroupBy(r => r.DownloadId)
             .Select(g => g.First())
