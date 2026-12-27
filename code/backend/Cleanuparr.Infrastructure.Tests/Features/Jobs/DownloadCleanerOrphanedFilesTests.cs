@@ -514,6 +514,59 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.Exists(source).ShouldBeFalse();
         File.ReadAllText(Path.Combine(destination, "root.mkv")).ShouldBe("root");
         File.ReadAllText(Path.Combine(destination, "season 1", "extras", "extra.mkv")).ShouldBe("extra");
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(destination)!).ShouldBe([destination]);
+    }
+
+    [SkippableFact]
+    public void MoveDirectoryByCopy_CopyFails_KeepsTheSourceAndDeletesThePartialCopy()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string source = Path.Combine(_tempRoot, "torrent");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "a.mkv"), "a");
+        string nested = Path.Combine(source, "nested");
+        Directory.CreateDirectory(nested);
+        File.CreateSymbolicLink(Path.Combine(nested, "broken.mkv"), Path.Combine(_tempRoot, "missing.mkv"));
+
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+
+        Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+
+        File.ReadAllText(Path.Combine(source, "a.mkv")).ShouldBe("a");
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(destination)!).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MoveDirectoryByCopy_DestinationExists_LeavesBothFoldersAlone()
+    {
+        string source = Path.Combine(_tempRoot, "torrent");
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(destination);
+        File.WriteAllText(Path.Combine(source, "new.mkv"), "new");
+        File.WriteAllText(Path.Combine(destination, "old.mkv"), "old");
+
+        Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+
+        File.Exists(Path.Combine(source, "new.mkv")).ShouldBeTrue();
+        Directory.GetFileSystemEntries(destination).ShouldBe([Path.Combine(destination, "old.mkv")]);
+    }
+
+    [Fact]
+    public void RestoreLastWriteTime_EntryChangedInTheMeantime_KeepsTheNewDate()
+    {
+        string file = Path.Combine(_tempRoot, "changed.mkv");
+        File.WriteAllText(file, "x");
+        DateTime original = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime reset = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        DateTime changed = new(2026, 1, 1, 12, 5, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, changed);
+
+        OrphanedFilesCleanupService service = (OrphanedFilesCleanupService)_fixture.OrphanedFilesService;
+        service.RestoreLastWriteTime(file, reset, original, isDirectory: false);
+
+        File.GetLastWriteTimeUtc(file).ShouldBe(changed);
     }
 
     [Fact]
@@ -1141,6 +1194,76 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         await RunScanAsync(scanDir, orphanedDir);
 
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_DateCannotBeSet_EntryStaysAndIsNotPurgedOrPublished()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string file = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(file, "x");
+        File.SetLastWriteTimeUtc(file, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        DateTime originalWriteTime = File.GetLastWriteTimeUtc(file);
+
+        OrphanedFilesCleanupService service = (OrphanedFilesCleanupService)_fixture.OrphanedFilesService;
+        service.SetLastWriteTimeUtc = (string _, DateTime _, bool _) => throw new UnauthorizedAccessException("not owner");
+
+        await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
+
+        File.Exists(file).ShouldBeTrue();
+        File.GetLastWriteTimeUtc(file).ShouldBe(originalWriteTime);
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Warning, "needs permission to reset its age", count: 1).ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_FailedMove_RestoresLastWriteTime()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        DateTime now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(orphanedDir, "not a directory");
+        string file = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(file, "x");
+        DateTime originalWriteTime = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, originalWriteTime);
+
+        List<(string Path, DateTime Time)> calls = new();
+        OrphanedFilesCleanupService service = (OrphanedFilesCleanupService)_fixture.OrphanedFilesService;
+        service.SetLastWriteTimeUtc = (string path, DateTime time, bool isDirectory) =>
+        {
+            calls.Add((path, time));
+            if (isDirectory)
+            {
+                Directory.SetLastWriteTimeUtc(path, time);
+            }
+            else
+            {
+                File.SetLastWriteTimeUtc(path, time);
+            }
+        };
+
+        await RunScanAsync(scanDir, orphanedDir);
+
+        File.Exists(file).ShouldBeTrue();
+        File.GetLastWriteTimeUtc(file).ShouldBe(originalWriteTime);
+        calls.Count.ShouldBe(2);
+        calls[0].Path.ShouldBe(file);
+        calls[0].Time.ShouldBeGreaterThanOrEqualTo(now);
+        calls[1].Path.ShouldBe(file);
+        calls[1].Time.ShouldBe(originalWriteTime);
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
         await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
     }
 
