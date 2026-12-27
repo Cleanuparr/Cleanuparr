@@ -52,6 +52,6 @@ test.describe.serial('Local login bypass and other sites', () => {
 
   test('the UI opens without a login', async ({ page }) => {
     await page.goto(`${APP}/dashboard`);
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   });
 });
