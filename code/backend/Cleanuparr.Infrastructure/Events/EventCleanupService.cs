@@ -258,15 +258,16 @@ public class EventCleanupService : BackgroundService
 
         // Sliding window: find items whose most recent strike is older than the inactivity window.
         // As long as a download keeps receiving new strikes, all its strikes are preserved.
-        var inactiveItemIds = await eventsContext.Strikes
+        IQueryable<Guid> inactiveItemIds = eventsContext.Strikes
             .GroupBy(s => s.DownloadItemId)
             .Where(g => g.Max(s => s.CreatedAt) < cutoffDate)
-            .Select(g => g.Key)
-            .ToListAsync();
+            .Select(g => g.Key);
 
-        if (inactiveItemIds.Count > 0)
+        int inactiveItemCount = await inactiveItemIds.CountAsync();
+
+        if (inactiveItemCount > 0)
         {
-            var deletedStrikesCount = await eventsContext.Strikes
+            int deletedStrikesCount = await eventsContext.Strikes
                 .Where(s => inactiveItemIds.Contains(s.DownloadItemId))
                 .ExecuteDeleteAsync();
 
@@ -274,7 +275,7 @@ public class EventCleanupService : BackgroundService
             {
                 _logger.LogInformation(
                     "Cleaned up {count} strikes from {items} inactive items (no new strikes for {hours} hours)",
-                    deletedStrikesCount, inactiveItemIds.Count, inactivityWindowHours);
+                    deletedStrikesCount, inactiveItemCount, inactivityWindowHours);
             }
         }
 
