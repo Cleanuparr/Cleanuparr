@@ -116,7 +116,7 @@ STRESS_EVENT_RETENTION_DAYS ?= 7
 STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup
 STRESS_OUTPUT_ROOT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
 STRESS_OUTPUT ?= $(STRESS_OUTPUT_ROOT)/$(STRESS_SCENARIO)
-STRESS_ALL_ROOT = $(if $(filter file,$(origin STRESS_OUTPUT)),$(STRESS_OUTPUT_ROOT),$(STRESS_OUTPUT))
+STRESS_ALL_ROOT = $(abspath $(if $(filter file,$(origin STRESS_OUTPUT)),$(STRESS_OUTPUT_ROOT),$(STRESS_OUTPUT)))
 
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
 
@@ -155,7 +155,7 @@ stress-run:
 		--mode driver --scenario $(STRESS_SCENARIO) \
 		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 		--queue-items $(STRESS_ITEMS_QUEUE) --seed $(STRESS_SEED) \
-		--repeat $(STRESS_REPEAT) --output $(STRESS_OUTPUT) \
+		--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
 		--app-url http://localhost:$(STRESS_APP_PORT) \
 		--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \
 		--postgres-user $(STRESS_POSTGRES_USER) --postgres-password $(STRESS_POSTGRES_PASS) \
@@ -166,7 +166,7 @@ stress-down:
 	-git worktree remove --force $(STRESS_WORKTREE)
 
 stress:
-	@cleanup() { status=$$?; $(MAKE) --no-print-directory stress-down || true; exit $$status; }; \
+	@cleanup() { status=$$?; $(MAKE) --no-print-directory stress-down || { [ $$status -ne 0 ] || status=1; }; exit $$status; }; \
 	trap cleanup EXIT; \
 	set -e; \
 	$(MAKE) --no-print-directory stress-build-mock; \
