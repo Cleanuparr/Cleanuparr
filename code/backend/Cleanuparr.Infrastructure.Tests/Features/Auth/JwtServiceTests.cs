@@ -10,6 +10,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.Auth;
 
+[Collection("AuthConfigPath")]
 public sealed class JwtServiceTests : IDisposable
 {
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
@@ -148,6 +149,23 @@ public sealed class JwtServiceTests : IDisposable
         JwtService jwtService = new(TimeProvider.System);
 
         jwtService.ValidateLoginToken(jwtService.GenerateSetupToken(Guid.NewGuid())).ShouldBeNull();
+    }
+
+    [SkippableFact]
+    public void GetOrCreateSigningKey_CreatesKeyWithoutOtherPermissions()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Unix permissions are not available on Windows");
+
+        JwtService jwtService = new(new FakeTimeProvider(Now));
+
+        jwtService.GetOrCreateSigningKey();
+
+        UnixFileMode mode = File.GetUnixFileMode(Path.Combine(_configDir, "jwt-key.bin"));
+        UnixFileMode otherPermissions =
+            UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        (mode & otherPermissions).ShouldBe(UnixFileMode.None);
+        mode.HasFlag(UnixFileMode.UserRead).ShouldBeTrue();
+        mode.HasFlag(UnixFileMode.UserWrite).ShouldBeTrue();
     }
 
     [Fact]

@@ -109,7 +109,8 @@ public sealed class JwtService : IJwtService
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllBytes(keyPath, key);
+        using FileStream stream = new(keyPath, ConfigFilePermissions.CreateNewFileOptions());
+        stream.Write(key);
         return key;
     }
 
