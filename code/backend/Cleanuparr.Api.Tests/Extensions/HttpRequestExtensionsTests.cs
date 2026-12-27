@@ -32,7 +32,7 @@ public class HttpRequestExtensionsTests
     {
         HttpRequest request = CreateRequest(Host, fetchSite, origin, referer);
 
-        request.GetOtherSite().ShouldBe(expected);
+        request.GetOtherSite(allowDevServer: false).ShouldBe(expected);
     }
 
     [Theory]
@@ -42,7 +42,7 @@ public class HttpRequestExtensionsTests
     {
         HttpRequest request = CreateRequest("cleanuparr.lan", null, origin, null);
 
-        request.GetOtherSite().ShouldBeNull();
+        request.GetOtherSite(allowDevServer: false).ShouldBeNull();
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public class HttpRequestExtensionsTests
         HttpRequest request = CreateRequest("backend:11011", null, "http://cleanuparr.example", null);
         request.Headers["X-Forwarded-Host"] = forwardedHost;
 
-        request.GetOtherSite().ShouldBe(expected);
+        request.GetOtherSite(allowDevServer: false).ShouldBe(expected);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class HttpRequestExtensionsTests
     {
         HttpRequest request = CreateRequest("[fd00::1]:11011", null, "http://[fd00::1]:11011", null);
 
-        request.GetOtherSite().ShouldBeNull();
+        request.GetOtherSite(allowDevServer: false).ShouldBeNull();
     }
 
     private static HttpRequest CreateRequest(string host, string? fetchSite, string? origin, string? referer)

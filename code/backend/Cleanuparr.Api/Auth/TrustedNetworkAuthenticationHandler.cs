@@ -50,8 +50,7 @@ public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<Authent
             return AuthenticateResult.NoResult();
         }
 
-        // The dev server runs the UI on another port
-        if (!_environment.IsDevelopment() && Request.GetOtherSite() is { } otherSite)
+        if (Request.GetOtherSite(_environment.IsDevelopment()) is { } otherSite)
         {
             Logger.LogWarning(
                 "Login bypass skipped, a page of {OtherSite} sent the request for {Host}",

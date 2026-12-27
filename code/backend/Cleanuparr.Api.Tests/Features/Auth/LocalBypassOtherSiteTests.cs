@@ -91,16 +91,20 @@ public class LocalBypassOtherSiteTests : IClassFixture<CustomWebApplicationFacto
         body.GetProperty("authBypassActive").GetBoolean().ShouldBe(expected);
     }
 
-    [Fact]
-    public async Task Bypass_AppliesToTheDevServer()
+    [Theory]
+    [InlineData("http://127.0.0.1:4200", HttpStatusCode.OK)]
+    [InlineData("http://localhost:4200", HttpStatusCode.OK)]
+    [InlineData("http://other-site.example:4200", HttpStatusCode.Unauthorized)]
+    [InlineData("https://other-site.example", HttpStatusCode.Unauthorized)]
+    public async Task Bypass_InDevelopment_AppliesToTheDevServerOnly(string origin, HttpStatusCode expected)
     {
         using WebApplicationFactory<Program> factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
         using HttpClient client = factory.CreateClient();
-        using HttpRequestMessage request = CreateRequest("/api/configuration/general", "http://127.0.0.1:4200");
+        using HttpRequestMessage request = CreateRequest("/api/configuration/general", origin);
 
         using HttpResponseMessage response = await client.SendAsync(request);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(expected);
     }
 
     private static HttpRequestMessage CreateRequest(string path, string? origin)

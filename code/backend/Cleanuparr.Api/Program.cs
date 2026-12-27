@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Cleanuparr.Api;
 using Cleanuparr.Api.Commands;
 using Cleanuparr.Api.DependencyInjection;
+using Cleanuparr.Api.Extensions;
 using Cleanuparr.Infrastructure.Logging;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Shared.Configuration;
@@ -88,7 +89,7 @@ if (builder.Environment.IsDevelopment())
         options.AddPolicy("DevSpa", policy =>
         {
             policy
-                .WithOrigins("http://localhost:4200", "http://127.0.0.1:4200")
+                .WithOrigins(HttpRequestExtensions.DevServerOrigins)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials();
