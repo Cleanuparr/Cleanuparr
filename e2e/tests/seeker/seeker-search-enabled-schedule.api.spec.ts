@@ -30,15 +30,11 @@ test.describe('Seeker: searchEnabled controls the job schedule', () => {
       });
       expect(enabled.status).toBe(200);
 
-      await expect
-        .poll(
-          async () => {
-            const job: JobInfo = await (await api.jobs.get('Seeker')).json();
-            return job.status === 'Scheduled' && Boolean(job.nextRunTime);
-          },
-          { timeout: 10_000 },
-        )
-        .toBe(true);
+      // A run that started just before this test can still be going.
+      const onJob: JobInfo = await (await api.jobs.get('Seeker')).json();
+      expect(onJob.status).toMatch(/^(Scheduled|Running)$/);
+      expect(onJob.schedule).toBeTruthy();
+      expect(onJob.nextRunTime).toBeTruthy();
     } finally {
       const restore = await api.seeker.updateConfig(original);
       expect(restore.ok).toBe(true);
