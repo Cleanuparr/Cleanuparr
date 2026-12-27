@@ -137,7 +137,7 @@ public sealed class RedirectHttpMessageHandlerTests
     }
 
     [Fact]
-    public async Task SendAsync_CustomHeaderSameHostStartResponse_StillDropsAuthorization()
+    public async Task SendAsync_NoRedirect_PassesAllHeadersThrough()
     {
         (HttpClient client, StubHandler handler) = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpRequestMessage request = CreateSignedRequest(new Uri("http://localhost/start"));
