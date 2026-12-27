@@ -61,6 +61,12 @@ public static class StressDriver
                     StressRunMetrics run = await RunOnceAsync(
                         options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
                     runs.Add(run);
+
+                    if (failures.Count > 0)
+                    {
+                        // The job may still run and would distort the next measurement.
+                        break;
+                    }
                 }
 
                 await ValidateJobScenarioAsync(
