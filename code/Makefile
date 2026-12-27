@@ -177,8 +177,8 @@ stress:
 
 stress-all: stress-build-mock stress-build-app
 	@all_root='$(STRESS_ALL_ROOT)'; \
-	rm -rf "$$all_root"; \
 	failed=0; \
+	for scenario in $(STRESS_ALL_SCENARIOS); do rm -rf "$$all_root/$$scenario"; done; \
 	for scenario in $(STRESS_ALL_SCENARIOS); do \
 		echo "=== stress-all: $$scenario"; \
 		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
