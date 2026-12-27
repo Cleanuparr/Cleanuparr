@@ -26,9 +26,26 @@ test.describe('Account — change password', () => {
     }
   });
 
-  test('changing password with wrong current password returns 400 or 401', async ({ api }) => {
+  test('changing password with wrong current password returns 400 and leaves credentials unchanged', async ({ api, anonymousApi }) => {
     const res = await api.account.changePassword('definitely-not-the-password', 'whatever-new');
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
+    expect(res.status).toBe(400);
+    expect((await res.json()).detail).toBe('Current password is incorrect');
+
+    const oldLogin = await anonymousApi.auth.login(
+      TEST_CONFIG.adminUsername,
+      TEST_CONFIG.adminPassword,
+    );
+    expect(oldLogin.status).toBe(200);
+
+    const newLogin = await anonymousApi.auth.login(TEST_CONFIG.adminUsername, 'whatever-new');
+    expect(newLogin.status).toBe(401);
+
+    const retryAfterSeconds = (await newLogin.json()).retryAfterSeconds ?? 2;
+    await new Promise((resolve) => setTimeout(resolve, retryAfterSeconds * 1000 + 300));
+    const reset = await anonymousApi.auth.login(
+      TEST_CONFIG.adminUsername,
+      TEST_CONFIG.adminPassword,
+    );
+    expect(reset.status).toBe(200);
   });
 });

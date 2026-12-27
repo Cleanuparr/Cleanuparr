@@ -38,6 +38,7 @@ interface ArrangeOptions {
   keepData?: boolean;
   trackedDownloadState?: string;
   sizeleft?: number;
+  control?: boolean;
 }
 
 async function stubHealthyLookingQueue(
@@ -45,29 +46,46 @@ async function stubHealthyLookingQueue(
   downloadId: string,
   trackedDownloadState: string,
   sizeleft: number,
+  controlHash?: string,
 ): Promise<void> {
   await ArrStubs.applyArrDefaults(mocks.arr);
+  const records = [
+    {
+      id: QUEUE_ITEM_ID,
+      seriesId: SERIES_ID,
+      episodeId: EPISODE_ID,
+      title: 'paused.test.s01e02',
+      status: 'ok',
+      trackedDownloadStatus: 'ok',
+      trackedDownloadState,
+      downloadId,
+      protocol: 'torrent',
+      size: 32768,
+      sizeleft,
+    },
+  ];
+  if (controlHash) {
+    records.push({
+      id: QUEUE_ITEM_ID + 1,
+      seriesId: SERIES_ID,
+      episodeId: EPISODE_ID + 1,
+      title: 'active-stalled-control',
+      status: 'ok',
+      trackedDownloadStatus: 'ok',
+      trackedDownloadState: 'downloading',
+      downloadId: controlHash,
+      protocol: 'torrent',
+      size: 32768,
+      sizeleft: 32768,
+    });
+  }
   await mocks.arr.stub(
     ArrStubs.arrRawQueueStub(
       JSON.stringify({
         page: 1,
         pageSize: 50,
-        totalRecords: 1,
-        records: [
-          {
-            id: QUEUE_ITEM_ID,
-            seriesId: SERIES_ID,
-            episodeId: EPISODE_ID,
-            title: 'paused.test.s01e02',
-            status: 'ok',
-            trackedDownloadStatus: 'ok',
-            trackedDownloadState,
-            downloadId,
-            protocol: 'torrent',
-            size: 32768,
-            sizeleft,
-          },
-        ],
+        totalRecords: records.length,
+        records,
       }),
     ),
   );
@@ -100,6 +118,7 @@ async function runQueueCleaner(api: CleanuparrApi, mocks: MockServers): Promise<
 
 interface Arrangement {
   hash: string;
+  controlHash?: string;
   clientId: string;
   arrInstanceId: string;
   ruleId: string;
@@ -167,11 +186,27 @@ async function arrange(
 
   await waitUntilAdded(torrent.infoHash);
 
+  let controlHash: string | undefined;
+  if (options.control) {
+    const control = buildFolderTorrent(join(HOST_DOWNLOADS, client.downloadsDir), `${label}-control-${Date.now()}`);
+    rmSync(control.contentPath, { recursive: true, force: true });
+    await client.driver.addTorrent({
+      metainfo: control.metainfo,
+      savePath: CLIENT_DOWNLOADS,
+      name: control.name,
+      infoHash: control.infoHash,
+    });
+    const waitForControl = client.type === 'rtorrent' ? waitForRTorrentDownloading : waitForUTorrent(false);
+    await waitForControl(control.infoHash);
+    controlHash = control.infoHash;
+  }
+
   await stubHealthyLookingQueue(
     mocks,
     torrent.infoHash,
     options.trackedDownloadState ?? 'downloading',
     options.sizeleft ?? 32768,
+    controlHash,
   );
 
   const created = await api.downloadClient.create(
@@ -213,6 +248,7 @@ async function arrange(
 
   return {
     hash: torrent.infoHash,
+    controlHash,
     clientId: JSON.parse(createdBody).id as string,
     arrInstanceId: JSON.parse(arrBody).id as string,
     ruleId: JSON.parse(ruleBody).id as string,
@@ -255,7 +291,7 @@ test.describe('Queue Cleaner stall check on rTorrent', () => {
     let arranged: Arrangement | undefined;
 
     try {
-      arranged = await arrange(api, mocks, 'stall-paused', RTORRENT, waitForRTorrentDownloading);
+      arranged = await arrange(api, mocks, 'stall-paused', RTORRENT, waitForRTorrentDownloading, { control: true });
 
       await rtorrent.pause(arranged.hash);
       expect(await rtorrent.getState(arranged.hash), 'd.pause leaves d.state at 1').toBe(1);
@@ -265,6 +301,12 @@ test.describe('Queue Cleaner stall check on rTorrent', () => {
       // The second run starts only after the first finishes.
       await runQueueCleaner(api, mocks);
 
+      await expect
+        .poll(() => countEvents(api, 'StalledStrike', arranged!.controlHash!), {
+          message: 'the active stalled control was never struck',
+          timeout: 60_000,
+        })
+        .toBeGreaterThanOrEqual(1);
       expect(await countEvents(api, 'StalledStrike', arranged.hash)).toBe(0);
       expect(await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/.*' })).toHaveLength(0);
     } finally {
@@ -300,7 +342,7 @@ test.describe('Queue Cleaner stall check on uTorrent', () => {
     let arranged: Arrangement | undefined;
 
     try {
-      arranged = await arrange(api, mocks, 'stall-paused', UTORRENT, waitForUTorrent(false));
+      arranged = await arrange(api, mocks, 'stall-paused', UTORRENT, waitForUTorrent(false), { control: true });
 
       await utorrent.pause(arranged.hash);
       await expect
@@ -315,6 +357,12 @@ test.describe('Queue Cleaner stall check on uTorrent', () => {
       // The second run starts only after the first finishes.
       await runQueueCleaner(api, mocks);
 
+      await expect
+        .poll(() => countEvents(api, 'StalledStrike', arranged!.controlHash!), {
+          message: 'the active stalled control was never struck',
+          timeout: 60_000,
+        })
+        .toBeGreaterThanOrEqual(1);
       expect(await countEvents(api, 'StalledStrike', arranged.hash)).toBe(0);
       expect(await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/.*' })).toHaveLength(0);
     } finally {
@@ -332,11 +380,18 @@ test.describe('Queue Cleaner stall check on uTorrent', () => {
         keepData: true,
         trackedDownloadState: 'importPending',
         sizeleft: 0,
+        control: true,
       });
       await runQueueCleaner(api, mocks);
       // The second run starts only after the first finishes.
       await runQueueCleaner(api, mocks);
 
+      await expect
+        .poll(() => countEvents(api, 'StalledStrike', arranged!.controlHash!), {
+          message: 'the active stalled control was never struck',
+          timeout: 60_000,
+        })
+        .toBeGreaterThanOrEqual(1);
       expect(await countEvents(api, 'StalledStrike', arranged.hash)).toBe(0);
       expect(await mocks.arr.findRequests({ method: 'DELETE', urlPattern: '/api/v3/queue/.*' })).toHaveLength(0);
     } finally {

@@ -15,9 +15,18 @@ test.describe('Seeker — search stats', () => {
     expect(Array.isArray(body) || Array.isArray(body.items) || Array.isArray(body.records)).toBe(true);
   });
 
-  test('GET /events accepts severity filter', async ({ api }) => {
-    const res = await api.seeker.getSearchEvents({ severity: 'info' });
-    expect(res.status).toBe(200);
+  test('GET /events validates searchStatus filter values', async ({ api }) => {
+    const invalid = await api.seeker.getSearchEvents({ searchStatus: 'NotAStatus' });
+    expect(invalid.status).toBe(400);
+
+    const filtered = await api.seeker.getSearchEvents({
+      searchStatus: 'Completed',
+      instanceId: '00000000-0000-0000-0000-000000000000',
+    });
+    expect(filtered.status).toBe(200);
+    const body = await filtered.json();
+    expect(body.items).toEqual([]);
+    expect(body.totalCount).toBe(0);
   });
 
   test('GET requires auth', async ({ anonymousApi }) => {

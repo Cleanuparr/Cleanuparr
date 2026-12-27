@@ -25,6 +25,8 @@ export interface DownloadClientPayload {
   httpAuthUsername?: string;
   httpAuthPassword?: string;
   useFloodTags?: boolean;
+  downloadDirectorySource?: string;
+  downloadDirectoryTarget?: string;
   /** Existing client id, for test-connection requests that resolve a masked secret. */
   clientId?: string;
 }

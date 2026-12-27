@@ -170,37 +170,182 @@ test.describe('SignalR — app hub', () => {
       enabled: true,
     });
     expect(created.ok, `createInstance: ${created.status}`).toBe(true);
-
-    // Removal needs three strikes, one per run.
-    await expect
-      .poll(
-        async () => {
-          await api.jobs.trigger('QueueCleaner');
-          return (await ArrStubs.readDeletes(mocks.arr)).length;
-        },
-        { timeout: 120_000, intervals: [2_000] },
-      )
-      .toBeGreaterThan(0);
+    const instanceId = (await created.json()).id as string;
 
     const connection = connect();
-    await connection.start();
-    expect(connection.state).toBe('Connected');
-
     try {
-      const events = await hubArrayWhenFilled(connection, 'GetRecentEvents', 'EventsReceived', 5);
-      expectKeys(events[0], EVENT_KEYS);
+      await connection.start();
+      expect(connection.state).toBe('Connected');
 
-      const manualEvents = await hubArrayWhenFilled(
+      const pushedEventPromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'EventReceived',
+        (payload) =>
+          payload.eventType === 'FailedImportStrike' &&
+          String(payload.itemHash ?? '').toUpperCase() === DOWNLOAD_ID,
+        120_000,
+      );
+      const pushedStrikePromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'StrikeReceived',
+        (payload) => String(payload.downloadId ?? '').toUpperCase() === DOWNLOAD_ID,
+        120_000,
+      );
+      const pushedManualPromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'ManualEventReceived',
+        (payload) =>
+          payload.type === 'SearchNotTriggered' &&
+          String(payload.itemHash ?? '').toLowerCase() === DOWNLOAD_ID.toLowerCase(),
+        120_000,
+      );
+
+      // Removal needs three strikes, one per run.
+      await expect
+        .poll(
+          async () => {
+            await api.jobs.trigger('QueueCleaner');
+            return (await ArrStubs.readDeletes(mocks.arr)).length;
+          },
+          { timeout: 120_000, intervals: [2_000] },
+        )
+        .toBeGreaterThan(0);
+
+      const pushedEvent = await pushedEventPromise;
+      expectKeys(pushedEvent, EVENT_KEYS);
+      expect(pushedEvent).toMatchObject({
+        eventType: 'FailedImportStrike',
+        itemTitle: TITLE,
+        isDryRun: false,
+        strikeCount: 1,
+      });
+      expect(String(pushedEvent.itemHash).toUpperCase()).toBe(DOWNLOAD_ID);
+
+      const pushedStrike = await pushedStrikePromise;
+      expectKeys(pushedStrike, STRIKE_KEYS);
+      expect(pushedStrike).toMatchObject({
+        type: 'FailedImport',
+        title: TITLE,
+        isDryRun: false,
+      });
+      expect(String(pushedStrike.downloadId).toUpperCase()).toBe(DOWNLOAD_ID);
+
+      const pushedManual = await pushedManualPromise;
+      expectKeys(pushedManual, MANUAL_EVENT_KEYS);
+      expect(pushedManual).toMatchObject({
+        type: 'SearchNotTriggered',
+        itemTitle: TITLE,
+        severity: 'Warning',
+        isResolved: false,
+        isDryRun: false,
+        resolvedAt: null,
+      });
+      expect(String(pushedManual.itemHash).toLowerCase()).toBe(DOWNLOAD_ID.toLowerCase());
+
+      const events = (await hubArrayWhenFilled(
+        connection,
+        'GetRecentEvents',
+        'EventsReceived',
+        5,
+      )) as Array<Record<string, unknown>>;
+      expectKeys(events[0], EVENT_KEYS);
+      for (let i = 1; i < events.length; i++) {
+        expect(Date.parse(events[i - 1].timestamp as string)).toBeGreaterThanOrEqual(
+          Date.parse(events[i].timestamp as string),
+        );
+      }
+      const ourEvents = events.filter(
+        (event) => String(event.itemHash ?? '').toUpperCase() === DOWNLOAD_ID,
+      );
+      expect(ourEvents.length).toBeGreaterThan(0);
+      expect(ourEvents.every((event) => event.isDryRun === false)).toBe(true);
+      // The job can still write events between two queries.
+      await expect(async () => {
+        const [latest] = (await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 5)) as Array<
+          Record<string, unknown>
+        >;
+        const newestEvent = (await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 1)) as Array<
+          Record<string, unknown>
+        >;
+        expect(newestEvent).toHaveLength(1);
+        expect(newestEvent[0].timestamp).toBe(latest.timestamp);
+      }).toPass({ timeout: 10_000 });
+      const manyEvents = await hubArray(connection, 'GetRecentEvents', 'EventsReceived', 1000);
+      expect(manyEvents.length).toBeLessThanOrEqual(100);
+
+      const manualEvents = (await hubArrayWhenFilled(
         connection,
         'GetRecentManualEvents',
         'ManualEventsReceived',
         100,
-      );
+      )) as Array<Record<string, unknown>>;
       expectKeys(manualEvents[0], MANUAL_EVENT_KEYS);
+      expect(manualEvents.length).toBeLessThanOrEqual(100);
+      for (const event of manualEvents) {
+        expect(event.isResolved).toBe(false);
+      }
+      for (let i = 1; i < manualEvents.length; i++) {
+        expect(Date.parse(manualEvents[i - 1].timestamp as string)).toBeLessThanOrEqual(
+          Date.parse(manualEvents[i].timestamp as string),
+        );
+      }
+      const ourManual = manualEvents.find(
+        (event) => String(event.itemHash ?? '').toLowerCase() === DOWNLOAD_ID.toLowerCase(),
+      );
+      expect(ourManual).toMatchObject({
+        type: 'SearchNotTriggered',
+        itemTitle: TITLE,
+        severity: 'Warning',
+        isResolved: false,
+        isDryRun: false,
+      });
+      const oneManual = (await hubArray(
+        connection,
+        'GetRecentManualEvents',
+        'ManualEventsReceived',
+        1,
+      )) as Array<Record<string, unknown>>;
+      expect(oneManual).toHaveLength(1);
+      expect(oneManual[0].id).toBe(manualEvents[0].id);
 
-      const strikes = await hubArrayWhenFilled(connection, 'GetRecentStrikes', 'StrikesReceived', 5);
+      const resolve = await api.manualEvents.resolve(ourManual!.id as string);
+      expect(resolve.status).toBe(200);
+      const unresolvedManual = (await hubArray(
+        connection,
+        'GetRecentManualEvents',
+        'ManualEventsReceived',
+        100,
+      )) as Array<Record<string, unknown>>;
+      expect(unresolvedManual.some((event) => event.id === ourManual!.id)).toBe(false);
+      expect(unresolvedManual.every((event) => event.isResolved === false)).toBe(true);
+
+      const strikes = (await hubArrayWhenFilled(
+        connection,
+        'GetRecentStrikes',
+        'StrikesReceived',
+        5,
+      )) as Array<Record<string, unknown>>;
       expectKeys(strikes[0], STRIKE_KEYS);
-      expect(strikes[0]).toMatchObject({ title: TITLE });
+      expect(strikes[0]).toMatchObject({
+        title: TITLE,
+        type: 'FailedImport',
+        isDryRun: false,
+      });
+      expect(String(strikes[0].downloadId).toUpperCase()).toBe(DOWNLOAD_ID);
+      expect(strikes.length).toBeLessThanOrEqual(5);
+      for (let i = 1; i < strikes.length; i++) {
+        expect(Date.parse(strikes[i - 1].createdAt as string)).toBeGreaterThanOrEqual(
+          Date.parse(strikes[i].createdAt as string),
+        );
+      }
+      const oneStrike = (await hubArray(
+        connection,
+        'GetRecentStrikes',
+        'StrikesReceived',
+        1,
+      )) as Array<Record<string, unknown>>;
+      expect(oneStrike).toHaveLength(1);
+      expect(oneStrike[0].id).toBe(strikes[0].id);
 
       const logs = await hubArrayWhenFilled(connection, 'GetRecentLogs', 'LogsReceived');
       expectKeys(logs[0], LOG_KEYS);
@@ -208,17 +353,22 @@ test.describe('SignalR — app hub', () => {
       const jobs = await hubArrayWhenFilled(connection, 'GetJobStatus', 'JobsStatusUpdate');
       expectKeys(jobs[0], JOB_KEYS);
     } finally {
-      await connection.stop();
+      await connection.stop().catch(() => undefined);
+      await api.arr.deleteInstance('sonarr', instanceId);
+      await api.queueCleaner.updateConfig(current);
     }
   });
 
-  test('AppStatusUpdated is pushed on connect', async () => {
+  test('AppStatusUpdated and HealthSnapshot are pushed on connect', async () => {
     const connection = connect();
     const statusPromise = waitForEvent<Record<string, unknown>>(connection, 'AppStatusUpdated');
+    const snapshotPromise = waitForEvent<Record<string, unknown>>(connection, 'HealthSnapshot');
     await connection.start();
 
     try {
       expectKeys(await statusPromise, ['currentVersion', 'latestVersion']);
+      const snapshot = await snapshotPromise;
+      expectKeys(snapshot, ['clients', 'arrs']);
     } finally {
       await connection.stop();
     }

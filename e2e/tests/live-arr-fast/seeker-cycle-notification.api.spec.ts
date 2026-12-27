@@ -23,7 +23,8 @@ async function cycleCompletedEventCount(api: CleanuparrApi): Promise<number> {
 }
 
 test.describe('Seeker cycle completed notification', () => {
-  let providerId: string | undefined;
+  let providerIds: string[] = [];
+  let providerCounter = 0;
 
   test.beforeEach(async ({ mocks }) => {
     await resetLiveArrState();
@@ -32,24 +33,25 @@ test.describe('Seeker cycle completed notification', () => {
   });
 
   test.afterEach(async ({ api }) => {
-    if (providerId) {
-      await api.notifications.delete(providerId);
-      providerId = undefined;
+    for (const id of providerIds.splice(0)) {
+      await api.notifications.delete(id);
     }
     await teardownInstances(api);
     await resetLiveArrState();
   });
 
-  async function createProvider(api: CleanuparrApi, onSeekerCycleCompleted: boolean): Promise<void> {
+  async function createProvider(api: CleanuparrApi, onSeekerCycleCompleted: boolean): Promise<string> {
+    const token = `gotify-app-token-${providerCounter++}`;
     const created = await api.notifications.create('gotify', {
-      name: `gotify-seeker-cycle-${Date.now()}`,
+      name: `gotify-seeker-cycle-${Date.now()}-${providerCounter}`,
       serverUrl: TEST_CONFIG.mocks.notifyUrl,
-      applicationToken: 'gotify-app-token',
+      applicationToken: token,
       onSeekerCycleCompleted,
     });
     const body = await created.text();
     expect(created.status, body).toBeLessThan(300);
-    providerId = JSON.parse(body).id as string;
+    providerIds.push(JSON.parse(body).id as string);
+    return token;
   }
 
   // Resolves once the cycle is marked complete, which is when the notification would be sent.
@@ -76,10 +78,18 @@ test.describe('Seeker cycle completed notification', () => {
     return instanceId;
   }
 
-  const cycleMessages = async (mocks: MockServers) =>
-    (await mocks.notify.findRequests({ method: 'POST', urlPath: '/message' })).filter((r) =>
+  const cycleMessages = async (mocks: MockServers, token?: string) => {
+    const requests = (await mocks.notify.findRequests({ method: 'POST', urlPath: '/message' })).filter((r) =>
       (r.body ?? '').includes(TITLE),
     );
+    if (!token) {
+      return requests;
+    }
+    return requests.filter((r) => {
+      const url = new URL(`http://stub${r.url}`);
+      return url.searchParams.get('token') === token;
+    });
+  };
 
   test('notifies once when a cycle completes', async ({ api, mocks }) => {
     test.setTimeout(180_000);
@@ -106,15 +116,19 @@ test.describe('Seeker cycle completed notification', () => {
   test('stays silent when the cycle completed toggle is off', async ({ api, mocks }) => {
     test.setTimeout(180_000);
 
-    await createProvider(api, false);
+    const controlToken = await createProvider(api, true);
+    const disabledToken = await createProvider(api, false);
     const eventsBefore = await cycleCompletedEventCount(api);
 
     await completeCycle(api);
 
     await expect.poll(() => cycleCompletedEventCount(api), { timeout: SETTLE_MS }).toBe(eventsBefore + 1);
 
-    // The notification queue sends after the event is saved, so give a send time to arrive.
-    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-    expect(await cycleMessages(mocks)).toHaveLength(0);
+    await expect.poll(async () => (await cycleMessages(mocks, controlToken)).length, { timeout: 30_000 }).toBe(1);
+    const controlMessages = await cycleMessages(mocks, controlToken);
+    expect(controlMessages[0].body).toContain('E2E live radarr');
+
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+    expect(await cycleMessages(mocks, disabledToken)).toHaveLength(0);
   });
 });

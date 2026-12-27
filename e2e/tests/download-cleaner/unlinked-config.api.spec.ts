@@ -19,13 +19,10 @@ test.describe('DownloadCleaner — unlinked config', () => {
     // Backend returns 204 when no unlinked config row exists for the client.
     expect([200, 204]).toContain(initial.status);
 
-    // Note: when ignoredRootDirs contains paths the backend validates they
-    // exist on the filesystem and rejects if any are missing. Use [] to keep
-    // the test environment-agnostic.
     const update = await api.downloadCleaner.updateUnlinkedConfig(created.id, {
       enabled: true,
       categories: ['radarr', 'sonarr'],
-      ignoredRootDirs: [],
+      ignoredRootDirs: ['/e2e-downloads'],
       useTag: true,
       recheckHardLinksBeforeCleanup: true,
       targetCategory: 'cleanuparr-unlinked',
@@ -35,6 +32,8 @@ test.describe('DownloadCleaner — unlinked config', () => {
     const after = await (await api.downloadCleaner.getUnlinkedConfig(created.id)).json();
     expect(after.enabled).toBe(true);
     expect(after.categories).toEqual(expect.arrayContaining(['radarr', 'sonarr']));
+    expect(after.ignoredRootDirs).toEqual(['/e2e-downloads']);
+    expect(after.useTag).toBe(true);
     expect(after.targetCategory).toBe('cleanuparr-unlinked');
     expect(after.recheckHardLinksBeforeCleanup).toBe(true);
   });

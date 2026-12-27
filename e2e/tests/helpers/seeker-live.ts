@@ -227,6 +227,7 @@ export interface SearchEvent {
   isDryRun: boolean;
   grabbedItems: string[] | null;
   searchReason: string;
+  searchType: string;
   contentKind: string | null;
 }
 

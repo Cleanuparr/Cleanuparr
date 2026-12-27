@@ -9,10 +9,14 @@ import {
   updateDownloadCleanerConfig,
   getDownloadCleanerConfig,
   updateOrphanedFilesConfig,
-  triggerJob,
+  runJob,
 } from '../helpers/app-api';
+import { DownloadClientStubs } from '../helpers/mocks';
+import { WireMockClient } from '../helpers/mocks/wiremock-client';
+import { TEST_CONFIG } from '../helpers/test-config';
 import { resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
 /**
  * Regression guard for the orphaned-files cleanup safety bail.
@@ -22,9 +26,8 @@ import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
  * every scan-directory entry look unclaimed, so the cleaner moves real
  * downloads out.
  *
- * This spec points the client at a port nothing listens on. That hits the
- * catch path in `TryAddClaimedPathsAsync`, or the LoginAsync skip above it.
- * Both produce the same outcome for the user.
+ * One client refuses the connection, so the job drops it at login.
+ * The other logs in and then fails to list its torrents.
  *
  * A reachable client reporting 0 torrents is the opposite case: it claims
  * nothing, so the cleaner does scan its directories. See
@@ -39,19 +42,20 @@ const HOST_ORPHANED_DIR = join(HOST_DOWNLOADS, SLUG, 'orphaned');
 const APP_SCAN_DIR = `${APP_DOWNLOADS}/${SLUG}`;
 const APP_ORPHANED_DIR = `${APP_DOWNLOADS}/${SLUG}/orphaned`;
 
+const CONTROL_SLUG = 'qbittorrent-unreachable-control';
+const HOST_CONTROL_SCAN_DIR = join(HOST_DOWNLOADS, CONTROL_SLUG);
+const HOST_CONTROL_ORPHANED_DIR = join(HOST_CONTROL_SCAN_DIR, 'orphaned');
+const APP_CONTROL_SCAN_DIR = `${APP_DOWNLOADS}/${CONTROL_SLUG}`;
+const APP_CONTROL_ORPHANED_DIR = `${APP_CONTROL_SCAN_DIR}/orphaned`;
+
+const healthy = new QBittorrentDriver();
+const brokenClient = new WireMockClient(TEST_CONFIG.mocks.downloadClientAdminUrl);
+
 function writeFile(dir: string, name: string, content = 'real-download'): string {
   mkdirShared(dir);
   const path = join(dir, name);
   writeFileShared(path, content);
   return path;
-}
-
-async function triggerAndSettle(token: string): Promise<void> {
-  const res = await triggerJob(token, 'DownloadCleaner');
-  expect(res.ok, `triggerJob: ${res.status}`).toBe(true);
-  // No seeding downloads to wait on -> only the cleaner's own bookkeeping +
-  // filesystem walk. 3s is the same window used by orphaned-files-behaviors.
-  await new Promise((r) => setTimeout(r, 3000));
 }
 
 test.describe.serial('Orphaned files cleanup — refuses to scan when client data is untrusted', () => {
@@ -74,6 +78,8 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     });
 
     mkdirShared(HOST_DOWNLOADS);
+    await healthy.ready();
+    await healthy.clearAllTorrents();
   });
 
   test.beforeEach(async () => {
@@ -81,6 +87,8 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     // A scan that runs anyway lands it in HOST_ORPHANED_DIR.
     resetDirectory(HOST_SCAN_DIR);
     mkdirShared(HOST_ORPHANED_DIR);
+    resetDirectory(HOST_CONTROL_SCAN_DIR);
+    mkdirShared(HOST_CONTROL_ORPHANED_DIR);
 
     // Each test registers its own client; remove anything stale.
     const existing = await listDownloadClients(token);
@@ -89,8 +97,33 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     }
   });
 
+  test.afterEach(async () => {
+    await brokenClient.resetAll();
+  });
+
   test('Unreachable download client → files in the scan dir are not moved', async () => {
-    test.setTimeout(60_000);
+    // Nothing listens on port 1, so the qBit client fails to connect.
+    await expectFilesLeftAlone('http://127.0.0.1:1');
+  });
+
+  test('Failing torrent list after a good login → files in the scan dir are not moved', async () => {
+    await brokenClient.stubMany([
+      DownloadClientStubs.qbitLoginOkStub(),
+      DownloadClientStubs.qbitVersionStub(),
+      {
+        request: { method: 'GET', urlPath: '/api/v2/torrents/info' },
+        response: { status: 500, body: 'broken' },
+      },
+    ]);
+
+    await expectFilesLeftAlone(TEST_CONFIG.mocks.downloadClientUrl);
+
+    const lists = await brokenClient.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/info' });
+    expect(lists.length, 'the job never asked for the torrent list').toBeGreaterThan(0);
+  });
+
+  async function expectFilesLeftAlone(host: string): Promise<void> {
+    test.setTimeout(90_000);
 
     const realDownload = writeFile(HOST_SCAN_DIR, 'real-download.mkv');
 
@@ -98,8 +131,7 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
       enabled: true,
       name: 'qBittorrent unreachable',
       typeName: 'qBittorrent',
-      // Nothing listens on port 1, so the qBit client fails to connect.
-      host: 'http://127.0.0.1:1',
+      host,
       username: 'admin',
       password: 'adminadmin',
       downloadDirectorySource: '/downloads',
@@ -116,10 +148,41 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     });
     expect(ofcRes.ok, `updateOrphanedFilesConfig: ${ofcRes.status}`).toBe(true);
 
-    await triggerAndSettle(token);
+    // A healthy client with an empty torrent list still scans: it moves its own orphan.
+    const controlOrphan = writeFile(HOST_CONTROL_SCAN_DIR, 'control-orphan.mkv', 'orphan');
+    const controlRes = await createDownloadClient(token, {
+      enabled: true,
+      name: 'qBittorrent unreachable control',
+      typeName: healthy.typeName,
+      host: healthy.cleanuparrHost,
+      username: healthy.username ?? '',
+      password: healthy.password ?? '',
+      downloadDirectorySource: '/downloads',
+      downloadDirectoryTarget: APP_CONTROL_SCAN_DIR,
+    });
+    expect(controlRes.ok, `createControlDownloadClient: ${controlRes.status}`).toBe(true);
+    const control = await controlRes.json();
+    try {
+      const controlOfc = await updateOrphanedFilesConfig(token, control.id, {
+        enabled: true,
+        scanDirectories: [APP_CONTROL_SCAN_DIR],
+        orphanedDirectory: APP_CONTROL_ORPHANED_DIR,
+        minFileAgeHours: 0,
+      });
+      expect(controlOfc.ok, `control updateOrphanedFilesConfig: ${controlOfc.status}`).toBe(true);
+
+      await runJob(token, 'DownloadCleaner');
+      expect(
+        existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-orphan.mkv')),
+        'the healthy control client never moved its orphan',
+      ).toBe(true);
+      expect(existsSync(controlOrphan)).toBe(false);
+    } finally {
+      await deleteDownloadClient(token, control.id);
+    }
 
     expect(existsSync(realDownload)).toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'real-download.mkv'))).toBe(false);
     expect(readdirSync(HOST_ORPHANED_DIR)).toHaveLength(0);
-  });
+  }
 });

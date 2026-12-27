@@ -11,6 +11,8 @@
 #
 # budget-minutes caps the test step. A leg past 80% of it warns, so split it then.
 #
+# shards turns one suite into that many legs, each running part of its specs.
+#
 set -euo pipefail
 
 suites=()
@@ -21,7 +23,7 @@ suites+=('{
   "budget-minutes": 15,
   "stack-target": "up-stack-core",
   "image-variant": "plain",
-  "projects": "--project=account --project=api-key-env --project=arr --project=auth --project=blacklist-sync --project=core --project=general --project=notifications --project=oidc --project=queue-cleaner --project=regression --project=seeker --project=signalr"
+  "projects": "--project=account --project=api-key-env --project=arr --project=auth --project=blacklist-sync --project=core --project=general --project=notifications --project=oidc --project=regression --project=seeker --project=signalr"
 }')
 
 # Same stack, but the app is built from patched sources so the Seeker can be
@@ -39,6 +41,7 @@ suites+=('{
 suites+=('{
   "name": "download-cleaner",
   "budget-minutes": 20,
+  "shards": 2,
   "stack-target": "up-stack-clients",
   "image-variant": "plain",
   "projects": "--project=download-cleaner"
@@ -50,6 +53,14 @@ suites+=('{
   "stack-target": "up-stack-clients",
   "image-variant": "plain",
   "projects": "--project=download-client"
+}')
+
+suites+=('{
+  "name": "queue-cleaner",
+  "budget-minutes": 20,
+  "stack-target": "up-stack-clients",
+  "image-variant": "plain",
+  "projects": "--project=queue-cleaner"
 }')
 
 suites+=('{
@@ -72,7 +83,8 @@ suites+=('{
 # Same stack as live-arr, patched like seeker-fast.
 suites+=('{
   "name": "live-arr-fast",
-  "budget-minutes": 25,
+  "budget-minutes": 20,
+  "shards": 2,
   "stack-target": "up-stack-arr",
   "image-variant": "patched",
   "projects": "--project=live-arr-fast"
@@ -103,6 +115,13 @@ if [ -n "$problems" ]; then
   sed 's/^/ci-matrix: /' <<<"$problems" >&2
   exit 1
 fi
+
+matrix=$(jq '[.[] | (.shards // 1) as $total
+  | if $total == 1 then .
+    else range(1; $total + 1) as $shard
+      | .name += "-\($shard)" | .projects += " --shard=\($shard)/\($total)"
+    end
+  | del(.shards)]' <<<"$matrix")
 
 # jq compacts it to the single line an Actions output needs, and rejects a malformed entry.
 jq -c <<<"$matrix" '

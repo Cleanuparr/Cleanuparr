@@ -1,6 +1,23 @@
 import { test, expect } from '../fixtures/base';
+import type { CleanuparrApi } from '../helpers/api';
 
-const TRIGGERABLE = ['QueueCleaner', 'MalwareBlocker', 'DownloadCleaner', 'BlacklistSync'] as const;
+const TRIGGERABLE = ['QueueCleaner', 'MalwareBlocker', 'DownloadCleaner', 'BlacklistSynchronizer'] as const;
+
+interface JobBody {
+  jobType?: string;
+  status: string;
+  schedule?: string;
+  lastRunStatus?: string | null;
+  lastRunError?: string | null;
+}
+
+async function finishedRuns(api: CleanuparrApi, jobType: string): Promise<number> {
+  const body = (await (await api.stats.get({ hours: 24 })).json()) as {
+    jobs?: { byType?: Record<string, { completed?: number; failed?: number } | undefined> };
+  };
+  const runs = body.jobs?.byType?.[jobType];
+  return (runs?.completed ?? 0) + (runs?.failed ?? 0);
+}
 
 test.describe('Core — jobs', () => {
   test('GET /api/jobs returns array of job statuses', async ({ api }) => {
@@ -20,25 +37,43 @@ test.describe('Core — jobs', () => {
   });
 
   for (const type of TRIGGERABLE) {
-    test(`POST /trigger ${type} returns success or a 4xx if the job is not configured`, async ({ api }) => {
+    test(`POST /trigger ${type} runs the job once and records its outcome`, async ({ api }) => {
+      const before = await finishedRuns(api, type);
+
       const res = await api.jobs.trigger(type);
-      // BlacklistSync refuses to trigger until a blacklist path is configured
-      // (returns 400). Other jobs will run immediately.
-      expect(res.status === 200 || (res.status >= 400 && res.status < 500)).toBe(true);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.message).toContain(type);
+
+      await expect
+        .poll(() => finishedRuns(api, type), { timeout: 30_000, intervals: [500] })
+        .toBeGreaterThan(before);
+
+      const job: JobBody = await (await api.jobs.get(type)).json();
+      expect(job.lastRunStatus).toBe('Completed');
+      expect(job.lastRunError ?? null).toBeNull();
     });
   }
 
-  test('POST /trigger Seeker is rejected', async ({ api }) => {
-    const res = await api.jobs.trigger('Seeker');
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
+  test('POST /trigger rejects the Seeker and unknown job names', async ({ api }) => {
+    const seeker = await api.jobs.trigger('Seeker');
+    expect(seeker.status).toBe(400);
+    expect((await seeker.json()).detail).toBe('The Seeker job cannot be manually triggered');
+
+    const unknown = await api.jobs.trigger('NotAJob');
+    expect(unknown.status).toBe(400);
   });
 
-  test('PUT /schedule rejects invalid interval', async ({ api }) => {
+  test('PUT /schedule rejects an invalid interval and leaves the schedule unchanged', async ({ api }) => {
+    const before: JobBody = await (await api.jobs.get('QueueCleaner')).json();
+
     const res = await api.jobs.updateSchedule('QueueCleaner', { every: 7, type: 'Minutes' });
-    // Backend surfaces invalid intervals as either 400 (validation) or 500
-    // (unhandled ValidationException) depending on the job — both are rejection.
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(400);
+    expect((await res.json()).detail).toContain('Invalid value for Minutes: 7');
+
+    const after: JobBody = await (await api.jobs.get('QueueCleaner')).json();
+    expect(after.schedule).toBe(before.schedule);
+    expect(after.status).toBe(before.status);
   });
 
   test('PUT /schedule accepts valid interval', async ({ api }) => {

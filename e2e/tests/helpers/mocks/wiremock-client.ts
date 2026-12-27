@@ -25,6 +25,9 @@ export interface MappingResponse {
   bodyFileName?: string;
   headers?: Record<string, string>;
   fixedDelayMilliseconds?: number;
+  proxyBaseUrl?: string;
+  proxyUrlPrefixToRemove?: string;
+  additionalProxyRequestHeaders?: Record<string, string>;
 }
 
 export interface Mapping {

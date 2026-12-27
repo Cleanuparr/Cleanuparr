@@ -61,9 +61,11 @@ test.describe('Arr — instance CRUD', () => {
         apiKey: 'k',
         version: 3,
       });
-      // Backend currently surfaces malformed URLs as 500 rather than 400 — both
-      // are acceptable so long as the instance is not created.
-      expect(res.status).toBeGreaterThanOrEqual(400);
+      // The request binder lets the malformed URL reach new Uri(), which surfaces as 500.
+      expect([400, 500]).toContain(res.status);
+
+      const config = await (await api.arr.getConfig(type)).json();
+      expect(config.instances.some((i: { name: string }) => i.name === `${type}-bad-url`)).toBe(false);
     });
   }
 });
