@@ -63,6 +63,8 @@ var
   DeleteUserData: Boolean;
   LogFileReady: Boolean;
   PendingLog: string;
+  ConfigUserSid: string;
+  ServiceStoppedForUpdate: Boolean;
 
 // {app} only resolves once Setup knows the destination, so earlier lines wait in PendingLog
 procedure FlushLog();
@@ -215,6 +217,25 @@ begin
     '[IO.File]::WriteAllText($f, (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid)');
 end;
 
+// The name goes through a file, so PowerShell never parses it
+function GetAccountSid(const Name: string): string;
+var
+  Lines: TArrayOfString;
+begin
+  Result := '';
+  SetArrayLength(Lines, 1);
+  Lines[0] := Name;
+  if not SaveStringsToUTF8File(ExpandConstant('{tmp}\account-sid.txt.name'), Lines, False) then
+  begin
+    Exit;
+  end;
+
+  Result := GetSidFromPowerShell(
+    '$n = [IO.File]::ReadAllText($f + ''.name'').Trim(); ' +
+    'if ($n.StartsWith(''.\'')) { $n = $env:COMPUTERNAME + $n.Substring(1) }; ' +
+    '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
+end;
+
 // An upgrade keeps the account someone chose for the service
 function GetServiceAccountSid(): string;
 begin
@@ -304,18 +325,13 @@ procedure RestrictConfigFolder();
 var
   Config, Grants, AccountSid: string;
 begin
+  AccountSid := '';
   Config := ExpandConstant('{app}\config');
   Grants := '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F';
 
   if not IsTaskSelected('installservice') then
   begin
-    AccountSid := GetDesktopUserSid();
-    if AccountSid = '' then
-    begin
-      LogInstaller('WARNING: no desktop user found, config folder permissions left unchanged');
-      Exit;
-    end;
-    Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
+    AccountSid := ConfigUserSid;
   end
   else if ServiceExists('{#MyServiceName}') then
   begin
@@ -323,11 +339,13 @@ begin
     if AccountSid = '' then
     begin
       LogInstaller('WARNING: could not read the service account');
-    end
-    else if AccountSid <> 'S-1-5-18' then
-    begin
-      Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
     end;
+  end;
+
+  // Setup already grants full access to the system and administrators
+  if (AccountSid <> '') and (AccountSid <> 'S-1-5-18') and (AccountSid <> 'S-1-5-32-544') then
+  begin
+    Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
   end;
 
   RestrictFolder(Config, Grants, '');
@@ -390,6 +408,7 @@ begin
               mbConfirmation, MB_YESNO) = IDYES then
     begin
       LogInstaller('Stopping running service for update');
+      ServiceStoppedForUpdate := True;
       Exec(ExpandConstant('{sys}\sc.exe'), 'stop "{#MyServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
       if not WaitForServiceStop('{#MyServiceName}', 30) then
@@ -402,6 +421,70 @@ begin
     begin
       Result := False;
     end;
+  end;
+end;
+
+// Returns an error message, or nothing when the user is known
+function FindConfigUser(): string;
+var
+  Name: string;
+begin
+  Result := '';
+  Name := Trim(ExpandConstant('{param:CONFIGUSER}'));
+
+  if Name <> '' then
+  begin
+    ConfigUserSid := GetAccountSid(Name);
+    if ConfigUserSid = '' then
+    begin
+      Result := 'Setup could not find the user ' + Name + ' given with /CONFIGUSER.';
+    end;
+    Exit;
+  end;
+
+  ConfigUserSid := GetDesktopUserSid();
+  if ConfigUserSid = '' then
+  begin
+    ConfigUserSid := GetPreviousData('ConfigUserSid', '');
+  end;
+
+  if ConfigUserSid = '' then
+  begin
+    Result := 'Setup could not tell which user will run Cleanuparr. Run Setup again with /CONFIGUSER="COMPUTER\user", or install Cleanuparr as a Windows service.';
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if IsTaskSelected('installservice') then
+  begin
+    Exit;
+  end;
+
+  Result := FindConfigUser();
+  if Result = '' then
+  begin
+    Exit;
+  end;
+
+  Log(Result);
+  LogInstaller('ERROR: ' + Result);
+  EnableInstallerLog();
+  if ServiceStoppedForUpdate then
+  begin
+    LogInstaller('Starting the service again');
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start "{#MyServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  if ConfigUserSid <> '' then
+  begin
+    SetPreviousData(PreviousDataKey, 'ConfigUserSid', ConfigUserSid);
   end;
 end;
 

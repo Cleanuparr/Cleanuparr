@@ -173,6 +173,15 @@ Only administrators can open the configuration folder. Without the Windows servi
 If you choose another installation directory for the service, only administrators can change files in it, so do not pick a folder that other programs use.
 </Note>
 
+#### Unattended Installation
+Without the Windows service, setup needs to know who will run Cleanuparr. If nobody is signed in, name that user with `/CONFIGUSER`:
+
+```powershell
+.\Cleanuparr-{version}-Setup.exe /VERYSILENT /TASKS="" /CONFIGUSER="COMPUTER\user"
+```
+
+If setup cannot find the user, it stops with exit code 8 and changes nothing. Upgrades remember the user.
+
 <Note>
 To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>

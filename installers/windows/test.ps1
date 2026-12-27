@@ -34,6 +34,35 @@ function Install([string]$Path, [string]$Tasks, [string]$Folder = $app) {
     Assert ($process.ExitCode -eq 0) "$(Split-Path $Path -Leaf) installed with tasks '$Tasks'"
 }
 
+# The system account in session 0 has no desktop user, as with remote management tools
+function Install-WithoutDesktopUser([string]$ConfigUser = '', [string]$Folder = $app) {
+    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=`"`" /DIR=`"$Folder`""
+    if ($ConfigUser) {
+        $arguments += " /CONFIGUSER=`"$ConfigUser`""
+    }
+
+    $task = 'cleanuparr-test-setup'
+    $action = New-ScheduledTaskAction -Execute $Installer -Argument $arguments
+    Register-ScheduledTask $task -Action $action -User 'S-1-5-18' -RunLevel Highest -Force | Out-Null
+    try {
+        Start-ScheduledTask $task
+        for ($i = 0; $i -lt 180; $i++) {
+            Start-Sleep 1
+            $result = (Get-ScheduledTaskInfo $task).LastTaskResult
+            # 267009 still runs, 267011 has not started
+            if ($result -notin 267009, 267011) {
+                return $result
+            }
+        }
+
+        throw 'Setup without a desktop user did not finish'
+    }
+    finally {
+        Stop-ScheduledTask $task
+        Unregister-ScheduledTask $task -Confirm:$false
+    }
+}
+
 function Wait-ForHealth {
     for ($i = 0; $i -lt 60; $i++) {
         try {
@@ -115,32 +144,41 @@ try {
     Assert ((Get-ReadResult) -eq 5) 'a standard user still cannot read the config'
     Stop-Service Cleanuparr
 
+    Assert ((Install-WithoutDesktopUser) -eq 8) 'setup stops when it cannot tell who will use the app'
+    Assert ((Install-WithoutDesktopUser "$env:COMPUTERNAME\no-such-user") -eq 8) 'setup stops when the given user does not exist'
+    Start-Service Cleanuparr
+    Assert (Wait-ForHealth) 'the installed version still runs after setup stopped'
+    Stop-Service Cleanuparr
+
+    $testUser = (Get-LocalUser $userName).SID.Value
+    Assert ((Install-WithoutDesktopUser ".\$userName") -eq 0) 'setup accepts a given user'
+    Assert ((Get-ReadResult) -eq 0) 'the given user reads the config'
+    Assert ((Get-WriteResult) -eq 0) 'the given user writes to the config'
+    $unexpected = @(Get-UnexpectedAccess @($system, $administrators, $testUser))
+    Assert ($unexpected.Count -eq 0) "only the given user has access in addition $($unexpected -join '; ')"
+    Assert ((Install-WithoutDesktopUser) -eq 0) 'the next upgrade remembers the given user'
+    Assert ((Get-ReadResult) -eq 0) 'the remembered user reads the config'
+
     $session = (Get-Process -Id $PID).SessionId
     $explorer = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" | Select-Object -First 1
-    $allowed = @($system, $administrators)
-    if ($explorer) {
-        $desktopUser = (Invoke-CimMethod -InputObject $explorer -MethodName GetOwnerSid).Sid
-        $allowed += $desktopUser
-    }
+    $configUser = if ($explorer) { (Invoke-CimMethod -InputObject $explorer -MethodName GetOwnerSid).Sid } else { $testUser }
 
     Install $Installer ''
     Get-Process Cleanuparr -ErrorAction SilentlyContinue | Stop-Process -Force
     Assert (-not (Get-Service Cleanuparr -ErrorAction SilentlyContinue)) 'the service is gone without the service task'
-    $unexpected = @(Get-UnexpectedAccess $allowed)
+    $unexpected = @(Get-UnexpectedAccess @($system, $administrators, $configUser))
     Assert ($unexpected.Count -eq 0) "no other user has access without the service $($unexpected -join '; ')"
-    if ($explorer) {
-        $rules = (Get-Acl $config).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
-        Assert (@($rules | Where-Object { $_.IdentityReference.Value -eq $desktopUser }).Count -gt 0) 'the desktop user has access without the service'
-    }
-    else {
-        Write-Host 'skipped: no desktop user in this session'
-    }
+    $rules = (Get-Acl $config).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+    Assert (@($rules | Where-Object { $_.IdentityReference.Value -eq $configUser }).Count -gt 0) 'the desktop user, or the remembered one, has access without the service'
 
     Install $Installer 'installservice'
     Assert (Wait-ForHealth) 'the service runs again'
     Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
     Assert (-not (Get-Service Cleanuparr -ErrorAction SilentlyContinue)) 'the uninstaller removes the service'
     Assert (Test-Path (Join-Path $config 'users.db')) 'a silent uninstall keeps the config'
+
+    Assert ((Install-WithoutDesktopUser -Folder 'C:\CleanuparrStopped') -eq 8) 'a new install stops when it cannot tell who will use the app'
+    Assert (-not (Test-Path 'C:\CleanuparrStopped')) 'a stopped install leaves nothing behind'
 
     $app = 'C:\CleanuparrCustom'
     $config = Join-Path $app 'config'
