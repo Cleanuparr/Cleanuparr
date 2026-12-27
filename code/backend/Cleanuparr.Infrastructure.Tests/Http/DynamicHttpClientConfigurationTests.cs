@@ -247,6 +247,83 @@ public sealed class DynamicHttpClientConfigurationTests
         builder.AdditionalHandlers.ShouldContain(additionalHandler => additionalHandler is PolicyHttpMessageHandler);
     }
 
+    [Theory]
+    [InlineData(HttpClientType.Default)]
+    [InlineData(HttpClientType.WithRetry)]
+    [InlineData(HttpClientType.UTorrent)]
+    public void Configure_RedirectingTypes_DisableAutoRedirectAndAddRedirectHandlerInnermost(HttpClientType clientType)
+    {
+        HttpClientConfig config = new()
+        {
+            Type = clientType,
+            Timeout = 30,
+            RetryConfig = new RetryConfig { MaxRetries = 1 },
+        };
+
+        using ServiceProvider provider = CreateProvider(config);
+        DynamicHttpClientConfiguration configuration = new(provider.GetRequiredService<IServiceScopeFactory>());
+        HttpClientFactoryOptions options = new();
+
+        configuration.Configure("client", options);
+
+        HttpMessageHandlerBuilder builder = BuildHandler(provider, options);
+        HttpClientHandler handler = builder.PrimaryHandler.ShouldBeOfType<HttpClientHandler>();
+        handler.AllowAutoRedirect.ShouldBeFalse();
+        builder.AdditionalHandlers.Count.ShouldBe(2);
+        builder.AdditionalHandlers[0].ShouldBeOfType<PolicyHttpMessageHandler>();
+        builder.AdditionalHandlers[1].ShouldBeOfType<RedirectHttpMessageHandler>();
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Configure_DelugeType_UsesAllowAutoRedirectForTheRedirectHandler(bool allowAutoRedirect, bool expectRedirectHandler)
+    {
+        HttpClientConfig config = new()
+        {
+            Type = HttpClientType.Deluge,
+            Timeout = 30,
+            AllowAutoRedirect = allowAutoRedirect,
+        };
+
+        using ServiceProvider provider = CreateProvider(config);
+        DynamicHttpClientConfiguration configuration = new(provider.GetRequiredService<IServiceScopeFactory>());
+        HttpClientFactoryOptions options = new();
+
+        configuration.Configure("client", options);
+
+        HttpMessageHandlerBuilder builder = BuildHandler(provider, options);
+        HttpClientHandler handler = builder.PrimaryHandler.ShouldBeOfType<HttpClientHandler>();
+        handler.AllowAutoRedirect.ShouldBeFalse();
+        builder.AdditionalHandlers.Any(additionalHandler => additionalHandler is RedirectHttpMessageHandler)
+            .ShouldBe(expectRedirectHandler);
+    }
+
+    [Fact]
+    public void Configure_BasicAuthAndRetry_AddsRedirectHandlerInsideBoth()
+    {
+        HttpClientConfig config = new()
+        {
+            Type = HttpClientType.WithRetry,
+            Timeout = 30,
+            RetryConfig = new RetryConfig { MaxRetries = 1 },
+            HttpAuthType = HttpAuthType.Basic,
+            HttpAuthCredential = new NetworkCredential("user", "pass"),
+        };
+
+        using ServiceProvider provider = CreateProvider(config);
+        DynamicHttpClientConfiguration configuration = new(provider.GetRequiredService<IServiceScopeFactory>());
+        HttpClientFactoryOptions options = new();
+
+        configuration.Configure("client", options);
+
+        HttpMessageHandlerBuilder builder = BuildHandler(provider, options);
+        builder.AdditionalHandlers.Count.ShouldBe(3);
+        builder.AdditionalHandlers[0].ShouldBeOfType<BasicAuthHttpMessageHandler>();
+        builder.AdditionalHandlers[1].ShouldBeOfType<PolicyHttpMessageHandler>();
+        builder.AdditionalHandlers[2].ShouldBeOfType<RedirectHttpMessageHandler>();
+    }
+
     private static ServiceProvider CreateProvider(HttpClientConfig config, string name = "client")
     {
         HttpClientConfigStore store = new();
