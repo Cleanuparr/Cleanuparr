@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
+import { runCleanup } from '../helpers/download-cleaner';
 import { ArrStubs, type MockServers } from '../helpers/mocks';
 import { configureQuietQueueCleaner } from '../helpers/queue-check';
 
@@ -43,7 +44,7 @@ test.describe('Core — strikes', () => {
     expect([204, 404, 400]).toContain(res.status);
   });
 
-  test('filters by type and search, orders newest first, and deletes an existing item', async ({ api, mocks }) => {
+  test('filters by type and search, orders newest first, and deletes an existing item', async ({ api, mocks }, testInfo) => {
     test.setTimeout(90_000);
 
     const token = await loginAndGetToken();
@@ -157,14 +158,19 @@ test.describe('Core — strikes', () => {
       expect(await listStrikes({ search: `Strike Alpha ${marker}` })).toHaveLength(0);
       expect((await api.strikes.delete(itemA.downloadItemId)).status).toBe(404);
     } finally {
-      if (instanceId) {
-        await api.arr.deleteInstance('sonarr', instanceId);
-      }
-      const remaining = await listStrikes({ search: marker });
-      for (const item of remaining) {
-        await api.strikes.delete(item.downloadItemId);
-      }
-      await api.queueCleaner.updateConfig(originalConfig);
+      await runCleanup(testInfo, [
+        () => api.queueCleaner.updateConfig(originalConfig),
+        async () => {
+          if (instanceId) {
+            await api.arr.deleteInstance('sonarr', instanceId);
+          }
+        },
+        async () => {
+          for (const item of await listStrikes({ search: marker })) {
+            await api.strikes.delete(item.downloadItemId);
+          }
+        },
+      ]);
     }
   });
 

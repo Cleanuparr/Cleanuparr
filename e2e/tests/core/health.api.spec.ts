@@ -132,7 +132,8 @@ test.describe('Core: health endpoints', () => {
       expect(detailedBody.entries.download_clients.status).toBe('unhealthy');
       expect(detailedBody.entries.download_clients.description).toContain('1/1 download clients unhealthy');
 
-      await api.downloadClient.delete(client.id);
+      const deleted = await api.downloadClient.delete(client.id);
+      expect(deleted.ok, `delete download client: ${deleted.status}`).toBe(true);
       removed = true;
       await api.health.checkAll();
 

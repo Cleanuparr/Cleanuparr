@@ -36,20 +36,25 @@ async function seedArrHealthEvents(
   expect(created.status).toBeLessThan(300);
   const instanceId = (await created.json()).id as string;
 
-  await mocks.arr.stub(ArrStubs.arrHealthStub());
-  await api.health.checkAll();
-  await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(1);
+  try {
+    await mocks.arr.stub(ArrStubs.arrHealthStub());
+    await api.health.checkAll();
+    await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(1);
 
-  const updated = await api.arr.updateInstance('radarr', instanceId, {
-    name,
-    url: TEST_CONFIG.mocks.arrUrl,
-    apiKey,
-    version: 3,
-    enabled: true,
-  });
-  expect(updated.ok).toBe(true);
-  await api.health.checkAll();
-  await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(2);
+    const updated = await api.arr.updateInstance('radarr', instanceId, {
+      name,
+      url: TEST_CONFIG.mocks.arrUrl,
+      apiKey,
+      version: 3,
+      enabled: true,
+    });
+    expect(updated.ok).toBe(true);
+    await api.health.checkAll();
+    await expect.poll(async () => (await listEvents(api, { search: name })).length, { timeout: 20_000 }).toBe(2);
+  } catch (error) {
+    await api.arr.deleteInstance('radarr', instanceId).catch(() => undefined);
+    throw error;
+  }
 
   return { name, instanceId };
 }

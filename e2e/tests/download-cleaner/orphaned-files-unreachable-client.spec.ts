@@ -162,21 +162,24 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     });
     expect(controlRes.ok, `createControlDownloadClient: ${controlRes.status}`).toBe(true);
     const control = await controlRes.json();
-    const controlOfc = await updateOrphanedFilesConfig(token, control.id, {
-      enabled: true,
-      scanDirectories: [APP_CONTROL_SCAN_DIR],
-      orphanedDirectory: APP_CONTROL_ORPHANED_DIR,
-      minFileAgeHours: 0,
-    });
-    expect(controlOfc.ok, `control updateOrphanedFilesConfig: ${controlOfc.status}`).toBe(true);
+    try {
+      const controlOfc = await updateOrphanedFilesConfig(token, control.id, {
+        enabled: true,
+        scanDirectories: [APP_CONTROL_SCAN_DIR],
+        orphanedDirectory: APP_CONTROL_ORPHANED_DIR,
+        minFileAgeHours: 0,
+      });
+      expect(controlOfc.ok, `control updateOrphanedFilesConfig: ${controlOfc.status}`).toBe(true);
 
-    await runJob(token, 'DownloadCleaner');
-    expect(
-      existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-orphan.mkv')),
-      'the healthy control client never moved its orphan',
-    ).toBe(true);
-    expect(existsSync(controlOrphan)).toBe(false);
-    await deleteDownloadClient(token, control.id);
+      await runJob(token, 'DownloadCleaner');
+      expect(
+        existsSync(join(HOST_CONTROL_ORPHANED_DIR, 'control-orphan.mkv')),
+        'the healthy control client never moved its orphan',
+      ).toBe(true);
+      expect(existsSync(controlOrphan)).toBe(false);
+    } finally {
+      await deleteDownloadClient(token, control.id);
+    }
 
     expect(existsSync(realDownload)).toBe(true);
     expect(existsSync(join(HOST_ORPHANED_DIR, 'real-download.mkv'))).toBe(false);
