@@ -575,7 +575,7 @@ public static class StressDriver
         DateTimeOffset keepCutoff = cutoff.AddHours(1);
 
         long oldBefore = await databaseProbe.CountEventsOlderThanAsync(cutoff);
-        long keptBefore = await databaseProbe.CountEventsAsync(null, keepCutoff, null);
+        long keptBefore = await databaseProbe.CountRealEventsSinceAsync(keepCutoff);
         if (oldBefore == 0)
         {
             AddCheck(checks, failures, "cleanup-seeded-old-rows", false,
@@ -593,7 +593,7 @@ public static class StressDriver
         }
 
         DateTimeOffset doneAt = DateTimeOffset.UtcNow;
-        long keptAfter = await databaseProbe.CountEventsAsync(null, keepCutoff, null);
+        long keptAfter = await databaseProbe.CountRealEventsSinceAsync(keepCutoff);
         double cleanupMs = Math.Max(0, (doneAt - startedAt).TotalMilliseconds);
 
         scenarioMetrics["cleanupMs"] = cleanupMs;

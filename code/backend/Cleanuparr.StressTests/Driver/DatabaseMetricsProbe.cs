@@ -407,6 +407,17 @@ public sealed class DatabaseMetricsProbe
         return CountEventsAsync(null, null, cutoff, cancellationToken);
     }
 
+    /// <summary>
+    /// Leaves out dry-run events, because the app purges those on startup whatever their age.
+    /// </summary>
+    public Task<long> CountRealEventsSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        return ScalarAsync(
+            $"SELECT COUNT(*) FROM {EventsTable("events")} WHERE \"timestamp\" >= ? AND NOT is_dry_run",
+            [since],
+            cancellationToken);
+    }
+
     public Task<long> CountEventsTotalAsync(CancellationToken cancellationToken = default)
     {
         return CountEventsAsync(null, null, null, cancellationToken);
