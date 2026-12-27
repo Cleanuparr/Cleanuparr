@@ -54,15 +54,14 @@ test.describe('Arr — instance CRUD', () => {
       expect(res.status).toBeLessThan(500);
     });
 
-    test(`${type}: rejects or rejects-with-server-error on malformed url`, async ({ api }) => {
+    test(`${type}: rejects a malformed url`, async ({ api }) => {
       const res = await api.arr.createInstance(type, {
         name: `${type}-bad-url`,
         url: 'not-a-url',
         apiKey: 'k',
         version: 3,
       });
-      // The request binder lets the malformed URL reach new Uri(), which surfaces as 500.
-      expect([400, 500]).toContain(res.status);
+      expect(res.status).toBe(400);
 
       const config = await (await api.arr.getConfig(type)).json();
       expect(config.instances.some((i: { name: string }) => i.name === `${type}-bad-url`)).toBe(false);
