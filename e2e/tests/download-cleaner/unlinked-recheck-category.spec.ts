@@ -13,6 +13,7 @@ import {
   deleteClient,
   deleteRule,
   enableDownloadCleaner,
+  isTorrentPresent,
   prepareQBit,
   resetQBitWorkspace,
   restoreDownloadCleaner,
@@ -118,6 +119,7 @@ test.describe.serial('Unlinked hardlink recheck on a category-marked torrent', (
         intervals: [500],
       })
       .toBe(true);
+    expect(await isTorrentPresent(qbit, relinked.infoHash), 'the hardlinked torrent is gone').toBe(true);
     expect(await qbit.isStopped(relinked.infoHash), 'the hardlinked category-marked torrent was stopped').toBe(false);
   });
 });
