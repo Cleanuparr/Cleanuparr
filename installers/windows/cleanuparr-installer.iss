@@ -399,13 +399,21 @@ end;
 function InitializeSetup(): Boolean;
 var
   ResultCode: Integer;
+  StopConfirmed: Boolean;
 begin
   Result := True;
 
   if ServiceExists('{#MyServiceName}') and IsServiceRunning('{#MyServiceName}') then
   begin
-    if MsgBox('Cleanuparr service is currently running and needs to be stopped for the installation. Continue?',
-              mbConfirmation, MB_YESNO) = IDYES then
+    // Nobody can answer a question in silent mode
+    StopConfirmed := WizardSilent();
+    if not StopConfirmed then
+    begin
+      StopConfirmed := MsgBox('Cleanuparr service is currently running and needs to be stopped for the installation. Continue?',
+                              mbConfirmation, MB_YESNO) = IDYES;
+    end;
+
+    if StopConfirmed then
     begin
       LogInstaller('Stopping running service for update');
       ServiceStoppedForUpdate := True;

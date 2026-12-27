@@ -122,7 +122,6 @@ try {
     icacls (Join-Path $outside 'outside.txt') /inheritance:r /grant:r "*${administrators}:F" /Q | Out-Null
     $outsideAcl = (Get-Acl (Join-Path $outside 'outside.txt')).Sddl
     New-Item (Join-Path $config 'link') -ItemType Junction -Value $outside | Out-Null
-    Stop-Service Cleanuparr
 
     Install $Installer 'installservice'
     Assert (Wait-ForHealth) 'the new version runs after the upgrade'
@@ -142,12 +141,10 @@ try {
     $unexpected = @(Get-UnexpectedAccess @($system, $administrators, 'S-1-5-20'))
     Assert ($unexpected.Count -eq 0) "only the chosen account has access in addition $($unexpected -join '; ')"
     Assert ((Get-ReadResult) -eq 5) 'a standard user still cannot read the config'
-    Stop-Service Cleanuparr
 
     Assert ((Install-WithoutDesktopUser) -eq 8) 'setup stops when it cannot tell who will use the app'
     Assert ((Install-WithoutDesktopUser "$env:COMPUTERNAME\no-such-user") -eq 8) 'setup stops when the given user does not exist'
-    Start-Service Cleanuparr
-    Assert (Wait-ForHealth) 'the installed version still runs after setup stopped'
+    Assert (Wait-ForHealth) 'setup starts the service again after it stopped'
     Stop-Service Cleanuparr
 
     $testUser = (Get-LocalUser $userName).SID.Value
