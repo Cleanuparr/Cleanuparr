@@ -84,6 +84,22 @@ public class SetupTokenRenewalTests : IClassFixture<CustomWebApplicationFactory>
         user.LockoutEnd.ShouldBeNull();
     }
 
+    [Fact, TestPriority(4)]
+    public async Task Generate2fa_AfterVerifying_TurnsOffTwoFactorUntilVerifiedAgain()
+    {
+        string token = await RenewTokenAsync();
+        string secret = await GenerateTotpSecretAsync(token);
+        using HttpRequestMessage verify = new(HttpMethod.Post, "/api/auth/setup/2fa/verify");
+        verify.Headers.Add("X-Setup-Token", token);
+        verify.Content = JsonContent.Create(new { code = TotpTestHelper.GenerateTotpCode(secret) });
+        (await _client.SendAsync(verify)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CurrentUserAsync()).TotpEnabled.ShouldBeTrue();
+
+        await GenerateTotpSecretAsync(await RenewTokenAsync());
+
+        (await CurrentUserAsync()).TotpEnabled.ShouldBeFalse();
+    }
+
     [Fact, TestPriority(5)]
     public async Task CompleteSetup_ClearsTheLockoutAndEndsRenewal()
     {

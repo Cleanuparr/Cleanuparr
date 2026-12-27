@@ -166,6 +166,7 @@ public sealed class AuthController : ControllerBase
 
             // Secret is finalized on verify
             TotpSetupResponse setup = TwoFactorSecretRotation.Rotate(_totpService, _usersContext, user, _timeProvider);
+            user.TotpEnabled = false;
 
             await _usersContext.SaveChangesAsync();
 
