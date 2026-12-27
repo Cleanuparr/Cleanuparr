@@ -136,6 +136,7 @@ try {
     Stop-Service Cleanuparr
 
     sc.exe config Cleanuparr obj= 'NT AUTHORITY\NetworkService' | Write-Host
+    Assert ($LASTEXITCODE -eq 0) 'the service has another account'
     Install $Installer 'installservice'
     Assert (Wait-ForHealth) 'the service still runs under a chosen account after an upgrade'
     $unexpected = @(Get-UnexpectedAccess @($system, $administrators, 'S-1-5-20'))
