@@ -172,35 +172,173 @@ public abstract class DownloadService : IDownloadService
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
 
+        if (!TryResolvePath(fullPath, resolveLastComponent: false, out string resolvedPath))
+        {
+            return true;
+        }
+
+        string[] candidateForms = [fullPath, resolvedPath];
+
         string? root = Path.GetPathRoot(fullPath);
 
-        if (root is not null && string.Equals(fullPath, Path.TrimEndingDirectorySeparator(root), comparison))
+        if (root is not null)
+        {
+            string trimmedRoot = Path.TrimEndingDirectorySeparator(root);
+
+            if (candidateForms.Any(path => string.Equals(path, trimmedRoot, comparison)))
+            {
+                return true;
+            }
+        }
+
+        if (!TryGetProtectedForms(ConfigurationPathProvider.GetConfigPath(), out string[] configForms)
+            || Overlaps(candidateForms, configForms, comparison))
         {
             return true;
         }
 
-        string? configPath = TryGetFullPath(ConfigurationPathProvider.GetConfigPath());
-
-        if (configPath is not null && (IsSameOrInside(fullPath, configPath, comparison) || IsSameOrInside(configPath, fullPath, comparison)))
+        if (!TryGetProtectedForms(AppContext.BaseDirectory, out string[] applicationForms)
+            || Overlaps(candidateForms, applicationForms, comparison))
         {
             return true;
         }
 
-        string? applicationPath = TryGetFullPath(AppContext.BaseDirectory);
-
-        if (applicationPath is not null && (IsSameOrInside(fullPath, applicationPath, comparison) || IsSameOrInside(applicationPath, fullPath, comparison)))
-        {
-            return true;
-        }
-
-        string? downloadTarget = TryGetFullPath(_downloadClientConfig.DownloadDirectoryTarget);
-
-        if (downloadTarget is not null && IsSameOrInside(downloadTarget, fullPath, comparison))
+        if (!TryGetProtectedForms(_downloadClientConfig.DownloadDirectoryTarget, out string[] targetForms)
+            || targetForms.Any(target => candidateForms.Any(path => IsSameOrInside(target, path, comparison))))
         {
             return true;
         }
 
         return false;
+    }
+
+    private static bool TryGetProtectedForms(string? path, out string[] forms)
+    {
+        forms = [];
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return true;
+        }
+
+        string? fullPath = TryGetFullPath(path);
+
+        if (fullPath is null || !TryResolvePath(fullPath, resolveLastComponent: true, out string resolvedPath))
+        {
+            return false;
+        }
+
+        forms = [fullPath, resolvedPath];
+        return true;
+    }
+
+    private static bool Overlaps(string[] candidateForms, string[] protectedForms, StringComparison comparison)
+    {
+        foreach (string candidate in candidateForms)
+        {
+            foreach (string folder in protectedForms)
+            {
+                if (IsSameOrInside(candidate, folder, comparison) || IsSameOrInside(folder, candidate, comparison))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryResolvePath(string fullPath, bool resolveLastComponent, out string resolvedPath)
+    {
+        resolvedPath = fullPath;
+        string? root = Path.GetPathRoot(fullPath);
+
+        if (string.IsNullOrEmpty(root))
+        {
+            return false;
+        }
+
+        try
+        {
+            List<string> components = SplitPathComponents(fullPath, root);
+            string current = root;
+            int index = 0;
+            int linkResolutions = 0;
+
+            while (index < components.Count)
+            {
+                string component = components[index];
+                bool isLast = index == components.Count - 1;
+
+                if (!resolveLastComponent && isLast)
+                {
+                    current = Path.Combine(current, component);
+                    index++;
+                    continue;
+                }
+
+                string candidate = Path.Combine(current, component);
+                FileSystemInfo? target = TryResolveLink(candidate);
+
+                if (target is null)
+                {
+                    current = candidate;
+                    index++;
+                    continue;
+                }
+
+                linkResolutions++;
+
+                if (linkResolutions > 64)
+                {
+                    return false;
+                }
+
+                string? targetRoot = Path.GetPathRoot(target.FullName);
+
+                if (string.IsNullOrEmpty(targetRoot))
+                {
+                    return false;
+                }
+
+                List<string> nextComponents = SplitPathComponents(target.FullName, targetRoot);
+                nextComponents.AddRange(components.Skip(index + 1));
+                current = targetRoot;
+                components = nextComponents;
+                index = 0;
+            }
+
+            resolvedPath = Path.TrimEndingDirectorySeparator(current);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static FileSystemInfo? TryResolveLink(string path)
+    {
+        try
+        {
+            FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            return info.ResolveLinkTarget(returnFinalTarget: true);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private static List<string> SplitPathComponents(string path, string root)
+    {
+        return path[root.Length..]
+            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)
+            .ToList();
     }
 
     private static string? TryGetFullPath(string? path)

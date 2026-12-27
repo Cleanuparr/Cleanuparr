@@ -305,6 +305,121 @@ public class DeleteDownload_Guard_Scenarios : SabnzbdServiceTests
         }
     }
 
+    [SkippableFact]
+    public async Task LinkedParentIntoConfigFolder_IsRefusedAndFileStays()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string previousConfigPath = ConfigurationPathProvider.GetConfigPath();
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-link-config-").FullName;
+        string configDir = Path.Combine(baseDir, "config");
+        Directory.CreateDirectory(configDir);
+        string filePath = Path.Combine(configDir, "job.mkv");
+        await File.WriteAllTextAsync(filePath, "x");
+        string linkDir = Path.Combine(baseDir, "linked");
+        Directory.CreateSymbolicLink(linkDir, configDir);
+        ConfigurationPathProvider.SetConfigPath(configDir);
+
+        try
+        {
+            await AssertRefusedAsync(Path.Combine(linkDir, "job.mkv"));
+            File.Exists(filePath).ShouldBeTrue();
+        }
+        finally
+        {
+            ConfigurationPathProvider.SetConfigPath(previousConfigPath);
+
+            if (Directory.Exists(baseDir))
+            {
+                Directory.Delete(baseDir, true);
+            }
+        }
+    }
+
+    [SkippableFact]
+    public async Task JobBelowLinkedDownloadFolder_IsDeleted()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-link-downloads-").FullName;
+        string realDownloads = Path.Combine(baseDir, "downloads-real");
+        string jobDir = Path.Combine(realDownloads, "job");
+        Directory.CreateDirectory(jobDir);
+        await File.WriteAllTextAsync(Path.Combine(jobDir, "file.mkv"), "x");
+        string linkedDownloads = Path.Combine(baseDir, "downloads");
+        Directory.CreateSymbolicLink(linkedDownloads, realDownloads);
+
+        try
+        {
+            await AssertDeletedAsync(Path.Combine(linkedDownloads, "job"), ConfigWithTarget(linkedDownloads));
+
+            Directory.Exists(jobDir).ShouldBeFalse();
+            Directory.Exists(linkedDownloads).ShouldBeTrue();
+            Directory.Exists(realDownloads).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(baseDir))
+            {
+                Directory.Delete(baseDir, true);
+            }
+        }
+    }
+
+    [SkippableFact]
+    public async Task JobPathThatIsALink_DeletesOnlyTheLink()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-link-job-").FullName;
+        string realJob = Path.Combine(baseDir, "real-job");
+        Directory.CreateDirectory(realJob);
+        string filePath = Path.Combine(realJob, "file.mkv");
+        await File.WriteAllTextAsync(filePath, "x");
+        string linkPath = Path.Combine(baseDir, "job-link");
+        Directory.CreateSymbolicLink(linkPath, realJob);
+
+        try
+        {
+            await AssertDeletedAsync(linkPath);
+
+            Directory.Exists(linkPath).ShouldBeFalse();
+            Directory.Exists(realJob).ShouldBeTrue();
+            File.Exists(filePath).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(baseDir))
+            {
+                Directory.Delete(baseDir, true);
+            }
+        }
+    }
+
+    [SkippableFact]
+    public void LinkedPathLoop_IsProtected()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        SabnzbdService sut = _fixture.CreateSut();
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-link-loop-").FullName;
+        string first = Path.Combine(baseDir, "first");
+        string second = Path.Combine(baseDir, "second");
+        Directory.CreateSymbolicLink(first, second);
+        Directory.CreateSymbolicLink(second, first);
+
+        try
+        {
+            sut.IsProtectedPath(Path.Combine(first, "file.mkv")).ShouldBeTrue();
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+            Directory.Delete(baseDir);
+        }
+    }
+
     // Only the decision is checked: a real delete here would hit the machine that runs the test.
     [Fact]
     public void RootAndApplicationFolders_AreProtected()
