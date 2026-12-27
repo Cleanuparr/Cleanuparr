@@ -139,7 +139,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/2fa/generate")]
-    public async Task<IActionResult> GenerateTotpSetup()
+    public async Task<IActionResult> GenerateTotpSetup([FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         await UsersContext.Lock.WaitAsync();
         try
@@ -158,7 +158,7 @@ public sealed class AuthController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage 2FA.");
             }
 
-            IActionResult? tokenFailure = ValidateSetupToken(user);
+            IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
             if (tokenFailure is not null)
             {
                 return tokenFailure;
@@ -178,7 +178,9 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/2fa/verify")]
-    public async Task<IActionResult> VerifyTotpSetup([FromBody] VerifyTotpRequest request)
+    public async Task<IActionResult> VerifyTotpSetup(
+        [FromBody] VerifyTotpRequest request,
+        [FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         await UsersContext.Lock.WaitAsync();
         try
@@ -194,7 +196,7 @@ public sealed class AuthController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage 2FA.");
             }
 
-            IActionResult? tokenFailure = ValidateSetupToken(user);
+            IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
             if (tokenFailure is not null)
             {
                 return tokenFailure;
@@ -448,7 +450,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/plex/pin")]
-    public async Task<IActionResult> RequestSetupPlexPin()
+    public async Task<IActionResult> RequestSetupPlexPin([FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         var user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();
         if (user is null)
@@ -461,7 +463,7 @@ public sealed class AuthController : ControllerBase
             return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage Plex.");
         }
 
-        IActionResult? tokenFailure = ValidateSetupToken(user);
+        IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
         if (tokenFailure is not null)
         {
             return tokenFailure;
@@ -477,7 +479,9 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/plex/verify")]
-    public async Task<IActionResult> VerifySetupPlexLink([FromBody] PlexPinRequest request)
+    public async Task<IActionResult> VerifySetupPlexLink(
+        [FromBody] PlexPinRequest request,
+        [FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         User? pendingUser = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();
         if (pendingUser is null)
@@ -490,7 +494,7 @@ public sealed class AuthController : ControllerBase
             return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage Plex.");
         }
 
-        IActionResult? tokenFailure = ValidateSetupToken(pendingUser);
+        IActionResult? tokenFailure = ValidateSetupToken(pendingUser, setupToken);
         if (tokenFailure is not null)
         {
             return tokenFailure;
@@ -791,9 +795,8 @@ public sealed class AuthController : ControllerBase
         return Convert.ToBase64String(hash);
     }
 
-    private IActionResult? ValidateSetupToken(User user)
+    private IActionResult? ValidateSetupToken(User user, string? token)
     {
-        string? token = Request.Headers[SetupTokenHeader].FirstOrDefault();
         Guid? tokenUserId = string.IsNullOrEmpty(token) ? null : _jwtService.ValidateSetupToken(token);
 
         if (tokenUserId != user.Id)
