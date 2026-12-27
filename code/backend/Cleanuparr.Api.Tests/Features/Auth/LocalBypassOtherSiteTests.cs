@@ -91,6 +91,18 @@ public class LocalBypassOtherSiteTests : IClassFixture<CustomWebApplicationFacto
         body.GetProperty("authBypassActive").GetBoolean().ShouldBe(expected);
     }
 
+    [Fact]
+    public async Task Bypass_AppliesToTheDevServer()
+    {
+        using WebApplicationFactory<Program> factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateClient();
+        using HttpRequestMessage request = CreateRequest("/api/configuration/general", "http://127.0.0.1:4200");
+
+        using HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     private static HttpRequestMessage CreateRequest(string path, string? origin)
     {
         HttpRequestMessage request = new(HttpMethod.Get, path);

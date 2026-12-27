@@ -71,7 +71,8 @@ public sealed class AuthController : ControllerBase
         if (generalConfig is { Auth.DisableAuthForLocalAddresses: true })
         {
             var clientIp = TrustedNetworkAuthenticationHandler.ResolveClientIp(HttpContext);
-            if (clientIp is not null && !Request.IsFromOtherSite())
+            bool isOtherSite = !_environment.IsDevelopment() && Request.GetOtherSite() is not null;
+            if (clientIp is not null && !isOtherSite)
             {
                 authBypass = TrustedNetworkAuthenticationHandler.IsTrustedAddress(
                     clientIp, generalConfig.Auth.TrustedNetworks);

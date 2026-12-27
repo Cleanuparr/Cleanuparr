@@ -13,15 +13,18 @@ namespace Cleanuparr.Api.Auth;
 public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private readonly DataContext _dataContext;
+    private readonly IHostEnvironment _environment;
     
     public TrustedNetworkAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        DataContext dataContext)
+        DataContext dataContext,
+        IHostEnvironment environment)
         : base(options, logger, encoder)
     {
         _dataContext = dataContext;
+        _environment = environment;
     }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -47,11 +50,12 @@ public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<Authent
             return AuthenticateResult.NoResult();
         }
 
-        if (Request.IsFromOtherSite())
+        // The dev server runs the UI on another port
+        if (!_environment.IsDevelopment() && Request.GetOtherSite() is { } otherSite)
         {
             Logger.LogWarning(
-                "Login bypass skipped, the request for {Host} came from another site. Origin: {Origin}, Referer: {Referer}",
-                Request.Host, Request.Headers.Origin.ToString(), Request.Headers.Referer.ToString());
+                "Login bypass skipped, a page of {OtherSite} sent the request for {Host}",
+                otherSite, Request.Host.Value);
             return AuthenticateResult.NoResult();
         }
 

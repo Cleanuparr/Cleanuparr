@@ -28,21 +28,15 @@ public static class HttpRequestExtensions
     }
 
     /// <summary>
-    /// Tells whether a browser sent this request from a page of another site.
+    /// Returns the host of the other site whose page sent this request, or <c>null</c> when no other site sent it.
     /// Page scripts cannot change the headers read here.
-    /// Ports are ignored, because some proxies drop them from the Host header.
     /// </summary>
-    public static bool IsFromOtherSite(this HttpRequest request)
+    public static string? GetOtherSite(this HttpRequest request)
     {
         string fetchSite = request.Headers["Sec-Fetch-Site"].ToString();
         if (fetchSite is "same-origin" or "none")
         {
-            return false;
-        }
-
-        if (fetchSite is "cross-site")
-        {
-            return true;
+            return null;
         }
 
         // Browsers send no Origin with a same-site GET, and no Sec-Fetch-Site over plain HTTP
@@ -52,23 +46,36 @@ public static class HttpRequestExtensions
             source = request.Headers.Referer.ToString();
         }
 
-        if (string.IsNullOrEmpty(source))
+        if (string.IsNullOrEmpty(source) && string.IsNullOrEmpty(fetchSite))
         {
-            return false;
+            return null;
         }
 
         if (!Uri.TryCreate(source, UriKind.Absolute, out Uri? sourceUri))
         {
-            return true;
+            return "unknown";
+        }
+
+        if (fetchSite is "cross-site")
+        {
+            return sourceUri.Host;
         }
 
         // Another site cannot add X-Forwarded-Host, so it is safe to read from any peer
-        IEnumerable<string> ownHosts = request.Headers["X-Forwarded-Host"]
+        bool isOwnSite = request.Headers["X-Forwarded-Host"]
             .ToString()
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(host => new HostString(host).Host)
-            .Append(request.Host.Host);
+            .Select(host => new HostString(host))
+            .Append(request.Host)
+            .Any(host => IsSameHost(host, sourceUri));
 
-        return !ownHosts.Contains(sourceUri.Host, StringComparer.OrdinalIgnoreCase);
+        return isOwnSite ? null : sourceUri.Host;
+    }
+
+    private static bool IsSameHost(HostString host, Uri source)
+    {
+        // Some proxies drop the port
+        return string.Equals(host.Host, source.Host, StringComparison.OrdinalIgnoreCase)
+            && (host.Port is null || host.Port == source.Port);
     }
 }
