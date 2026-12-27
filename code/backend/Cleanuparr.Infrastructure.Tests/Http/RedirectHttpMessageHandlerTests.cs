@@ -17,6 +17,7 @@ public sealed class RedirectHttpMessageHandlerTests
         Dictionary<string, string[]> Headers,
         string? Body,
         Version Version,
+        HttpVersionPolicy VersionPolicy,
         Dictionary<string, object?> Options);
 
     private sealed class StubHandler : HttpMessageHandler
@@ -53,6 +54,7 @@ public sealed class RedirectHttpMessageHandlerTests
                 headers,
                 body,
                 request.Version,
+                request.VersionPolicy,
                 options));
 
             HttpResponseMessage response = _responder(request);
@@ -395,6 +397,7 @@ public sealed class RedirectHttpMessageHandlerTests
 
         CapturedRequest redirected = handler.Requests[1];
         redirected.Version.ShouldBe(HttpVersion.Version20);
+        redirected.VersionPolicy.ShouldBe(HttpVersionPolicy.RequestVersionExact);
         redirected.Options["custom-option"].ShouldBe("value");
     }
 
