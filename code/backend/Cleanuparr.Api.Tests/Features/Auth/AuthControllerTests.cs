@@ -19,6 +19,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     public AuthControllerTests(CustomWebApplicationFactory factory)
     {
         _client = factory.CreateClient();
+        _client.DefaultRequestHeaders.Add("X-Setup-Token", _setupToken);
     }
 
     [Fact, TestPriority(0)]
@@ -55,6 +56,8 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         body.GetProperty("userId").GetString().ShouldNotBeNullOrEmpty();
+        _setupToken = body.GetProperty("setupToken").GetString()!;
+        _setupToken.ShouldNotBeNullOrEmpty();
     }
 
     [Fact, TestPriority(2)]
@@ -269,6 +272,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     private static string _totpSecret = "";
+    private static string _setupToken = "";
 
     private static string GenerateTotpCode(string base32Secret) => TotpTestHelper.GenerateTotpCode(base32Secret);
 }

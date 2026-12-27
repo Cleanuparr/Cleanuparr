@@ -14,6 +14,7 @@ public sealed class JwtServiceTests : IDisposable
 {
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan LoginTokenLifetime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SetupTokenLifetime = TimeSpan.FromHours(1);
 
     // whole seconds, because a JWT "exp" claim carries no sub-second precision
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
@@ -89,6 +90,64 @@ public sealed class JwtServiceTests : IDisposable
         User user = new() { Id = Guid.NewGuid(), Username = "admin", PasswordHash = "hash", TotpSecret = "secret", ApiKey = "key" };
 
         jwtService.ValidateLoginToken(jwtService.GenerateAccessToken(user)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void GenerateSetupToken_ExpiresAnHourAfterItWasIssued()
+    {
+        string token = new JwtService(new FakeTimeProvider(Now)).GenerateSetupToken(Guid.NewGuid());
+
+        ExpiryOf(token).ShouldBe(Now.UtcDateTime.Add(SetupTokenLifetime));
+    }
+
+    [Fact]
+    public void GenerateSetupToken_UsesADifferentAudienceThanAccessAndLoginTokens()
+    {
+        JwtService jwtService = new(new FakeTimeProvider(Now));
+        User user = new() { Id = Guid.NewGuid(), Username = "admin", PasswordHash = "hash", TotpSecret = "secret", ApiKey = "key" };
+        JwtSecurityTokenHandler handler = new();
+
+        IEnumerable<string> setupAudiences = handler.ReadJwtToken(jwtService.GenerateSetupToken(user.Id)).Audiences;
+        IEnumerable<string> loginAudiences = handler.ReadJwtToken(jwtService.GenerateLoginToken(user.Id)).Audiences;
+        IEnumerable<string> accessAudiences = handler.ReadJwtToken(jwtService.GenerateAccessToken(user)).Audiences;
+
+        setupAudiences.ShouldNotBeEmpty();
+        setupAudiences.ShouldNotContain(loginAudiences.Single());
+        setupAudiences.ShouldNotContain(accessAudiences.Single());
+    }
+
+    [Fact]
+    public void ValidateSetupToken_ForASetupToken_ReturnsItsUserId()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+        Guid userId = Guid.NewGuid();
+
+        jwtService.ValidateSetupToken(jwtService.GenerateSetupToken(userId)).ShouldBe(userId);
+    }
+
+    [Fact]
+    public void ValidateSetupToken_ForAnAccessToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+        User user = new() { Id = Guid.NewGuid(), Username = "admin", PasswordHash = "hash", TotpSecret = "secret", ApiKey = "key" };
+
+        jwtService.ValidateSetupToken(jwtService.GenerateAccessToken(user)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidateSetupToken_ForALoginToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidateSetupToken(jwtService.GenerateLoginToken(Guid.NewGuid())).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidateLoginToken_ForASetupToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidateLoginToken(jwtService.GenerateSetupToken(Guid.NewGuid())).ShouldBeNull();
     }
 
     [Fact]

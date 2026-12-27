@@ -12,14 +12,17 @@ public sealed class JwtService : IJwtService
     public const string TokenTypeClaim = "token_type";
     public const string AccessTokenType = "access";
     public const string LoginTokenType = "login";
+    public const string SetupTokenType = "setup";
 
     private const string Issuer = "Cleanuparr";
     private const string Audience = "Cleanuparr";
 
     // The bearer pipeline accepts only Audience, so a login token never authenticates a request
     private const string LoginAudience = "Cleanuparr-login";
+    private const string SetupAudience = "Cleanuparr-setup";
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan LoginTokenLifetime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SetupTokenLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Tight tolerance: the issuing server also validates the token.
@@ -58,6 +61,17 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims, LoginAudience, LoginTokenLifetime);
     }
 
+    public string GenerateSetupToken(Guid userId)
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(TokenTypeClaim, SetupTokenType)
+        };
+
+        return GenerateToken(claims, SetupAudience, SetupTokenLifetime);
+    }
+
     public string GenerateRefreshToken()
     {
         var bytes = new byte[Constants.TokenByteLength];
@@ -68,14 +82,12 @@ public sealed class JwtService : IJwtService
 
     public Guid? ValidateLoginToken(string token)
     {
-        var principal = ValidateToken(token, LoginAudience);
-        if (principal is null) return null;
+        return ValidateTokenForUser(token, LoginAudience, LoginTokenType);
+    }
 
-        var tokenType = principal.FindFirst(TokenTypeClaim)?.Value;
-        if (tokenType != LoginTokenType) return null;
-
-        var userIdClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.TryParse(userIdClaim, out var userId) ? userId : null;
+    public Guid? ValidateSetupToken(string token)
+    {
+        return ValidateTokenForUser(token, SetupAudience, SetupTokenType);
     }
 
     public byte[] GetOrCreateSigningKey()
@@ -99,6 +111,23 @@ public sealed class JwtService : IJwtService
 
         File.WriteAllBytes(keyPath, key);
         return key;
+    }
+
+    private Guid? ValidateTokenForUser(string token, string audience, string tokenType)
+    {
+        var principal = ValidateToken(token, audience);
+        if (principal is null)
+        {
+            return null;
+        }
+
+        if (principal.FindFirst(TokenTypeClaim)?.Value != tokenType)
+        {
+            return null;
+        }
+
+        var userIdClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(userIdClaim, out var userId) ? userId : null;
     }
 
     private string GenerateToken(Claim[] claims, string audience, TimeSpan lifetime)

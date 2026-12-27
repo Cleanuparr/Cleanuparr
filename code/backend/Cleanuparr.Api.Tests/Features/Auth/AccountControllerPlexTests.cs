@@ -51,6 +51,11 @@ public class AccountControllerPlexTests : IClassFixture<AccountControllerPlexTes
         });
         createResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
 
+        JsonElement createBody = await createResponse.Content.ReadFromJsonAsync<JsonElement>();
+        string setupToken = createBody.GetProperty("setupToken").GetString()!;
+        setupToken.ShouldNotBeNullOrEmpty();
+        _client.DefaultRequestHeaders.Add("X-Setup-Token", setupToken);
+
         PlexReturns("setup-token", "setup-plex-user");
 
         HttpResponseMessage response = await _client.PostAsJsonAsync("/api/auth/setup/plex/verify", new { pinId = 1 });
