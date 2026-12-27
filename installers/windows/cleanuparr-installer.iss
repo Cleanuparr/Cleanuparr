@@ -63,7 +63,7 @@ var
   DeleteUserData: Boolean;
   LogFileReady: Boolean;
   PendingLog: string;
-  ConfigUserSid: string;
+  ConfigAccountSid: string;
   ServiceStoppedForUpdate: Boolean;
 
 // {app} only resolves once Setup knows the destination, so earlier lines wait in PendingLog
@@ -236,16 +236,6 @@ begin
     '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
 end;
 
-// An upgrade keeps the account someone chose for the service
-function GetServiceAccountSid(): string;
-begin
-  Result := GetSidFromPowerShell(
-    '$n = (Get-CimInstance Win32_Service -Filter \"Name=''{#MyServiceName}''\").StartName; ' +
-    'if ($n -eq ''LocalSystem'') { $n = ''NT AUTHORITY\SYSTEM'' }; ' +
-    'if ($n.StartsWith(''.\'')) { $n = $env:COMPUTERNAME + $n.Substring(1) }; ' +
-    '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
-end;
-
 // Links are skipped, their targets are not ours
 procedure InheritPermissions(const Folder, SkippedName: string);
 var
@@ -323,29 +313,15 @@ end;
 
 procedure RestrictConfigFolder();
 var
-  Config, Grants, AccountSid: string;
+  Config, Grants: string;
 begin
-  AccountSid := '';
   Config := ExpandConstant('{app}\config');
   Grants := '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F';
 
-  if not IsTaskSelected('installservice') then
-  begin
-    AccountSid := ConfigUserSid;
-  end
-  else if ServiceExists('{#MyServiceName}') then
-  begin
-    AccountSid := GetServiceAccountSid();
-    if AccountSid = '' then
-    begin
-      LogInstaller('WARNING: could not read the service account');
-    end;
-  end;
-
   // Setup already grants full access to the system and administrators
-  if (AccountSid <> '') and (AccountSid <> 'S-1-5-18') and (AccountSid <> 'S-1-5-32-544') then
+  if (ConfigAccountSid <> '') and (ConfigAccountSid <> 'S-1-5-18') and (ConfigAccountSid <> 'S-1-5-32-544') then
   begin
-    Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
+    Grants := Grants + ' *' + ConfigAccountSid + ':(OI)(CI)M';
   end;
 
   RestrictFolder(Config, Grants, '');
@@ -442,57 +418,82 @@ begin
 
   if Name <> '' then
   begin
-    ConfigUserSid := GetAccountSid(Name);
-    if ConfigUserSid = '' then
+    ConfigAccountSid := GetAccountSid(Name);
+    if ConfigAccountSid = '' then
     begin
       Result := 'Setup could not find the user ' + Name + ' given with /CONFIGUSER.';
     end;
     Exit;
   end;
 
-  ConfigUserSid := GetDesktopUserSid();
-  if ConfigUserSid = '' then
+  ConfigAccountSid := GetDesktopUserSid();
+  if ConfigAccountSid = '' then
   begin
-    ConfigUserSid := GetPreviousData('ConfigUserSid', '');
+    ConfigAccountSid := GetPreviousData('ConfigUserSid', '');
   end;
 
-  if ConfigUserSid = '' then
+  if ConfigAccountSid = '' then
   begin
     Result := 'Setup could not tell which user will run Cleanuparr. Run Setup again with /CONFIGUSER="COMPUTER\user", or install Cleanuparr as a Windows service.';
   end;
 end;
 
+// An upgrade keeps the account someone chose for the service
+function FindServiceAccount(): string;
+var
+  Name: string;
+begin
+  Result := '';
+  ConfigAccountSid := '';
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\{#MyServiceName}', 'ObjectName', Name) or
+     (CompareText(Name, 'LocalSystem') = 0) then
+  begin
+    Exit;
+  end;
+
+  ConfigAccountSid := GetAccountSid(Name);
+  if ConfigAccountSid = '' then
+  begin
+    Result := 'Setup could not find the account ' + Name + ' that runs the Cleanuparr service.';
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): string;
+begin
+  if IsTaskSelected('installservice') then
+  begin
+    Result := FindServiceAccount();
+  end
+  else
+  begin
+    Result := FindConfigUser();
+  end;
+
+  if Result <> '' then
+  begin
+    Log(Result);
+    LogInstaller('ERROR: ' + Result);
+    EnableInstallerLog();
+  end;
+end;
+
+// A canceled or failed setup must not leave the service stopped
+procedure DeinitializeSetup();
 var
   ResultCode: Integer;
 begin
-  Result := '';
-  if IsTaskSelected('installservice') then
-  begin
-    Exit;
-  end;
-
-  Result := FindConfigUser();
-  if Result = '' then
-  begin
-    Exit;
-  end;
-
-  Log(Result);
-  LogInstaller('ERROR: ' + Result);
-  EnableInstallerLog();
   if ServiceStoppedForUpdate then
   begin
-    LogInstaller('Starting the service again');
+    LogInstaller('Setup did not finish, starting the service again');
     Exec(ExpandConstant('{sys}\sc.exe'), 'start "{#MyServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 begin
-  if ConfigUserSid <> '' then
+  if not IsTaskSelected('installservice') then
   begin
-    SetPreviousData(PreviousDataKey, 'ConfigUserSid', ConfigUserSid);
+    SetPreviousData(PreviousDataKey, 'ConfigUserSid', ConfigAccountSid);
   end;
 end;
 
@@ -526,6 +527,7 @@ begin
   begin
     RestrictConfigFolder();
     CreateOrUpdateService();
+    ServiceStoppedForUpdate := False;
   end;
 end;
 
