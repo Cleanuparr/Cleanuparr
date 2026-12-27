@@ -1005,6 +1005,40 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task OrphanedFiles_RootScanDirectory_SkipsClientAndKeepsEntries()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(orphanedDir);
+        string agedOrphan = Path.Combine(orphanedDir, "aged.bin");
+        File.WriteAllText(agedOrphan, "old");
+        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: ["/"],
+            orphanedDirectory: orphanedDir,
+            // Excluding every entry keeps the root scan harmless if the client is not skipped.
+            excludePatterns: ["*"],
+            minFileAgeHours: int.MaxValue,
+            purgeAfterHours: 1);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, [DecoyTorrent()]);
+
+        DownloadCleaner sut = CreateSut();
+        await ExecuteWithTimeAdvance(sut);
+
+        File.Exists(agedOrphan).ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Warning, "Scan directory '/' cannot be the root folder").ShouldBeTrue();
+        await svc.DidNotReceive().GetAllDownloadsLite();
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
+    }
+
+    [Fact]
     public async Task OrphanedFiles_AllConfigsHaveEmptyScanDirectories_NoServicesAreCalled()
     {
         DownloadClientConfig clientA = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, name: "Client A");
