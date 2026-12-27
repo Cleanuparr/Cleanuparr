@@ -305,6 +305,83 @@ public class DeleteDownload_Guard_Scenarios : SabnzbdServiceTests
         }
     }
 
+    [Fact]
+    public async Task RelativeDownloadTarget_JobInsideIsDeleted()
+    {
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-relative-target-").FullName;
+        string jobDir = Path.Combine(baseDir, "job");
+        Directory.CreateDirectory(jobDir);
+        await File.WriteAllTextAsync(Path.Combine(jobDir, "file.mkv"), "x");
+        string relativeTarget = Path.GetRelativePath(Environment.CurrentDirectory, baseDir);
+        string relativeJob = Path.Combine(relativeTarget, "job");
+
+        try
+        {
+            await AssertDeletedAsync(relativeJob, ConfigWithTarget(relativeTarget));
+
+            Directory.Exists(jobDir).ShouldBeFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(baseDir))
+            {
+                Directory.Delete(baseDir, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadTargetInsideApplicationFolder_JobInsideIsDeleted()
+    {
+        string targetRoot = Path.Combine(AppContext.BaseDirectory, $"guard-target-{Guid.NewGuid():N}");
+        string jobDir = Path.Combine(targetRoot, "job");
+        Directory.CreateDirectory(jobDir);
+        await File.WriteAllTextAsync(Path.Combine(jobDir, "file.mkv"), "x");
+
+        try
+        {
+            await AssertDeletedAsync(jobDir, ConfigWithTarget(targetRoot));
+
+            Directory.Exists(jobDir).ShouldBeFalse();
+            Directory.Exists(targetRoot).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(targetRoot))
+            {
+                Directory.Delete(targetRoot, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadTargetContainingConfigFolder_StillProtectsConfigFolder()
+    {
+        string previousConfigPath = ConfigurationPathProvider.GetConfigPath();
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-target-config-").FullName;
+        string configDir = Path.Combine(baseDir, "config");
+        Directory.CreateDirectory(configDir);
+        string filePath = Path.Combine(configDir, "cleanuparr.db");
+        await File.WriteAllTextAsync(filePath, "x");
+        ConfigurationPathProvider.SetConfigPath(configDir);
+
+        try
+        {
+            await AssertRefusedAsync(configDir, ConfigWithTarget(baseDir));
+            Directory.Exists(configDir).ShouldBeTrue();
+            File.Exists(filePath).ShouldBeTrue();
+        }
+        finally
+        {
+            ConfigurationPathProvider.SetConfigPath(previousConfigPath);
+
+            if (Directory.Exists(baseDir))
+            {
+                Directory.Delete(baseDir, true);
+            }
+        }
+    }
+
     [SkippableFact]
     public async Task LinkedParentIntoConfigFolder_IsRefusedAndFileStays()
     {

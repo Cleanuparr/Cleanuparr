@@ -102,7 +102,7 @@ public abstract class DownloadService : IDownloadService
             return true;
         }
 
-        if (!TryGetDeletionPath(path, out string fullPath) || IsProtectedPath(fullPath))
+        if (!TryGetDeletionPath(path, out string fullPath) || IsProtectedPath(fullPath, Path.IsPathFullyQualified(path)))
         {
             _logger.LogError("Refusing to delete protected path: {Path}", path);
             return false;
@@ -150,11 +150,6 @@ public abstract class DownloadService : IDownloadService
     {
         fullPath = path;
 
-        if (!Path.IsPathFullyQualified(path))
-        {
-            return false;
-        }
-
         try
         {
             fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -166,7 +161,7 @@ public abstract class DownloadService : IDownloadService
         }
     }
 
-    internal bool IsProtectedPath(string fullPath)
+    internal bool IsProtectedPath(string fullPath, bool isFullyQualified = true)
     {
         StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
@@ -197,19 +192,24 @@ public abstract class DownloadService : IDownloadService
             return true;
         }
 
-        if (!TryGetProtectedForms(AppContext.BaseDirectory, out string[] applicationForms)
-            || Overlaps(candidateForms, applicationForms, comparison))
-        {
-            return true;
-        }
-
         if (!TryGetProtectedForms(_downloadClientConfig.DownloadDirectoryTarget, out string[] targetForms)
             || targetForms.Any(target => candidateForms.Any(path => IsSameOrInside(target, path, comparison))))
         {
             return true;
         }
 
-        return false;
+        if (targetForms.Any(target => candidateForms.Any(path => IsStrictlyInside(path, target, comparison))))
+        {
+            return false;
+        }
+
+        if (!TryGetProtectedForms(AppContext.BaseDirectory, out string[] applicationForms)
+            || Overlaps(candidateForms, applicationForms, comparison))
+        {
+            return true;
+        }
+
+        return !isFullyQualified;
     }
 
     private static bool TryGetProtectedForms(string? path, out string[] forms)
@@ -356,6 +356,11 @@ public abstract class DownloadService : IDownloadService
         {
             return null;
         }
+    }
+
+    private static bool IsStrictlyInside(string path, string folder, StringComparison comparison)
+    {
+        return !string.Equals(path, folder, comparison) && IsSameOrInside(path, folder, comparison);
     }
 
     private static bool IsSameOrInside(string path, string folder, StringComparison comparison)
