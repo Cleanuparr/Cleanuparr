@@ -85,6 +85,36 @@ public class QueueRulesControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task StallRule_DuplicateNameWithSpaces_ReturnsBadRequest()
+    {
+        await _controller.CreateStallRule(NewStallDto(name: "alpha"));
+        CreatedAtActionResult beta = (CreatedAtActionResult)await _controller.CreateStallRule(NewStallDto(name: "beta"));
+        Guid betaId = ((StallRuleResponse)beta.Value!).Id;
+
+        IActionResult created = await _controller.CreateStallRule(NewStallDto(name: " Alpha "));
+        IActionResult updated = await _controller.UpdateStallRule(betaId, NewStallDto(name: " Alpha "));
+
+        created.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        updated.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        (await _dataContext.StallRules.CountAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task SlowRule_DuplicateNameWithSpaces_ReturnsBadRequest()
+    {
+        await _controller.CreateSlowRule(NewSlowDto(name: "alpha"));
+        CreatedAtActionResult beta = (CreatedAtActionResult)await _controller.CreateSlowRule(NewSlowDto(name: "beta"));
+        Guid betaId = ((SlowRuleResponse)beta.Value!).Id;
+
+        IActionResult created = await _controller.CreateSlowRule(NewSlowDto(name: " Alpha "));
+        IActionResult updated = await _controller.UpdateSlowRule(betaId, NewSlowDto(name: " Alpha "));
+
+        created.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        updated.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        (await _dataContext.SlowRules.CountAsync()).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task CreateStallRule_IntervalValidatorFails_ReturnsBadRequest()
     {
         // Arrange
