@@ -198,6 +198,11 @@ public sealed record OrphanedFilesConfig : IConfig
     /// </summary>
     public static string? GetPathError(string path, string label)
     {
+        if (path.Contains('\0'))
+        {
+            return $"{label} cannot contain null characters";
+        }
+
         if (!Path.IsPathFullyQualified(path))
         {
             return $"{label} '{path}' must be an absolute path";

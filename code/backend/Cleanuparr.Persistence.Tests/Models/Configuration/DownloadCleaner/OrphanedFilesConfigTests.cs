@@ -112,6 +112,22 @@ public sealed class OrphanedFilesConfigTests
     }
 
     [Theory]
+    [InlineData("/down\0loads", "/orphaned")]
+    [InlineData("/downloads", "/orph\0aned")]
+    public void Validate_NullCharacterInPath_ThrowsValidationException(string scanDirectory, string orphanedDirectory)
+    {
+        OrphanedFilesConfig config = new()
+        {
+            Enabled = true,
+            ScanDirectories = [scanDirectory],
+            OrphanedDirectory = orphanedDirectory,
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot contain null characters");
+    }
+
+    [Theory]
     [InlineData("downloads")]
     [InlineData("./downloads")]
     public void Validate_RelativeOrphanedDirectory_ThrowsValidationException(string orphanedDirectory)
