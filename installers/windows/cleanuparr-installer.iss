@@ -44,7 +44,7 @@ Source: "dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createal
 Source: "Logo\favicon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
-Name: "{app}\config"; Permissions: everyone-full
+Name: "{app}\config"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\favicon.ico"
@@ -63,6 +63,8 @@ var
   DeleteUserData: Boolean;
   LogFileReady: Boolean;
   PendingLog: string;
+  ConfigAccountSid: string;
+  ServiceStoppedForUpdate: Boolean;
 
 // {app} only resolves once Setup knows the destination, so earlier lines wait in PendingLog
 procedure FlushLog();
@@ -156,6 +158,175 @@ begin
   LogInstaller('WARNING: service ' + Name + ' still present after 10 delete attempts (last sc delete ResultCode=' + IntToStr(ResultCode) + ')');
 end;
 
+function RunIcacls(const Params: string): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// Script writes a SID to $f
+function GetSidFromPowerShell(const Script: string): string;
+var
+  ResultCode, i: Integer;
+  SidFile, QuotedSidFile, Sid: string;
+  Content: AnsiString;
+begin
+  Result := '';
+  SidFile := ExpandConstant('{tmp}\account-sid.txt');
+  DeleteFile(SidFile);
+  QuotedSidFile := SidFile;
+  StringChangeEx(QuotedSidFile, '''', '''''', True);
+
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+              '-NoProfile -Command "$ErrorActionPreference = ''Stop''; $f = ''' + QuotedSidFile + '''; ' + Script + '"',
+              '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+  begin
+    Exit;
+  end;
+
+  if not LoadStringFromFile(SidFile, Content) then
+  begin
+    Exit;
+  end;
+
+  Sid := String(Content);
+  if Pos('S-1-', Sid) <> 1 then
+  begin
+    Exit;
+  end;
+
+  for i := 1 to Length(Sid) do
+  begin
+    if Pos(Sid[i], 'S-0123456789') = 0 then
+    begin
+      Exit;
+    end;
+  end;
+
+  Result := Sid;
+end;
+
+// Setup can run under another account than the desktop, so the owner of explorer.exe tells who uses it
+function GetDesktopUserSid(): string;
+begin
+  Result := GetSidFromPowerShell(
+    '$s = (Get-Process -Id $PID).SessionId; ' +
+    '$e = Get-CimInstance Win32_Process -Filter \"Name=''explorer.exe'' AND SessionId=$s\" | Select-Object -First 1; ' +
+    'if (-not $e) { exit 1 }; ' +
+    '[IO.File]::WriteAllText($f, (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid)');
+end;
+
+// The name goes through a file, so PowerShell never parses it
+function GetAccountSid(const Name: string): string;
+var
+  Lines: TArrayOfString;
+begin
+  Result := '';
+  SetArrayLength(Lines, 1);
+  Lines[0] := Name;
+  if not SaveStringsToUTF8File(ExpandConstant('{tmp}\account-sid.txt.name'), Lines, False) then
+  begin
+    Exit;
+  end;
+
+  Result := GetSidFromPowerShell(
+    '$n = [IO.File]::ReadAllText($f + ''.name'').Trim(); ' +
+    'if ($n.StartsWith(''.\'')) { $n = $env:COMPUTERNAME + $n.Substring(1) }; ' +
+    '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
+end;
+
+// Links are skipped, their targets are not ours
+procedure InheritPermissions(const Folder, SkippedName: string);
+var
+  FindRec: TFindRec;
+  Entry: string;
+begin
+  if not FindFirst(Folder + '\*', FindRec) then
+  begin
+    Exit;
+  end;
+
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (CompareText(FindRec.Name, SkippedName) <> 0) and ((FindRec.Attributes and $400) = 0) then
+      begin
+        Entry := Folder + '\' + FindRec.Name;
+        if not (RunIcacls('"' + Entry + '" /setowner *S-1-5-32-544 /L /Q') and RunIcacls('"' + Entry + '" /reset /L /Q')) then
+        begin
+          LogInstaller('WARNING: could not reset the permissions of ' + Entry);
+        end;
+
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          InheritPermissions(Entry, '');
+        end;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+function RestrictFolder(const Folder, Grants, SkippedName: string): Boolean;
+begin
+  LogInstaller('Setting permissions of ' + Folder + ': ' + Grants);
+  Result := RunIcacls('"' + Folder + '" /setowner *S-1-5-32-544 /Q') and
+            RunIcacls('"' + Folder + '" /reset /Q') and
+            RunIcacls('"' + Folder + '" /inheritance:r /grant:r ' + Grants + ' /Q');
+
+  if Result then
+  begin
+    InheritPermissions(Folder, SkippedName);
+    Exit;
+  end;
+
+  LogInstaller('ERROR: failed to set the permissions of ' + Folder);
+  if not WizardSilent() then
+  begin
+    MsgBox('Setup could not limit access to ' + Folder + '. Other users of this computer may be able to change it.', mbError, MB_OK);
+  end;
+end;
+
+function IsInFolder(const Path, Folder: string): Boolean;
+begin
+  Result := Pos(Lowercase(AddBackslash(Folder)), Lowercase(AddBackslash(Path))) = 1;
+end;
+
+// Program Files already limits changes to administrators, other locations may not
+procedure RestrictAppFolder();
+var
+  App: string;
+begin
+  App := ExpandConstant('{app}');
+
+  if not IsTaskSelected('installservice') or
+     IsInFolder(App, ExpandConstant('{commonpf}')) or
+     IsInFolder(App, ExpandConstant('{commonpf32}')) then
+  begin
+    Exit;
+  end;
+
+  ForceDirectories(App);
+  RestrictFolder(App, '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX', 'config');
+end;
+
+procedure RestrictConfigFolder();
+var
+  Config, Grants: string;
+begin
+  Config := ExpandConstant('{app}\config');
+  Grants := '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F';
+
+  // Setup already grants full access to the system and administrators
+  if (ConfigAccountSid <> '') and (ConfigAccountSid <> 'S-1-5-18') and (ConfigAccountSid <> 'S-1-5-32-544') then
+  begin
+    Grants := Grants + ' *' + ConfigAccountSid + ':(OI)(CI)M';
+  end;
+
+  RestrictFolder(Config, Grants, '');
+end;
+
 procedure CreateOrUpdateService();
 var
   ResultCode: Integer;
@@ -204,15 +375,24 @@ end;
 function InitializeSetup(): Boolean;
 var
   ResultCode: Integer;
+  StopConfirmed: Boolean;
 begin
   Result := True;
 
   if ServiceExists('{#MyServiceName}') and IsServiceRunning('{#MyServiceName}') then
   begin
-    if MsgBox('Cleanuparr service is currently running and needs to be stopped for the installation. Continue?',
-              mbConfirmation, MB_YESNO) = IDYES then
+    // Nobody can answer a question in silent mode
+    StopConfirmed := WizardSilent();
+    if not StopConfirmed then
+    begin
+      StopConfirmed := MsgBox('Cleanuparr service is currently running and needs to be stopped for the installation. Continue?',
+                              mbConfirmation, MB_YESNO) = IDYES;
+    end;
+
+    if StopConfirmed then
     begin
       LogInstaller('Stopping running service for update');
+      ServiceStoppedForUpdate := True;
       Exec(ExpandConstant('{sys}\sc.exe'), 'stop "{#MyServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
       if not WaitForServiceStop('{#MyServiceName}', 30) then
@@ -225,6 +405,95 @@ begin
     begin
       Result := False;
     end;
+  end;
+end;
+
+// Returns an error message, or nothing when the user is known
+function FindConfigUser(): string;
+var
+  Name: string;
+begin
+  Result := '';
+  Name := Trim(ExpandConstant('{param:CONFIGUSER}'));
+
+  if Name <> '' then
+  begin
+    ConfigAccountSid := GetAccountSid(Name);
+    if ConfigAccountSid = '' then
+    begin
+      Result := 'Setup could not find the user ' + Name + ' given with /CONFIGUSER.';
+    end;
+    Exit;
+  end;
+
+  ConfigAccountSid := GetDesktopUserSid();
+  if ConfigAccountSid = '' then
+  begin
+    ConfigAccountSid := GetPreviousData('ConfigUserSid', '');
+  end;
+
+  if ConfigAccountSid = '' then
+  begin
+    Result := 'Setup could not tell which user will run Cleanuparr. Run Setup again with /CONFIGUSER="COMPUTER\user", or install Cleanuparr as a Windows service.';
+  end;
+end;
+
+// An upgrade keeps the account someone chose for the service
+function FindServiceAccount(): string;
+var
+  Name: string;
+begin
+  Result := '';
+  ConfigAccountSid := '';
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\{#MyServiceName}', 'ObjectName', Name) or
+     (CompareText(Name, 'LocalSystem') = 0) then
+  begin
+    Exit;
+  end;
+
+  ConfigAccountSid := GetAccountSid(Name);
+  if ConfigAccountSid = '' then
+  begin
+    Result := 'Setup could not find the account ' + Name + ' that runs the Cleanuparr service.';
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+begin
+  if IsTaskSelected('installservice') then
+  begin
+    Result := FindServiceAccount();
+  end
+  else
+  begin
+    Result := FindConfigUser();
+  end;
+
+  if Result <> '' then
+  begin
+    Log(Result);
+    LogInstaller('ERROR: ' + Result);
+    EnableInstallerLog();
+  end;
+end;
+
+// A canceled or failed setup must not leave the service stopped
+procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
+begin
+  if ServiceStoppedForUpdate then
+  begin
+    LogInstaller('Setup did not finish, starting the service again');
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start "{#MyServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  if not IsTaskSelected('installservice') then
+  begin
+    SetPreviousData(PreviousDataKey, 'ConfigUserSid', ConfigAccountSid);
   end;
 end;
 
@@ -251,11 +520,14 @@ begin
   // {app} is resolved by ssInstall, so an upgrade gets its early lines on disk before file copy
   if CurStep = ssInstall then
   begin
+    RestrictAppFolder();
     EnableInstallerLog();
   end
   else if CurStep = ssPostInstall then
   begin
+    RestrictConfigFolder();
     CreateOrUpdateService();
+    ServiceStoppedForUpdate := False;
   end;
 end;
 
