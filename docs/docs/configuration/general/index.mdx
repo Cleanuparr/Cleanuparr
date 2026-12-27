@@ -75,6 +75,18 @@ Bypass authentication for requests originating from local network addresses. Whe
 Only enable this if your Cleanuparr instance is not exposed to the internet. Anyone on your local network will have full access without authentication.
 </Warning>
 
+Requests that another website sends through your browser still need a login.
+
+<Note>
+Behind a reverse proxy, forward the original host name. Otherwise Cleanuparr treats its own pages as another website and asks for a login. For Nginx:
+
+```nginx
+proxy_set_header Host $host;
+```
+
+`X-Forwarded-Host` works too.
+</Note>
+
 </ConfigSection>
 
 <ConfigSection
