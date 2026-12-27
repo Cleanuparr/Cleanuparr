@@ -514,11 +514,14 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.Exists(source).ShouldBeFalse();
         File.ReadAllText(Path.Combine(destination, "root.mkv")).ShouldBe("root");
         File.ReadAllText(Path.Combine(destination, "season 1", "extras", "extra.mkv")).ShouldBe("extra");
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(destination)!).ShouldBe([destination]);
     }
 
-    [Fact]
+    [SkippableFact]
     public void MoveDirectoryByCopy_CopyFails_KeepsTheSourceAndDeletesThePartialCopy()
     {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
         string source = Path.Combine(_tempRoot, "torrent");
         Directory.CreateDirectory(source);
         File.WriteAllText(Path.Combine(source, "a.mkv"), "a");
@@ -531,7 +534,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
 
         File.ReadAllText(Path.Combine(source, "a.mkv")).ShouldBe("a");
-        Directory.Exists(destination).ShouldBeFalse();
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(destination)!).ShouldBeEmpty();
     }
 
     [Fact]

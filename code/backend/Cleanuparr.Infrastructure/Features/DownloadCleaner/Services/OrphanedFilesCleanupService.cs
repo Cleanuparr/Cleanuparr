@@ -487,13 +487,17 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             throw new IOException($"The destination already exists: {destination}");
         }
 
+        // Nothing else writes to this name, so a failed copy can be deleted safely.
+        string temporaryDestination = $"{destination}.partial-{Guid.NewGuid():N}";
+
         try
         {
-            CopyDirectory(source, destination);
+            CopyDirectory(source, temporaryDestination);
+            Directory.Move(temporaryDestination, destination);
         }
         catch
         {
-            DeletePartialCopy(destination);
+            DeletePartialCopy(temporaryDestination);
             throw;
         }
 
@@ -501,11 +505,11 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         Directory.Delete(source, recursive: true);
     }
 
-    private static void DeletePartialCopy(string destination)
+    private static void DeletePartialCopy(string path)
     {
         try
         {
-            Directory.Delete(destination, recursive: true);
+            Directory.Delete(path, recursive: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
