@@ -28,7 +28,7 @@ jobs:
               owner, repo, state: 'open', head: `${owner}:${base}`,
             });
             for (const pr of prs) {
-              for (const workflow_id of ['test.yml', 'build-docker.yml', 'test-windows-installer.yml']) {
+              for (const workflow_id of ['test.yml', 'test-windows-installer.yml']) {
                 const { data } = await github.rest.actions.listWorkflowRuns({
                   owner, repo, workflow_id, event: 'pull_request', head_sha: pr.head.sha, per_page: 1,
                 });
@@ -39,7 +39,7 @@ jobs:
                 try {
                   const { data: { jobs } } = await github.rest.actions.listJobsForWorkflowRun({ owner, repo, run_id: run.id });
                   // Jobs guarded by the stack gate
-                  const gated = jobs.some(j => ['backend', 'frontend', 'prepare', 'windows-installer'].includes(j.name) && j.conclusion === 'skipped');
+                  const gated = jobs.some(j => ['backend', 'frontend', 'windows-installer'].includes(j.name) && j.conclusion === 'skipped');
                   if (gated) {
                     await github.rest.actions.reRunWorkflow({ owner, repo, run_id: run.id });
                   }

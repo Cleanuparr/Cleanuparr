@@ -1,9 +1,6 @@
 name: Build Docker Images
 
 on:
-  pull_request:
-    paths:
-      - 'code/**'
   workflow_call:
     inputs:
       push_docker:
@@ -22,14 +19,14 @@ on:
         required: false
         default: ''
       pr_number:
-        description: 'PR number to tag the image with (pr-N). Required when called outside a pull_request event.'
+        description: 'PR number to tag the image with (pr-N). Leave empty for a release.'
         type: string
         required: false
         default: ''
 
 # Cancel in-progress runs for the same PR
 concurrency:
-  group: build-docker-${{ inputs.pr_number || github.event.pull_request.number || github.ref }}
+  group: build-docker-${{ inputs.pr_number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -40,42 +37,26 @@ env:
   REGISTRY_IMAGE: ghcr.io/cleanuparr/cleanuparr
 
 jobs:
-  stack-gate:
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/stack-gate.yml
-    with:
-      # Keep in sync with on.pull_request.paths
-      paths: |
-        code/
-
   # Compute tags, version, and push decision for downstream jobs
   prepare:
-    needs: stack-gate
     runs-on: ubuntu-latest
-    if: needs.stack-gate.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     outputs:
       tags: ${{ steps.build-info.outputs.tags }}
       version: ${{ steps.build-info.outputs.version }}
       version_docker_tag: ${{ steps.build-info.outputs.version_docker_tag }}
       branch: ${{ steps.build-info.outputs.branch }}
       push: ${{ steps.build-info.outputs.push }}
-      github_sha: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
+      github_sha: ${{ inputs.ref || github.sha }}
     steps:
       - name: Initialize build info
         id: build-info
         timeout-minutes: 1
         env:
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
           GITHUB_REF: ${{ github.ref }}
           INPUT_VERSION: ${{ inputs.app_version }}
           INPUT_REF: ${{ inputs.ref }}
           INPUT_PR_NUMBER: ${{ inputs.pr_number }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          githubHeadRef="$GITHUB_HEAD_REF"
           githubRef="$GITHUB_REF"
           inputVersion="$INPUT_VERSION"
           inputRef="$INPUT_REF"
@@ -112,17 +93,13 @@ jobs:
             fi
           else
             if [[ -n "$inputPrNumber" ]]; then
-              # Pull request built outside a pull_request event (no head_ref available)
+              # Pull request
               branch="$inputRef"
               versionDockerTag="pr-$inputPrNumber"
-            elif [[ -z "$githubHeadRef" ]]; then
+            else
               # Main branch
               branch=${githubRef##*/}
               versionDockerTag="$branch"
-            else
-              # Pull request
-              branch="$PR_HEAD_SHA"
-              versionDockerTag="pr-$PR_NUMBER"
             fi
           fi
 
@@ -143,7 +120,7 @@ jobs:
           githubTags="${githubTags#,}"
 
           # Determine push decision
-          push="${{ github.event_name == 'pull_request' || inputs.push_docker == true }}"
+          push="${{ inputs.push_docker == true }}"
 
           echo "tags=$githubTags" >> $GITHUB_OUTPUT
           echo "version=$version" >> $GITHUB_OUTPUT
