@@ -1,3 +1,4 @@
+using System.Net;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Http;
@@ -108,7 +109,7 @@ public partial class TransmissionService : DownloadService, IOrphanClaimsCapable
                     await _client.GetSessionInformationAsync();
                     _logger.LogDebug("Health check: Successfully connected to Transmission client {clientId}", _downloadClientConfig.Id);
                 }
-                catch (Exception ex) when (ex.Message.Contains("401") || ex.Message.Contains("Unauthorized"))
+                catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized)
                 {
                     // Authentication error means the service is running but requires credentials
                     _logger.LogDebug("Health check: Transmission client {clientId} is running but requires authentication", _downloadClientConfig.Id);
@@ -126,22 +127,7 @@ public partial class TransmissionService : DownloadService, IOrphanClaimsCapable
         catch (Exception ex)
         {
             stopwatch.Stop();
-            
-            // Check if this is an authentication error when no credentials are provided
-            bool isAuthError = ex.Message.Contains("401") || ex.Message.Contains("Unauthorized");
-            bool hasCredentials = !string.IsNullOrEmpty(_downloadClientConfig.Username) || 
-                                  !string.IsNullOrEmpty(_downloadClientConfig.Password);
-            
-            if (isAuthError && !hasCredentials)
-            {
-                // Authentication error without credentials means service is running
-                return new HealthCheckResult
-                {
-                    IsHealthy = true,
-                    ResponseTime = stopwatch.Elapsed
-                };
-            }
-            
+
             _logger.LogWarning(ex, "Health check failed for Transmission client {clientId}", _downloadClientConfig.Id);
             
             return new HealthCheckResult

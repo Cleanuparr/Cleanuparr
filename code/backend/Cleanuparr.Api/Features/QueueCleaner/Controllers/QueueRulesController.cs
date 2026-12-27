@@ -60,7 +60,7 @@ public class QueueRulesController : ControllerBase
                 .FirstAsync();
 
             var existingRule = await _dataContext.StallRules
-                .FirstOrDefaultAsync(r => r.Name.ToLower() == ruleDto.Name.ToLower());
+                .FirstOrDefaultAsync(r => r.Name.ToLower() == ruleDto.Name.Trim().ToLower());
             
             if (existingRule != null)
             {
@@ -122,7 +122,7 @@ public class QueueRulesController : ControllerBase
             }
 
             var duplicateRule = await _dataContext.StallRules
-                .FirstOrDefaultAsync(r => r.Id != id && r.Name.ToLower() == ruleDto.Name.ToLower());
+                .FirstOrDefaultAsync(r => r.Id != id && r.Name.ToLower() == ruleDto.Name.Trim().ToLower());
 
             if (duplicateRule != null)
             {
@@ -226,7 +226,7 @@ public class QueueRulesController : ControllerBase
                 .FirstAsync();
 
             var existingRule = await _dataContext.SlowRules
-                .FirstOrDefaultAsync(r => r.Name.ToLower() == ruleDto.Name.ToLower());
+                .FirstOrDefaultAsync(r => r.Name.ToLower() == ruleDto.Name.Trim().ToLower());
             
             if (existingRule != null)
             {
@@ -291,7 +291,7 @@ public class QueueRulesController : ControllerBase
             }
 
             var duplicateRule = await _dataContext.SlowRules
-                .FirstOrDefaultAsync(r => r.Id != id && r.Name.ToLower() == ruleDto.Name.ToLower());
+                .FirstOrDefaultAsync(r => r.Id != id && r.Name.ToLower() == ruleDto.Name.Trim().ToLower());
 
             if (duplicateRule != null)
             {
