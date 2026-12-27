@@ -107,6 +107,14 @@ try {
     Assert ((Get-WriteResult) -eq 5) 'a standard user cannot write to the config'
     Stop-Service Cleanuparr
 
+    sc.exe config Cleanuparr obj= 'NT AUTHORITY\NetworkService' | Write-Host
+    Install $Installer 'installservice'
+    Assert (Wait-ForHealth) 'the service still runs under a chosen account after an upgrade'
+    $unexpected = @(Get-UnexpectedAccess @($system, $administrators, 'S-1-5-20'))
+    Assert ($unexpected.Count -eq 0) "only the chosen account has access in addition $($unexpected -join '; ')"
+    Assert ((Get-ReadResult) -eq 5) 'a standard user still cannot read the config'
+    Stop-Service Cleanuparr
+
     $session = (Get-Process -Id $PID).SessionId
     $explorer = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" | Select-Object -First 1
     $allowed = @($system, $administrators)

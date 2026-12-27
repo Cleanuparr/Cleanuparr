@@ -163,23 +163,21 @@ begin
   Result := Exec(ExpandConstant('{sys}\icacls.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-// Setup can run under another account than the desktop, so the owner of explorer.exe tells who uses it
-function GetDesktopUserSid(): string;
+// Script writes a SID to $f
+function GetSidFromPowerShell(const Script: string): string;
 var
   ResultCode, i: Integer;
   SidFile, QuotedSidFile, Sid: string;
   Content: AnsiString;
 begin
   Result := '';
-  SidFile := ExpandConstant('{tmp}\desktop-user.txt');
+  SidFile := ExpandConstant('{tmp}\account-sid.txt');
+  DeleteFile(SidFile);
   QuotedSidFile := SidFile;
   StringChangeEx(QuotedSidFile, '''', '''''', True);
 
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-              '-NoProfile -Command "$s = (Get-Process -Id $PID).SessionId; ' +
-              '$e = Get-CimInstance Win32_Process -Filter \"Name=''explorer.exe'' AND SessionId=$s\" | Select-Object -First 1; ' +
-              'if (-not $e) { exit 1 }; ' +
-              '[IO.File]::WriteAllText(''' + QuotedSidFile + ''', (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid)"',
+              '-NoProfile -Command "$ErrorActionPreference = ''Stop''; $f = ''' + QuotedSidFile + '''; ' + Script + '"',
               '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
   begin
     Exit;
@@ -207,6 +205,26 @@ begin
   Result := Sid;
 end;
 
+// Setup can run under another account than the desktop, so the owner of explorer.exe tells who uses it
+function GetDesktopUserSid(): string;
+begin
+  Result := GetSidFromPowerShell(
+    '$s = (Get-Process -Id $PID).SessionId; ' +
+    '$e = Get-CimInstance Win32_Process -Filter \"Name=''explorer.exe'' AND SessionId=$s\" | Select-Object -First 1; ' +
+    'if (-not $e) { exit 1 }; ' +
+    '[IO.File]::WriteAllText($f, (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid)');
+end;
+
+// An upgrade keeps the account someone chose for the service
+function GetServiceAccountSid(): string;
+begin
+  Result := GetSidFromPowerShell(
+    '$n = (Get-CimInstance Win32_Service -Filter \"Name=''{#MyServiceName}''\").StartName; ' +
+    'if ($n -eq ''LocalSystem'') { $n = ''NT AUTHORITY\SYSTEM'' }; ' +
+    'if ($n.StartsWith(''.\'')) { $n = $env:COMPUTERNAME + $n.Substring(1) }; ' +
+    '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
+end;
+
 // Links are skipped, their targets are not ours
 procedure InheritPermissions(const Folder, SkippedName: string);
 var
@@ -223,7 +241,7 @@ begin
       if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (CompareText(FindRec.Name, SkippedName) <> 0) and ((FindRec.Attributes and $400) = 0) then
       begin
         Entry := Folder + '\' + FindRec.Name;
-        if not (RunIcacls('"' + Entry + '" /setowner *S-1-5-32-544 /Q') and RunIcacls('"' + Entry + '" /reset /Q')) then
+        if not (RunIcacls('"' + Entry + '" /setowner *S-1-5-32-544 /L /Q') and RunIcacls('"' + Entry + '" /reset /L /Q')) then
         begin
           LogInstaller('WARNING: could not reset the permissions of ' + Entry);
         end;
@@ -284,20 +302,32 @@ end;
 
 procedure RestrictConfigFolder();
 var
-  Config, Grants, UserSid: string;
+  Config, Grants, AccountSid: string;
 begin
   Config := ExpandConstant('{app}\config');
   Grants := '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F';
 
   if not IsTaskSelected('installservice') then
   begin
-    UserSid := GetDesktopUserSid();
-    if UserSid = '' then
+    AccountSid := GetDesktopUserSid();
+    if AccountSid = '' then
     begin
       LogInstaller('WARNING: no desktop user found, config folder permissions left unchanged');
       Exit;
     end;
-    Grants := Grants + ' *' + UserSid + ':(OI)(CI)M';
+    Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
+  end
+  else if ServiceExists('{#MyServiceName}') then
+  begin
+    AccountSid := GetServiceAccountSid();
+    if AccountSid = '' then
+    begin
+      LogInstaller('WARNING: could not read the service account');
+    end
+    else if AccountSid <> 'S-1-5-18' then
+    begin
+      Grants := Grants + ' *' + AccountSid + ':(OI)(CI)M';
+    end;
   end;
 
   RestrictFolder(Config, Grants, '');
