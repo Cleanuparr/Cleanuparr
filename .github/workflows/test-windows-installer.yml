@@ -66,5 +66,6 @@ jobs:
         run: Invoke-WebRequest https://github.com/Cleanuparr/Cleanuparr/releases/download/v2.11.5/Cleanuparr-2.11.5-Setup.exe -OutFile previous-setup.exe
 
       - name: Test installer
+        timeout-minutes: 12
         shell: pwsh
         run: installers/windows/test.ps1 -PreviousInstaller "$PWD\previous-setup.exe" -Installer "$PWD\installer\Cleanuparr_Setup.exe"
