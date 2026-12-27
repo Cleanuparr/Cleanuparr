@@ -5,6 +5,7 @@ import { generateTotpCode } from '../helpers/totp';
 
 interface SetupAccountResponse {
   userId: string;
+  setupToken: string;
 }
 
 interface TotpSetup {
@@ -55,12 +56,26 @@ test.describe.serial('Auth: first-run setup', () => {
     expect(created.status).toBe(201);
     const createdBody: SetupAccountResponse = await created.json();
     expect(createdBody.userId).toEqual(expect.any(String));
+    expect(createdBody.setupToken).toEqual(expect.any(String));
 
     const duplicate = await api.auth.setupAccount('second-admin', 'SecondPassword123!');
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json()).detail).toBe('Account already exists');
+    expect((await duplicate.json()).detail).toContain('Account already exists');
 
-    const generate = await api.client.post('/api/auth/setup/2fa/generate');
+    const locked = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+    expect(locked.status).toBe(429);
+
+    let renewed = locked;
+    await expect
+      .poll(async () => {
+        renewed = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+        return renewed.status;
+      })
+      .toBe(200);
+    const renewedBody: SetupAccountResponse = await renewed.json();
+    expect(renewedBody.userId).toBe(createdBody.userId);
+
+    const generate = await api.auth.setupGenerateTwoFactor(renewedBody.setupToken);
     expect(generate.status).toBe(200);
     const setup: TotpSetup = await generate.json();
     expect(setup.secret).toEqual(expect.any(String));
@@ -68,14 +83,27 @@ test.describe.serial('Auth: first-run setup', () => {
     expect(setup.recoveryCodes).toHaveLength(10);
 
     const validCode = generateTotpCode(setup.secret);
+    const withoutToken = [
+      await api.auth.setupGenerateTwoFactor(),
+      await api.auth.setupVerifyTwoFactor(validCode),
+      await api.auth.setupPlexPin(),
+      await api.auth.setupPlexVerify(1),
+      await api.auth.setupGenerateTwoFactor('not-a-token'),
+    ];
+    for (const response of withoutToken) {
+      expect(response.status).toBe(401);
+      expect((await response.json()).detail).toBe('Invalid or expired setup token');
+    }
+
     const wrongCode = validCode === '000000' ? '000001' : '000000';
-    const rejected = await api.client.post('/api/auth/setup/2fa/verify', { code: wrongCode });
+    const rejected = await api.auth.setupVerifyTwoFactor(wrongCode, renewedBody.setupToken);
     expect(rejected.status).toBe(401);
     expect((await rejected.json()).detail).toBe('Invalid verification code');
 
-    const verified = await api.client.post('/api/auth/setup/2fa/verify', {
-      code: generateTotpCode(setup.secret),
-    });
+    const verified = await api.auth.setupVerifyTwoFactor(
+      generateTotpCode(setup.secret),
+      renewedBody.setupToken,
+    );
     expect(verified.status).toBe(200);
 
     const complete = await api.auth.setupComplete();

@@ -17,7 +17,7 @@ const TOTP: TotpSetupResponse = {
 const STATUS: AuthStatus = { setupCompleted: true, plexLinked: false };
 
 interface SetupOptions {
-  createAccount?: Observable<{ userId: string }>;
+  createAccount?: Observable<{ userId: string; setupToken: string }>;
   generateTotp?: Observable<TotpSetupResponse>;
   verifyTotp?: Observable<{ message: string }>;
   completeSetup?: Observable<{ message: string }>;
@@ -57,7 +57,7 @@ describe('SetupComponent', () => {
       },
       createAccount: (username: string, password: string) => {
         createAccountCalls.push([username, password]);
-        return options.createAccount ?? of({ userId: 'user-1' });
+        return options.createAccount ?? of({ userId: 'user-1', setupToken: 'setup-token' });
       },
       generateTotpSetup: () => options.generateTotp ?? of(TOTP),
       verifyTotpSetup: (code: string) => {
@@ -177,6 +177,17 @@ describe('SetupComponent', () => {
     expect(fixture.componentInstance.currentStep()).toBe(1);
     expect(errorText(fixture)).toBe('Username already taken');
     expect(fixture.componentInstance.loading()).toBe(false);
+  });
+
+  it('says how long to wait when the account is locked', () => {
+    const locked = Object.assign(new ApiError('Account is locked'), { retryAfterSeconds: 4 });
+    const { fixture } = setup({ createAccount: throwError(() => locked) });
+
+    fillAccount(fixture);
+    submitButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(errorText(fixture)).toBe('Too many failed attempts. Try again in 4s.');
   });
 
   it('reports a rejected verification code and keeps the recovery codes hidden', () => {

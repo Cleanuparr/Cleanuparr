@@ -39,6 +39,11 @@ export interface PlexPinResponse {
   authUrl: string;
 }
 
+export interface SetupAccountResponse {
+  userId: string;
+  setupToken: string;
+}
+
 export interface PlexVerifyResponse {
   completed: boolean;
   tokens?: TokenResponse;
@@ -67,6 +72,7 @@ export class AuthService {
   readonly oidcProviderName = this._oidcProviderName.asReadonly();
   readonly oidcExclusiveMode = this._oidcExclusiveMode.asReadonly();
 
+  private setupToken = '';
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight$: Observable<TokenResponse | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
@@ -121,22 +127,33 @@ export class AuthService {
   }
 
   // Setup flow
-  createAccount(username: string, password: string): Observable<{ userId: string }> {
-    return this.http.post<{ userId: string }>('/api/auth/setup/account', { username, password });
+  createAccount(username: string, password: string): Observable<SetupAccountResponse> {
+    return this.http.post<SetupAccountResponse>('/api/auth/setup/account', { username, password }).pipe(
+      tap((response) => {
+        this.setupToken = response.setupToken;
+      }),
+    );
   }
 
   generateTotpSetup(): Observable<TotpSetupResponse> {
-    return this.http.post<TotpSetupResponse>('/api/auth/setup/2fa/generate', {});
+    return this.http.post<TotpSetupResponse>('/api/auth/setup/2fa/generate', {}, this.setupTokenOptions());
   }
 
   verifyTotpSetup(code: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>('/api/auth/setup/2fa/verify', { code });
+    return this.http.post<{ message: string }>('/api/auth/setup/2fa/verify', { code }, this.setupTokenOptions());
   }
 
   completeSetup(): Observable<{ message: string }> {
     return this.http.post<{ message: string }>('/api/auth/setup/complete', {}).pipe(
-      tap(() => this._isSetupComplete.set(true)),
+      tap(() => {
+        this.setupToken = '';
+        this._isSetupComplete.set(true);
+      }),
     );
+  }
+
+  private setupTokenOptions(): { headers: Record<string, string> } {
+    return { headers: { 'X-Setup-Token': this.setupToken } };
   }
 
   retryConnection(): Observable<AuthStatus> {
@@ -164,11 +181,11 @@ export class AuthService {
 
   // Setup Plex linking
   requestSetupPlexPin(): Observable<PlexPinResponse> {
-    return this.http.post<PlexPinResponse>('/api/auth/setup/plex/pin', {});
+    return this.http.post<PlexPinResponse>('/api/auth/setup/plex/pin', {}, this.setupTokenOptions());
   }
 
   verifySetupPlexPin(pinId: number): Observable<PlexVerifyResponse> {
-    return this.http.post<PlexVerifyResponse>('/api/auth/setup/plex/verify', { pinId });
+    return this.http.post<PlexVerifyResponse>('/api/auth/setup/plex/verify', { pinId }, this.setupTokenOptions());
   }
 
   // Plex login

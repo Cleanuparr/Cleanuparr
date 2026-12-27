@@ -21,6 +21,8 @@ namespace Cleanuparr.Api.Features.Auth.Controllers;
 [NoCache]
 public sealed class AuthController : ControllerBase
 {
+    private const string SetupTokenHeader = "X-Setup-Token";
+
     private readonly UsersContext _usersContext;
     private readonly DataContext _dataContext;
     private readonly IJwtService _jwtService;
@@ -103,7 +105,7 @@ public sealed class AuthController : ControllerBase
             var existingUser = await _usersContext.Users.FirstOrDefaultAsync();
             if (existingUser is not null)
             {
-                return this.ProblemResult(StatusCodes.Status409Conflict, "Account already exists");
+                return await RenewSetupToken(existingUser, request);
             }
 
             var user = new User
@@ -124,7 +126,11 @@ public sealed class AuthController : ControllerBase
 
             _logger.LogInformation("Admin account created for user {Username}", request.Username.SanitizeForLog());
 
-            return Created("", new { userId = user.Id });
+            return Created("", new SetupAccountResponse
+            {
+                UserId = user.Id,
+                SetupToken = _jwtService.GenerateSetupToken(user.Id)
+            });
         }
         finally
         {
@@ -133,7 +139,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/2fa/generate")]
-    public async Task<IActionResult> GenerateTotpSetup()
+    public async Task<IActionResult> GenerateTotpSetup([FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         await UsersContext.Lock.WaitAsync();
         try
@@ -152,8 +158,15 @@ public sealed class AuthController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage 2FA.");
             }
 
+            IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
+            if (tokenFailure is not null)
+            {
+                return tokenFailure;
+            }
+
             // Secret is finalized on verify
             TotpSetupResponse setup = TwoFactorSecretRotation.Rotate(_totpService, _usersContext, user, _timeProvider);
+            user.TotpEnabled = false;
 
             await _usersContext.SaveChangesAsync();
 
@@ -166,7 +179,9 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/2fa/verify")]
-    public async Task<IActionResult> VerifyTotpSetup([FromBody] VerifyTotpRequest request)
+    public async Task<IActionResult> VerifyTotpSetup(
+        [FromBody] VerifyTotpRequest request,
+        [FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         await UsersContext.Lock.WaitAsync();
         try
@@ -180,6 +195,12 @@ public sealed class AuthController : ControllerBase
             if (user.SetupCompleted)
             {
                 return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage 2FA.");
+            }
+
+            IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
+            if (tokenFailure is not null)
+            {
+                return tokenFailure;
             }
 
             if (string.IsNullOrEmpty(user.TotpSecret))
@@ -209,6 +230,7 @@ public sealed class AuthController : ControllerBase
     [HttpPost("setup/complete")]
     public async Task<IActionResult> CompleteSetup()
     {
+        // No setup token here: the documented scripted setup calls this without one
         await UsersContext.Lock.WaitAsync();
         try
         {
@@ -429,7 +451,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/plex/pin")]
-    public async Task<IActionResult> RequestSetupPlexPin()
+    public async Task<IActionResult> RequestSetupPlexPin([FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
         var user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();
         if (user is null)
@@ -442,6 +464,12 @@ public sealed class AuthController : ControllerBase
             return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage Plex.");
         }
 
+        IActionResult? tokenFailure = ValidateSetupToken(user, setupToken);
+        if (tokenFailure is not null)
+        {
+            return tokenFailure;
+        }
+
         var pin = await _plexAuthService.RequestPin();
 
         return Ok(new PlexPinStatusResponse
@@ -452,8 +480,27 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("setup/plex/verify")]
-    public async Task<IActionResult> VerifySetupPlexLink([FromBody] PlexPinRequest request)
+    public async Task<IActionResult> VerifySetupPlexLink(
+        [FromBody] PlexPinRequest request,
+        [FromHeader(Name = SetupTokenHeader)] string? setupToken)
     {
+        User? pendingUser = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();
+        if (pendingUser is null)
+        {
+            return this.ProblemResult(StatusCodes.Status400BadRequest, "Create an account first");
+        }
+
+        if (pendingUser.SetupCompleted)
+        {
+            return this.ProblemResult(StatusCodes.Status409Conflict, "Setup already completed. Use account settings to manage Plex.");
+        }
+
+        IActionResult? tokenFailure = ValidateSetupToken(pendingUser, setupToken);
+        if (tokenFailure is not null)
+        {
+            return tokenFailure;
+        }
+
         var pinResult = await _plexAuthService.CheckPin(request.PinId);
 
         if (!pinResult.Completed || pinResult.AuthToken is null)
@@ -747,6 +794,54 @@ public sealed class AuthController : ControllerBase
         var bytes = System.Text.Encoding.UTF8.GetBytes(token);
         var hash = SHA256.HashData(bytes);
         return Convert.ToBase64String(hash);
+    }
+
+    /// <summary>
+    /// Lets the owner continue an unfinished setup after the token expired or the page was reloaded.
+    /// Call this while holding <see cref="UsersContext.Lock"/>.
+    /// </summary>
+    private async Task<IActionResult> RenewSetupToken(User user, CreateAccountRequest request)
+    {
+        if (user.SetupCompleted)
+        {
+            return this.ProblemResult(StatusCodes.Status409Conflict, "Account already exists");
+        }
+
+        if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
+        {
+            throw new RateLimitException("Account is locked", remaining);
+        }
+
+        bool passwordValid = _passwordService.VerifyPassword(request.Password, user.PasswordHash);
+        bool usernameValid = string.Equals(user.Username, request.Username, StringComparison.OrdinalIgnoreCase);
+
+        if (!passwordValid || !usernameValid)
+        {
+            await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+            return this.ProblemResult(
+                StatusCodes.Status409Conflict,
+                "Account already exists. Enter its username and password to continue the setup.");
+        }
+
+        await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+
+        return Ok(new SetupAccountResponse
+        {
+            UserId = user.Id,
+            SetupToken = _jwtService.GenerateSetupToken(user.Id)
+        });
+    }
+
+    private IActionResult? ValidateSetupToken(User user, string? token)
+    {
+        Guid? tokenUserId = string.IsNullOrEmpty(token) ? null : _jwtService.ValidateSetupToken(token);
+
+        if (tokenUserId != user.Id)
+        {
+            return this.ProblemResult(StatusCodes.Status401Unauthorized, "Invalid or expired setup token");
+        }
+
+        return null;
     }
 
     private async Task<bool> IsOidcExclusiveModeActive()

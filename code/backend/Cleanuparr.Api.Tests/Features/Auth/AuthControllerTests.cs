@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cleanuparr.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Cleanuparr.Api.Tests.Features.Auth;
@@ -14,11 +17,14 @@ namespace Cleanuparr.Api.Tests.Features.Auth;
 [TestCaseOrderer("Cleanuparr.Api.Tests.PriorityOrderer", "Cleanuparr.Api.Tests")]
 public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
     public AuthControllerTests(CustomWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
+        _client.DefaultRequestHeaders.Add("X-Setup-Token", _setupToken);
     }
 
     [Fact, TestPriority(0)]
@@ -55,6 +61,8 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         body.GetProperty("userId").GetString().ShouldNotBeNullOrEmpty();
+        _setupToken = body.GetProperty("setupToken").GetString()!;
+        _setupToken.ShouldNotBeNullOrEmpty();
     }
 
     [Fact, TestPriority(2)]
@@ -67,6 +75,13 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         });
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        // The next tests share this account and would hit the lockout.
+        using IServiceScope scope = _factory.Services.CreateScope();
+        UsersContext context = scope.ServiceProvider.GetRequiredService<UsersContext>();
+        await context.Users.ExecuteUpdateAsync(setters => setters
+            .SetProperty(user => user.FailedLoginAttempts, 0)
+            .SetProperty(user => user.LockoutEnd, (DateTimeOffset?)null));
     }
 
     [Fact, TestPriority(3)]
@@ -269,6 +284,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     private static string _totpSecret = "";
+    private static string _setupToken = "";
 
     private static string GenerateTotpCode(string base32Secret) => TotpTestHelper.GenerateTotpCode(base32Secret);
 }

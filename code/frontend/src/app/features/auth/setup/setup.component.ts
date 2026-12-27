@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonComponent, InputComponent, SpinnerComponent, EmptyStateComponent } from '@ui';
 import { AuthService } from '@core/auth/auth.service';
+import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { pollPlexPin } from '@shared/utils/plex-pin-poller';
 import { ROUTES } from '@shared/routes';
@@ -117,7 +118,12 @@ export class SetupComponent {
         this.generateTotp();
       },
       error: (err) => {
-        this.error.set(err.message || 'Failed to create account');
+        const retryAfter = (err as ApiError).retryAfterSeconds;
+        this.error.set(
+          retryAfter
+            ? `Too many failed attempts. Try again in ${retryAfter}s.`
+            : err.message || 'Failed to create account',
+        );
         this.loading.set(false);
       },
     });
