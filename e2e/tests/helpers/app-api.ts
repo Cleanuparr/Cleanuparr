@@ -368,7 +368,14 @@ export async function triggerJob(
   });
 }
 
-async function countFinishedRuns(accessToken: string, jobType: string): Promise<number> {
+interface JobRunStats {
+  total: number;
+  completed: number;
+  failed: number;
+  lastRunError?: string | null;
+}
+
+async function readJobRuns(accessToken: string, jobType: string): Promise<JobRunStats> {
   const res = await fetch(`${API}/api/v2/stats?hours=24`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -377,33 +384,50 @@ async function countFinishedRuns(accessToken: string, jobType: string): Promise<
   }
 
   const stats = (await res.json()) as {
-    jobs: { byType: Record<string, { completed: number; failed: number } | undefined> };
+    jobs: { byType: Record<string, JobRunStats | undefined> };
   };
-  const runs = stats.jobs.byType[jobType];
-  return (runs?.completed ?? 0) + (runs?.failed ?? 0);
+  return stats.jobs.byType[jobType] ?? { total: 0, completed: 0, failed: 0 };
 }
 
 /**
- * Triggers a job and waits until that run finished.
- * An item the job must leave alone is only proven safe once the run is over.
+ * Triggers a job, waits until that run finished and throws if it failed.
+ * Queue removals can arrive after the run ended, so poll for those.
  */
 export async function runJob(
   accessToken: string,
   jobType: Parameters<typeof triggerJob>[1],
   timeoutMs = 60_000,
 ): Promise<void> {
-  const before = await countFinishedRuns(accessToken, jobType);
+  const deadline = Date.now() + timeoutMs;
+  const waitForRuns = async (done: (runs: JobRunStats) => boolean, problem: string): Promise<JobRunStats> => {
+    let runs = await readJobRuns(accessToken, jobType);
+    while (!done(runs)) {
+      if (Date.now() > deadline) {
+        throw new Error(`${jobType} ${problem} within ${timeoutMs} ms`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      runs = await readJobRuns(accessToken, jobType);
+    }
+    return runs;
+  };
+
+  // An earlier run that is still going would pass for the new one.
+  const before = await waitForRuns(
+    (runs) => runs.total === runs.completed + runs.failed,
+    'was still busy with an earlier run',
+  );
+
   const trigger = await triggerJob(accessToken, jobType);
   if (!trigger.ok) {
     throw new Error(`Could not trigger ${jobType}: ${trigger.status}`);
   }
 
-  const deadline = Date.now() + timeoutMs;
-  while ((await countFinishedRuns(accessToken, jobType)) === before) {
-    if (Date.now() > deadline) {
-      throw new Error(`${jobType} did not finish within ${timeoutMs} ms`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  const after = await waitForRuns(
+    (runs) => runs.completed + runs.failed > before.completed + before.failed,
+    'did not finish',
+  );
+  if (after.failed > before.failed) {
+    throw new Error(`${jobType} failed: ${after.lastRunError ?? 'no error reported'}`);
   }
 }
 
