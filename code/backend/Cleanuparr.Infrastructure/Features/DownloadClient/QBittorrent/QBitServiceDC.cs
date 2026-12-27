@@ -3,7 +3,6 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json.Linq;
 using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
@@ -23,18 +22,15 @@ public partial class QBitService
         foreach (var torrent in torrentList.Where(x => !string.IsNullOrEmpty(x.Hash)))
         {
             IReadOnlyList<TorrentTracker>? trackers = await GetTrackersAsync(torrent.Hash);
-            TorrentProperties? properties = await _client.GetTorrentPropertiesAsync(torrent.Hash);
+            bool? isPrivate = await GetIsPrivateAsync(torrent);
 
-            if (trackers is null || properties is null)
+            if (trackers is null || isPrivate is null)
             {
                 _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
                 continue;
             }
 
-            bool isPrivate = properties.AdditionalData.TryGetValue("is_private", out JToken? dictValue) &&
-                           bool.TryParse(dictValue?.ToString(), out bool boolValue) && boolValue;
-
-            result.Add(new QBitItemWrapper(torrent, trackers, isPrivate));
+            result.Add(new QBitItemWrapper(torrent, trackers, isPrivate.Value));
         }
 
         return result;

@@ -28,21 +28,17 @@ public partial class QBitService
             return new DecidedFileBlocking(result);
         }
 
-        TorrentProperties? torrentProperties = await _client.GetTorrentPropertiesAsync(downloadId);
+        bool? isPrivate = await GetIsPrivateAsync(download);
 
-        if (torrentProperties is null)
+        if (isPrivate is null)
         {
             _logger.LogError("Failed to find torrent properties {Name}", download.Name);
             return new DecidedFileBlocking(result);
         }
 
-        bool isPrivate = torrentProperties.AdditionalData.TryGetValue("is_private", out var dictValue) &&
-                         bool.TryParse(dictValue?.ToString(), out bool boolValue)
-                         && boolValue;
-
-        result.IsPrivate = isPrivate;
+        result.IsPrivate = isPrivate.Value;
         result.Found = true;
-        result.Item = new QBitItemWrapper(download, trackers, isPrivate);
+        result.Item = new QBitItemWrapper(download, trackers, isPrivate.Value);
         SetDownloadClientContext();
 
         if (ignoredDownloads.Count > 0 &&

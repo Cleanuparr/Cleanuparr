@@ -155,6 +155,30 @@ public partial class QBitService : DownloadService, IOrphanClaimsCapable, IQueue
             ?.Where(x => x.Url?.Contains("**") is not true)
             .ToList();
     }
+
+    /// <summary>
+    /// Reads the private flag from the torrent list entry, falling back to the properties endpoint.
+    /// </summary>
+    /// <returns>The flag, or null when the properties request found no torrent.</returns>
+    private async Task<bool?> GetIsPrivateAsync(TorrentInfo torrent)
+    {
+        // qBittorrent 5.0 and later include the flag in the torrent list once metadata is loaded.
+        if (torrent.AdditionalData?.TryGetValue("private", out JToken? privateToken) is true &&
+            privateToken is { Type: JTokenType.Boolean })
+        {
+            return privateToken.Value<bool>();
+        }
+
+        TorrentProperties? properties = await _client.GetTorrentPropertiesAsync(torrent.Hash);
+        if (properties is null)
+        {
+            return null;
+        }
+
+        return properties.AdditionalData?.TryGetValue("is_private", out JToken? dictValue) is true &&
+               bool.TryParse(dictValue?.ToString(), out bool boolValue) &&
+               boolValue;
+    }
     
     /// <inheritdoc/>
     public async Task<bool> IsAltSpeedLimitActiveAsync()
