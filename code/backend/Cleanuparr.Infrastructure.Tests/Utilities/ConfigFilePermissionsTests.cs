@@ -158,6 +158,28 @@ public sealed class ConfigFilePermissionsTests : IDisposable
     }
 
     [SkippableFact]
+    public void Restrict_leaves_targets_of_links_inside_the_keys_folder_untouched()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string keysDirectory = Path.Combine(_configDir, "DataProtection-Keys");
+        Directory.CreateDirectory(keysDirectory);
+        string keyFile = CreateFile(Path.Combine("DataProtection-Keys", "key.xml"), PermissiveFilePermissions);
+        string targetFile = CreateFile("target.txt", PermissiveFilePermissions);
+        string targetDirectory = Path.Combine(_configDir, "target-folder");
+        Directory.CreateDirectory(targetDirectory);
+        string nestedTargetFile = CreateFile(Path.Combine("target-folder", "nested.txt"), PermissiveFilePermissions);
+        File.CreateSymbolicLink(Path.Combine(keysDirectory, "file-link"), targetFile);
+        Directory.CreateSymbolicLink(Path.Combine(keysDirectory, "folder-link"), targetDirectory);
+
+        Restrict();
+
+        File.GetUnixFileMode(keyFile).ShouldBe(PermissiveFilePermissions & ~OtherPermissions);
+        File.GetUnixFileMode(targetFile).ShouldBe(PermissiveFilePermissions);
+        File.GetUnixFileMode(nestedTargetFile).ShouldBe(PermissiveFilePermissions);
+    }
+
+    [SkippableFact]
     public void Restrict_second_run_changes_nothing()
     {
         Skip.If(OperatingSystem.IsWindows(), "Unix permissions are not available on Windows");
