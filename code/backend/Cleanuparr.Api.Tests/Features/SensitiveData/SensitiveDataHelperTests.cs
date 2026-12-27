@@ -96,7 +96,7 @@ public class SensitiveDataHelperTests
     [InlineData("http://example.com/a", "http://example.com/b", false)]
     [InlineData("http://example.com", "http://example.com/", false)]
     [InlineData("http://example.com/api?x=1", "http://example.com/other?x=2", false)]
-    [InlineData("http://example.com", "••••••••", false)]
+    [InlineData("http://example.com", "http://other.example.com/••••••••", true)]
     [InlineData("https://example.com", "", true)]
     public void HasServerAddressChanged_ComparesSchemeHostAndPort(string saved, string requested, bool expected)
     {
@@ -122,7 +122,7 @@ public class SensitiveDataHelperTests
     [Theory]
     [InlineData("••••••••", "saved", "http://saved", "http://other", true)]
     [InlineData("••••••••", "saved", "http://saved/a", "http://saved/b", false)]
-    [InlineData("••••••••", "saved", "http://saved", "••••••••", false)]
+    [InlineData("••••••••", "saved", "http://saved", "http://other/••••••••", true)]
     [InlineData("••••••••", null, "http://saved", "http://other", false)]
     [InlineData("••••••••", "", "http://saved", "http://other", false)]
     [InlineData("new-secret", "saved", "http://saved", "http://other", false)]

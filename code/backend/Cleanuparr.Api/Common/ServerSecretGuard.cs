@@ -47,6 +47,7 @@ public static class ServerSecretGuard
 
     /// <summary>
     /// Throws when masked webhook header values are kept for a changed webhook URL.
+    /// A masked URL keeps the stored one, so it counts as unchanged.
     /// </summary>
     public static void EnsureWebhookHeaderValuesEntered(
         IEnumerable<string>? requestedHeaders,
@@ -56,6 +57,7 @@ public static class ServerSecretGuard
         string fieldName)
     {
         if (requestedHeaders is null || savedHeaders is null ||
+            requestedAddress.IsPlaceholder() ||
             !SensitiveDataHelper.HasServerAddressChanged(savedAddress, requestedAddress))
         {
             return;

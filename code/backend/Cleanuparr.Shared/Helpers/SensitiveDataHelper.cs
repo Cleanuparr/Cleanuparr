@@ -58,15 +58,10 @@ public static partial class SensitiveDataHelper
 
     /// <summary>
     /// Returns true when two server addresses differ in scheme, host or port.
-    /// Path, query and trailing slash do not count as a change; a masked address is unchanged.
+    /// Path, query and trailing slash do not count as a change.
     /// </summary>
     public static bool HasServerAddressChanged(string? savedAddress, string? requestedAddress)
     {
-        if (requestedAddress.IsPlaceholder())
-        {
-            return false;
-        }
-
         Uri? savedUri = TryParseAbsolute(savedAddress);
         Uri? requestedUri = TryParseAbsolute(requestedAddress);
 
