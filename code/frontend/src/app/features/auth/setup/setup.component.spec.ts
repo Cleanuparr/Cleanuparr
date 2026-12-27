@@ -179,6 +179,17 @@ describe('SetupComponent', () => {
     expect(fixture.componentInstance.loading()).toBe(false);
   });
 
+  it('says how long to wait when the account is locked', () => {
+    const locked = Object.assign(new ApiError('Account is locked'), { retryAfterSeconds: 4 });
+    const { fixture } = setup({ createAccount: throwError(() => locked) });
+
+    fillAccount(fixture);
+    submitButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(errorText(fixture)).toBe('Too many failed attempts. Try again in 4s.');
+  });
+
   it('reports a rejected verification code and keeps the recovery codes hidden', () => {
     const { fixture, verifyTotpCalls } = setup({ verifyTotp: throwError(() => ({ message: 'Invalid code' })) });
     const component = fixture.componentInstance;

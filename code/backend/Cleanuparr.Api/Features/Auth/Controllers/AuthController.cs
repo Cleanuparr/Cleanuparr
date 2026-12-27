@@ -105,7 +105,7 @@ public sealed class AuthController : ControllerBase
             var existingUser = await _usersContext.Users.FirstOrDefaultAsync();
             if (existingUser is not null)
             {
-                return this.ProblemResult(StatusCodes.Status409Conflict, "Account already exists");
+                return await RenewSetupToken(existingUser, request);
             }
 
             var user = new User
@@ -245,6 +245,8 @@ public sealed class AuthController : ControllerBase
             }
 
             user.SetupCompleted = true;
+            user.FailedLoginAttempts = 0;
+            user.LockoutEnd = null;
             user.UpdatedAt = _timeProvider.GetUtcNow();
             await _usersContext.SaveChangesAsync();
 
@@ -793,6 +795,42 @@ public sealed class AuthController : ControllerBase
         var bytes = System.Text.Encoding.UTF8.GetBytes(token);
         var hash = SHA256.HashData(bytes);
         return Convert.ToBase64String(hash);
+    }
+
+    /// <summary>
+    /// Lets the owner continue an unfinished setup after the token expired or the page was reloaded.
+    /// Call this while holding <see cref="UsersContext.Lock"/>.
+    /// </summary>
+    private async Task<IActionResult> RenewSetupToken(User user, CreateAccountRequest request)
+    {
+        if (user.SetupCompleted)
+        {
+            return this.ProblemResult(StatusCodes.Status409Conflict, "Account already exists");
+        }
+
+        if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
+        {
+            throw new RateLimitException("Account is locked", remaining);
+        }
+
+        bool passwordValid = _passwordService.VerifyPassword(request.Password, user.PasswordHash);
+        bool usernameValid = string.Equals(user.Username, request.Username, StringComparison.OrdinalIgnoreCase);
+
+        if (!passwordValid || !usernameValid)
+        {
+            await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+            return this.ProblemResult(
+                StatusCodes.Status409Conflict,
+                "Account already exists. Enter its username and password to continue the setup.");
+        }
+
+        await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+
+        return Ok(new SetupAccountResponse
+        {
+            UserId = user.Id,
+            SetupToken = _jwtService.GenerateSetupToken(user.Id)
+        });
     }
 
     private IActionResult? ValidateSetupToken(User user, string? token)

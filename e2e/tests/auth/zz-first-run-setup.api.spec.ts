@@ -58,11 +58,16 @@ test.describe.serial('Auth: first-run setup', () => {
     expect(createdBody.userId).toEqual(expect.any(String));
     expect(createdBody.setupToken).toEqual(expect.any(String));
 
+    const renewed = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+    expect(renewed.status).toBe(200);
+    const renewedBody: SetupAccountResponse = await renewed.json();
+    expect(renewedBody.userId).toBe(createdBody.userId);
+
     const duplicate = await api.auth.setupAccount('second-admin', 'SecondPassword123!');
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json()).detail).toBe('Account already exists');
+    expect((await duplicate.json()).detail).toContain('Account already exists');
 
-    const generate = await api.auth.setupGenerateTwoFactor(createdBody.setupToken);
+    const generate = await api.auth.setupGenerateTwoFactor(renewedBody.setupToken);
     expect(generate.status).toBe(200);
     const setup: TotpSetup = await generate.json();
     expect(setup.secret).toEqual(expect.any(String));
@@ -83,13 +88,13 @@ test.describe.serial('Auth: first-run setup', () => {
     }
 
     const wrongCode = validCode === '000000' ? '000001' : '000000';
-    const rejected = await api.auth.setupVerifyTwoFactor(wrongCode, createdBody.setupToken);
+    const rejected = await api.auth.setupVerifyTwoFactor(wrongCode, renewedBody.setupToken);
     expect(rejected.status).toBe(401);
     expect((await rejected.json()).detail).toBe('Invalid verification code');
 
     const verified = await api.auth.setupVerifyTwoFactor(
       generateTotpCode(setup.secret),
-      createdBody.setupToken,
+      renewedBody.setupToken,
     );
     expect(verified.status).toBe(200);
 
