@@ -1,0 +1,71 @@
+name: Windows Installer Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'installers/windows/**'
+      - '.github/workflows/test-windows-installer.yml'
+  pull_request:
+    paths:
+      - 'installers/windows/**'
+      - '.github/workflows/test-windows-installer.yml'
+
+concurrency:
+  group: Windows-Installer-Tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stack-gate:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/stack-gate.yml
+    with:
+      # Keep in sync with on.pull_request.paths
+      paths: |
+        installers/windows/
+        .github/workflows/test-windows-installer.yml
+
+  windows-installer:
+    needs: stack-gate
+    runs-on: windows-latest
+    timeout-minutes: 25
+    if: needs.stack-gate.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.200
+
+      - name: Build executable
+        run: dotnet publish code/backend/Cleanuparr.Api/Cleanuparr.Api.csproj -c Release --runtime win-x64 --self-contained -o dist /p:PublishSingleFile=true /p:Version=99.0.0 /p:DebugType=None /p:DebugSymbols=false
+
+      - name: Build installer
+        shell: pwsh
+        env:
+          APP_VERSION: 99.0.0
+        run: |
+          choco install innosetup --no-progress -y
+          Copy-Item installers/windows/cleanuparr-installer.iss cleanuparr-installer.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" cleanuparr-installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Download previous installer
+        shell: pwsh
+        run: Invoke-WebRequest https://github.com/Cleanuparr/Cleanuparr/releases/download/v2.11.5/Cleanuparr-2.11.5-Setup.exe -OutFile previous-setup.exe
+
+      - name: Test installer
+        timeout-minutes: 12
+        shell: pwsh
+        run: installers/windows/test.ps1 -PreviousInstaller "$PWD\previous-setup.exe" -Installer "$PWD\installer\Cleanuparr_Setup.exe"

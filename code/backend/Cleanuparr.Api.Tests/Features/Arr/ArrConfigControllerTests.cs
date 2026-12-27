@@ -10,6 +10,7 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.State;
+using Cleanuparr.Shared.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -290,6 +291,70 @@ public class ArrConfigControllerTests : IDisposable
         saved.ApiKey.ShouldBe("newkey");
     }
 
+    [Fact]
+    public async Task UpdateSonarrInstance_PlaceholderApiKeyWithChangedHost_ThrowsWithoutSaving()
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance instance = new()
+        {
+            Name = "orig",
+            Url = new Uri("http://orig:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(instance);
+        await _dataContext.SaveChangesAsync();
+
+        ArrInstanceRequest request = new()
+        {
+            Name = "renamed",
+            Url = "http://other:8989",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            Version = 4f,
+        };
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.UpdateSonarrInstance(instance.Id, request));
+
+        exception.Message.ShouldBe("Enter the API key again, because the server address changed");
+        ArrInstance saved = await _dataContext.ArrInstances.AsNoTracking().FirstAsync(i => i.Id == instance.Id);
+        saved.Name.ShouldBe("orig");
+        saved.Url.ShouldBe(new Uri("http://orig:8989"));
+        saved.ApiKey.ShouldBe("stored-key");
+    }
+
+    [Fact]
+    public async Task UpdateSonarrInstance_PlaceholderApiKeyWithChangedPath_KeepsStoredApiKey()
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance instance = new()
+        {
+            Name = "orig",
+            Url = new Uri("http://orig:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(instance);
+        await _dataContext.SaveChangesAsync();
+
+        ArrInstanceRequest request = new()
+        {
+            Name = "renamed",
+            Url = "http://orig:8989/new",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            Version = 4f,
+        };
+
+        IActionResult result = await _controller.UpdateSonarrInstance(instance.Id, request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        ArrInstance saved = await _dataContext.ArrInstances.AsNoTracking().FirstAsync(i => i.Id == instance.Id);
+        saved.Url.ShouldBe(new Uri("http://orig:8989/new"));
+        saved.ApiKey.ShouldBe("stored-key");
+    }
+
     [Theory]
     [InlineData("not a url", null, "URL is not a valid URL")]
     [InlineData("http://renamed:8989", "not a url", "External URL is not a valid URL")]
@@ -526,7 +591,7 @@ public class ArrConfigControllerTests : IDisposable
 
         var request = new TestArrInstanceRequest
         {
-            Url = "http://sonarr.test:8989",
+            Url = "http://stored:8989",
             ApiKey = "••••••••",
             Version = 4f,
             InstanceId = stored.Id,
@@ -538,6 +603,97 @@ public class ArrConfigControllerTests : IDisposable
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
         await _healthChecker.Received(1).CheckAsync(InstanceType.Sonarr, Arg.Is<ArrInstance>(i => i.ApiKey == "stored-key"));
+    }
+
+    [Fact]
+    public async Task TestSonarrInstance_PlaceholderApiKeyWithChangedHost_ReturnsBadRequestWithoutCheck()
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance stored = new()
+        {
+            Name = "stored",
+            Url = new Uri("http://stored:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(stored);
+        await _dataContext.SaveChangesAsync();
+
+        TestArrInstanceRequest request = new()
+        {
+            Url = "http://other:8989",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            Version = 4f,
+            InstanceId = stored.Id,
+        };
+
+        IActionResult result = await _controller.TestSonarrInstance(request);
+
+        ObjectResult problem = result.ShouldBeOfType<ObjectResult>();
+        problem.StatusCode.ShouldBe(400);
+        problem.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe("Enter the API key again, because the server address changed");
+        await _healthChecker.DidNotReceive().CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>());
+    }
+
+    [Fact]
+    public async Task TestSonarrInstance_PlaceholderApiKeyWithChangedPath_UsesStoredApiKey()
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance stored = new()
+        {
+            Name = "stored",
+            Url = new Uri("http://stored:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(stored);
+        await _dataContext.SaveChangesAsync();
+
+        TestArrInstanceRequest request = new()
+        {
+            Url = "http://stored:8989/new",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            Version = 4f,
+            InstanceId = stored.Id,
+        };
+
+        IActionResult result = await _controller.TestSonarrInstance(request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        await _healthChecker.Received(1).CheckAsync(InstanceType.Sonarr, Arg.Is<ArrInstance>(i =>
+            i.ApiKey == "stored-key" && i.Url.ToString() == "http://stored:8989/new"));
+    }
+
+    [Fact]
+    public async Task TestSonarrInstance_PlaceholderApiKeyForAnotherTypeInstance_ReturnsNotFound()
+    {
+        ArrConfig radarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Radarr);
+        ArrInstance stored = new()
+        {
+            Name = "radarr-instance",
+            Url = new Uri("http://stored:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = radarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(stored);
+        await _dataContext.SaveChangesAsync();
+
+        TestArrInstanceRequest request = new()
+        {
+            Url = "http://stored:8989",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            Version = 4f,
+            InstanceId = stored.Id,
+        };
+
+        IActionResult result = await _controller.TestSonarrInstance(request);
+
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(404);
+        await _healthChecker.DidNotReceive().CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>());
     }
 
     #endregion

@@ -71,6 +71,13 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 continue;
             }
 
+            string? pathError = config.GetPathError();
+            if (pathError is not null)
+            {
+                _logger.LogWarning("skip | {Error}", pathError);
+                continue;
+            }
+
             scannableConfigs.Add(config);
         }
 
@@ -521,14 +528,33 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
     {
         Directory.CreateDirectory(destination);
 
-        foreach (string file in Directory.EnumerateFiles(source))
+        DirectoryInfo sourceInfo = new(source);
+        foreach (FileSystemInfo entry in sourceInfo.EnumerateFileSystemInfos())
         {
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-        }
+            string destinationPath = Path.Combine(destination, entry.Name);
 
-        foreach (string directory in Directory.EnumerateDirectories(source))
-        {
-            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
+            if (entry.LinkTarget is not null)
+            {
+                if (entry is DirectoryInfo)
+                {
+                    Directory.CreateSymbolicLink(destinationPath, entry.LinkTarget);
+                }
+                else
+                {
+                    File.CreateSymbolicLink(destinationPath, entry.LinkTarget);
+                }
+
+                continue;
+            }
+
+            if (entry is DirectoryInfo)
+            {
+                CopyDirectory(entry.FullName, destinationPath);
+            }
+            else
+            {
+                File.Copy(entry.FullName, destinationPath);
+            }
         }
     }
 

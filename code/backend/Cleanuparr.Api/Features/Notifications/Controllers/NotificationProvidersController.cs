@@ -219,6 +219,7 @@ public sealed class NotificationProvidersController : ControllerBase
             }
 
             IConfig? existingConfig = descriptor.GetConfig(existingProvider);
+            descriptor.ValidateServerChange(request, existingConfig);
             IConfig newConfig = descriptor.BuildUpdateConfig(request, existingConfig);
             newConfig.Validate();
 
@@ -324,6 +325,15 @@ public sealed class NotificationProvidersController : ControllerBase
                         : SensitiveFieldsPlaceholderMessage;
                     return this.ProblemResult(StatusCodes.Status400BadRequest, message);
                 }
+            }
+
+            try
+            {
+                descriptor.ValidateServerChange(request, existingConfig);
+            }
+            catch (CustomValidationException ex)
+            {
+                return this.ProblemResult(StatusCodes.Status400BadRequest, ex.Message);
             }
 
             IConfig config = descriptor.BuildTestConfig(request, existingConfig);

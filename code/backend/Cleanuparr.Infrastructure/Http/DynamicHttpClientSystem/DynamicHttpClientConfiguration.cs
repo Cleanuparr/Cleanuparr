@@ -55,11 +55,17 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
         options.HttpMessageHandlerBuilderActions.Add(builder =>
         {
             ConfigureHandler(builder, config);
-            
+
             // Add retry policy if configured
             if (config.RetryConfig != null)
             {
                 AddRetryPolicy(builder, config.RetryConfig);
+            }
+
+            // Innermost, so each retry starts at the original address.
+            if (config.Type is not HttpClientType.Deluge || config.AllowAutoRedirect)
+            {
+                builder.AdditionalHandlers.Add(new RedirectHttpMessageHandler());
             }
         });
     }
@@ -81,7 +87,7 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
         {
             HttpClientType.Deluge => new HttpClientHandler
             {
-                AllowAutoRedirect = config.AllowAutoRedirect,
+                AllowAutoRedirect = false,
                 UseCookies = true,
                 CookieContainer = new CookieContainer(),
                 AutomaticDecompression = config.AutomaticDecompression,
@@ -92,6 +98,7 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
             // UseCookies=false prevents .NET's CookieContainer from injecting a competing Cookie header.
             HttpClientType.UTorrent => new HttpClientHandler
             {
+                AllowAutoRedirect = false,
                 UseCookies = false,
                 ServerCertificateCustomValidationCallback = ByPassValidation,
             },
@@ -99,6 +106,7 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
             // WithRetry and Default use the same handler shape.
             _ => new HttpClientHandler
             {
+                AllowAutoRedirect = false,
                 ServerCertificateCustomValidationCallback = ByPassValidation,
             },
         };

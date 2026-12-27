@@ -9,6 +9,8 @@ namespace Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 /// </summary>
 public sealed record OrphanedFilesConfig : IConfig
 {
+    private static readonly char[] PathSeparators = ['\\', '/'];
+
     /// <summary>
     /// Unique identifier for this config row.
     /// </summary>
@@ -95,6 +97,12 @@ public sealed record OrphanedFilesConfig : IConfig
             throw new CustomValidationException("Orphaned directory is required when orphaned files cleanup is enabled for this client");
         }
 
+        string? pathError = GetPathError();
+        if (pathError is not null)
+        {
+            throw new CustomValidationException(pathError);
+        }
+
         foreach (var scanDir in ScanDirectories)
         {
             var normalized = NormalizePath(scanDir);
@@ -161,6 +169,59 @@ public sealed record OrphanedFilesConfig : IConfig
                 CheckOverlap(normalizedOrphaned, NormalizePath(otherClient.DownloadDirectoryTarget), "orphaned directory", $"another client's download directory ({otherClient.Name})");
             }
         }
+    }
+
+    /// <summary>
+    /// Returns the first error found in the configured scan or orphaned paths, or null when all paths are safe to use.
+    /// </summary>
+    public string? GetPathError()
+    {
+        foreach (string scanDir in ScanDirectories)
+        {
+            string? error = GetPathError(scanDir, "Scan directory");
+            if (error is not null)
+            {
+                return error;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(OrphanedDirectory))
+        {
+            return null;
+        }
+
+        return GetPathError(OrphanedDirectory, "Orphaned directory");
+    }
+
+    /// <summary>
+    /// Returns the validation error for a configured path, or null when the path is safe to use.
+    /// </summary>
+    public static string? GetPathError(string path, string label)
+    {
+        if (path.Contains('\0'))
+        {
+            return $"{label} cannot contain null characters";
+        }
+
+        if (!Path.IsPathFullyQualified(path))
+        {
+            return $"{label} '{path}' must be an absolute path";
+        }
+
+        if (path.Split(PathSeparators).Contains(".."))
+        {
+            return $"{label} '{path}' cannot contain '..'";
+        }
+
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (root is not null
+            && string.Equals(fullPath.TrimEnd(PathSeparators), root.TrimEnd(PathSeparators), StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{label} '{path}' cannot be the root folder";
+        }
+
+        return null;
     }
 
     private static void CheckOverlap(string a, string b, string aLabel, string bLabel)

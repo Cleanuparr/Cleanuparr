@@ -4,6 +4,7 @@ using Cleanuparr.Api.Features.DownloadClient.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Persistence;
@@ -605,6 +606,142 @@ public class DownloadClientControllerTests : IDisposable
         saved.HttpAuthPassword.ShouldBe("stored-http-pass");
     }
 
+    [Theory]
+    [InlineData("password")]
+    [InlineData("apiKey")]
+    [InlineData("httpAuthPassword")]
+    public async Task UpdateDownloadClientConfig_PlaceholderSecretWithChangedHost_ThrowsWithoutSaving(string secretField)
+    {
+        DownloadClientConfig client = secretField switch
+        {
+            "password" => new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "qbit-client",
+                TypeName = DownloadClientTypeName.qBittorrent,
+                Type = DownloadClientType.Torrent,
+                Host = new Uri("http://localhost:8080"),
+                Password = "stored-password",
+            },
+            "apiKey" => new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "sab-client",
+                TypeName = DownloadClientTypeName.Sabnzbd,
+                Type = DownloadClientType.Usenet,
+                Host = new Uri("http://localhost:8080"),
+                ApiKey = "stored-api-key",
+            },
+            _ => new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "deluge-client",
+                TypeName = DownloadClientTypeName.Deluge,
+                Type = DownloadClientType.Torrent,
+                Host = new Uri("http://localhost:8080"),
+                Password = "stored-password",
+                HttpAuthUsername = "proxyuser",
+                HttpAuthPassword = "stored-http-auth-password",
+            },
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        UpdateDownloadClientRequest request = new()
+        {
+            Name = client.Name,
+            Host = "http://other:8080",
+            TypeName = client.TypeName,
+            Password = secretField switch
+            {
+                "password" => SensitiveDataHelper.Placeholder,
+                "httpAuthPassword" => "new-password",
+                _ => null,
+            },
+            ApiKey = secretField == "apiKey" ? SensitiveDataHelper.Placeholder : null,
+            HttpAuthUsername = secretField == "httpAuthPassword" ? "proxyuser" : null,
+            HttpAuthPassword = secretField == "httpAuthPassword" ? SensitiveDataHelper.Placeholder : null,
+        };
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.UpdateDownloadClientConfig(client.Id, request));
+
+        string expectedField = secretField == "apiKey" ? "API key" : secretField == "password" ? "password" : "HTTP auth password";
+        exception.Message.ShouldBe($"Enter the {expectedField} again, because the server address changed");
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Id == client.Id);
+        saved.Name.ShouldBe(client.Name);
+        saved.Host!.ToString().ShouldBe("http://localhost:8080/");
+        saved.Password.ShouldBe(secretField == "apiKey" ? null : "stored-password");
+        saved.ApiKey.ShouldBe(secretField == "apiKey" ? "stored-api-key" : null);
+        saved.HttpAuthPassword.ShouldBe(secretField == "httpAuthPassword" ? "stored-http-auth-password" : null);
+        _dynamicHttpClientFactory.DidNotReceive().UnregisterConfiguration(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task UpdateDownloadClientConfig_PlaceholderSecretsWithChangedPath_KeepsStoredSecrets()
+    {
+        DownloadClientConfig client = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "qbit-client",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8080"),
+            Password = "stored-password",
+            HttpAuthPassword = "stored-http-auth-password",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        UpdateDownloadClientRequest request = new()
+        {
+            Name = "qbit-client",
+            Host = "http://localhost:8080/new",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Password = SensitiveDataHelper.Placeholder,
+            HttpAuthPassword = SensitiveDataHelper.Placeholder,
+        };
+
+        IActionResult result = await _controller.UpdateDownloadClientConfig(client.Id, request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Id == client.Id);
+        saved.Host!.ToString().ShouldBe("http://localhost:8080/new");
+        saved.Password.ShouldBe("stored-password");
+        saved.HttpAuthPassword.ShouldBe("stored-http-auth-password");
+    }
+
+    [Fact]
+    public async Task UpdateDownloadClientConfig_PlaceholderApiKeyWithChangedPath_KeepsStoredApiKey()
+    {
+        DownloadClientConfig client = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "sab-client",
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Type = DownloadClientType.Usenet,
+            Host = new Uri("http://localhost:8080"),
+            ApiKey = "stored-api-key",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        UpdateDownloadClientRequest request = new()
+        {
+            Name = "sab-client",
+            Host = "http://localhost:8080/new",
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            ApiKey = SensitiveDataHelper.Placeholder,
+        };
+
+        IActionResult result = await _controller.UpdateDownloadClientConfig(client.Id, request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        DownloadClientConfig saved = await _dataContext.DownloadClients.AsNoTracking().FirstAsync(c => c.Id == client.Id);
+        saved.Host!.ToString().ShouldBe("http://localhost:8080/new");
+        saved.ApiKey.ShouldBe("stored-api-key");
+    }
+
     [Fact]
     public async Task UpdateDownloadClientConfig_UnparseableHost_PropagatesValidationException()
     {
@@ -1007,6 +1144,168 @@ public class DownloadClientControllerTests : IDisposable
 
         // Assert
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(400);
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_PlaceholderPasswordWithChangedHost_ReturnsBadRequestWithoutService()
+    {
+        DownloadClientConfig client = new()
+        {
+            Name = "qbit",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8080"),
+            Username = "admin",
+            Password = "stored-password",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Host = "http://other:8080",
+            Username = "admin",
+            Password = SensitiveDataHelper.Placeholder,
+            ClientId = client.Id,
+        };
+
+        IActionResult result = await _controller.TestDownloadClient(request);
+
+        ObjectResult problem = result.ShouldBeOfType<ObjectResult>();
+        problem.StatusCode.ShouldBe(400);
+        problem.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe("Enter the password again, because the server address changed");
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_PlaceholderApiKeyWithChangedHost_ReturnsBadRequestWithoutService()
+    {
+        DownloadClientConfig client = new()
+        {
+            Name = "sab",
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Type = DownloadClientType.Usenet,
+            Host = new Uri("http://localhost:8080"),
+            ApiKey = "stored-api-key",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Host = "http://other:8080",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            ClientId = client.Id,
+        };
+
+        IActionResult result = await _controller.TestDownloadClient(request);
+
+        ObjectResult problem = result.ShouldBeOfType<ObjectResult>();
+        problem.StatusCode.ShouldBe(400);
+        problem.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe("Enter the API key again, because the server address changed");
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_PlaceholderHttpAuthPasswordWithChangedHost_ReturnsBadRequestWithoutService()
+    {
+        DownloadClientConfig client = new()
+        {
+            Name = "deluge",
+            TypeName = DownloadClientTypeName.Deluge,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8080"),
+            Password = "stored-password",
+            HttpAuthUsername = "proxyuser",
+            HttpAuthPassword = "stored-http-pass",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.Deluge,
+            Host = "http://other:8080",
+            Password = "new-password",
+            HttpAuthUsername = "proxyuser",
+            HttpAuthPassword = SensitiveDataHelper.Placeholder,
+            ClientId = client.Id,
+        };
+
+        IActionResult result = await _controller.TestDownloadClient(request);
+
+        ObjectResult problem = result.ShouldBeOfType<ObjectResult>();
+        problem.StatusCode.ShouldBe(400);
+        problem.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe("Enter the HTTP auth password again, because the server address changed");
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_PlaceholderSecretWithChangedPath_UsesStoredSecret()
+    {
+        DownloadClientConfig client = new()
+        {
+            Name = "sab",
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Type = DownloadClientType.Usenet,
+            Host = new Uri("http://localhost:8080"),
+            ApiKey = "stored-api-key",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        DownloadClientConfig? capturedConfig = null;
+        IDownloadService downloadService = Substitute.For<IDownloadService>();
+        downloadService.HealthCheckAsync().Returns(new HealthCheckResult { IsHealthy = true });
+        _downloadServiceFactory.GetDownloadService(Arg.Do<DownloadClientConfig>(c => capturedConfig = c)).Returns(downloadService);
+
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Host = "http://localhost:8080/new",
+            ApiKey = SensitiveDataHelper.Placeholder,
+            ClientId = client.Id,
+        };
+
+        IActionResult result = await _controller.TestDownloadClient(request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        capturedConfig.ShouldNotBeNull();
+        capturedConfig.ApiKey.ShouldBe("stored-api-key");
+        capturedConfig.Host!.ToString().ShouldBe("http://localhost:8080/new");
+    }
+
+    [Fact]
+    public async Task TestDownloadClient_PlaceholderSecretForAnotherType_ReturnsNotFoundWithoutService()
+    {
+        DownloadClientConfig client = new()
+        {
+            Name = "sab",
+            TypeName = DownloadClientTypeName.Sabnzbd,
+            Type = DownloadClientType.Usenet,
+            Host = new Uri("http://localhost:8080"),
+            ApiKey = "stored-api-key",
+        };
+        _dataContext.DownloadClients.Add(client);
+        await _dataContext.SaveChangesAsync();
+
+        TestDownloadClientRequest request = new()
+        {
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Host = "http://localhost:8080",
+            Password = SensitiveDataHelper.Placeholder,
+            ClientId = client.Id,
+        };
+
+        IActionResult result = await _controller.TestDownloadClient(request);
+
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(404);
         _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
     }
 

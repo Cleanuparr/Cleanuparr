@@ -39,9 +39,4 @@ public static class MigrateToPostgresCommand
         Console.WriteLine("(Your SQLite databases were upgraded to the current schema in place; their data was preserved.)");
         return 0;
     }
-
-    private sealed class ConsoleProgress : IProgress<string>
-    {
-        public void Report(string value) => Console.WriteLine($"  {value}");
-    }
 }

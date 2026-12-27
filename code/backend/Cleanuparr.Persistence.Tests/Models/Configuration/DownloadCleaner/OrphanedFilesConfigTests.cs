@@ -95,6 +95,133 @@ public sealed class OrphanedFilesConfigTests
         Should.NotThrow(() => config.Validate());
     }
 
+    [Theory]
+    [InlineData("downloads")]
+    [InlineData("./downloads")]
+    public void Validate_RelativeScanDirectory_ThrowsValidationException(string scanDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = [scanDirectory],
+            OrphanedDirectory = "/orphaned",
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("must be an absolute path");
+    }
+
+    [Theory]
+    [InlineData("/down\0loads", "/orphaned")]
+    [InlineData("/downloads", "/orph\0aned")]
+    public void Validate_NullCharacterInPath_ThrowsValidationException(string scanDirectory, string orphanedDirectory)
+    {
+        OrphanedFilesConfig config = new()
+        {
+            Enabled = true,
+            ScanDirectories = [scanDirectory],
+            OrphanedDirectory = orphanedDirectory,
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot contain null characters");
+    }
+
+    [Theory]
+    [InlineData("downloads")]
+    [InlineData("./downloads")]
+    public void Validate_RelativeOrphanedDirectory_ThrowsValidationException(string orphanedDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = ["/downloads"],
+            OrphanedDirectory = orphanedDirectory,
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("must be an absolute path");
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("//")]
+    [InlineData("/.")]
+    public void Validate_RootScanDirectory_ThrowsValidationException(string scanDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = [scanDirectory],
+            OrphanedDirectory = "/orphaned",
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot be the root folder");
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("//")]
+    [InlineData("/.")]
+    public void Validate_RootOrphanedDirectory_ThrowsValidationException(string orphanedDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = ["/downloads"],
+            OrphanedDirectory = orphanedDirectory,
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot be the root folder");
+    }
+
+    [Theory]
+    [InlineData("/downloads/../etc")]
+    [InlineData("/downloads/complete/../../etc")]
+    public void Validate_ScanDirectoryWithParentSegment_ThrowsValidationException(string scanDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = [scanDirectory],
+            OrphanedDirectory = "/orphaned",
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot contain '..'");
+    }
+
+    [Theory]
+    [InlineData("/downloads/../etc")]
+    [InlineData("/orphaned/../../etc")]
+    public void Validate_OrphanedDirectoryWithParentSegment_ThrowsValidationException(string orphanedDirectory)
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = true,
+            ScanDirectories = ["/downloads"],
+            OrphanedDirectory = orphanedDirectory,
+        };
+
+        Should.Throw<CustomValidationException>(() => config.Validate())
+            .Message.ShouldContain("cannot contain '..'");
+    }
+
+    [Fact]
+    public void Validate_WhenDisabled_DoesNotCheckPaths()
+    {
+        var config = new OrphanedFilesConfig
+        {
+            Enabled = false,
+            ScanDirectories = ["/"],
+            OrphanedDirectory = "/",
+        };
+
+        Should.NotThrow(() => config.Validate());
+    }
+
     #endregion
 
     #region Validate - Cross-client overlap (H1)

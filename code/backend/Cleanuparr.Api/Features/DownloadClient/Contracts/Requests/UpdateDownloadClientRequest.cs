@@ -1,5 +1,6 @@
 using System;
 
+using Cleanuparr.Api.Common;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -78,23 +79,35 @@ public sealed record UpdateDownloadClientRequest
         }
     }
 
-    public DownloadClientConfig ApplyTo(DownloadClientConfig existing) => existing with
+    public DownloadClientConfig ApplyTo(DownloadClientConfig existing)
     {
-        Enabled = Enabled,
-        Name = Name,
-        TypeName = TypeName,
-        Type = TypeName.ClientType(),
-        Host = new Uri(Host!, UriKind.RelativeOrAbsolute),
-        Username = Username,
-        Password = Password.IsPlaceholder() ? existing.Password : Password,
-        ApiKey = ApiKey.IsPlaceholder() ? existing.ApiKey : ApiKey,
-        HttpAuthType = HttpAuthType,
-        HttpAuthUsername = HttpAuthUsername,
-        HttpAuthPassword = HttpAuthPassword.IsPlaceholder() ? existing.HttpAuthPassword : HttpAuthPassword,
-        UrlBase = UrlBase,
-        ExternalUrl = !string.IsNullOrWhiteSpace(ExternalUrl) ? new Uri(ExternalUrl, UriKind.RelativeOrAbsolute) : null,
-        DownloadDirectorySource = DownloadDirectorySource,
-        DownloadDirectoryTarget = DownloadDirectoryTarget,
-        UseFloodTags = UseFloodTags,
-    };
+        Uri host = new Uri(Host!, UriKind.RelativeOrAbsolute);
+        string? savedHost = existing.Host?.ToString();
+        string requestedHost = host.ToString();
+
+        ServerSecretGuard.EnsureSecretEntered(Password, existing.Password, savedHost, requestedHost, "password");
+        ServerSecretGuard.EnsureSecretEntered(ApiKey, existing.ApiKey, savedHost, requestedHost, "API key");
+        ServerSecretGuard.EnsureSecretEntered(
+            HttpAuthPassword, existing.HttpAuthPassword, savedHost, requestedHost, "HTTP auth password");
+
+        return existing with
+        {
+            Enabled = Enabled,
+            Name = Name,
+            TypeName = TypeName,
+            Type = TypeName.ClientType(),
+            Host = host,
+            Username = Username,
+            Password = Password.IsPlaceholder() ? existing.Password : Password,
+            ApiKey = ApiKey.IsPlaceholder() ? existing.ApiKey : ApiKey,
+            HttpAuthType = HttpAuthType,
+            HttpAuthUsername = HttpAuthUsername,
+            HttpAuthPassword = HttpAuthPassword.IsPlaceholder() ? existing.HttpAuthPassword : HttpAuthPassword,
+            UrlBase = UrlBase,
+            ExternalUrl = !string.IsNullOrWhiteSpace(ExternalUrl) ? new Uri(ExternalUrl, UriKind.RelativeOrAbsolute) : null,
+            DownloadDirectorySource = DownloadDirectorySource,
+            DownloadDirectoryTarget = DownloadDirectoryTarget,
+            UseFloodTags = UseFloodTags,
+        };
+    }
 }

@@ -518,23 +518,126 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [SkippableFact]
-    public void MoveDirectoryByCopy_CopyFails_KeepsTheSourceAndDeletesThePartialCopy()
+    public void MoveDirectoryByCopy_FileAndFolderLinks_CopiesLinksAndLeavesTargetsUnchanged()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string externalDir = Path.Combine(_tempRoot, "external-dir");
+        Directory.CreateDirectory(externalDir);
+        string externalDirFile = Path.Combine(externalDir, "outside.txt");
+        File.WriteAllText(externalDirFile, "outside");
+        string externalFile = Path.Combine(_tempRoot, "external-file.mkv");
+        File.WriteAllText(externalFile, "external");
+        DateTime externalFileWriteTime = File.GetLastWriteTimeUtc(externalFile);
+
+        string source = Path.Combine(_tempRoot, "torrent");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "root.mkv"), "root");
+        File.CreateSymbolicLink(Path.Combine(source, "file-link.mkv"), externalFile);
+        Directory.CreateSymbolicLink(Path.Combine(source, "dir-link"), externalDir);
+
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+
+        OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination);
+
+        Directory.Exists(source).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(destination, "root.mkv")).ShouldBe("root");
+
+        string copiedFileLink = Path.Combine(destination, "file-link.mkv");
+        new FileInfo(copiedFileLink).LinkTarget.ShouldBe(externalFile);
+        File.ReadAllText(copiedFileLink).ShouldBe("external");
+
+        string copiedDirLink = Path.Combine(destination, "dir-link");
+        new DirectoryInfo(copiedDirLink).LinkTarget.ShouldBe(externalDir);
+        File.ReadAllText(Path.Combine(copiedDirLink, "outside.txt")).ShouldBe("outside");
+
+        File.ReadAllText(externalFile).ShouldBe("external");
+        File.GetLastWriteTimeUtc(externalFile).ShouldBe(externalFileWriteTime);
+        File.ReadAllText(externalDirFile).ShouldBe("outside");
+        Directory.Exists(externalDir).ShouldBeTrue();
+    }
+
+    [SkippableFact]
+    public void MoveDirectoryByCopy_BrokenAndParentLinks_CopiesSameLinkTarget()
     {
         Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
 
         string source = Path.Combine(_tempRoot, "torrent");
-        Directory.CreateDirectory(source);
-        File.WriteAllText(Path.Combine(source, "a.mkv"), "a");
         string nested = Path.Combine(source, "nested");
         Directory.CreateDirectory(nested);
-        File.CreateSymbolicLink(Path.Combine(nested, "broken.mkv"), Path.Combine(_tempRoot, "missing.mkv"));
+        File.WriteAllText(Path.Combine(source, "root.mkv"), "root");
+        File.CreateSymbolicLink(Path.Combine(nested, "broken.mkv"), "missing-target.mkv");
+        Directory.CreateSymbolicLink(Path.Combine(nested, "parent"), "..");
 
         string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
 
-        Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+        OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination);
+
+        Directory.Exists(source).ShouldBeFalse();
+        new FileInfo(Path.Combine(destination, "nested", "broken.mkv")).LinkTarget.ShouldBe("missing-target.mkv");
+        new DirectoryInfo(Path.Combine(destination, "nested", "parent")).LinkTarget.ShouldBe("..");
+    }
+
+    [SkippableFact]
+    public void MoveDirectoryByCopy_HiddenAndEmptyEntries_AreCopied()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Dot prefixed names are not hidden on Windows");
+
+        string source = Path.Combine(_tempRoot, "torrent");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, ".hidden.mkv"), "hidden");
+        string hiddenDir = Path.Combine(source, ".hidden-dir");
+        Directory.CreateDirectory(hiddenDir);
+        File.WriteAllText(Path.Combine(hiddenDir, "inner.mkv"), "inner");
+        Directory.CreateDirectory(Path.Combine(source, "empty"));
+
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+
+        OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination);
+
+        Directory.Exists(source).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(destination, ".hidden.mkv")).ShouldBe("hidden");
+        File.ReadAllText(Path.Combine(destination, ".hidden-dir", "inner.mkv")).ShouldBe("inner");
+        Directory.Exists(Path.Combine(destination, "empty")).ShouldBeTrue();
+    }
+
+    [SkippableFact]
+    public void MoveDirectoryByCopy_CopyFails_KeepsTheSourceAndDeletesThePartialCopy()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Directory permissions do not block enumeration on Windows");
+        Skip.If(Environment.IsPrivilegedProcess, "Root can read the restricted directory");
+
+        string externalDir = Path.Combine(_tempRoot, "external-dir");
+        Directory.CreateDirectory(externalDir);
+        string externalFile = Path.Combine(externalDir, "outside.txt");
+        File.WriteAllText(externalFile, "outside");
+
+        string source = Path.Combine(_tempRoot, "torrent");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "a.mkv"), "a");
+        File.CreateSymbolicLink(Path.Combine(source, "broken.mkv"), "missing-target.mkv");
+        Directory.CreateSymbolicLink(Path.Combine(source, "dir-link"), externalDir);
+        string nested = Path.Combine(source, "nested");
+        Directory.CreateDirectory(nested);
+        File.WriteAllText(Path.Combine(nested, "blocked.mkv"), "blocked");
+        File.SetUnixFileMode(nested, UnixFileMode.None);
+
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+
+        try
+        {
+            Should.Throw<UnauthorizedAccessException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+        }
+        finally
+        {
+            File.SetUnixFileMode(nested, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
 
         File.ReadAllText(Path.Combine(source, "a.mkv")).ShouldBe("a");
+        File.ReadAllText(Path.Combine(nested, "blocked.mkv")).ShouldBe("blocked");
         Directory.GetFileSystemEntries(Path.GetDirectoryName(destination)!).ShouldBeEmpty();
+        File.ReadAllText(externalFile).ShouldBe("outside");
+        Directory.Exists(externalDir).ShouldBeTrue();
     }
 
     [Fact]
@@ -899,6 +1002,40 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         await svc.DidNotReceive().GetAllDownloadsLite();
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Warning, "no scan directories configured").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_RootScanDirectory_SkipsClientAndKeepsEntries()
+    {
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(orphanedDir);
+        string agedOrphan = Path.Combine(orphanedDir, "aged.bin");
+        File.WriteAllText(agedOrphan, "old");
+        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: ["/"],
+            orphanedDirectory: orphanedDir,
+            // Excluding every entry keeps the root scan harmless if the client is not skipped.
+            excludePatterns: ["*"],
+            minFileAgeHours: int.MaxValue,
+            purgeAfterHours: 1);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, [DecoyTorrent()]);
+
+        DownloadCleaner sut = CreateSut();
+        await ExecuteWithTimeAdvance(sut);
+
+        File.Exists(agedOrphan).ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Warning, "Scan directory '/' cannot be the root folder").ShouldBeTrue();
+        await svc.DidNotReceive().GetAllDownloadsLite();
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
+        await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
     }
 
     [Fact]

@@ -8,6 +8,10 @@ public sealed class TotpService : ITotpService
 {
     private const string Issuer = "Cleanuparr";
 
+    private readonly Lock _lastUsedLock = new();
+    private string? _lastUsedSecret;
+    private long _lastUsedTimeStep;
+
     /// <inheritdoc/>
     public string GenerateSecret()
     {
@@ -22,8 +26,33 @@ public sealed class TotpService : ITotpService
     }
 
     /// <inheritdoc/>
-    public bool ValidateCode(string secret, string code)
+    public bool ValidateCode(string secret, string code) => TryMatchCode(secret, code, out _);
+
+    /// <inheritdoc/>
+    public bool TryUseCode(string secret, string code)
     {
+        if (!TryMatchCode(secret, code, out long timeStep))
+        {
+            return false;
+        }
+
+        lock (_lastUsedLock)
+        {
+            if (_lastUsedSecret == secret && timeStep <= _lastUsedTimeStep)
+            {
+                return false;
+            }
+
+            _lastUsedSecret = secret;
+            _lastUsedTimeStep = timeStep;
+            return true;
+        }
+    }
+
+    private static bool TryMatchCode(string secret, string code, out long timeStep)
+    {
+        timeStep = 0;
+
         if (string.IsNullOrWhiteSpace(code))
         {
             return false;
@@ -40,7 +69,7 @@ public sealed class TotpService : ITotpService
         {
             var keyBytes = Base32Encoding.ToBytes(secret);
             var totp = new Totp(keyBytes);
-            return totp.VerifyTotp(trimmedCode, out _, new VerificationWindow(previous: 1, future: 1));
+            return totp.VerifyTotp(trimmedCode, out timeStep, new VerificationWindow(previous: 1, future: 1));
         }
         catch
         {
@@ -91,7 +120,7 @@ public sealed class TotpService : ITotpService
     /// <inheritdoc/>
     public bool VerifySecondFactor(User user, string code)
     {
-        if (ValidateCode(user.TotpSecret, code))
+        if (TryUseCode(user.TotpSecret, code))
         {
             return true;
         }

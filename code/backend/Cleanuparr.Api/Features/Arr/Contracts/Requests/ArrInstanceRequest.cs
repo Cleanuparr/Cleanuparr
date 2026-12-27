@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Cleanuparr.Api.Common;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Shared.Helpers;
@@ -45,10 +46,16 @@ public sealed record ArrInstanceRequest
 
     public void ApplyTo(ArrInstance instance)
     {
+        Uri url = ParseUrl(Url, "URL");
+        Uri? externalUrl = ExternalUrl is not null ? ParseUrl(ExternalUrl, "External URL") : null;
+
+        ServerSecretGuard.EnsureSecretEntered(
+            ApiKey, instance.ApiKey, instance.Url.ToString(), url.ToString(), "API key");
+
         instance.Enabled = Enabled;
         instance.Name = Name;
-        instance.Url = ParseUrl(Url, "URL");
-        instance.ExternalUrl = ExternalUrl is not null ? ParseUrl(ExternalUrl, "External URL") : null;
+        instance.Url = url;
+        instance.ExternalUrl = externalUrl;
         instance.ApiKey = ApiKey.IsPlaceholder() ? instance.ApiKey : ApiKey;
         instance.Version = Version;
     }

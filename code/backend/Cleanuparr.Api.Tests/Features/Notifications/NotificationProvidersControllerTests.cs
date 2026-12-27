@@ -573,7 +573,7 @@ public class NotificationProvidersControllerTests : IDisposable
         await _controller.UpdateProvider(NotificationProviderType.Ntfy, id, ToJson(new UpdateNtfyProviderRequest
         {
             Name = "Ntfy",
-            ServerUrl = "https://ntfy.example.com",
+            ServerUrl = "https://ntfy.sh/new",
             Topics = ["cleanuparr"],
             Password = "••••••••",
             AccessToken = "••••••••",
@@ -586,7 +586,7 @@ public class NotificationProvidersControllerTests : IDisposable
 
         stored.Password.ShouldBe("password");
         stored.AccessToken.ShouldBe("access-token");
-        stored.ServerUrl.ShouldBe("https://ntfy.example.com");
+        stored.ServerUrl.ShouldBe("https://ntfy.sh/new");
     }
 
     [Fact]
@@ -1407,8 +1407,8 @@ public class NotificationProvidersControllerTests : IDisposable
         await _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
         {
             Name = "Email",
-            Host = "smtp.other.com",
-            Port = 587,
+            Host = "smtp.example.com",
+            Port = 465,
             Encryption = EmailEncryption.Preferred,
             Username = "user",
             Password = "••••••••",
@@ -1419,7 +1419,7 @@ public class NotificationProvidersControllerTests : IDisposable
         EmailConfig stored = await StoredEmail(id);
 
         stored.Password.ShouldBe("smtp-secret");
-        stored.Host.ShouldBe("smtp.other.com");
+        stored.Host.ShouldBe("smtp.example.com");
         stored.To.ShouldBe(["admin@example.com"]);
     }
 
@@ -1464,6 +1464,7 @@ public class NotificationProvidersControllerTests : IDisposable
         IActionResult result = await _controller.TestProvider(NotificationProviderType.Email, ToJson(new TestEmailProviderRequest
         {
             Host = "smtp.example.com",
+            Port = 465,
             Username = "user",
             Password = "••••••••",
             From = "cleanuparr@example.com",
@@ -1739,6 +1740,546 @@ public class NotificationProvidersControllerTests : IDisposable
 
         value.GetType().GetProperty("Available")!.GetValue(value).ShouldBe(false);
         value.GetType().GetProperty("Version")!.GetValue(value).ShouldBeNull();
+    }
+
+    #endregion
+
+    #region Server address changes
+
+    [Fact]
+    public async Task UpdateGotifyProvider_PlaceholderTokenWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Gotify, ToJson(new CreateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com",
+            ApplicationToken = "app-token",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Gotify, id, ToJson(new UpdateGotifyProviderRequest
+            {
+                Name = "Gotify",
+                ServerUrl = "https://other.example.com",
+                ApplicationToken = "••••••••",
+            })));
+
+        exception.Message.ShouldBe("Enter the application token again, because the server address changed");
+        GotifyConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.GotifyConfiguration)
+            .FirstAsync(p => p.Id == id)).GotifyConfiguration!;
+        stored.ServerUrl.ShouldBe("https://gotify.example.com");
+        stored.ApplicationToken.ShouldBe("app-token");
+    }
+
+    [Fact]
+    public async Task UpdateGotifyProvider_PlaceholderTokenWithChangedPath_KeepsStoredToken()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Gotify, ToJson(new CreateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com",
+            ApplicationToken = "app-token",
+        }))).Id;
+
+        IActionResult result = await _controller.UpdateProvider(NotificationProviderType.Gotify, id, ToJson(new UpdateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com/new",
+            ApplicationToken = "••••••••",
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        GotifyConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.GotifyConfiguration)
+            .FirstAsync(p => p.Id == id)).GotifyConfiguration!;
+        stored.ServerUrl.ShouldBe("https://gotify.example.com/new");
+        stored.ApplicationToken.ShouldBe("app-token");
+    }
+
+    [Fact]
+    public async Task TestGotifyProvider_PlaceholderTokenWithChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Gotify, ToJson(new CreateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com",
+            ApplicationToken = "app-token",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Gotify, ToJson(new TestGotifyProviderRequest
+        {
+            ServerUrl = "https://other.example.com",
+            ApplicationToken = "••••••••",
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the application token again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task TestGotifyProvider_PlaceholderTokenWithChangedPath_UsesStoredToken()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Gotify, ToJson(new CreateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com",
+            ApplicationToken = "app-token",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Gotify, ToJson(new TestGotifyProviderRequest
+        {
+            ServerUrl = "https://gotify.example.com/new",
+            ApplicationToken = "••••••••",
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((GotifyConfig)dto.Configuration).ApplicationToken == "app-token" &&
+            ((GotifyConfig)dto.Configuration).ServerUrl == "https://gotify.example.com/new"));
+    }
+
+    [Fact]
+    public async Task UpdateNtfyProvider_PlaceholderPasswordWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Ntfy, ToJson(new CreateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh",
+            Topics = ["cleanuparr"],
+            Password = "password",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Ntfy, id, ToJson(new UpdateNtfyProviderRequest
+            {
+                Name = "Ntfy",
+                ServerUrl = "https://ntfy.example.com",
+                Topics = ["cleanuparr"],
+                Password = "••••••••",
+            })));
+
+        exception.Message.ShouldBe("Enter the password again, because the server address changed");
+        NtfyConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.NtfyConfiguration)
+            .FirstAsync(p => p.Id == id)).NtfyConfiguration!;
+        stored.ServerUrl.ShouldBe("https://ntfy.sh");
+        stored.Password.ShouldBe("password");
+    }
+
+    [Fact]
+    public async Task UpdateNtfyProvider_PlaceholderAccessTokenWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Ntfy, ToJson(new CreateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh",
+            Topics = ["cleanuparr"],
+            AuthenticationType = NtfyAuthenticationType.AccessToken,
+            AccessToken = "access-token",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Ntfy, id, ToJson(new UpdateNtfyProviderRequest
+            {
+                Name = "Ntfy",
+                ServerUrl = "https://ntfy.example.com",
+                Topics = ["cleanuparr"],
+                AuthenticationType = NtfyAuthenticationType.AccessToken,
+                AccessToken = "••••••••",
+            })));
+
+        exception.Message.ShouldBe("Enter the access token again, because the server address changed");
+        NtfyConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.NtfyConfiguration)
+            .FirstAsync(p => p.Id == id)).NtfyConfiguration!;
+        stored.ServerUrl.ShouldBe("https://ntfy.sh");
+        stored.AccessToken.ShouldBe("access-token");
+    }
+
+    [Fact]
+    public async Task UpdateNtfyProvider_PlaceholderSecretsWithChangedPath_KeepsStoredSecrets()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Ntfy, ToJson(new CreateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh",
+            Topics = ["cleanuparr"],
+            Password = "password",
+            AccessToken = "access-token",
+        }))).Id;
+
+        IActionResult result = await _controller.UpdateProvider(NotificationProviderType.Ntfy, id, ToJson(new UpdateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh/new",
+            Topics = ["cleanuparr"],
+            Password = "••••••••",
+            AccessToken = "••••••••",
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        NtfyConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.NtfyConfiguration)
+            .FirstAsync(p => p.Id == id)).NtfyConfiguration!;
+        stored.ServerUrl.ShouldBe("https://ntfy.sh/new");
+        stored.Password.ShouldBe("password");
+        stored.AccessToken.ShouldBe("access-token");
+    }
+
+    [Fact]
+    public async Task TestNtfyProvider_PlaceholderSecretsWithChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Ntfy, ToJson(new CreateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh",
+            Topics = ["cleanuparr"],
+            Password = "password",
+            AccessToken = "access-token",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Ntfy, ToJson(new TestNtfyProviderRequest
+        {
+            ServerUrl = "https://ntfy.example.com",
+            Topics = ["cleanuparr"],
+            Password = "••••••••",
+            AccessToken = "••••••••",
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the password again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task TestNtfyProvider_PlaceholderSecretsWithChangedPath_UsesStoredSecrets()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Ntfy, ToJson(new CreateNtfyProviderRequest
+        {
+            Name = "Ntfy",
+            ServerUrl = "https://ntfy.sh",
+            Topics = ["cleanuparr"],
+            Password = "password",
+            AccessToken = "access-token",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Ntfy, ToJson(new TestNtfyProviderRequest
+        {
+            ServerUrl = "https://ntfy.sh/new",
+            Topics = ["cleanuparr"],
+            Password = "••••••••",
+            AccessToken = "••••••••",
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((NtfyConfig)dto.Configuration).Password == "password" &&
+            ((NtfyConfig)dto.Configuration).AccessToken == "access-token" &&
+            ((NtfyConfig)dto.Configuration).ServerUrl == "https://ntfy.sh/new"));
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_PlaceholderKeyWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com",
+            Key = "config-key",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+            {
+                Name = "Apprise",
+                Mode = AppriseMode.Api,
+                Url = "https://other.example.com",
+                Key = "••••••••",
+            })));
+
+        exception.Message.ShouldBe("Enter the key again, because the server address changed");
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe("https://apprise.example.com");
+        stored.Key.ShouldBe("config-key");
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_PlaceholderKeyWithChangedPath_KeepsStoredKey()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com",
+            Key = "config-key",
+        }))).Id;
+
+        IActionResult result = await _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com/new",
+            Key = "••••••••",
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe("https://apprise.example.com/new");
+        stored.Key.ShouldBe("config-key");
+    }
+
+    [Fact]
+    public async Task TestAppriseProvider_PlaceholderKeyWithChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com",
+            Key = "config-key",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
+        {
+            Mode = AppriseMode.Api,
+            Url = "https://other.example.com",
+            Key = "••••••••",
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the key again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task TestAppriseProvider_PlaceholderKeyWithChangedPath_UsesStoredKey()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com",
+            Key = "config-key",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
+        {
+            Mode = AppriseMode.Api,
+            Url = "https://apprise.example.com/new",
+            Key = "••••••••",
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((AppriseConfig)dto.Configuration).Key == "config-key" &&
+            ((AppriseConfig)dto.Configuration).Url == "https://apprise.example.com/new"));
+    }
+
+    [Fact]
+    public async Task UpdateEmailProvider_PlaceholderPasswordWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = await CreateEmail("smtp-secret");
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
+            {
+                Name = "Email",
+                Host = "smtp.other.com",
+                Port = 465,
+                Encryption = EmailEncryption.Always,
+                Username = "user",
+                Password = "••••••••",
+                From = "Cleanuparr <cleanuparr@example.com>",
+                To = ["admin@example.com", "ops@example.com"],
+            })));
+
+        exception.Message.ShouldBe("Enter the email password again, because the server address changed");
+        EmailConfig stored = await StoredEmail(id);
+        stored.Host.ShouldBe("smtp.example.com");
+        stored.Password.ShouldBe("smtp-secret");
+        stored.To.ShouldBe(["admin@example.com", "ops@example.com"]);
+    }
+
+    [Fact]
+    public async Task UpdateEmailProvider_PlaceholderPasswordWithChangedPort_ThrowsWithoutSaving()
+    {
+        Guid id = await CreateEmail("smtp-secret");
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
+            {
+                Name = "Email",
+                Host = "smtp.example.com",
+                Port = 587,
+                Encryption = EmailEncryption.Always,
+                Username = "user",
+                Password = "••••••••",
+                From = "Cleanuparr <cleanuparr@example.com>",
+                To = ["admin@example.com", "ops@example.com"],
+            })));
+
+        exception.Message.ShouldBe("Enter the email password again, because the server address changed");
+        EmailConfig stored = await StoredEmail(id);
+        stored.Port.ShouldBe(465);
+        stored.Password.ShouldBe("smtp-secret");
+    }
+
+    [Fact]
+    public async Task UpdateEmailProvider_PlaceholderPasswordWithSameHostAndPort_KeepsStoredPassword()
+    {
+        Guid id = await CreateEmail("smtp-secret");
+
+        IActionResult result = await _controller.UpdateProvider(NotificationProviderType.Email, id, ToJson(new UpdateEmailProviderRequest
+        {
+            Name = "Email",
+            Host = "SMTP.EXAMPLE.COM",
+            Port = 465,
+            Encryption = EmailEncryption.Always,
+            Username = "user",
+            Password = "••••••••",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        EmailConfig stored = await StoredEmail(id);
+        stored.Host.ShouldBe("SMTP.EXAMPLE.COM");
+        stored.Password.ShouldBe("smtp-secret");
+        stored.To.ShouldBe(["admin@example.com"]);
+    }
+
+    [Fact]
+    public async Task TestEmailProvider_PlaceholderPasswordWithChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        Guid id = await CreateEmail("smtp-secret");
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Email, ToJson(new TestEmailProviderRequest
+        {
+            Host = "smtp.other.com",
+            Port = 465,
+            Encryption = EmailEncryption.Always,
+            Username = "user",
+            Password = "••••••••",
+            From = "Cleanuparr <cleanuparr@example.com>",
+            To = ["admin@example.com", "ops@example.com"],
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the email password again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task TestEmailProvider_PlaceholderPasswordWithSameHostAndPort_UsesStoredPassword()
+    {
+        Guid id = await CreateEmail("smtp-secret");
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Email, ToJson(new TestEmailProviderRequest
+        {
+            Host = "smtp.example.com",
+            Port = 465,
+            Encryption = EmailEncryption.Always,
+            Username = "user",
+            Password = "••••••••",
+            From = "Cleanuparr <cleanuparr@example.com>",
+            To = ["admin@example.com", "ops@example.com"],
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((EmailConfig)dto.Configuration).Password == "smtp-secret"));
+    }
+
+    [Fact]
+    public async Task UpdateWebhookProvider_MaskedHeadersWithChangedHost_ThrowsWithoutSaving()
+    {
+        Guid id = await CreateWebhook();
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Webhook, id, ToJson(new UpdateWebhookProviderRequest
+            {
+                Name = "Webhook",
+                Url = "http://other.local:8123/api/webhook/abc",
+                Method = WebhookMethod.Post,
+                Headers = ["X-Api-Key: ••••••••"],
+            })));
+
+        exception.Message.ShouldBe("Enter the webhook header values again, because the server address changed");
+        WebhookConfig stored = await StoredWebhook(id);
+        stored.Url.ShouldBe("http://homeassistant.local:8123/api/webhook/abc");
+        stored.Method.ShouldBe(WebhookMethod.Put);
+        stored.Headers.ShouldBe(["X-Api-Key: secret", "Authorization: Bearer token"]);
+    }
+
+    [Fact]
+    public async Task UpdateWebhookProvider_MaskedHeadersWithChangedPath_KeepsStoredHeaders()
+    {
+        Guid id = await CreateWebhook();
+
+        IActionResult result = await _controller.UpdateProvider(NotificationProviderType.Webhook, id, ToJson(new UpdateWebhookProviderRequest
+        {
+            Name = "Webhook",
+            Url = "http://homeassistant.local:8123/api/webhook/new",
+            Method = WebhookMethod.Put,
+            Headers = ["X-Api-Key: ••••••••", "Authorization: ••••••••"],
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        WebhookConfig stored = await StoredWebhook(id);
+        stored.Url.ShouldBe("http://homeassistant.local:8123/api/webhook/new");
+        stored.Headers.ShouldBe(["X-Api-Key: secret", "Authorization: Bearer token"]);
+    }
+
+    [Fact]
+    public async Task TestWebhookProvider_MaskedHeadersWithChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        Guid id = await CreateWebhook();
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Webhook, ToJson(new TestWebhookProviderRequest
+        {
+            Url = "http://other.local:8123/api/webhook/abc",
+            Headers = ["X-Api-Key: ••••••••"],
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the webhook header values again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task TestWebhookProvider_MaskedHeadersWithChangedPath_UsesStoredHeaders()
+    {
+        Guid id = await CreateWebhook();
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Webhook, ToJson(new TestWebhookProviderRequest
+        {
+            Url = "http://homeassistant.local:8123/api/webhook/new",
+            Headers = ["X-Api-Key: ••••••••"],
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((WebhookConfig)dto.Configuration).Url == "http://homeassistant.local:8123/api/webhook/new" &&
+            ((WebhookConfig)dto.Configuration).Headers.SequenceEqual(new[] { "X-Api-Key: secret" })));
     }
 
     #endregion
