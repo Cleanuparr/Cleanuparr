@@ -1,6 +1,8 @@
-﻿using Cleanuparr.Api.Extensions;
+﻿using Cleanuparr.Api.Common;
+using Cleanuparr.Api.Extensions;
 using Cleanuparr.Api.Features.Arr.Contracts.Requests;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Api.Features.Arr.Contracts.Responses;
 using Cleanuparr.Infrastructure.Health;
@@ -418,12 +420,15 @@ public sealed class ArrConfigController : ControllerBase
             {
                 var existingInstance = await _dataContext.ArrInstances
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(i => i.Id == request.InstanceId.Value);
+                    .FirstOrDefaultAsync(i => i.Id == request.InstanceId.Value && i.ArrConfig.Type == type);
 
                 if (existingInstance is null)
                 {
                     return this.ProblemResult(StatusCodes.Status404NotFound, $"Instance with ID {request.InstanceId.Value} not found");
                 }
+
+                ServerSecretGuard.EnsureSecretEntered(
+                    request.ApiKey, existingInstance.ApiKey, existingInstance.Url.ToString(), request.Url, "API key");
 
                 resolvedApiKey = existingInstance.ApiKey;
             }
@@ -432,6 +437,10 @@ public sealed class ArrConfigController : ControllerBase
             await _healthChecker.CheckAsync(type, testInstance);
 
             return Ok(new { Message = $"Connection to {type} instance successful" });
+        }
+        catch (CustomValidationException ex)
+        {
+            return this.ProblemResult(StatusCodes.Status400BadRequest, ex.Message);
         }
         catch (Exception ex)
         {

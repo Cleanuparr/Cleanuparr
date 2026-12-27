@@ -1,3 +1,4 @@
+using Cleanuparr.Api.Common;
 using Cleanuparr.Api.Features.Notifications.Contracts.Requests;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
@@ -71,6 +72,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.NotifiarrConfiguration,
         WithConfig = (provider, config) => provider with { NotifiarrConfiguration = (NotifiarrConfig)config },
+        ValidateServerChange = (_, _) => { },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -133,6 +135,19 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.AppriseConfiguration,
         WithConfig = (provider, config) => provider with { AppriseConfiguration = (AppriseConfig)config },
+        ValidateServerChange = (request, existing) =>
+        {
+            AppriseConfig? existingConfig = (AppriseConfig?)existing;
+            switch (request)
+            {
+                case UpdateAppriseProviderRequest update:
+                    ValidateAppriseServerChange(existingConfig, update.Mode, update.Url, update.Key);
+                    break;
+                case TestAppriseProviderRequest test:
+                    ValidateAppriseServerChange(existingConfig, test.Mode, test.Url, test.Key);
+                    break;
+            }
+        },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -209,6 +224,19 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.NtfyConfiguration,
         WithConfig = (provider, config) => provider with { NtfyConfiguration = (NtfyConfig)config },
+        ValidateServerChange = (request, existing) =>
+        {
+            NtfyConfig? existingConfig = (NtfyConfig?)existing;
+            switch (request)
+            {
+                case UpdateNtfyProviderRequest update:
+                    ValidateNtfyServerChange(existingConfig, update.ServerUrl, update.Password, update.AccessToken);
+                    break;
+                case TestNtfyProviderRequest test:
+                    ValidateNtfyServerChange(existingConfig, test.ServerUrl, test.Password, test.AccessToken);
+                    break;
+            }
+        },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -285,6 +313,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.PushoverConfiguration,
         WithConfig = (provider, config) => provider with { PushoverConfiguration = (PushoverConfig)config },
+        ValidateServerChange = (_, _) => { },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -349,6 +378,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.TelegramConfiguration,
         WithConfig = (provider, config) => provider with { TelegramConfiguration = (TelegramConfig)config },
+        ValidateServerChange = (_, _) => { },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -405,6 +435,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.DiscordConfiguration,
         WithConfig = (provider, config) => provider with { DiscordConfiguration = (DiscordConfig)config },
+        ValidateServerChange = (_, _) => { },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -461,6 +492,19 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.GotifyConfiguration,
         WithConfig = (provider, config) => provider with { GotifyConfiguration = (GotifyConfig)config },
+        ValidateServerChange = (request, existing) =>
+        {
+            GotifyConfig? existingConfig = (GotifyConfig?)existing;
+            switch (request)
+            {
+                case UpdateGotifyProviderRequest update:
+                    ValidateGotifyServerChange(existingConfig, update.ServerUrl, update.ApplicationToken);
+                    break;
+                case TestGotifyProviderRequest test:
+                    ValidateGotifyServerChange(existingConfig, test.ServerUrl, test.ApplicationToken);
+                    break;
+            }
+        },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -517,6 +561,19 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.WebhookConfiguration,
         WithConfig = (provider, config) => provider with { WebhookConfiguration = (WebhookConfig)config },
+        ValidateServerChange = (request, existing) =>
+        {
+            WebhookConfig? existingConfig = (WebhookConfig?)existing;
+            switch (request)
+            {
+                case UpdateWebhookProviderRequest update:
+                    ValidateWebhookServerChange(existingConfig, update.Url, update.Headers);
+                    break;
+                case TestWebhookProviderRequest test:
+                    ValidateWebhookServerChange(existingConfig, test.Url, test.Headers);
+                    break;
+            }
+        },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -590,6 +647,19 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         },
         GetConfig = provider => provider.EmailConfiguration,
         WithConfig = (provider, config) => provider with { EmailConfiguration = (EmailConfig)config },
+        ValidateServerChange = (request, existing) =>
+        {
+            EmailConfig? existingConfig = (EmailConfig?)existing;
+            switch (request)
+            {
+                case UpdateEmailProviderRequest update:
+                    ValidateEmailServerChange(existingConfig, update.Host, update.Port, update.Password);
+                    break;
+                case TestEmailProviderRequest test:
+                    ValidateEmailServerChange(existingConfig, test.Host, test.Port, test.Password);
+                    break;
+            }
+        },
         SensitiveFields =
         [
             new NotificationProviderSensitiveField
@@ -599,6 +669,60 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             }
         ]
     };
+
+    private static void ValidateAppriseServerChange(
+        AppriseConfig? existing,
+        AppriseMode mode,
+        string url,
+        string key)
+    {
+        if (mode != AppriseMode.Api)
+        {
+            return;
+        }
+
+        ServerSecretGuard.EnsureSecretEntered(key, existing?.Key, existing?.Url, url, "key");
+    }
+
+    private static void ValidateNtfyServerChange(
+        NtfyConfig? existing,
+        string serverUrl,
+        string password,
+        string accessToken)
+    {
+        ServerSecretGuard.EnsureSecretEntered(
+            password, existing?.Password, existing?.ServerUrl, serverUrl, "password");
+        ServerSecretGuard.EnsureSecretEntered(
+            accessToken, existing?.AccessToken, existing?.ServerUrl, serverUrl, "access token");
+    }
+
+    private static void ValidateGotifyServerChange(
+        GotifyConfig? existing,
+        string serverUrl,
+        string applicationToken)
+    {
+        ServerSecretGuard.EnsureSecretEntered(
+            applicationToken, existing?.ApplicationToken, existing?.ServerUrl, serverUrl, "application token");
+    }
+
+    private static void ValidateWebhookServerChange(
+        WebhookConfig? existing,
+        string url,
+        List<string> headers)
+    {
+        ServerSecretGuard.EnsureWebhookHeaderValuesEntered(
+            headers, existing?.Headers, existing?.Url, url, "webhook header values");
+    }
+
+    private static void ValidateEmailServerChange(
+        EmailConfig? existing,
+        string host,
+        int port,
+        string? password)
+    {
+        ServerSecretGuard.EnsureSecretEntered(
+            password, existing?.Password, existing?.Host, existing?.Port ?? 0, host, port, "email password");
+    }
 
     /// <summary>
     /// Replaces each masked header with the stored header of the same name.

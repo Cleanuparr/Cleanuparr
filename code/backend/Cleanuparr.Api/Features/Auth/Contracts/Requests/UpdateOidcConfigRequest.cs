@@ -1,3 +1,4 @@
+using Cleanuparr.Api.Common;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence.Models.Auth;
 using Cleanuparr.Shared.Helpers;
@@ -24,6 +25,9 @@ public sealed record UpdateOidcConfigRequest
 
     public void ApplyTo(OidcConfig existingConfig)
     {
+        ServerSecretGuard.EnsureSecretEntered(
+            ClientSecret, existingConfig.ClientSecret, existingConfig.IssuerUrl, IssuerUrl, "client secret");
+
         var previousIssuerUrl = existingConfig.IssuerUrl;
 
         existingConfig.Enabled = Enabled;

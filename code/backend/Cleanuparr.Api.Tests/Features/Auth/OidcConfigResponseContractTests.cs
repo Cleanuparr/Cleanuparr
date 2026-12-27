@@ -3,6 +3,7 @@ using Cleanuparr.Api.Features.Auth;
 using Cleanuparr.Api.Features.Auth.Contracts.Requests;
 using Cleanuparr.Api.Features.Auth.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
@@ -128,5 +129,46 @@ public sealed class OidcConfigResponseContractTests : IDisposable
         using UsersContext verificationContext = new(_options);
         User? saved = await verificationContext.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == _userId);
         saved!.Oidc.ClientSecret.ShouldBe("super-secret");
+    }
+
+    [Fact]
+    public async Task UpdateOidcConfig_WithMaskedSecretAndChangedHost_ThrowsWithoutSaving()
+    {
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateOidcConfig(new UpdateOidcConfigRequest
+            {
+                Enabled = true,
+                IssuerUrl = "https://other.test",
+                ClientId = "test-client",
+                ClientSecret = SensitiveDataHelper.Placeholder,
+                Scopes = "openid profile email",
+                ProviderName = "TestProvider",
+            }));
+
+        exception.Message.ShouldBe("Enter the client secret again, because the server address changed");
+        using UsersContext verificationContext = new(_options);
+        User? saved = await verificationContext.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == _userId);
+        saved!.Oidc.IssuerUrl.ShouldBe("https://oidc.test");
+        saved.Oidc.ClientSecret.ShouldBe("super-secret");
+    }
+
+    [Fact]
+    public async Task UpdateOidcConfig_WithMaskedSecretAndChangedPath_KeepsStoredSecret()
+    {
+        IActionResult result = await _controller.UpdateOidcConfig(new UpdateOidcConfigRequest
+        {
+            Enabled = true,
+            IssuerUrl = "https://oidc.test/realms/main",
+            ClientId = "test-client",
+            ClientSecret = SensitiveDataHelper.Placeholder,
+            Scopes = "openid profile email",
+            ProviderName = "TestProvider",
+        });
+
+        result.ShouldBeOfType<OkObjectResult>();
+        using UsersContext verificationContext = new(_options);
+        User? saved = await verificationContext.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == _userId);
+        saved!.Oidc.IssuerUrl.ShouldBe("https://oidc.test/realms/main");
+        saved.Oidc.ClientSecret.ShouldBe("super-secret");
     }
 }

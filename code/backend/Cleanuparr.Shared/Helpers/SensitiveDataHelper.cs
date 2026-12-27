@@ -56,6 +56,107 @@ public static partial class SensitiveDataHelper
             .ToList();
     }
 
+    /// <summary>
+    /// Returns true when two server addresses differ in scheme, host or port.
+    /// Path, query and trailing slash do not count as a change; a masked address is unchanged.
+    /// </summary>
+    public static bool HasServerAddressChanged(string? savedAddress, string? requestedAddress)
+    {
+        if (requestedAddress.IsPlaceholder())
+        {
+            return false;
+        }
+
+        Uri? savedUri = TryParseAbsolute(savedAddress);
+        Uri? requestedUri = TryParseAbsolute(requestedAddress);
+
+        if (savedUri is null || requestedUri is null)
+        {
+            return !string.Equals(
+                savedAddress?.Trim().TrimEnd('/'),
+                requestedAddress?.Trim().TrimEnd('/'),
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        return HasServerAddressChanged(savedUri, requestedUri);
+    }
+
+    /// <summary>
+    /// Returns true when two server addresses differ in scheme, host or port.
+    /// </summary>
+    public static bool HasServerAddressChanged(Uri? savedAddress, Uri? requestedAddress)
+    {
+        if (savedAddress is null || requestedAddress is null)
+        {
+            return savedAddress != requestedAddress;
+        }
+
+        if (!savedAddress.IsAbsoluteUri || !requestedAddress.IsAbsoluteUri)
+        {
+            return !string.Equals(
+                savedAddress.ToString().TrimEnd('/'),
+                requestedAddress.ToString().TrimEnd('/'),
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        return !string.Equals(savedAddress.Scheme, requestedAddress.Scheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(savedAddress.Host, requestedAddress.Host, StringComparison.OrdinalIgnoreCase)
+            || savedAddress.Port != requestedAddress.Port;
+    }
+
+    /// <summary>
+    /// Returns true when two server hosts differ or their ports differ.
+    /// </summary>
+    public static bool HasServerAddressChanged(
+        string? savedHost,
+        int savedPort,
+        string? requestedHost,
+        int requestedPort)
+        => !string.Equals(savedHost?.Trim(), requestedHost?.Trim(), StringComparison.OrdinalIgnoreCase)
+           || savedPort != requestedPort;
+
+    /// <summary>
+    /// Returns true when a request keeps a stored secret with a placeholder after the server address changed.
+    /// </summary>
+    public static bool IsSecretRetainedForAnotherServer(
+        string? requestedSecret,
+        string? savedSecret,
+        string? savedAddress,
+        string? requestedAddress)
+        => !string.IsNullOrWhiteSpace(savedSecret)
+           && requestedSecret.IsPlaceholder()
+           && HasServerAddressChanged(savedAddress, requestedAddress);
+
+    /// <summary>
+    /// Returns true when a request keeps a stored secret with a placeholder after the server host or port changed.
+    /// </summary>
+    public static bool IsSecretRetainedForAnotherServer(
+        string? requestedSecret,
+        string? savedSecret,
+        string? savedHost,
+        int savedPort,
+        string? requestedHost,
+        int requestedPort)
+        => !string.IsNullOrWhiteSpace(savedSecret)
+           && requestedSecret.IsPlaceholder()
+           && HasServerAddressChanged(savedHost, savedPort, requestedHost, requestedPort);
+
+    /// <summary>
+    /// Builds the error text used when a secret must be entered again after the server address changed.
+    /// </summary>
+    public static string ServerAddressChangedMessage(string fieldName)
+        => $"Enter the {fieldName} again, because the server address changed";
+
+    private static Uri? TryParseAbsolute(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri? uri) ? uri : null;
+    }
+
     [GeneratedRegex(@"([a-zA-Z][a-zA-Z0-9+.\-]*)://\S+")]
     private static partial Regex AppriseUrlPattern();
 }
