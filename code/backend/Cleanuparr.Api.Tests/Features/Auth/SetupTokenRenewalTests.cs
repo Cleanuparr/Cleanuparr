@@ -95,13 +95,16 @@ public class SetupTokenRenewalTests : IClassFixture<CustomWebApplicationFactory>
         (await _client.SendAsync(verify)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await CurrentUserAsync()).TotpEnabled.ShouldBeTrue();
 
-        await GenerateTotpSecretAsync(await RenewTokenAsync());
+        string newSecret = await GenerateTotpSecretAsync(await RenewTokenAsync());
 
-        (await CurrentUserAsync()).TotpEnabled.ShouldBeFalse();
+        newSecret.ShouldNotBe(secret);
+        User user = await CurrentUserAsync();
+        user.TotpEnabled.ShouldBeFalse();
+        user.TotpSecret.ShouldBe(newSecret);
     }
 
     [Fact, TestPriority(5)]
-    public async Task CompleteSetup_ClearsTheLockoutAndEndsRenewal()
+    public async Task CompleteSetup_KeepsTheLockoutAndEndsRenewal()
     {
         await SetLockoutAsync(3, DateTimeOffset.UtcNow.AddMinutes(5));
 
@@ -109,8 +112,8 @@ public class SetupTokenRenewalTests : IClassFixture<CustomWebApplicationFactory>
 
         completed.StatusCode.ShouldBe(HttpStatusCode.OK);
         User user = await CurrentUserAsync();
-        user.FailedLoginAttempts.ShouldBe(0);
-        user.LockoutEnd.ShouldBeNull();
+        user.FailedLoginAttempts.ShouldBe(3);
+        user.LockoutEnd.ShouldNotBeNull();
 
         HttpResponseMessage response = await PostAccountAsync(Username, Password);
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

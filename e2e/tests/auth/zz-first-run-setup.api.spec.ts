@@ -58,14 +58,22 @@ test.describe.serial('Auth: first-run setup', () => {
     expect(createdBody.userId).toEqual(expect.any(String));
     expect(createdBody.setupToken).toEqual(expect.any(String));
 
-    const renewed = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
-    expect(renewed.status).toBe(200);
-    const renewedBody: SetupAccountResponse = await renewed.json();
-    expect(renewedBody.userId).toBe(createdBody.userId);
-
     const duplicate = await api.auth.setupAccount('second-admin', 'SecondPassword123!');
     expect(duplicate.status).toBe(409);
     expect((await duplicate.json()).detail).toContain('Account already exists');
+
+    const locked = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+    expect(locked.status).toBe(429);
+
+    let renewed = locked;
+    await expect
+      .poll(async () => {
+        renewed = await api.auth.setupAccount(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+        return renewed.status;
+      })
+      .toBe(200);
+    const renewedBody: SetupAccountResponse = await renewed.json();
+    expect(renewedBody.userId).toBe(createdBody.userId);
 
     const generate = await api.auth.setupGenerateTwoFactor(renewedBody.setupToken);
     expect(generate.status).toBe(200);

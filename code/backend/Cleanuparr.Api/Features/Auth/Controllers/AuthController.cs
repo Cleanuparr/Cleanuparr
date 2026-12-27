@@ -246,8 +246,6 @@ public sealed class AuthController : ControllerBase
             }
 
             user.SetupCompleted = true;
-            user.FailedLoginAttempts = 0;
-            user.LockoutEnd = null;
             user.UpdatedAt = _timeProvider.GetUtcNow();
             await _usersContext.SaveChangesAsync();
 
