@@ -1,5 +1,7 @@
 using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
+using Cleanuparr.Persistence.Models.Configuration;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -60,6 +62,56 @@ public class DeleteDownload_Scenarios : RTorrentServiceTests
             if (Directory.Exists(tempDir))
             {
                 Directory.Delete(tempDir, true);
+            }
+        }
+    }
+
+    [SkippableFact]
+    public async Task DeleteFiles_WindowsPathOnLinux_StillRemovesTorrent()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Windows paths are rooted on Windows");
+        RTorrentService sut = _fixture.CreateSut();
+        RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = @"D:\downloads\job" }, null, TimeProvider.System, false);
+
+        await sut.DeleteDownload(torrent, true);
+
+        await _fixture.ClientWrapper.Received(1).DeleteTorrentAsync("TEST-HASH");
+    }
+
+    [Fact]
+    public async Task RefusedPath_ThrowsAndDoesNotRemoveTorrent()
+    {
+        string targetRoot = Directory.CreateTempSubdirectory("rtorrent-guard-target-").FullName;
+        DownloadClientConfig config = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Test rTorrent Client",
+            TypeName = DownloadClientTypeName.rTorrent,
+            Type = DownloadClientType.Torrent,
+            Enabled = true,
+            Host = new Uri("http://localhost/RPC2"),
+            Username = "admin",
+            Password = "admin",
+            UrlBase = "",
+            DownloadDirectoryTarget = targetRoot,
+        };
+        RTorrentService sut = _fixture.CreateSut(config);
+
+        try
+        {
+            RTorrentItemWrapper torrent = new(new RTorrentTorrent { Hash = "TEST-HASH", Name = "Test", BasePath = targetRoot }, null, TimeProvider.System, false);
+
+            await Should.ThrowAsync<IOException>(() => sut.DeleteDownload(torrent, true));
+
+            Directory.Exists(targetRoot).ShouldBeTrue();
+            await _fixture.ClientWrapper.Received(1).StopTorrentAsync("TEST-HASH");
+            await _fixture.ClientWrapper.DidNotReceive().DeleteTorrentAsync(Arg.Any<string>());
+        }
+        finally
+        {
+            if (Directory.Exists(targetRoot))
+            {
+                Directory.Delete(targetRoot, true);
             }
         }
     }

@@ -4,6 +4,7 @@ using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Persistence.Models.Configuration;
+using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient;
@@ -89,35 +90,53 @@ public abstract class DownloadService : IDownloadService
             return true;
         }
 
-        if (Directory.Exists(path))
+        if (!Directory.Exists(path) && !File.Exists(path))
+        {
+            _logger.LogTrace("File path to delete not found: {path}", path);
+
+            if (failOnNotFound)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        if (!TryGetDeletionPath(path, out string fullPath) || IsProtectedPath(fullPath))
+        {
+            _logger.LogError("Refusing to delete protected path: {Path}", path);
+            return false;
+        }
+
+        if (Directory.Exists(fullPath))
         {
             try
             {
-                Directory.Delete(path, true);
+                Directory.Delete(fullPath, true);
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete directory: {path}", path);
+                _logger.LogError(ex, "Failed to delete directory: {path}", fullPath);
                 return false;
             }
         }
 
-        if (File.Exists(path))
+        if (File.Exists(fullPath))
         {
             try
             {
-                File.Delete(path);
+                File.Delete(fullPath);
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete file: {path}", path);
+                _logger.LogError(ex, "Failed to delete file: {path}", fullPath);
                 return false;
             }
         }
 
-        _logger.LogTrace("File path to delete not found: {path}", path);
+        _logger.LogTrace("File path to delete not found: {path}", fullPath);
 
         if (failOnNotFound)
         {
@@ -125,5 +144,93 @@ public abstract class DownloadService : IDownloadService
         }
 
         return true;
+    }
+
+    private static bool TryGetDeletionPath(string path, out string fullPath)
+    {
+        fullPath = path;
+
+        if (!Path.IsPathFullyQualified(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    internal bool IsProtectedPath(string fullPath)
+    {
+        StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        string? root = Path.GetPathRoot(fullPath);
+
+        if (root is not null && string.Equals(fullPath, Path.TrimEndingDirectorySeparator(root), comparison))
+        {
+            return true;
+        }
+
+        string? configPath = TryGetFullPath(ConfigurationPathProvider.GetConfigPath());
+
+        if (configPath is not null && (IsSameOrInside(fullPath, configPath, comparison) || IsSameOrInside(configPath, fullPath, comparison)))
+        {
+            return true;
+        }
+
+        string? applicationPath = TryGetFullPath(AppContext.BaseDirectory);
+
+        if (applicationPath is not null && (IsSameOrInside(fullPath, applicationPath, comparison) || IsSameOrInside(applicationPath, fullPath, comparison)))
+        {
+            return true;
+        }
+
+        string? downloadTarget = TryGetFullPath(_downloadClientConfig.DownloadDirectoryTarget);
+
+        if (downloadTarget is not null && IsSameOrInside(downloadTarget, fullPath, comparison))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string? TryGetFullPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsSameOrInside(string path, string folder, StringComparison comparison)
+    {
+        if (string.Equals(path, folder, comparison))
+        {
+            return true;
+        }
+
+        string prefix = folder.EndsWith(Path.DirectorySeparatorChar)
+            ? folder
+            : folder + Path.DirectorySeparatorChar;
+
+        return path.StartsWith(prefix, comparison);
     }
 }

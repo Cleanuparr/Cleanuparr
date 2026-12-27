@@ -10,6 +10,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.Auth;
 
+[Collection("ConfigPathState")]
 public sealed class JwtServiceTests : IDisposable
 {
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
