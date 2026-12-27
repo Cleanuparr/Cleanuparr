@@ -256,12 +256,6 @@ public class StatsService : IStatsService
             r => r.Count);
     }
 
-    private sealed class BucketCount
-    {
-        public string Bucket { get; set; } = string.Empty;
-        public int Count { get; set; }
-    }
-
     private async Task<JobV2Stats> GetJobV2StatsAsync(DateTimeOffset cutoff)
     {
         var jobRuns = await _eventsContext.JobRuns
