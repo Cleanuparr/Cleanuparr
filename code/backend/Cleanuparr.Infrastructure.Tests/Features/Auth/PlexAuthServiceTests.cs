@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.Auth;
 
-[Collection("AuthConfigPath")]
+[Collection("ConfigPathState")]
 public sealed class PlexAuthServiceTests : IDisposable
 {
     private const int ParallelRequestCount = 16;

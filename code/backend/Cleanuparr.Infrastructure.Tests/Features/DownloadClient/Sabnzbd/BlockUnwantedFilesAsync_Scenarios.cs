@@ -12,6 +12,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Sabnzbd;
 
+[Collection("ConfigPathState")]
 public class BlockUnwantedFilesAsync_Scenarios : SabnzbdServiceTests
 {
     public BlockUnwantedFilesAsync_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)

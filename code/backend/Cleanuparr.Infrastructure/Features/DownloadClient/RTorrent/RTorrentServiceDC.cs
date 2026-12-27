@@ -81,13 +81,19 @@ public partial class RTorrentService
             throw new IOException($"rTorrent reported no data path, cannot delete files | {item.Name}");
         }
 
-        // rTorrent keeps files open while a torrent is active, so stop it before deleting them.
-        await _client.StopTorrentAsync(hash);
-
         string savePath = PathHelper.NormalizeAndRemap(
             item.SavePath,
             _downloadClientConfig.DownloadDirectorySource,
             _downloadClientConfig.DownloadDirectoryTarget);
+
+        // A refused path must not leave the torrent stopped.
+        if (Path.Exists(savePath) && IsDeletionRefused(savePath, out _))
+        {
+            throw new IOException($"failed to delete rTorrent files | {item.Name}");
+        }
+
+        // rTorrent keeps files open while a torrent is active, so stop it before deleting them.
+        await _client.StopTorrentAsync(hash);
 
         if (!TryDeleteFiles(savePath, failOnNotFound: false))
         {
