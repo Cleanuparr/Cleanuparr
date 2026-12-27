@@ -25,6 +25,7 @@ public static class CleanuparrJsonConfiguration
     {
         ConfigureApi(options);
         options.TypeInfoResolver = options.TypeInfoResolver!
-            .WithAddedModifier(CleanuparrJsonOptions.IgnoreNullForNonNullable);
+            .WithAddedModifier(CleanuparrJsonOptions.IgnoreNullForNonNullable)
+            .WithAddedModifier(InboundValueValidation.RejectInvalidValues);
     }
 }
