@@ -1,7 +1,9 @@
 using Cleanuparr.Api.Common;
 using Cleanuparr.Api.Features.Seeker.Contracts.Responses;
+using Cleanuparr.Api.Features.Seeker.Models;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
 using Microsoft.AspNetCore.Authorization;
@@ -326,19 +328,6 @@ public sealed class CustomFormatScoreController : ControllerBase
         return $"{column} {(ascending ? "ASC" : "DESC")}";
     }
 
-    private sealed class UpgradeSqlRow
-    {
-        public Guid ArrInstanceId { get; set; }
-        public long ExternalItemId { get; set; }
-        public long EpisodeId { get; set; }
-        public string ItemType { get; set; } = string.Empty;
-        public string Title { get; set; } = string.Empty;
-        public int PreviousScore { get; set; }
-        public int NewScore { get; set; }
-        public int CutoffScore { get; set; }
-        public DateTimeOffset UpgradedAt { get; set; }
-    }
-
     /// <summary>
     /// Gets the *arr instances that currently have tracked CF scores, along with
     /// the set of quality profile names observed for each instance. Used to
@@ -390,77 +379,77 @@ public sealed class CustomFormatScoreController : ControllerBase
     [HttpGet("stats")]
     public async Task<IActionResult> GetStats()
     {
-        var entries = await _eventsContext.CustomFormatScoreEntries
+        List<ScoreEntryCount> entryCounts = await _eventsContext.CustomFormatScoreEntries
             .AsNoTracking()
+            .GroupBy(e => e.ArrInstanceId)
+            .Select(g => new ScoreEntryCount
+            {
+                ArrInstanceId = g.Key,
+                TotalTracked = g.Count(),
+                BelowCutoff = g.Count(e => e.CurrentScore < e.CutoffScore),
+                Monitored = g.Count(e => e.IsMonitored),
+            })
             .ToListAsync();
 
-        int totalTracked = entries.Count;
-        int belowCutoff = entries.Count(e => e.CurrentScore < e.CutoffScore);
+        int totalTracked = entryCounts.Sum(c => c.TotalTracked);
+        int belowCutoff = entryCounts.Sum(c => c.BelowCutoff);
         int atOrAboveCutoff = totalTracked - belowCutoff;
-        int monitored = entries.Count(e => e.IsMonitored);
+        int monitored = entryCounts.Sum(c => c.Monitored);
         int unmonitored = totalTracked - monitored;
 
-        // Count upgrades in the last 7 days
         DateTimeOffset sevenDaysAgo = _timeProvider.GetUtcNow().AddDays(-7);
-        var recentHistory = await _eventsContext.CustomFormatScoreHistory
-            .AsNoTracking()
-            .Where(h => h.RecordedAt >= sevenDaysAgo)
-            .OrderBy(h => h.RecordedAt)
+        string historyTable = _databaseProvider.QualifyTable("custom_format_score_history", DbContextKind.Events);
+        string upgradeCountsSql =
+            $$"""
+            WITH recent AS (
+                SELECT
+                    arr_instance_id,
+                    score,
+                    LAG(score) OVER (
+                        PARTITION BY arr_instance_id, external_item_id, episode_id
+                        ORDER BY recorded_at
+                    ) AS previous_score
+                FROM {{historyTable}}
+                WHERE recorded_at >= {0}
+            )
+            SELECT
+                arr_instance_id AS arr_instance_id,
+                COUNT(*) AS upgrade_count
+            FROM recent
+            WHERE previous_score IS NOT NULL AND score > previous_score
+            GROUP BY arr_instance_id
+            """;
+
+        List<ScoreUpgradeCount> upgradeCounts = await _eventsContext.Database
+            .SqlQueryRaw<ScoreUpgradeCount>(upgradeCountsSql, sevenDaysAgo)
             .ToListAsync();
 
-        int recentUpgrades = 0;
-        var recentGrouped = recentHistory
-            .GroupBy(h => new { h.ArrInstanceId, h.ExternalItemId, h.EpisodeId });
+        int recentUpgrades = (int)upgradeCounts.Sum(u => u.UpgradeCount);
+        Dictionary<Guid, int> upgradesByInstance = upgradeCounts.ToDictionary(
+            u => u.ArrInstanceId,
+            u => (int)u.UpgradeCount);
 
-        foreach (var group in recentGrouped)
-        {
-            var ordered = group.OrderBy(h => h.RecordedAt).ToList();
-            for (int i = 1; i < ordered.Count; i++)
-            {
-                if (ordered[i].Score > ordered[i - 1].Score)
-                    recentUpgrades++;
-            }
-        }
-
-        // Per-instance stats
-        var instanceIds = entries.Select(e => e.ArrInstanceId).Distinct().ToList();
-        var instances = await _dataContext.ArrInstances
+        List<Guid> instanceIds = entryCounts.Select(c => c.ArrInstanceId).ToList();
+        Dictionary<Guid, ArrInstance> instanceById = await _dataContext.ArrInstances
             .AsNoTracking()
             .Include(a => a.ArrConfig)
             .Where(a => instanceIds.Contains(a.Id))
-            .ToListAsync();
+            .ToDictionaryAsync(a => a.Id);
 
-        var perInstanceStats = instanceIds.Select(instanceId =>
+        List<InstanceCfScoreStat> perInstanceStats = entryCounts.Select(count =>
         {
-            var instanceEntries = entries.Where(e => e.ArrInstanceId == instanceId).ToList();
-            int instTracked = instanceEntries.Count;
-            int instBelow = instanceEntries.Count(e => e.CurrentScore < e.CutoffScore);
-            int instMonitored = instanceEntries.Count(e => e.IsMonitored);
-
-            int instUpgrades = 0;
-            var instHistory = recentGrouped
-                .Where(g => g.Key.ArrInstanceId == instanceId);
-            foreach (var group in instHistory)
-            {
-                var ordered = group.OrderBy(h => h.RecordedAt).ToList();
-                for (int i = 1; i < ordered.Count; i++)
-                {
-                    if (ordered[i].Score > ordered[i - 1].Score)
-                        instUpgrades++;
-                }
-            }
-
-            var instance = instances.FirstOrDefault(a => a.Id == instanceId);
+            instanceById.TryGetValue(count.ArrInstanceId, out ArrInstance? instance);
+            upgradesByInstance.TryGetValue(count.ArrInstanceId, out int instUpgrades);
             return new InstanceCfScoreStat
             {
-                InstanceId = instanceId,
+                InstanceId = count.ArrInstanceId,
                 InstanceName = instance?.Name ?? "Unknown",
                 InstanceType = instance?.ArrConfig.Type.ToString() ?? "Unknown",
-                TotalTracked = instTracked,
-                BelowCutoff = instBelow,
-                AtOrAboveCutoff = instTracked - instBelow,
-                Monitored = instMonitored,
-                Unmonitored = instTracked - instMonitored,
+                TotalTracked = count.TotalTracked,
+                BelowCutoff = count.BelowCutoff,
+                AtOrAboveCutoff = count.TotalTracked - count.BelowCutoff,
+                Monitored = count.Monitored,
+                Unmonitored = count.TotalTracked - count.Monitored,
                 RecentUpgrades = instUpgrades,
             };
         }).OrderBy(s => s.InstanceName).ToList();

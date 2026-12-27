@@ -7,6 +7,7 @@ using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 namespace Cleanuparr.Api.Tests.Features.Seeker;
@@ -495,6 +496,141 @@ public class CustomFormatScoreControllerTests : IDisposable
         var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
 
         stats.RecentUpgrades.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetStats_WithSeveralInstances_AggregatesEntriesAndUpgradesPerInstance()
+    {
+        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        var sonarr = SeekerTestDataFactory.AddSonarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Radarr Below", currentScore: 100, cutoffScore: 500, isMonitored: true);
+        AddScoreEntry(radarr.Id, 2, "Radarr Above", currentScore: 600, cutoffScore: 500, isMonitored: false);
+        AddScoreEntry(sonarr.Id, 3, "Sonarr Item", currentScore: 500, cutoffScore: 500, itemType: InstanceType.Sonarr, isMonitored: true);
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 100, recordedAt: DateTime.UtcNow.AddDays(-3));
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 300, recordedAt: DateTime.UtcNow.AddDays(-1));
+        AddHistoryEntry(sonarr.Id, externalItemId: 3, score: 100, recordedAt: DateTime.UtcNow.AddDays(-4), itemType: InstanceType.Sonarr);
+        AddHistoryEntry(sonarr.Id, externalItemId: 3, score: 200, recordedAt: DateTime.UtcNow.AddDays(-2), itemType: InstanceType.Sonarr);
+        AddHistoryEntry(sonarr.Id, externalItemId: 3, score: 400, recordedAt: DateTime.UtcNow.AddDays(-1), itemType: InstanceType.Sonarr);
+
+        var result = await _controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.TotalTracked.ShouldBe(3);
+        stats.BelowCutoff.ShouldBe(1);
+        stats.AtOrAboveCutoff.ShouldBe(2);
+        stats.Monitored.ShouldBe(2);
+        stats.Unmonitored.ShouldBe(1);
+        stats.RecentUpgrades.ShouldBe(3);
+        stats.PerInstanceStats.Count.ShouldBe(2);
+
+        InstanceCfScoreStat radarrStats = stats.PerInstanceStats[0];
+        radarrStats.InstanceId.ShouldBe(radarr.Id);
+        radarrStats.InstanceName.ShouldBe("Test Radarr");
+        radarrStats.InstanceType.ShouldBe("Radarr");
+        radarrStats.TotalTracked.ShouldBe(2);
+        radarrStats.BelowCutoff.ShouldBe(1);
+        radarrStats.AtOrAboveCutoff.ShouldBe(1);
+        radarrStats.Monitored.ShouldBe(1);
+        radarrStats.Unmonitored.ShouldBe(1);
+        radarrStats.RecentUpgrades.ShouldBe(1);
+
+        InstanceCfScoreStat sonarrStats = stats.PerInstanceStats[1];
+        sonarrStats.InstanceId.ShouldBe(sonarr.Id);
+        sonarrStats.InstanceName.ShouldBe("Test Sonarr");
+        sonarrStats.InstanceType.ShouldBe("Sonarr");
+        sonarrStats.TotalTracked.ShouldBe(1);
+        sonarrStats.BelowCutoff.ShouldBe(0);
+        sonarrStats.AtOrAboveCutoff.ShouldBe(1);
+        sonarrStats.Monitored.ShouldBe(1);
+        sonarrStats.Unmonitored.ShouldBe(0);
+        sonarrStats.RecentUpgrades.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task GetStats_WithHistoryAtWindowBoundary_IncludesUpgrade()
+    {
+        DateTimeOffset now = new(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
+        FakeTimeProvider timeProvider = new(now);
+        CustomFormatScoreController controller = new(_dataContext, _eventsContext, new SqliteDatabaseProvider(), timeProvider);
+        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Movie", currentScore: 200, cutoffScore: 500);
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 100, recordedAt: now.AddDays(-7).UtcDateTime);
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 200, recordedAt: now.AddDays(-1).UtcDateTime);
+
+        var result = await controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.RecentUpgrades.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetStats_WithUpgradeWhosePreviousRowIsOlderThanSevenDays_DoesNotCountIt()
+    {
+        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Movie", currentScore: 300, cutoffScore: 500);
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 100, recordedAt: DateTime.UtcNow.AddDays(-10));
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 300, recordedAt: DateTime.UtcNow.AddDays(-2));
+
+        var result = await _controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.RecentUpgrades.ShouldBe(0);
+        stats.PerInstanceStats[0].RecentUpgrades.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetStats_WithScoreDrop_DoesNotCountUpgrade()
+    {
+        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Movie", currentScore: 150, cutoffScore: 500);
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 300, recordedAt: DateTime.UtcNow.AddDays(-3));
+        AddHistoryEntry(radarr.Id, externalItemId: 1, score: 150, recordedAt: DateTime.UtcNow.AddDays(-1));
+
+        var result = await _controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.RecentUpgrades.ShouldBe(0);
+        stats.PerInstanceStats[0].RecentUpgrades.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetStats_WithHistoryForInstanceWithoutEntries_CountsUpgradeInTotalOnly()
+    {
+        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        var sonarr = SeekerTestDataFactory.AddSonarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Movie", currentScore: 100, cutoffScore: 500);
+        AddHistoryEntry(sonarr.Id, externalItemId: 1, score: 100, recordedAt: DateTime.UtcNow.AddDays(-3), itemType: InstanceType.Sonarr);
+        AddHistoryEntry(sonarr.Id, externalItemId: 1, score: 200, recordedAt: DateTime.UtcNow.AddDays(-1), itemType: InstanceType.Sonarr);
+
+        var result = await _controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.TotalTracked.ShouldBe(1);
+        stats.RecentUpgrades.ShouldBe(1);
+        stats.PerInstanceStats.Count.ShouldBe(1);
+        stats.PerInstanceStats[0].InstanceId.ShouldBe(radarr.Id);
+        stats.PerInstanceStats[0].RecentUpgrades.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetStats_WithEmptyTables_ReturnsEmptyPerInstanceStats()
+    {
+        var result = await _controller.GetStats();
+        var okResult = result.ShouldBeOfType<OkObjectResult>();
+        var stats = okResult.Value.ShouldBeOfType<CustomFormatScoreStatsResponse>();
+
+        stats.TotalTracked.ShouldBe(0);
+        stats.BelowCutoff.ShouldBe(0);
+        stats.AtOrAboveCutoff.ShouldBe(0);
+        stats.Monitored.ShouldBe(0);
+        stats.Unmonitored.ShouldBe(0);
+        stats.RecentUpgrades.ShouldBe(0);
+        stats.PerInstanceStats.ShouldBeEmpty();
     }
 
     #endregion
