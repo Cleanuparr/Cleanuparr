@@ -60,8 +60,9 @@ public static class InboundValueValidation
             return false;
         }
 
-        NullabilityInfo[] items = new NullabilityInfoContext().Create(propertyInfo).GenericTypeArguments;
-        return items is [{ ReadState: NullabilityState.NotNull }];
+        NullabilityInfo info = new NullabilityInfoContext().Create(propertyInfo);
+        NullabilityInfo? item = info.ElementType ?? (info.GenericTypeArguments is [NullabilityInfo single] ? single : null);
+        return item?.ReadState is NullabilityState.NotNull;
     }
 
     private static bool ContainsNull(object? value) =>

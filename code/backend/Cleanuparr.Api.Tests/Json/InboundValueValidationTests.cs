@@ -84,6 +84,12 @@ public class InboundValueValidationTests
     private sealed class ListModel
     {
         public List<string?> NullableItems { get; set; } = [];
+
+        public string[] Array { get; set; } = [];
+
+        public string?[] NullableArray { get; set; } = [];
+
+        public Dictionary<string, string> Map { get; set; } = [];
     }
 
     [Fact]
@@ -113,6 +119,26 @@ public class InboundValueValidationTests
     public void NullItem_InListOfNullableItems_IsRead()
     {
         Read<ListModel>("""{"nullableItems": [null]}""").NullableItems.ShouldBe([null]);
+    }
+
+    [Fact]
+    public void NullItem_InArray_IsRejected()
+    {
+        JsonException exception = Should.Throw<JsonException>(() => Read<ListModel>("""{"array": ["a", null]}"""));
+
+        exception.Path.ShouldBe("$.array");
+    }
+
+    [Fact]
+    public void NullItem_InArrayOfNullableItems_IsRead()
+    {
+        Read<ListModel>("""{"nullableArray": [null]}""").NullableArray.ShouldBe([null]);
+    }
+
+    [Fact]
+    public void Dictionary_IsRead()
+    {
+        Read<ListModel>("""{"map": {"a": "b"}}""").Map["a"].ShouldBe("b");
     }
 
     [Fact]
