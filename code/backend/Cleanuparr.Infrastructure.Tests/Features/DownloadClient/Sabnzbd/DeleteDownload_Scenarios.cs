@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Sabnzbd;
 
+[Collection("ConfigPathState")]
 public class DeleteDownload_Scenarios : SabnzbdServiceTests
 {
     public DeleteDownload_Scenarios(SabnzbdServiceFixture fixture) : base(fixture)

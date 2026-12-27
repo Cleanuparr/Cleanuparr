@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.RTorrent;
 
+[Collection("ConfigPathState")]
 public class DeleteDownload_Scenarios : RTorrentServiceTests
 {
     public DeleteDownload_Scenarios(RTorrentServiceFixture fixture) : base(fixture)
