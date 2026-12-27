@@ -28,14 +28,14 @@ test.describe('SignalR health hub', () => {
     const name = `health-hub-changed-${Date.now()}`;
     let clientId = '';
     try {
-      const created = await (await api.downloadClient.create(clientPayload(name))).json();
-      clientId = created.id;
-
       const changed = waitForEvent<Record<string, unknown>>(
         connection,
         'HealthStatusChanged',
-        (payload) => payload.clientId === clientId,
+        (payload) => payload.clientName === name,
       );
+      changed.catch(() => undefined);
+      const created = await (await api.downloadClient.create(clientPayload(name))).json();
+      clientId = created.id;
       await api.health.triggerCheck();
       const status = await changed;
 
@@ -43,7 +43,7 @@ test.describe('SignalR health hub', () => {
         'clientId', 'clientName', 'clientTypeName', 'errorMessage',
         'isHealthy', 'lastChecked', 'responseTime',
       ]);
-      expect(status.clientName).toBe(name);
+      expect(status.clientId).toBe(clientId);
     } finally {
       if (clientId) {
         await api.downloadClient.delete(clientId);
@@ -88,6 +88,12 @@ test.describe('SignalR health hub', () => {
     const name = `health-hub-arr-${Date.now()}`;
     let instanceId = '';
     try {
+      const downPromise = waitForEvent<Record<string, unknown>>(
+        connection,
+        'ArrHealthStatusChanged',
+        (payload) => payload.instanceName === name && payload.isHealthy === false,
+      );
+      downPromise.catch(() => undefined);
       const created = await (
         await api.arr.createInstance('radarr', {
           name,
@@ -98,12 +104,6 @@ test.describe('SignalR health hub', () => {
         })
       ).json();
       instanceId = created.id as string;
-
-      const downPromise = waitForEvent<Record<string, unknown>>(
-        connection,
-        'ArrHealthStatusChanged',
-        (payload) => payload.instanceId === instanceId && payload.isHealthy === false,
-      );
       await api.health.checkAll();
       const down = await downPromise;
       expectKeys(down, [

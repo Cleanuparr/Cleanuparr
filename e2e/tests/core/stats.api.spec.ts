@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import type { CleanuparrApi } from '../helpers/api';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { ArrStubs } from '../helpers/mocks';
 import { configureQuietQueueCleaner } from '../helpers/queue-check';
 
@@ -315,8 +316,7 @@ test.describe('Core — stats v2', () => {
       });
       await mocks.arr.stub({ ...ArrStubs.arrRawQueueStub(queueBody), priority: 1 });
 
-      const trigger = await api.jobs.trigger('QueueCleaner');
-      expect(trigger.status).toBe(200);
+      await runJob(await loginAndGetToken(), 'QueueCleaner');
       await expect.poll(async () => (await eventsMatching(api, strikeTitle)).length, { timeout: 30_000 }).toBe(1);
       const dryEvent = (await eventsMatching(api, strikeTitle))[0];
       expect(dryEvent.eventType).toBe('FailedImportStrike');

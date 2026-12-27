@@ -1,6 +1,6 @@
 import { test, expect, TEST_CONFIG, farFutureCron } from '../fixtures/base';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
-import { buildHubConnection, waitForEvent } from '../helpers/api/signalr';
+import { buildHubConnection } from '../helpers/api/signalr';
 import { adminTokens } from '../helpers/test-lifecycle';
 
 interface JobInfo {
@@ -75,17 +75,20 @@ test.describe('SignalR: failed job run', () => {
       expect(updated.status, await updated.clone().text()).toBe(200);
 
       const before = await jobStats(api);
-      const finalUpdate = waitForEvent<JobInfo>(
-        connection,
-        'JobStatusUpdate',
-        (payload) => payload.jobType === 'MalwareBlocker' && payload.lastRunStatus === 'Failed',
-      );
+      const updates: JobInfo[] = [];
+      connection.on('JobStatusUpdate', (payload: JobInfo) => {
+        if (payload.jobType === 'MalwareBlocker') {
+          updates.push(payload);
+        }
+      });
 
       const trigger = await api.jobs.trigger('MalwareBlocker');
       expect(trigger.status).toBe(200);
 
-      const broadcast = await finalUpdate;
-      expect(broadcast.jobType).toBe('MalwareBlocker');
+      await expect.poll(async () => (await jobStats(api)).failed, { timeout: 30_000 }).toBe(before.failed + 1);
+      // The first update is sent when the run starts and can still show an older failure.
+      await expect.poll(() => updates.length, { timeout: 10_000 }).toBe(2);
+      const broadcast = updates[1];
       expect(broadcast.lastRunStatus).toBe('Failed');
       expect(broadcast.lastRunError).toContain('404');
 

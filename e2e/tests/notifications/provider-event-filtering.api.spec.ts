@@ -45,20 +45,23 @@ test.describe('Notifications: provider event filtering', () => {
       { request: { method: 'POST', urlPath: eventOffPath }, response: { status: 200 } },
     ]);
 
-    const created = await api.arr.createInstance('radarr', {
-      name,
-      url: 'http://localhost:1',
-      apiKey: 'e2e-filter-key',
-      version: 3,
-      enabled: true,
-    });
-    expect(created.status).toBeLessThan(300);
-    const instance = await created.json();
+    let instanceId: string | undefined;
 
     try {
       await createProvider(controlPath, { isEnabled: true, onArrUnreachable: true, eventName: 'control' });
       await createProvider(disabledPath, { isEnabled: false, onArrUnreachable: true, eventName: 'disabled' });
       await createProvider(eventOffPath, { isEnabled: true, onArrUnreachable: false, eventName: 'event-off' });
+
+      // Created last, so a health sweep cannot report it before the providers exist.
+      const created = await api.arr.createInstance('radarr', {
+        name,
+        url: 'http://localhost:1',
+        apiKey: 'e2e-filter-key',
+        version: 3,
+        enabled: true,
+      });
+      expect(created.status).toBeLessThan(300);
+      instanceId = ((await created.json()) as { id: string }).id;
 
       const check = await api.health.checkAll();
       expect(check.status).toBe(200);
@@ -90,7 +93,9 @@ test.describe('Notifications: provider event filtering', () => {
       for (const id of providerIds) {
         await api.notifications.delete(id);
       }
-      await api.arr.deleteInstance('radarr', instance.id);
+      if (instanceId) {
+        await api.arr.deleteInstance('radarr', instanceId);
+      }
     }
   });
 });

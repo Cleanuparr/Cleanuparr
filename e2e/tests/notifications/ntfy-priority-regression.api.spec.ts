@@ -20,15 +20,7 @@ test.describe('Notifications: ntfy priority from configuration', () => {
       { request: { method: 'POST', urlPath: highPath }, response: { status: 200 } },
     ]);
 
-    const arrCreate = await api.arr.createInstance('radarr', {
-      name: arrName,
-      url: 'http://localhost:1',
-      apiKey: 'ntfy-priority-key',
-      version: 3,
-      enabled: true,
-    });
-    expect(arrCreate.status).toBeLessThan(300);
-    const instance: { id: string } = await arrCreate.json();
+    let instanceId: string | undefined;
 
     try {
       for (const [path, priority, label] of [
@@ -49,6 +41,17 @@ test.describe('Notifications: ntfy priority from configuration', () => {
         expect(created.status, `create ntfy provider: ${created.status} ${createdBody}`).toBeLessThan(300);
         providerIds.push((JSON.parse(createdBody) as { id: string }).id);
       }
+
+      // Created last, so a health sweep cannot report it before the providers exist.
+      const arrCreate = await api.arr.createInstance('radarr', {
+        name: arrName,
+        url: 'http://localhost:1',
+        apiKey: 'ntfy-priority-key',
+        version: 3,
+        enabled: true,
+      });
+      expect(arrCreate.status).toBeLessThan(300);
+      instanceId = ((await arrCreate.json()) as { id: string }).id;
 
       const check = await api.health.checkAll();
       expect(check.status).toBe(200);
@@ -77,7 +80,9 @@ test.describe('Notifications: ntfy priority from configuration', () => {
       for (const id of providerIds) {
         await api.notifications.delete(id);
       }
-      await api.arr.deleteInstance('radarr', instance.id);
+      if (instanceId) {
+        await api.arr.deleteInstance('radarr', instanceId);
+      }
     }
   });
 });
