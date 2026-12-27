@@ -2192,6 +2192,11 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         for (int attempt = 0; attempt < 100 && !signal.IsCompleted; attempt++)
         {
             await Task.Delay(10);
+            if (signal.IsCompleted)
+            {
+                break;
+            }
+
             _timeProvider.Advance(TimeSpan.FromSeconds(60));
         }
 
