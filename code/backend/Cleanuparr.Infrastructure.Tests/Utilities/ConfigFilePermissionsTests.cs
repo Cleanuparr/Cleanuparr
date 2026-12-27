@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -173,6 +174,58 @@ public sealed class ConfigFilePermissionsTests : IDisposable
     }
 
     [SkippableFact]
+    public void Restrict_continues_into_entries_when_folder_chmod_fails()
+    {
+        Skip.IfNot(OperatingSystem.IsMacOS(), "Making a folder chmod fail without root requires macOS file flags");
+
+        UnixFileMode directoryMode =
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+            UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+            UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        string keysDirectory = Path.Combine(_configDir, "DataProtection-Keys");
+        Directory.CreateDirectory(keysDirectory);
+        File.SetUnixFileMode(keysDirectory, directoryMode);
+
+        string keyFile = Path.Combine(keysDirectory, "key.xml");
+        File.WriteAllText(keyFile, "key");
+        File.SetUnixFileMode(keyFile, PermissiveFilePermissions);
+
+        string nestedDirectory = Path.Combine(keysDirectory, "nested");
+        Directory.CreateDirectory(nestedDirectory);
+        File.SetUnixFileMode(nestedDirectory, directoryMode);
+
+        string nestedKeyFile = Path.Combine(nestedDirectory, "nested-key.xml");
+        File.WriteAllText(nestedKeyFile, "key");
+        File.SetUnixFileMode(nestedKeyFile, PermissiveFilePermissions);
+
+        SetImmutable(nestedDirectory, immutable: true);
+        SetImmutable(keysDirectory, immutable: true);
+        try
+        {
+            Restrict();
+        }
+        finally
+        {
+            SetImmutable(nestedDirectory, immutable: false);
+            SetImmutable(keysDirectory, immutable: false);
+        }
+
+        File.GetUnixFileMode(keyFile).ShouldBe(PermissiveFilePermissions & ~OtherPermissions);
+        File.GetUnixFileMode(nestedKeyFile).ShouldBe(PermissiveFilePermissions & ~OtherPermissions);
+        File.GetUnixFileMode(keysDirectory).ShouldBe(directoryMode);
+        File.GetUnixFileMode(nestedDirectory).ShouldBe(directoryMode);
+
+        List<string> warnings = _logger.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == "Log")
+            .Where(call => call.GetArguments().Length > 0 && call.GetArguments()[0] is LogLevel.Warning)
+            .Select(call => call.GetArguments().Length > 2 ? call.GetArguments()[2]?.ToString() ?? string.Empty : string.Empty)
+            .ToList();
+        warnings.Count.ShouldBe(2);
+        warnings.ShouldContain(message => message.EndsWith(keysDirectory, StringComparison.Ordinal));
+        warnings.ShouldContain(message => message.EndsWith(nestedDirectory, StringComparison.Ordinal));
+    }
+
+    [SkippableFact]
     public void Restrict_covers_real_sqlite_database_and_its_sidecar_files()
     {
         Skip.If(OperatingSystem.IsWindows(), "Unix permissions are not available on Windows");
@@ -224,6 +277,21 @@ public sealed class ConfigFilePermissionsTests : IDisposable
             (File.GetUnixFileMode(walPath) & OtherPermissions).ShouldBe(UnixFileMode.None);
             (File.GetUnixFileMode(shmPath) & OtherPermissions).ShouldBe(UnixFileMode.None);
         }
+    }
+
+    private static void SetImmutable(string path, bool immutable)
+    {
+        ProcessStartInfo startInfo = new("/usr/bin/chflags")
+        {
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+        };
+        startInfo.ArgumentList.Add(immutable ? "uchg" : "nouchg");
+        startInfo.ArgumentList.Add(path);
+
+        using Process process = Process.Start(startInfo)!;
+        process.WaitForExit();
+        process.ExitCode.ShouldBe(0);
     }
 
     private string CreateFile(string fileName, UnixFileMode mode)

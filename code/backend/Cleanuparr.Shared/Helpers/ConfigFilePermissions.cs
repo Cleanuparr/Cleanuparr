@@ -95,16 +95,32 @@ public static class ConfigFilePermissions
 
     private static void RestrictDirectory(string path, ILogger logger)
     {
+        DirectoryInfo directory = new(path);
+
         try
         {
-            DirectoryInfo directory = new(path);
             if (!directory.Exists || directory.LinkTarget is not null)
             {
                 return;
             }
+        }
+        catch (Exception exception) when (IsPermissionFailure(exception))
+        {
+            logger.LogWarning(exception, "Failed to restrict permissions | {Path}", path);
+            return;
+        }
 
+        try
+        {
             RemoveOtherPermissions(path);
+        }
+        catch (Exception exception) when (IsPermissionFailure(exception))
+        {
+            logger.LogWarning(exception, "Failed to restrict permissions | {Path}", path);
+        }
 
+        try
+        {
             foreach (FileSystemInfo entry in directory.EnumerateFileSystemInfos())
             {
                 if (entry.LinkTarget is not null)
