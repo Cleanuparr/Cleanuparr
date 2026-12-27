@@ -43,8 +43,7 @@ public sealed class AppApiClient
             }
             catch (TaskCanceledException)
             {
-                // health request reached the deadline
-                break;
+                // slow answer, the deadline check above decides whether to retry
             }
 
             remaining = deadline - DateTimeOffset.UtcNow;
