@@ -84,6 +84,21 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory, TestPriority(1)]
+    [InlineData("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456780")]
+    [InlineData("abcdef0123456789")]
+    [InlineData("abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567890")]
+    public async Task DifferentKey_IsRefused(string key)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, "/api/account/api-key");
+        request.Headers.Add("X-Api-Key", key);
+
+        using HttpClient anonymous = _factory.CreateClient();
+        HttpResponseMessage response = await anonymous.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     [Fact, TestPriority(2)]
     public async Task GetAccount_ReportsTheKeyComesFromTheEnvironment()
     {

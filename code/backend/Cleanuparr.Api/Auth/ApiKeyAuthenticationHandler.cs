@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using Cleanuparr.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -42,9 +44,9 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
         await using var usersContext = UsersContext.CreateStaticInstance();
         var user = await usersContext.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.ApiKey == normalizedKey && u.SetupCompleted);
+            .FirstOrDefaultAsync(u => u.SetupCompleted);
 
-        if (user is null)
+        if (user is null || !KeysMatch(user.ApiKey, normalizedKey))
         {
             return AuthenticateResult.Fail("Invalid API key");
         }
@@ -62,4 +64,9 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
 
         return AuthenticateResult.Success(ticket);
     }
+
+    private static bool KeysMatch(string storedKey, string requestKey) =>
+        CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(storedKey),
+            Encoding.UTF8.GetBytes(requestKey));
 }
