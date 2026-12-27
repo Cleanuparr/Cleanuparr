@@ -41,7 +41,7 @@ public static class SeederRunner
             if (options.VerifyOnly)
             {
                 IReadOnlyList<TableVerification> verified = await SeederVerifier.VerifyAsync(context, cancellationToken);
-                PrintVerification(output, verified);
+                await PrintVerification(output, verified);
                 return new SeederExecutionResult(true, null, verified, new Dictionary<string, long>(), stopwatch.ElapsedMilliseconds);
             }
 
@@ -86,8 +86,8 @@ public static class SeederRunner
             await provider.CheckpointAsync(context.Database, cancellationToken);
 
             IReadOnlyList<TableVerification> verification = await SeederVerifier.VerifyAsync(context, cancellationToken);
-            output.WriteLine($"seeded events database in {stopwatch.ElapsedMilliseconds} ms");
-            PrintVerification(output, verification);
+            await output.WriteLineAsync($"seeded events database in {stopwatch.ElapsedMilliseconds} ms");
+            await PrintVerification(output, verification);
             return new SeederExecutionResult(true, null, verification, seededCounts, stopwatch.ElapsedMilliseconds);
         }
         catch (Exception ex)
@@ -111,11 +111,11 @@ public static class SeederRunner
         return null;
     }
 
-    public static void PrintVerification(TextWriter output, IReadOnlyList<TableVerification> verification)
+    public static async Task PrintVerification(TextWriter output, IReadOnlyList<TableVerification> verification)
     {
         foreach (TableVerification table in verification)
         {
-            output.WriteLine($"{table.Table} count={table.Count} checksum={table.Checksum}");
+            await output.WriteLineAsync($"{table.Table} count={table.Count} checksum={table.Checksum}");
         }
     }
 
@@ -202,6 +202,6 @@ public static class SeederRunner
         }
 
         seededCounts[table] = count;
-        output.WriteLine($"table={table} rows={count} ms={stopwatch.ElapsedMilliseconds}");
+        await output.WriteLineAsync($"table={table} rows={count} ms={stopwatch.ElapsedMilliseconds}");
     }
 }

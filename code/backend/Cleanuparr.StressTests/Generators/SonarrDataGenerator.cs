@@ -28,11 +28,6 @@ public sealed class SonarrDataGenerator
         }
     }
 
-    public SearchableSeries? FindSeriesById(long id)
-    {
-        return id < 1 || id > _seriesCount ? null : GenerateSeries(id);
-    }
-
     public SearchableSeries GenerateSeries(long id)
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "series", id);
@@ -57,12 +52,17 @@ public sealed class SonarrDataGenerator
         };
     }
 
-    public IReadOnlyList<Tag> GenerateTags()
+    public SearchableSeries? FindSeriesById(long id)
+    {
+        return id < 1 || id > _seriesCount ? null : GenerateSeries(id);
+    }
+
+    public static IReadOnlyList<Tag> GenerateTags()
     {
         return [];
     }
 
-    public IReadOnlyList<ArrQualityProfile> GenerateQualityProfiles()
+    public static IReadOnlyList<ArrQualityProfile> GenerateQualityProfiles()
     {
         return QualityProfileData.Generate();
     }

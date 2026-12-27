@@ -5,7 +5,7 @@ namespace Cleanuparr.StressTests.Driver;
 
 public static class DockerTimestampParser
 {
-    private static readonly Regex FractionRegex = new(@"\.(\d{7})\d+", RegexOptions.Compiled);
+    private static readonly Regex FractionRegex = new(@"\.(\d{7})\d+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public static DateTimeOffset Parse(string timestamp)
     {

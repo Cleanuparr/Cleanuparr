@@ -26,7 +26,7 @@ public static class SummaryEntryPoint
 
         if (root is null || scenarios.Count == 0)
         {
-            Console.Error.WriteLine("Usage: --mode summary --root <reports-dir> <scenario> [scenario ...]");
+            await Console.Error.WriteLineAsync("Usage: --mode summary --root <reports-dir> <scenario> [scenario ...]");
             return 2;
         }
 

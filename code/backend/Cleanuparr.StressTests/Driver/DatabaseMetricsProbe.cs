@@ -39,10 +39,10 @@ public sealed class DatabaseMetricsProbe
             return await ReadPostgresLatestJobRunAsync(jobType, cancellationToken);
         }
 
-        return await ReadSqliteLatestJobRunAsync(jobType, cancellationToken);
+        return await ReadSqliteLatestJobRunAsync(jobType);
     }
 
-    private async Task<JobRunSnapshot?> ReadSqliteLatestJobRunAsync(string jobType, CancellationToken cancellationToken)
+    private async Task<JobRunSnapshot?> ReadSqliteLatestJobRunAsync(string jobType)
     {
         const string script = """
             import sqlite3, sys, json
@@ -128,7 +128,7 @@ public sealed class DatabaseMetricsProbe
                 return await ReadPostgresJobDurationMsAsync(jobType, since, cancellationToken);
             }
 
-            long? fromPython = await TryReadSqliteJobDurationWithPythonAsync(jobType, since, cancellationToken);
+            long? fromPython = await TryReadSqliteJobDurationWithPythonAsync(jobType, since);
             if (fromPython is not null)
             {
                 return fromPython;
@@ -138,7 +138,7 @@ public sealed class DatabaseMetricsProbe
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"warning: could not read job duration from database: {ex.Message}");
+            await Console.Error.WriteLineAsync($"warning: could not read job duration from database: {ex.Message}");
             return null;
         }
     }
@@ -152,19 +152,18 @@ public sealed class DatabaseMetricsProbe
                 return await ReadPostgresDatabaseSizeAsync(cancellationToken);
             }
 
-            return await ReadSqliteDatabaseSizeAsync(cancellationToken);
+            return await ReadSqliteDatabaseSizeAsync();
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"warning: could not read database size: {ex.Message}");
+            await Console.Error.WriteLineAsync($"warning: could not read database size: {ex.Message}");
             return null;
         }
     }
 
     private async Task<long?> TryReadSqliteJobDurationWithPythonAsync(
         string jobType,
-        DateTimeOffset since,
-        CancellationToken cancellationToken)
+        DateTimeOffset since)
     {
         const string script = """
             import sqlite3, sys, json
@@ -268,6 +267,7 @@ public sealed class DatabaseMetricsProbe
             }
             catch (IOException)
             {
+                // temp directory cleanup is best effort
             }
         }
     }
@@ -280,6 +280,7 @@ public sealed class DatabaseMetricsProbe
         }
         catch (InvalidOperationException)
         {
+            // optional sqlite companion file may not exist
         }
     }
 
@@ -310,7 +311,7 @@ public sealed class DatabaseMetricsProbe
         return (long)(completedOffset - startedOffset).TotalMilliseconds;
     }
 
-    private async Task<long?> ReadSqliteDatabaseSizeAsync(CancellationToken cancellationToken)
+    private async Task<long?> ReadSqliteDatabaseSizeAsync()
     {
         try
         {
@@ -327,6 +328,7 @@ public sealed class DatabaseMetricsProbe
         }
         catch (InvalidOperationException)
         {
+            // stat may be unavailable, fall back to python
         }
 
         try

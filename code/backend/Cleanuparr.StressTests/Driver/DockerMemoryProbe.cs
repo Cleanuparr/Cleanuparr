@@ -19,6 +19,7 @@ public sealed class DockerMemoryProbe
         }
         catch (InvalidOperationException)
         {
+            // not every cgroup setup exposes memory.peak
         }
     }
 

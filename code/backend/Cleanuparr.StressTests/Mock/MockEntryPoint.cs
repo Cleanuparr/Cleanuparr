@@ -5,7 +5,7 @@ namespace Cleanuparr.StressTests.Mock;
 
 public static class MockEntryPoint
 {
-    public static async Task<int> RunAsync(string[] args)
+    public static async Task<int> RunAsync()
     {
         int port = ReadInt("STRESS_MOCK_PORT", 9100);
         int seed = ReadInt("STRESS_SEED", 42);
@@ -27,7 +27,7 @@ public static class MockEntryPoint
         await using MockArrServer server = await MockArrServer.StartAsync(
             sonarr, radarr, episodes, sonarrQueue, radarrQueue, torrentGenerator, port);
 
-        Console.WriteLine($"mock-arr listening on :{port} (series={series}, movies={movies}, eps/series={episodesPerSeries}, queue={queueSize}, torrents={torrents}, files/torrent={filesPerTorrent}, blockedShare={blockedFileShare}, seed={seed})");
+        await Console.Out.WriteLineAsync($"mock-arr listening on :{port} (series={series}, movies={movies}, eps/series={episodesPerSeries}, queue={queueSize}, torrents={torrents}, files/torrent={filesPerTorrent}, blockedShare={blockedFileShare}, seed={seed})");
 
         TaskCompletionSource stop = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>

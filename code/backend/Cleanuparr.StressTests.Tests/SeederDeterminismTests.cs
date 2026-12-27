@@ -75,6 +75,7 @@ public sealed class SeederDeterminismTests
         }
         catch (IOException)
         {
+            // temp directory cleanup is best effort
         }
     }
 }

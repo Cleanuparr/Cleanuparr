@@ -125,7 +125,7 @@ public sealed class TorrentDataGenerator
         return random.NextBool(_blockedFileShare);
     }
 
-    public IReadOnlyList<string> GenerateBlocklist()
+    public static IReadOnlyList<string> GenerateBlocklist()
     {
         return [$"*{BlockedToken}*"];
     }

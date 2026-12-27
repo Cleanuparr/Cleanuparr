@@ -26,7 +26,7 @@ public static class StressDriver
         DockerMemoryProbe probe = new(options.AppContainer);
         DatabaseMetricsProbe databaseProbe = new(options);
 
-        Console.WriteLine($"waiting for app at {options.AppUrl}");
+        await Console.Out.WriteLineAsync($"waiting for app at {options.AppUrl}");
         await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
 
         List<string> failures = [];
@@ -200,7 +200,7 @@ public static class StressDriver
                 }
                 catch (Exception ex)
                 {
-                    Console.Error.WriteLine($"warning: could not poll job run row: {ex.Message}");
+                    await Console.Error.WriteLineAsync($"warning: could not poll job run row: {ex.Message}");
                 }
 
                 waitState = JobRunWaitPolicy.Evaluate(
@@ -232,7 +232,7 @@ public static class StressDriver
             if (waitState is JobRunWaitState.TimedOut)
             {
                 failures.Add($"job {jobType}{passLabel} did not complete within {options.MaxWaitSeconds}s");
-                Console.Error.WriteLine($"warning: job {jobType}{passLabel} did not complete within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
+                await Console.Error.WriteLineAsync($"warning: job {jobType}{passLabel} did not complete within {options.MaxWaitSeconds}s; peak may reflect an incomplete run");
             }
             else if (waitState is JobRunWaitState.NeverStarted)
             {
@@ -243,7 +243,7 @@ public static class StressDriver
             {
                 string error = latestRun?.ErrorMessage ?? "unknown error";
                 failures.Add($"job {jobType}{passLabel} failed: {error}");
-                Console.Error.WriteLine($"warning: job {jobType}{passLabel} ended as Failed: {error}");
+                await Console.Error.WriteLineAsync($"warning: job {jobType}{passLabel} ended as Failed: {error}");
             }
 
             break;
@@ -313,7 +313,7 @@ public static class StressDriver
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"warning: could not read baseline job run: {ex.Message}");
+            await Console.Error.WriteLineAsync($"warning: could not read baseline job run: {ex.Message}");
             return null;
         }
     }
@@ -368,11 +368,9 @@ public static class StressDriver
         int totalPasses = options.Repeat * scenario.JobPasses;
         int limitItems = StressTorrentRules.CountQueueLimitItems(generator, effective);
         int stalledItems = generator.GenerateTorrents()
-            .Where(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.StalledDownloading)
-            .Count();
+            .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.StalledDownloading);
         int slowItems = generator.GenerateTorrents()
-            .Where(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.SlowDownloading)
-            .Count();
+            .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.SlowDownloading);
         int expectedStalledStrikes = stalledItems * totalPasses;
         int expectedSlowStrikes = slowItems * totalPasses;
         int deletionsPerItem = totalPasses >= StressTorrentRules.QueueMaxStrikes
@@ -665,7 +663,7 @@ public static class StressDriver
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
         foreach (string failure in failures)
         {
-            Console.Error.WriteLine($"failure: {failure}");
+            await Console.Error.WriteLineAsync($"failure: {failure}");
         }
 
         return failures.Count == 0 ? 0 : 1;

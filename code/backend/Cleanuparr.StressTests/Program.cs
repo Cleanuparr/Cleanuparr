@@ -28,7 +28,7 @@ for (int i = 0; i < args.Length; i++)
 switch (mode)
 {
     case "mock":
-        return await MockEntryPoint.RunAsync(rest.ToArray());
+        return await MockEntryPoint.RunAsync();
     case "driver":
         return await StressDriver.RunAsync(rest.ToArray());
     case "seed":
@@ -36,6 +36,6 @@ switch (mode)
     case "summary":
         return await SummaryEntryPoint.RunAsync(rest.ToArray());
     default:
-        Console.Error.WriteLine("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary> [options]");
+        await Console.Error.WriteLineAsync("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary> [options]");
         return 2;
 }

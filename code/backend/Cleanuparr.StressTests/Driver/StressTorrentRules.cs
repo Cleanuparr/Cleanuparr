@@ -77,8 +77,8 @@ public static class StressTorrentRules
     {
         return generator
             .GenerateTorrents()
-            .Where(torrent => torrent.Index < effectiveItems)
-            .Count(torrent => torrent.Profile is TorrentLoadProfile.StalledDownloading or TorrentLoadProfile.SlowDownloading);
+            .Count(torrent => torrent.Index < effectiveItems
+                && torrent.Profile is TorrentLoadProfile.StalledDownloading or TorrentLoadProfile.SlowDownloading);
     }
 
     public static int CountQueueStrikes(TorrentDataGenerator generator, int effectiveItems)

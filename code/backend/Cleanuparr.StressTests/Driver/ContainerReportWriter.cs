@@ -32,29 +32,29 @@ public static class ContainerReportWriter
         string timelinePath = Path.Combine(outputDir, "timeline.csv");
         await File.WriteAllTextAsync(timelinePath, csv.ToString());
 
-        Console.WriteLine($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat}");
+        await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat}");
         foreach (StressRunMetrics run in report.Runs)
         {
-            Console.WriteLine($"run {run.Iteration}: app memory (anon): peak={Mb(run.PeakAnonBytes)} MB baseline={Mb(run.BaselineAnonBytes)} MB delta={Mb(run.PeakAnonBytes - run.BaselineAnonBytes)} MB | incl page cache: current peak={Mb(run.PeakCurrentBytes)} MB, file peak={Mb(run.PeakFileBytes)} MB | duration={run.DurationMs} ms");
-            Console.WriteLine($"run {run.Iteration}: cpu={run.CpuTimeMs} ms jobDuration={FormatNullable(run.JobDurationMs)} ms settledAnon={Mb(run.SettledAnonBytes)} MB settledCurrent={Mb(run.SettledCurrentBytes)} MB dbSizeBefore={FormatBytes(run.DatabaseSizeBeforeBytes)} dbSizeAfter={FormatBytes(run.DatabaseSizeAfterBytes)}");
+            await Console.Out.WriteLineAsync($"run {run.Iteration}: app memory (anon): peak={Mb(run.PeakAnonBytes)} MB baseline={Mb(run.BaselineAnonBytes)} MB delta={Mb(run.PeakAnonBytes - run.BaselineAnonBytes)} MB | incl page cache: current peak={Mb(run.PeakCurrentBytes)} MB, file peak={Mb(run.PeakFileBytes)} MB | duration={run.DurationMs} ms");
+            await Console.Out.WriteLineAsync($"run {run.Iteration}: cpu={run.CpuTimeMs} ms jobDuration={FormatNullable(run.JobDurationMs)} ms settledAnon={Mb(run.SettledAnonBytes)} MB settledCurrent={Mb(run.SettledCurrentBytes)} MB dbSizeBefore={FormatBytes(run.DatabaseSizeBeforeBytes)} dbSizeAfter={FormatBytes(run.DatabaseSizeAfterBytes)}");
         }
 
         foreach (KeyValuePair<string, MetricStatistics> pair in report.Aggregates.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            Console.WriteLine($"aggregate {pair.Key}: min={FormatMetric(pair.Value.Min)} median={FormatMetric(pair.Value.Median)} max={FormatMetric(pair.Value.Max)}");
+            await Console.Out.WriteLineAsync($"aggregate {pair.Key}: min={FormatMetric(pair.Value.Min)} median={FormatMetric(pair.Value.Median)} max={FormatMetric(pair.Value.Max)}");
         }
 
         foreach (KeyValuePair<string, double> pair in report.ScenarioMetrics.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            Console.WriteLine($"metric {pair.Key}: {FormatMetric(pair.Value)}");
+            await Console.Out.WriteLineAsync($"metric {pair.Key}: {FormatMetric(pair.Value)}");
         }
 
         foreach (ScenarioCheck check in report.Checks)
         {
-            Console.WriteLine($"check {check.Name}: {(check.Passed ? "passed" : "FAILED")} {check.Detail}");
+            await Console.Out.WriteLineAsync($"check {check.Name}: {(check.Passed ? "passed" : "FAILED")} {check.Detail}");
         }
 
-        Console.WriteLine($"reports written to {outputDir}");
+        await Console.Out.WriteLineAsync($"reports written to {outputDir}");
     }
 
     private static long Mb(long bytes) => bytes / (1024 * 1024);

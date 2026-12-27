@@ -683,7 +683,7 @@ public sealed class SeederDataFactory
         return new DateTimeOffset(ticks - (ticks % 10), TimeSpan.Zero);
     }
 
-    private DateTimeOffset GeneratorTimelineDate(ref DeterministicRandom random)
+    private static DateTimeOffset GeneratorTimelineDate(ref DeterministicRandom random)
     {
         DateTimeOffset origin = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
         DateTimeOffset date = origin.AddDays(random.NextInt(0, 5 * 365));
@@ -696,7 +696,7 @@ public sealed class SeederDataFactory
         return random.NextGuid();
     }
 
-    private long Mod(long value, long count)
+    private static long Mod(long value, long count)
     {
         if (count <= 0)
         {
@@ -731,22 +731,22 @@ public sealed class SeederDataFactory
         return DeterministicRandom.Create(_seed, "fallback-hash", fallbackIndex).NextHex(20);
     }
 
-    private string SeriesTitle(long seriesId)
+    private static string SeriesTitle(long seriesId)
     {
         return $"{AdjectiveWord(seriesId)} {NounWord(seriesId * 3)} {seriesId}";
     }
 
-    private string MovieTitle(long movieId)
+    private static string MovieTitle(long movieId)
     {
         return $"{AdjectiveWord(movieId * 5)} {NounWord(movieId * 7)}";
     }
 
-    private string AdjectiveWord(long index)
+    private static string AdjectiveWord(long index)
     {
         return Adjectives[(int)(Mod(index, Adjectives.Length))];
     }
 
-    private string NounWord(long index)
+    private static string NounWord(long index)
     {
         return Nouns[(int)(Mod(index, Nouns.Length))];
     }
@@ -759,7 +759,7 @@ public sealed class SeederDataFactory
         return $"{resolutions[random.NextInt(resolutions.Length)]} {sources[random.NextInt(sources.Length)]} DDP5.1 {codecs[random.NextInt(codecs.Length)]}-{ReleaseGroups[random.NextInt(ReleaseGroups.Length)]}";
     }
 
-    private string Slug(string value)
+    private static string Slug(string value)
     {
         char[] chars = new char[value.Length];
         int length = 0;

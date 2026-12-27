@@ -286,7 +286,13 @@ public static class SeederVerifier
 
     private static void Add(StringBuilder builder, bool? value)
     {
-        Add(builder, value is null ? null : value.Value ? "1" : "0");
+        if (value is null)
+        {
+            Add(builder, (string?)null);
+            return;
+        }
+
+        Add(builder, value.Value ? "1" : "0");
     }
 
     private static void AddTicks(StringBuilder builder, DateTimeOffset value)

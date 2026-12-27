@@ -100,6 +100,7 @@ public sealed class SummaryEntryPointTests
         }
         catch (IOException)
         {
+            // temp directory cleanup is best effort
         }
     }
 }

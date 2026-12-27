@@ -85,17 +85,17 @@ public sealed class MockArrServer : IAsyncDisposable
 
         app.MapGet("/api/v3/system/status", () => Results.Json(new { version = "4.0.0.0" }, JsonOptions));
 
-        app.MapGet("/api/v3/tag", () => Results.Json(sonarr.GenerateTags(), JsonOptions));
+        app.MapGet("/api/v3/tag", () => Results.Json(SonarrDataGenerator.GenerateTags(), JsonOptions));
 
-        app.MapGet("/api/v3/qualityprofile", (HttpContext ctx) =>
+        app.MapGet("/api/v3/qualityprofile", () =>
         {
-            IReadOnlyList<ArrQualityProfile> profiles = sonarr.GenerateQualityProfiles();
+            IReadOnlyList<ArrQualityProfile> profiles = SonarrDataGenerator.GenerateQualityProfiles();
             return Results.Json(profiles, JsonOptions);
         });
 
         app.MapGet("/api/v3/queue", (HttpContext ctx) =>
         {
-            QueueDataGenerator queue = IsRadarr(ctx, radarr) ? radarrQueue : sonarrQueue;
+            QueueDataGenerator queue = IsRadarr(ctx) ? radarrQueue : sonarrQueue;
             int page = ReadInt(ctx, "page", 1);
             int pageSize = ReadInt(ctx, "pageSize", 200);
             QueueListResponse response = queue.GeneratePage(page, pageSize);
@@ -159,8 +159,7 @@ public sealed class MockArrServer : IAsyncDisposable
             {
                 IEnumerable<SearchableEpisode> found = episodeIds
                     .Select(episodes.FindEpisodeById)
-                    .Where(episode => episode is not null)
-                    .Select(episode => episode!);
+                    .OfType<SearchableEpisode>();
                 await StreamJsonArrayAsync(ctx, found);
                 return;
             }
@@ -204,8 +203,8 @@ public sealed class MockArrServer : IAsyncDisposable
             await StreamJsonArrayAsync(ctx, Array.Empty<ArrEpisodeFile>());
         });
 
-        app.MapGet("/api/v3/wanted/missing", (HttpContext ctx) => BuildWantedResponse(ctx, sonarr, radarr, episodes, "missing"));
-        app.MapGet("/api/v3/wanted/cutoff", (HttpContext ctx) => BuildWantedResponse(ctx, sonarr, radarr, episodes, "cutoff"));
+        app.MapGet("/api/v3/wanted/missing", (HttpContext ctx) => BuildWantedResponse(ctx, radarr, episodes, "missing"));
+        app.MapGet("/api/v3/wanted/cutoff", (HttpContext ctx) => BuildWantedResponse(ctx, radarr, episodes, "cutoff"));
 
         app.MapGet("/api/v3/history/since", () => Results.Json(Array.Empty<ArrHistoryRecord>(), JsonOptions));
 
@@ -222,12 +221,11 @@ public sealed class MockArrServer : IAsyncDisposable
             return Results.Json(new { id, status = "completed", message = (string?)null, name = (string?)null }, JsonOptions);
         });
 
-        app.MapDelete("/api/v3/queue/{id:long}", (long id) => Results.Ok());
+        app.MapDelete("/api/v3/queue/{id:long}", () => Results.Ok());
     }
 
     private static IResult BuildWantedResponse(
         HttpContext ctx,
-        SonarrDataGenerator sonarr,
         RadarrDataGenerator radarr,
         EpisodeDataGenerator episodes,
         string kind)
@@ -249,7 +247,7 @@ public sealed class MockArrServer : IAsyncDisposable
 
         int skip = (page - 1) * pageSize;
 
-        if (IsRadarr(ctx, radarr))
+        if (IsRadarr(ctx))
         {
             int total = 0;
             List<SearchableMovie> records = [];
@@ -309,7 +307,7 @@ public sealed class MockArrServer : IAsyncDisposable
         return episodes.EnumerateWanted(kind, monitored.Value);
     }
 
-    private static bool IsRadarr(HttpContext ctx, RadarrDataGenerator radarr)
+    private static bool IsRadarr(HttpContext ctx)
     {
         string apiKey = ctx.Request.Headers["x-api-key"].ToString();
         if (apiKey.Contains("radarr", StringComparison.OrdinalIgnoreCase))
