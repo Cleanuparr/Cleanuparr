@@ -42,6 +42,11 @@ public sealed class RedirectHttpMessageHandler : DelegatingHandler
                 nextUri = new Uri(nextUri.GetLeftPart(UriPartial.Query) + currentUri.Fragment);
             }
 
+            if (nextUri.Scheme != Uri.UriSchemeHttp && nextUri.Scheme != Uri.UriSchemeHttps)
+            {
+                return response;
+            }
+
             if (currentUri.Scheme == Uri.UriSchemeHttps && nextUri.Scheme == Uri.UriSchemeHttp)
             {
                 return response;

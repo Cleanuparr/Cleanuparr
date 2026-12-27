@@ -203,6 +203,41 @@ public sealed class RedirectHttpMessageHandlerTests
     }
 
     [Theory]
+    [InlineData("ftp://localhost/next")]
+    [InlineData("mailto:admin@localhost")]
+    public async Task SendAsync_NonHttpTarget_ReturnsRedirectUnfollowed(string location)
+    {
+        (HttpClient client, StubHandler handler) = CreateClient(_ => Redirect(HttpStatusCode.Found, location));
+        using HttpRequestMessage request = CreateSignedRequest(new Uri("http://localhost/start"));
+
+        using HttpResponseMessage response = await client.SendAsync(request);
+
+        handler.Requests.Count.ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.Found);
+    }
+
+    [Fact]
+    public async Task SendAsync_RawRelativeLocationHeader_IsFollowedOnSameHost()
+    {
+        (HttpClient client, StubHandler handler) = CreateClient(sent =>
+        {
+            if (sent.RequestUri!.AbsolutePath == "/next")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            HttpResponseMessage redirect = new(HttpStatusCode.Found);
+            redirect.Headers.TryAddWithoutValidation("Location", "/next");
+            return redirect;
+        });
+
+        using HttpResponseMessage response = await client.GetAsync("http://localhost/start");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        handler.Requests.Count.ShouldBe(2);
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.MultipleChoices)]
     [InlineData(HttpStatusCode.MovedPermanently)]
     [InlineData(HttpStatusCode.Found)]
