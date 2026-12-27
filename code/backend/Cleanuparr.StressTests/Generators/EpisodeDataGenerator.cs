@@ -16,6 +16,11 @@ public sealed class EpisodeDataGenerator
 
     public EpisodeDataGenerator(int baseSeed, int episodesPerSeries, int seriesCount)
     {
+        if (episodesPerSeries > 9999)
+        {
+            throw new ArgumentOutOfRangeException(nameof(episodesPerSeries), episodesPerSeries, "Episodes per series cannot exceed 9999 because episode ids encode the index in four digits.");
+        }
+
         _seed = baseSeed;
         _episodesPerSeries = episodesPerSeries;
         _seriesCount = seriesCount;
@@ -81,7 +86,10 @@ public sealed class EpisodeDataGenerator
 
         for (int i = 0; i < _episodesPerSeries; i++)
         {
-            yield return GenerateEpisodeFile(seriesId, i);
+            if (GetTraits(seriesId, i).HasFile)
+            {
+                yield return GenerateEpisodeFile(seriesId, i);
+            }
         }
     }
 
@@ -104,6 +112,11 @@ public sealed class EpisodeDataGenerator
         int index = (int)(fileId % 100000) - 1;
 
         if (seriesId < 1 || seriesId > _seriesCount || index < 0 || index >= _episodesPerSeries)
+        {
+            return null;
+        }
+
+        if (!GetTraits(seriesId, index).HasFile)
         {
             return null;
         }

@@ -205,7 +205,8 @@ public sealed class SeederDataFactory
         DateTimeOffset timestamp = RandomTimestamp(ref random);
         int slot = random.NextInt(4);
         Guid arrInstanceId = Id("arr-instance", slot);
-        Guid downloadClientId = Id("download-client", random.NextInt(4));
+        int clientSlot = random.NextInt(4);
+        Guid downloadClientId = Id("download-client", clientSlot);
         long itemIndex = Mod(index, _sizes.DownloadItems);
         string itemTitle = ItemTitle(itemIndex, index);
         string itemHash = ItemHash(itemIndex, index);
@@ -387,7 +388,7 @@ public sealed class SeederDataFactory
                 : $"Moved orphaned file from {sourcePath} to {destinationPath}";
             appEvent.DownloadClientId = downloadClientId;
             appEvent.OrphanedSourcePath = sourcePath;
-            appEvent.OrphanedDestinationPath = purged ? destinationPath : destinationPath;
+            appEvent.OrphanedDestinationPath = purged ? null : destinationPath;
             return appEvent;
         }
 
@@ -420,8 +421,8 @@ public sealed class SeederDataFactory
             appEvent.EventType = unreachable ? EventType.DownloadClientUnreachable : EventType.DownloadClientRecovered;
             appEvent.Severity = unreachable ? EventSeverity.Warning : EventSeverity.Information;
             appEvent.Message = unreachable
-                ? $"Download client {ClientName(random.NextInt(4))} is unreachable"
-                : $"Download client {ClientName(random.NextInt(4))} recovered";
+                ? $"Download client {ClientName(clientSlot)} is unreachable"
+                : $"Download client {ClientName(clientSlot)} recovered";
             appEvent.DownloadClientId = downloadClientId;
             return appEvent;
         }
