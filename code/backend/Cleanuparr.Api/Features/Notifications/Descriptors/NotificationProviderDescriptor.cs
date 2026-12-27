@@ -68,4 +68,9 @@ public sealed record NotificationProviderDescriptor
     /// Fields rejected when they carry a placeholder value.
     /// </summary>
     public required IReadOnlyList<NotificationProviderSensitiveField> SensitiveFields { get; init; }
+
+    /// <summary>
+    /// Rejects keeping stored secrets for a changed server address when the request sends placeholders.
+    /// </summary>
+    public required Action<object, IConfig?> ValidateServerChange { get; init; }
 }

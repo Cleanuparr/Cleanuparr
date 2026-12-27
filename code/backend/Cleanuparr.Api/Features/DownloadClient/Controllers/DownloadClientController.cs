@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 
+using Cleanuparr.Api.Common;
 using Cleanuparr.Api.Extensions;
 using Cleanuparr.Api.Features.DownloadClient.Contracts.Requests;
 using Cleanuparr.Api.Features.DownloadClient.Contracts.Responses;
@@ -179,12 +180,21 @@ public sealed class DownloadClientController : ControllerBase
             {
                 var existingClient = await _dataContext.DownloadClients
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.Id == request.ClientId.Value);
+                    .FirstOrDefaultAsync(c => c.Id == request.ClientId.Value && c.TypeName == request.TypeName);
 
                 if (existingClient is null)
                 {
                     return this.ProblemResult(StatusCodes.Status404NotFound, $"Download client with ID {request.ClientId.Value} not found");
                 }
+
+                string? savedHost = existingClient.Host?.ToString();
+
+                ServerSecretGuard.EnsureSecretEntered(
+                    request.Password, existingClient.Password, savedHost, request.Host, "password");
+                ServerSecretGuard.EnsureSecretEntered(
+                    request.ApiKey, existingClient.ApiKey, savedHost, request.Host, "API key");
+                ServerSecretGuard.EnsureSecretEntered(
+                    request.HttpAuthPassword, existingClient.HttpAuthPassword, savedHost, request.Host, "HTTP auth password");
 
                 resolvedPassword = request.Password.IsPlaceholder() ? existingClient.Password : null;
                 resolvedApiKey = request.ApiKey.IsPlaceholder() ? existingClient.ApiKey : null;
@@ -205,6 +215,10 @@ public sealed class DownloadClientController : ControllerBase
             }
 
             return this.ProblemResult(StatusCodes.Status400BadRequest, healthResult.ErrorMessage ?? "Connection failed");
+        }
+        catch (CustomValidationException ex)
+        {
+            return this.ProblemResult(StatusCodes.Status400BadRequest, ex.Message);
         }
         catch (Exception ex)
         {

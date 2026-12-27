@@ -85,4 +85,62 @@ public class SensitiveDataHelperTests
     {
         SensitiveDataHelper.MaskHeaderValues([input]).ShouldBe([expected]);
     }
+
+    [Theory]
+    [InlineData("http://example.com", "https://example.com", true)]
+    [InlineData("http://example.com", "http://other.example.com", true)]
+    [InlineData("http://example.com:8080", "http://example.com:9090", true)]
+    [InlineData("http://example.com", "http://EXAMPLE.COM", false)]
+    [InlineData("http://example.com", "http://example.com:80", false)]
+    [InlineData("https://example.com", "https://example.com:443", false)]
+    [InlineData("http://example.com/a", "http://example.com/b", false)]
+    [InlineData("http://example.com", "http://example.com/", false)]
+    [InlineData("http://example.com/api?x=1", "http://example.com/other?x=2", false)]
+    [InlineData("http://example.com", "http://other.example.com/••••••••", true)]
+    [InlineData("https://example.com", "", true)]
+    public void HasServerAddressChanged_ComparesSchemeHostAndPort(string saved, string requested, bool expected)
+    {
+        SensitiveDataHelper.HasServerAddressChanged(saved, requested).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("smtp.example.com", 587, "smtp.example.com", 587, false)]
+    [InlineData("smtp.example.com", 587, "SMTP.EXAMPLE.COM", 587, false)]
+    [InlineData("smtp.example.com", 587, "smtp.example.com", 465, true)]
+    [InlineData("smtp.example.com", 587, "smtp.other.com", 587, true)]
+    public void HasServerAddressChanged_ComparesHostAndPort(
+        string savedHost,
+        int savedPort,
+        string requestedHost,
+        int requestedPort,
+        bool expected)
+    {
+        SensitiveDataHelper.HasServerAddressChanged(savedHost, savedPort, requestedHost, requestedPort)
+            .ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("••••••••", "saved", "http://saved", "http://other", true)]
+    [InlineData("••••••••", "saved", "http://saved/a", "http://saved/b", false)]
+    [InlineData("••••••••", "saved", "http://saved", "http://other/••••••••", true)]
+    [InlineData("••••••••", null, "http://saved", "http://other", false)]
+    [InlineData("••••••••", "", "http://saved", "http://other", false)]
+    [InlineData("new-secret", "saved", "http://saved", "http://other", false)]
+    public void IsSecretRetainedForAnotherServer_RequiresPlaceholderStoredSecretAndAddressChange(
+        string requestedSecret,
+        string? savedSecret,
+        string savedAddress,
+        string requestedAddress,
+        bool expected)
+    {
+        SensitiveDataHelper.IsSecretRetainedForAnotherServer(
+            requestedSecret, savedSecret, savedAddress, requestedAddress).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ServerAddressChangedMessage_UsesFieldName()
+    {
+        SensitiveDataHelper.ServerAddressChangedMessage("API key")
+            .ShouldBe("Enter the API key again, because the server address changed");
+    }
 }
