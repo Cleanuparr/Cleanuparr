@@ -216,7 +216,7 @@ public abstract class DownloadService : IDownloadService
         return !isFullyQualified && !isInsideTarget;
     }
 
-    private static bool TryGetProtectedForms(string? path, out string[] forms)
+    private bool TryGetProtectedForms(string? path, out string[] forms)
     {
         forms = [];
 
@@ -242,7 +242,7 @@ public abstract class DownloadService : IDownloadService
             IsSameOrInside(candidate, folder, comparison) || IsSameOrInside(folder, candidate, comparison)));
     }
 
-    private static bool TryResolvePath(string fullPath, bool resolveLastComponent, out string resolvedPath)
+    private bool TryResolvePath(string fullPath, bool resolveLastComponent, out string resolvedPath)
     {
         resolvedPath = fullPath;
         string? root = Path.GetPathRoot(fullPath);
@@ -305,8 +305,9 @@ public abstract class DownloadService : IDownloadService
             resolvedPath = Path.TrimEndingDirectorySeparator(current);
             return true;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            _logger.LogWarning(exception, "Could not resolve links, deletion refused | {Path}", fullPath);
             return false;
         }
     }
