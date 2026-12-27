@@ -33,11 +33,14 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
     private readonly ILogger<SeekerCommandMonitor> _logger;
     private readonly SeekerCommandMonitor _sut;
     private readonly CancellationTokenSource _cts;
+    private int _savedTrackerCount;
 
     public SeekerCommandMonitorTests()
     {
         _dataContext = TestDataContextFactory.Create();
         _eventsContext = TestDataContextFactory.CreateEvents();
+        _eventsContext.SavedChanges += (_, _) =>
+            Volatile.Write(ref _savedTrackerCount, _eventsContext.SeekerCommandTrackers.Count());
         _timeProvider = new FakeTimeProvider();
         _arrClient = Substitute.For<IArrClient>();
         _eventPublisher = Substitute.For<IEventPublisher>();
@@ -2122,26 +2125,15 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         return tcs.Task;
     }
 
+    // A query here could overlap the monitor's save on the shared context and make that save fail
     private async Task WaitForTrackerCountAsync(int expected)
     {
-        for (int attempt = 0; attempt < 200; attempt++)
+        for (int attempt = 0; attempt < 200 && Volatile.Read(ref _savedTrackerCount) != expected; attempt++)
         {
-            try
-            {
-                if (await _eventsContext.SeekerCommandTrackers.CountAsync() == expected)
-                {
-                    return;
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // the monitor is mid-cycle on the shared context
-            }
-
             await Task.Delay(10);
         }
 
-        (await _eventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(expected);
+        Volatile.Read(ref _savedTrackerCount).ShouldBe(expected);
     }
 
     private Task<SearchCommandStatus> CaptureNextPublishedStatus(out Task savedAfterPublish)
