@@ -497,6 +497,31 @@ public class DeleteDownload_Guard_Scenarios : SabnzbdServiceTests
         }
     }
 
+    [Fact]
+    public void DownloadTargetContainingApplicationFolder_StillProtectsApplicationFolder()
+    {
+        string applicationPath = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        string parent = Path.GetDirectoryName(applicationPath)!;
+        SabnzbdService sut = _fixture.CreateSut(ConfigWithTarget(Path.GetDirectoryName(parent)!));
+        string previousConfigPath = ConfigurationPathProvider.GetConfigPath();
+        string configDir = Directory.CreateTempSubdirectory("sabnzbd-guard-target-app-").FullName;
+
+        // The default configuration folder is below the application folder and would protect it as well.
+        ConfigurationPathProvider.SetConfigPath(configDir);
+
+        try
+        {
+            sut.IsProtectedPath(applicationPath).ShouldBeTrue();
+            sut.IsProtectedPath(parent).ShouldBeTrue();
+            sut.IsProtectedPath(Path.Combine(parent, "job")).ShouldBeFalse();
+        }
+        finally
+        {
+            ConfigurationPathProvider.SetConfigPath(previousConfigPath);
+            Directory.Delete(configDir, true);
+        }
+    }
+
     // Only the decision is checked: a real delete here would hit the machine that runs the test.
     [Fact]
     public void RootAndApplicationFolders_AreProtected()

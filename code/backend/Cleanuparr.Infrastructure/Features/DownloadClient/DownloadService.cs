@@ -198,18 +198,22 @@ public abstract class DownloadService : IDownloadService
             return true;
         }
 
-        if (targetForms.Any(target => candidateForms.Any(path => IsStrictlyInside(path, target, comparison))))
-        {
-            return false;
-        }
+        bool isInsideTarget = targetForms.Any(target => candidateForms.Any(path => IsStrictlyInside(path, target, comparison)));
 
-        if (!TryGetProtectedForms(AppContext.BaseDirectory, out string[] applicationForms)
-            || Overlaps(candidateForms, applicationForms, comparison))
+        if (!TryGetProtectedForms(AppContext.BaseDirectory, out string[] applicationForms))
         {
             return true;
         }
 
-        return !isFullyQualified;
+        // A download folder set up below the application folder holds jobs, one above it holds the application too.
+        bool isTargetInsideApplication = targetForms.Any(target => applicationForms.Any(folder => IsStrictlyInside(target, folder, comparison)));
+
+        if (Overlaps(candidateForms, applicationForms, comparison) && !(isInsideTarget && isTargetInsideApplication))
+        {
+            return true;
+        }
+
+        return !isFullyQualified && !isInsideTarget;
     }
 
     private static bool TryGetProtectedForms(string? path, out string[] forms)
