@@ -90,8 +90,10 @@ public sealed class TotpServiceTests
     public void TryUseCode_AcceptsACodeOnceAndThenTheNextOne()
     {
         string secret = _sut.GenerateSecret();
-        string code = ComputeTotp(secret);
-        string nextCode = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp(DateTime.UtcNow.AddSeconds(30));
+        DateTime now = DateTime.UtcNow;
+        Totp totp = new(Base32Encoding.ToBytes(secret));
+        string code = totp.ComputeTotp(now);
+        string nextCode = totp.ComputeTotp(now.AddSeconds(30));
 
         _sut.TryUseCode(secret, code).ShouldBeTrue();
         _sut.TryUseCode(secret, code).ShouldBeFalse();
