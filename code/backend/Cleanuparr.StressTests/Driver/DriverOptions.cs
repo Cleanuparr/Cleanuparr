@@ -71,19 +71,33 @@ public sealed record DriverOptions(
         };
 
         string projectName = Environment.GetEnvironmentVariable("STRESS_PROJECT_NAME") ?? "cleanuparr-stress";
+        bool isRadarr = ScenarioDescriptor.Resolve(scenario).ArrType == "radarr";
+        int repeat = ParseInt(map, "--repeat", "STRESS_REPEAT", null, 1);
+        if (repeat < 1)
+        {
+            Console.Error.WriteLine("--repeat must be at least 1");
+            return null;
+        }
+
+        int items = ParseInt(
+            map,
+            "--items",
+            isRadarr ? "STRESS_ITEMS_MOVIES" : "STRESS_ITEMS_SERIES",
+            isRadarr ? "STRESS_MOVIES" : "STRESS_SERIES",
+            1000);
 
         return new DriverOptions(
             scenario,
             map.GetValueOrDefault("--app-url", Environment.GetEnvironmentVariable("STRESS_APP_URL") ?? $"http://localhost:{Environment.GetEnvironmentVariable("STRESS_APP_PORT") ?? "5000"}"),
             map.GetValueOrDefault("--mock-url", Environment.GetEnvironmentVariable("STRESS_MOCK_URL") ?? "http://mock-arr:9100"),
             map.GetValueOrDefault("--app-container", Environment.GetEnvironmentVariable("STRESS_APP_CONTAINER") ?? $"{projectName}-app-1"),
-            ParseInt(map, "--items", "STRESS_ITEMS_SERIES", "STRESS_SERIES", 1000),
+            items,
             ParseInt(map, "--episodes-per-series", "STRESS_ITEMS_EPISODES", "STRESS_EPISODES_PER_SERIES", 20),
             ParseInt(map, "--queue-items", "STRESS_ITEMS_QUEUE", null, 100),
             ParseInt(map, "--seed", "STRESS_SEED", null, 42),
             ParseInt(map, "--sample-interval-ms", "STRESS_SAMPLE_INTERVAL_MS", null, 500),
             ParseInt(map, "--max-wait-seconds", "STRESS_MAX_WAIT_SECONDS", null, 1800),
-            ParseInt(map, "--repeat", "STRESS_REPEAT", null, 1),
+            repeat,
             output,
             map.GetValueOrDefault("--admin-user", "stressadmin"),
             map.GetValueOrDefault("--admin-pass", "StressPass123!"),

@@ -177,6 +177,7 @@ public static class StressDriver
         List<MemoryTimelinePoint> jobTimeline = [];
         long totalJobDurationTicks = 0;
         bool hasJobDuration = false;
+        bool neverStarted = false;
 
         for (int pass = 1; pass <= scenario.JobPasses; pass++)
         {
@@ -234,6 +235,7 @@ public static class StressDriver
             }
             else if (waitState is JobRunWaitState.NeverStarted)
             {
+                neverStarted = true;
                 failures.Add($"job {jobType}{passLabel} did not start within {NoStartGraceSeconds}s");
             }
             else if (waitState is JobRunWaitState.Failed)
@@ -257,9 +259,15 @@ public static class StressDriver
             options.SampleIntervalMs,
             clock,
             runTimeline);
-        long? jobDurationMs = hasJobDuration
-            ? (long)Math.Round(totalJobDurationTicks / (double)TimeSpan.TicksPerMillisecond)
-            : await databaseProbe.ReadJobDurationMsAsync(jobType, startedAt);
+        long? jobDurationMs = null;
+        if (hasJobDuration)
+        {
+            jobDurationMs = (long)Math.Round(totalJobDurationTicks / (double)TimeSpan.TicksPerMillisecond);
+        }
+        else if (!neverStarted)
+        {
+            jobDurationMs = await databaseProbe.ReadJobDurationMsAsync(jobType, startedAt);
+        }
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
         clock.Stop();
 

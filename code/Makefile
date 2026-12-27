@@ -153,7 +153,7 @@ stress-up:
 stress-run:
 	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
 		--mode driver --scenario $(STRESS_SCENARIO) \
-		--items $(STRESS_ITEMS_SERIES) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
+		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 		--queue-items $(STRESS_ITEMS_QUEUE) --seed $(STRESS_SEED) \
 		--repeat $(STRESS_REPEAT) --output $(STRESS_OUTPUT) \
 		--app-url http://localhost:$(STRESS_APP_PORT) \

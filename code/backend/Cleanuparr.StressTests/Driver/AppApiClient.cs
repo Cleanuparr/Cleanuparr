@@ -20,11 +20,18 @@ public sealed class AppApiClient
     public async Task<DateTimeOffset> WaitForHealthAsync(TimeSpan timeout, int pollIntervalMs = 2000)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
-        while (DateTimeOffset.UtcNow < deadline)
+        while (true)
         {
+            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                break;
+            }
+
             try
             {
-                using HttpResponseMessage res = await _http.GetAsync("/health");
+                using CancellationTokenSource attempt = new(remaining);
+                using HttpResponseMessage res = await _http.GetAsync("/health", attempt.Token);
                 if (res.IsSuccessStatusCode)
                 {
                     return DateTimeOffset.UtcNow;
@@ -32,12 +39,24 @@ public sealed class AppApiClient
             }
             catch (HttpRequestException)
             {
+                // app not ready yet, retry until the deadline
             }
             catch (TaskCanceledException)
             {
+                // health request reached the deadline
+                break;
             }
 
-            await Task.Delay(pollIntervalMs);
+            remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                break;
+            }
+
+            TimeSpan delay = remaining < TimeSpan.FromMilliseconds(pollIntervalMs)
+                ? remaining
+                : TimeSpan.FromMilliseconds(pollIntervalMs);
+            await Task.Delay(delay);
         }
 
         throw new TimeoutException($"App did not become healthy within {timeout}");
@@ -247,7 +266,12 @@ public sealed class AppApiClient
 
     public async Task EnsureSeedingRuleAsync(Guid clientId, string name, object payload)
     {
-        await UpsertNamedAsync($"/api/seeding-rules/{clientId}", "seeding rule", name, payload);
+        await UpsertNamedAsync(
+            $"/api/seeding-rules/{clientId}",
+            "seeding rule",
+            name,
+            payload,
+            id => $"/api/seeding-rules/{id}");
     }
 
     public async Task<JsonNode> GetJsonAsync(string path)
@@ -261,7 +285,12 @@ public sealed class AppApiClient
         return (int)response.StatusCode;
     }
 
-    private async Task UpsertNamedAsync(string collectionPath, string description, string name, object payload)
+    private async Task UpsertNamedAsync(
+        string collectionPath,
+        string description,
+        string name,
+        object payload,
+        Func<Guid, string>? updatePath = null)
     {
         JsonNode existing = await SendJsonAsync(HttpMethod.Get, collectionPath, null, $"get {description}s");
         if (existing is JsonArray array)
@@ -271,7 +300,8 @@ public sealed class AppApiClient
                 if (item?["name"]?.GetValue<string>() == name)
                 {
                     Guid id = item["id"]!.GetValue<Guid>();
-                    await SendJsonAsync(HttpMethod.Put, $"{collectionPath}/{id}", payload, $"update {description}");
+                    string path = updatePath is null ? $"{collectionPath}/{id}" : updatePath(id);
+                    await SendJsonAsync(HttpMethod.Put, path, payload, $"update {description}");
                     return;
                 }
             }
