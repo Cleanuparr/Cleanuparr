@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Cleanuparr.Api.Extensions;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -43,6 +44,14 @@ public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<Authent
         // Check if the client IP is trusted
         if (!IsTrustedAddress(clientIp, config.Auth.TrustedNetworks))
         {
+            return AuthenticateResult.NoResult();
+        }
+
+        if (Request.IsFromOtherSite())
+        {
+            Logger.LogWarning(
+                "Login bypass skipped, the request for {Host} came from another site. Origin: {Origin}, Referer: {Referer}",
+                Request.Host, Request.Headers.Origin.ToString(), Request.Headers.Referer.ToString());
             return AuthenticateResult.NoResult();
         }
 
