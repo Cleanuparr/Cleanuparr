@@ -138,7 +138,7 @@ app reached after a real workload.
 
 ## Metrics and reports
 
-Each run writes `summary.json` and `timeline.csv` under `code/stress-reports/<scenario>/`.
+Each run writes `summary.json` and `timeline.csv` under `code/stress-reports/<project>/<scenario>/`.
 
 `summary.json` contains the existing headline memory fields, per-run metrics under `runs` and
 min/median/max per metric under `aggregates`:
