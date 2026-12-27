@@ -389,21 +389,22 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         bool isDirectory = Directory.Exists(path);
-        DateTime originalWriteTimeUtc = isDirectory
-            ? Directory.GetLastWriteTimeUtc(path)
-            : File.GetLastWriteTimeUtc(path);
+        DateTime originalWriteTimeUtc = GetLastWriteTimeUtc(path, isDirectory);
 
         try
         {
             SetLastWriteTimeUtc(path, now.UtcDateTime, isDirectory);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException exception)
         {
             _logger.LogWarning(
-                "skip | cannot change the date of {Path} | Cleanuparr must run as the owner of the entry",
+                exception,
+                "skip | cannot change the date of {Path} | Cleanuparr needs permission to reset its age",
                 path);
             return false;
         }
+
+        DateTime resetWriteTimeUtc = GetLastWriteTimeUtc(path, isDirectory);
 
         try
         {
@@ -420,29 +421,33 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         }
         catch
         {
-            try
-            {
-                SetLastWriteTimeUtc(path, originalWriteTimeUtc, isDirectory);
-            }
-            catch
-            {
-                // Keep the original failure when the restore fails too.
-            }
-
+            RestoreLastWriteTime(path, resetWriteTimeUtc, originalWriteTimeUtc, isDirectory);
             throw;
-        }
-
-        if (isDirectory)
-        {
-            Directory.SetLastWriteTimeUtc(destination, now.UtcDateTime);
-        }
-        else
-        {
-            File.SetLastWriteTimeUtc(destination, now.UtcDateTime);
         }
 
         _logger.LogInformation("orphaned entry moved | {source} -> {dest}", path, destination);
         return true;
+    }
+
+    internal void RestoreLastWriteTime(string path, DateTime resetWriteTimeUtc, DateTime originalWriteTimeUtc, bool isDirectory)
+    {
+        try
+        {
+            // Another date means something wrote to the entry in the meantime, so it is recent.
+            if (GetLastWriteTimeUtc(path, isDirectory) == resetWriteTimeUtc)
+            {
+                SetLastWriteTimeUtc(path, originalWriteTimeUtc, isDirectory);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Failed to restore the date of {Path} after a failed move", path);
+        }
+    }
+
+    private static DateTime GetLastWriteTimeUtc(string path, bool isDirectory)
+    {
+        return isDirectory ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path);
     }
 
     private static void DefaultSetLastWriteTimeUtc(string path, DateTime lastWriteTimeUtc, bool isDirectory)

@@ -551,6 +551,22 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [Fact]
+    public void RestoreLastWriteTime_EntryChangedInTheMeantime_KeepsTheNewDate()
+    {
+        string file = Path.Combine(_tempRoot, "changed.mkv");
+        File.WriteAllText(file, "x");
+        DateTime original = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime reset = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        DateTime changed = new(2026, 1, 1, 12, 5, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, changed);
+
+        OrphanedFilesCleanupService service = (OrphanedFilesCleanupService)_fixture.OrphanedFilesService;
+        service.RestoreLastWriteTime(file, reset, original, isDirectory: false);
+
+        File.GetLastWriteTimeUtc(file).ShouldBe(changed);
+    }
+
+    [Fact]
     public async Task OrphanedFiles_OrphanedDirectorySelfReference_IsNeverFlagged()
     {
         var scanDir = Path.Combine(_tempRoot, "downloads");
@@ -1199,7 +1215,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(file).ShouldBeTrue();
         File.GetLastWriteTimeUtc(file).ShouldBe(originalWriteTime);
         Directory.Exists(orphanedDir).ShouldBeFalse();
-        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Warning, "must run as the owner", count: 1).ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Warning, "needs permission to reset its age", count: 1).ShouldBeTrue();
         _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
         await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFileMoved(default!, default!);
         await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
