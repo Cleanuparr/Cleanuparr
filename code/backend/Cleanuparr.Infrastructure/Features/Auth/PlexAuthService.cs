@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 
@@ -143,30 +142,5 @@ public sealed class PlexAuthService : IPlexAuthService
 
             return clientId;
         }
-    }
-
-    // JSON deserialization models
-    private sealed class PlexPinResponse
-    {
-        [JsonPropertyName("id")]
-        public int Id { get; set; }
-
-        [JsonPropertyName("code")]
-        public string Code { get; set; } = string.Empty;
-
-        [JsonPropertyName("authToken")]
-        public string? AuthToken { get; set; }
-    }
-
-    private sealed class PlexAccountResponse
-    {
-        [JsonPropertyName("id")]
-        public long Id { get; set; }
-
-        [JsonPropertyName("username")]
-        public string Username { get; set; } = string.Empty;
-
-        [JsonPropertyName("email")]
-        public string? Email { get; set; }
     }
 }
