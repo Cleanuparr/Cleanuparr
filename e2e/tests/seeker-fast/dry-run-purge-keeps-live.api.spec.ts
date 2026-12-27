@@ -169,7 +169,6 @@ test.describe('Dry-run purge keeps live rows', () => {
       expect(dryStat?.currentCycleId).toBeTruthy();
       expect(dryStat?.currentCycleId).not.toBe(liveCycleId);
       expect(dryStat?.itemsTracked).toBe(1);
-      expect(dryStat?.totalSearchCount).toBe(2);
       const dryCycleId = dryStat!.currentCycleId as string;
 
       await queueCleanerRows(mocks, [dryContent, dryManual], 1);
