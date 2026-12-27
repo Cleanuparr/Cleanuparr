@@ -1123,6 +1123,45 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         grabbedItems!.ShouldBe(["Example.Book.EPUB"]);
     }
 
+    [Theory]
+    [InlineData("importFailed")]
+    [InlineData("failedPending")]
+    [InlineData("failed")]
+    [InlineData("ignored")]
+    [InlineData("ImportFailed")]
+    public async Task Ignores_failed_queue_records_and_reports_only_the_new_grab(string failedState)
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+
+        // Act
+        List<string>? grabbedItems = await CaptureGrabbedItemsAsync(
+            Tracker(radarrInstance.Id, externalItemId: 521),
+            new QueueRecord { Id = 1, MovieId = 521, Title = "Old.Failed.Movie", DownloadId = "OLDFAIL", Protocol = "torrent", Status = "completed", TrackedDownloadState = failedState },
+            new QueueRecord { Id = 2, MovieId = 521, Title = "New.Grabbed.Movie", DownloadId = "NEWGRAB", Protocol = "torrent", Status = "downloading", TrackedDownloadState = "downloading" });
+
+        // Assert
+        grabbedItems.ShouldNotBeNull();
+        grabbedItems!.ShouldBe(["New.Grabbed.Movie"]);
+    }
+
+    [Fact]
+    public async Task Reports_a_grab_when_the_tracked_state_is_empty()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+
+        // Act
+        List<string>? grabbedItems = await CaptureGrabbedItemsAsync(
+            Tracker(radarrInstance.Id, externalItemId: 522),
+            new QueueRecord { Id = 1, MovieId = 522, Title = "Old.Failed.Movie", DownloadId = "FAILED522", Protocol = "torrent", Status = "completed", TrackedDownloadState = "failed" },
+            new QueueRecord { Id = 2, MovieId = 522, Title = "Pending.Movie", DownloadId = "PENDING522", Protocol = "torrent", Status = "downloading" });
+
+        // Assert
+        grabbedItems.ShouldNotBeNull();
+        grabbedItems!.ShouldBe(["Pending.Movie"]);
+    }
+
     #region RecordUnitOutcomeAsync
 
     [Fact]
@@ -1446,6 +1485,57 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
 
         // Assert
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
+        unit.ConsecutiveMisses.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task Failed_import_record_ends_as_nothing_grabbed_and_raises_consecutive_misses()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+        Guid eventId = SetUpUnitOutcomeScenario(radarrInstance.Id, Guid.NewGuid(), externalItemId: 520, consecutiveMisses: 2);
+
+        AddTracker(radarrInstance.Id, eventId, externalItemId: 520);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        StubCommandState(ArrCommandState.Completed);
+
+        TaskCompletionSource firstQueueRead = new();
+        _arrClient
+            .When(client => client.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>()))
+            .Do(_ => firstQueueRead.TrySetResult());
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>())
+            .Returns(new QueueListResponse
+            {
+                TotalRecords = 1,
+                Records = [new QueueRecord { Id = 1, MovieId = 520, Title = "Old.Import.Failed", DownloadId = "FAILED520", Protocol = "torrent", Status = "completed", TrackedDownloadState = "importFailed" }]
+            });
+
+        TaskCompletionSource<List<string>?> publishTcs = new();
+        _eventPublisher.PublishSearchCompleted(
+                Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(ci => publishTcs.TrySetResult(ci.ArgAt<List<string>?>(4)));
+
+        // Act: the first pass only sees the old failed record, so the empty-queue recheck applies
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(firstQueueRead.Task);
+        await WaitForTrackerCountAsync(1);
+
+        // Assert
+        publishTcs.Task.IsCompleted.ShouldBeFalse();
+
+        // Act: the second pass publishes the empty outcome
+        await AdvanceUntilAsync(publishTcs.Task);
+        List<string>? grabbedItems = await publishTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitForTrackerCountAsync(0);
+
+        // Assert
+        grabbedItems.ShouldBeNull();
+
+        SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
+        unit.LastOutcome.ShouldBe(SeekerSearchOutcome.NothingGrabbed);
         unit.ConsecutiveMisses.ShouldBe(3);
     }
 
