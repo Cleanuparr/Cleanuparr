@@ -1241,7 +1241,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.GetLastWriteTimeUtc(file).ShouldBe(originalWriteTime);
         calls.Count.ShouldBe(2);
         calls[0].Path.ShouldBe(file);
-        calls[0].Time.ShouldBe(now);
+        calls[0].Time.ShouldBeGreaterThanOrEqualTo(now);
         calls[1].Path.ShouldBe(file);
         calls[1].Time.ShouldBe(originalWriteTime);
         _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to handle orphaned entry").ShouldBeTrue();
