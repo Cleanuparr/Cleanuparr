@@ -517,6 +517,40 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [Fact]
+    public void MoveDirectoryByCopy_CopyFails_KeepsTheSourceAndDeletesThePartialCopy()
+    {
+        string source = Path.Combine(_tempRoot, "torrent");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "a.mkv"), "a");
+        string nested = Path.Combine(source, "nested");
+        Directory.CreateDirectory(nested);
+        File.CreateSymbolicLink(Path.Combine(nested, "broken.mkv"), Path.Combine(_tempRoot, "missing.mkv"));
+
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+
+        Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+
+        File.ReadAllText(Path.Combine(source, "a.mkv")).ShouldBe("a");
+        Directory.Exists(destination).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void MoveDirectoryByCopy_DestinationExists_LeavesBothFoldersAlone()
+    {
+        string source = Path.Combine(_tempRoot, "torrent");
+        string destination = Path.Combine(_tempRoot, "orphaned", "torrent");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(destination);
+        File.WriteAllText(Path.Combine(source, "new.mkv"), "new");
+        File.WriteAllText(Path.Combine(destination, "old.mkv"), "old");
+
+        Should.Throw<IOException>(() => OrphanedFilesCleanupService.MoveDirectoryByCopy(source, destination));
+
+        File.Exists(Path.Combine(source, "new.mkv")).ShouldBeTrue();
+        Directory.GetFileSystemEntries(destination).ShouldBe([Path.Combine(destination, "old.mkv")]);
+    }
+
+    [Fact]
     public async Task OrphanedFiles_OrphanedDirectorySelfReference_IsNeverFlagged()
     {
         var scanDir = Path.Combine(_tempRoot, "downloads");

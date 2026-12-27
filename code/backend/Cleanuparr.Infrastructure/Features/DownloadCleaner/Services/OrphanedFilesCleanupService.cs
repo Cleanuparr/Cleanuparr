@@ -477,8 +477,35 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
     internal static void MoveDirectoryByCopy(string source, string destination)
     {
-        CopyDirectory(source, destination);
+        if (Path.Exists(destination))
+        {
+            throw new IOException($"The destination already exists: {destination}");
+        }
+
+        try
+        {
+            CopyDirectory(source, destination);
+        }
+        catch
+        {
+            DeletePartialCopy(destination);
+            throw;
+        }
+
+        // A failure here can leave the copy as the only complete version, so the copy stays.
         Directory.Delete(source, recursive: true);
+    }
+
+    private static void DeletePartialCopy(string destination)
+    {
+        try
+        {
+            Directory.Delete(destination, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The caller rethrows the copy failure, which matters more.
+        }
     }
 
     private static void CopyDirectory(string source, string destination)
