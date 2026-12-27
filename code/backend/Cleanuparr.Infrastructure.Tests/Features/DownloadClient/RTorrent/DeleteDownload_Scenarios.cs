@@ -80,7 +80,7 @@ public class DeleteDownload_Scenarios : RTorrentServiceTests
     }
 
     [Fact]
-    public async Task RefusedPath_ThrowsAndDoesNotRemoveTorrent()
+    public async Task RefusedPath_ThrowsAndLeavesTheTorrentRunning()
     {
         string targetRoot = Directory.CreateTempSubdirectory("rtorrent-guard-target-").FullName;
         DownloadClientConfig config = new()
@@ -105,7 +105,7 @@ public class DeleteDownload_Scenarios : RTorrentServiceTests
             await Should.ThrowAsync<IOException>(() => sut.DeleteDownload(torrent, true));
 
             Directory.Exists(targetRoot).ShouldBeTrue();
-            await _fixture.ClientWrapper.Received(1).StopTorrentAsync("TEST-HASH");
+            await _fixture.ClientWrapper.DidNotReceive().StopTorrentAsync(Arg.Any<string>());
             await _fixture.ClientWrapper.DidNotReceive().DeleteTorrentAsync(Arg.Any<string>());
         }
         finally

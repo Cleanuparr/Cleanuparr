@@ -102,9 +102,8 @@ public abstract class DownloadService : IDownloadService
             return true;
         }
 
-        if (!TryGetDeletionPath(path, out string fullPath) || IsProtectedPath(fullPath, Path.IsPathFullyQualified(path)))
+        if (IsDeletionRefused(path, out string fullPath))
         {
-            _logger.LogError("Refusing to delete protected path: {Path}", path);
             return false;
         }
 
@@ -143,6 +142,20 @@ public abstract class DownloadService : IDownloadService
             return false;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Logs and returns true when the path belongs to a protected folder.
+    /// </summary>
+    protected bool IsDeletionRefused(string path, out string fullPath)
+    {
+        if (TryGetDeletionPath(path, out fullPath) && !IsProtectedPath(fullPath, Path.IsPathFullyQualified(path)))
+        {
+            return false;
+        }
+
+        _logger.LogError("Refusing to delete protected path: {Path}", path);
         return true;
     }
 
