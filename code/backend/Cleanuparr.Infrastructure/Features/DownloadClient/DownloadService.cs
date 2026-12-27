@@ -238,18 +238,8 @@ public abstract class DownloadService : IDownloadService
 
     private static bool Overlaps(string[] candidateForms, string[] protectedForms, StringComparison comparison)
     {
-        foreach (string candidate in candidateForms)
-        {
-            foreach (string folder in protectedForms)
-            {
-                if (IsSameOrInside(candidate, folder, comparison) || IsSameOrInside(folder, candidate, comparison))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return candidateForms.Any(candidate => protectedForms.Any(folder =>
+            IsSameOrInside(candidate, folder, comparison) || IsSameOrInside(folder, candidate, comparison)));
     }
 
     private static bool TryResolvePath(string fullPath, bool resolveLastComponent, out string resolvedPath)
