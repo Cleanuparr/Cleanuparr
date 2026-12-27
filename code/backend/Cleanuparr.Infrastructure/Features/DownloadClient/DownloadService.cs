@@ -92,7 +92,7 @@ public abstract class DownloadService : IDownloadService
 
         if (!Directory.Exists(path) && !File.Exists(path))
         {
-            _logger.LogTrace("File path to delete not found: {path}", path);
+            _logger.LogTrace("File path to delete not found: {Path}", path);
 
             if (failOnNotFound)
             {
@@ -117,7 +117,7 @@ public abstract class DownloadService : IDownloadService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete directory: {path}", fullPath);
+                _logger.LogError(ex, "Failed to delete directory: {Path}", fullPath);
                 return false;
             }
         }
@@ -131,12 +131,12 @@ public abstract class DownloadService : IDownloadService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete file: {path}", fullPath);
+                _logger.LogError(ex, "Failed to delete file: {Path}", fullPath);
                 return false;
             }
         }
 
-        _logger.LogTrace("File path to delete not found: {path}", fullPath);
+        _logger.LogTrace("File path to delete not found: {Path}", fullPath);
 
         if (failOnNotFound)
         {
