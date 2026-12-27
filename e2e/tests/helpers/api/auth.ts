@@ -23,6 +23,30 @@ export class AuthApi {
     return this.client.post('/api/auth/setup/account', { username, password });
   }
 
+  setupGenerateTwoFactor(setupToken?: string): Promise<Response> {
+    return this.postSetupStep('/api/auth/setup/2fa/generate', setupToken);
+  }
+
+  setupVerifyTwoFactor(code: string, setupToken?: string): Promise<Response> {
+    return this.postSetupStep('/api/auth/setup/2fa/verify', setupToken, { code });
+  }
+
+  setupPlexPin(setupToken?: string): Promise<Response> {
+    return this.postSetupStep('/api/auth/setup/plex/pin', setupToken);
+  }
+
+  setupPlexVerify(pinId: number, setupToken?: string): Promise<Response> {
+    return this.postSetupStep('/api/auth/setup/plex/verify', setupToken, { pinId });
+  }
+
+  private postSetupStep(path: string, setupToken?: string, body: unknown = {}): Promise<Response> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (setupToken) {
+      headers['X-Setup-Token'] = setupToken;
+    }
+    return this.client.request(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  }
+
   setupComplete(): Promise<Response> {
     return this.client.post('/api/auth/setup/complete');
   }
