@@ -172,6 +172,8 @@ test.describe.serial('Notifications: force import', () => {
       expect(payload.description).toBe('force.import.s01e01');
       expect(payload.data.hash).toBe(downloadId.toLowerCase());
 
+      // Providers get the event one after another, so give a wrong call time to arrive.
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
       expect(await webhookPayloads(mocks.notify, controlPath)).toHaveLength(0);
     } finally {
       for (const id of providerIds) {
