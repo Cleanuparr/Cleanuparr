@@ -33,15 +33,28 @@ public static class MockQBittorrentEndpoints
 
         app.MapGet("/api/v2/torrents/info", (HttpContext ctx) =>
         {
-            IEnumerable<TorrentData> torrents = generator.GenerateTorrents();
-
+            IEnumerable<TorrentData> torrents;
             string hashesRaw = ctx.Request.Query["hashes"].ToString();
             if (!string.IsNullOrWhiteSpace(hashesRaw))
             {
                 HashSet<string> hashes = new(
                     hashesRaw.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
                     StringComparer.OrdinalIgnoreCase);
-                torrents = torrents.Where(torrent => hashes.Contains(torrent.Hash));
+                List<TorrentData> matched = [];
+                foreach (string hash in hashes)
+                {
+                    TorrentData? torrent = generator.FindTorrent(hash);
+                    if (torrent is not null)
+                    {
+                        matched.Add(torrent);
+                    }
+                }
+
+                torrents = matched.OrderBy(torrent => torrent.Index);
+            }
+            else
+            {
+                torrents = generator.GenerateTorrents();
             }
 
             string filter = ctx.Request.Query["filter"].ToString();
