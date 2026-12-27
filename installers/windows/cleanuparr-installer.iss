@@ -207,8 +207,8 @@ begin
   Result := Sid;
 end;
 
-// Entries take the permissions of the config folder. Links are skipped, their targets are not ours
-procedure InheritPermissions(const Folder: string);
+// Links are skipped, their targets are not ours
+procedure InheritPermissions(const Folder, SkippedName: string);
 var
   FindRec: TFindRec;
   Entry: string;
@@ -220,7 +220,7 @@ begin
 
   try
     repeat
-      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and ((FindRec.Attributes and $400) = 0) then
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (CompareText(FindRec.Name, SkippedName) <> 0) and ((FindRec.Attributes and $400) = 0) then
       begin
         Entry := Folder + '\' + FindRec.Name;
         if not (RunIcacls('"' + Entry + '" /setowner *S-1-5-32-544 /Q') and RunIcacls('"' + Entry + '" /reset /Q')) then
@@ -230,13 +230,56 @@ begin
 
         if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
         begin
-          InheritPermissions(Entry);
+          InheritPermissions(Entry, '');
         end;
       end;
     until not FindNext(FindRec);
   finally
     FindClose(FindRec);
   end;
+end;
+
+function RestrictFolder(const Folder, Grants, SkippedName: string): Boolean;
+begin
+  LogInstaller('Setting permissions of ' + Folder + ': ' + Grants);
+  Result := RunIcacls('"' + Folder + '" /setowner *S-1-5-32-544 /Q') and
+            RunIcacls('"' + Folder + '" /reset /Q') and
+            RunIcacls('"' + Folder + '" /inheritance:r /grant:r ' + Grants + ' /Q');
+
+  if Result then
+  begin
+    InheritPermissions(Folder, SkippedName);
+    Exit;
+  end;
+
+  LogInstaller('ERROR: failed to set the permissions of ' + Folder);
+  if not WizardSilent() then
+  begin
+    MsgBox('Setup could not limit access to ' + Folder + '. Other users of this computer may be able to change it.', mbError, MB_OK);
+  end;
+end;
+
+function IsInFolder(const Path, Folder: string): Boolean;
+begin
+  Result := Pos(Lowercase(AddBackslash(Folder)), Lowercase(AddBackslash(Path))) = 1;
+end;
+
+// Program Files already limits changes to administrators, other locations may not
+procedure RestrictAppFolder();
+var
+  App: string;
+begin
+  App := ExpandConstant('{app}');
+
+  if not IsTaskSelected('installservice') or
+     IsInFolder(App, ExpandConstant('{commonpf}')) or
+     IsInFolder(App, ExpandConstant('{commonpf32}')) then
+  begin
+    Exit;
+  end;
+
+  ForceDirectories(App);
+  RestrictFolder(App, '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX', 'config');
 end;
 
 procedure RestrictConfigFolder();
@@ -257,20 +300,7 @@ begin
     Grants := Grants + ' *' + UserSid + ':(OI)(CI)M';
   end;
 
-  LogInstaller('Setting config folder permissions: ' + Grants);
-  if RunIcacls('"' + Config + '" /setowner *S-1-5-32-544 /Q') and
-     RunIcacls('"' + Config + '" /reset /Q') and
-     RunIcacls('"' + Config + '" /inheritance:r /grant:r ' + Grants + ' /Q') then
-  begin
-    InheritPermissions(Config);
-    Exit;
-  end;
-
-  LogInstaller('ERROR: failed to set the config folder permissions');
-  if not WizardSilent() then
-  begin
-    MsgBox('Setup could not limit access to ' + Config + '. Other users of this computer may be able to read it.', mbError, MB_OK);
-  end;
+  RestrictFolder(Config, Grants, '');
 end;
 
 procedure CreateOrUpdateService();
@@ -368,6 +398,7 @@ begin
   // {app} is resolved by ssInstall, so an upgrade gets its early lines on disk before file copy
   if CurStep = ssInstall then
   begin
+    RestrictAppFolder();
     EnableInstallerLog();
   end
   else if CurStep = ssPostInstall then

@@ -25,8 +25,8 @@ function Assert($Condition, [string]$Message) {
     Write-Host "ok: $Message"
 }
 
-function Install([string]$Path, [string]$Tasks) {
-    $process = Start-Process $Path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/TASKS=`"$Tasks`"" -PassThru
+function Install([string]$Path, [string]$Tasks, [string]$Folder = $app) {
+    $process = Start-Process $Path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/TASKS=`"$Tasks`"", "/DIR=`"$Folder`"" -PassThru
     if (-not $process.WaitForExit(180000)) {
         throw "$Path did not finish"
     }
@@ -133,6 +133,21 @@ try {
     Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
     Assert (-not (Get-Service Cleanuparr -ErrorAction SilentlyContinue)) 'the uninstaller removes the service'
     Assert (Test-Path (Join-Path $config 'users.db')) 'a silent uninstall keeps the config'
+
+    $app = 'C:\CleanuparrCustom'
+    $config = Join-Path $app 'config'
+    $write = "[IO.File]::WriteAllText('$app\nested\early.txt', 'x')"
+    New-Item (Join-Path $app 'nested') -ItemType Directory | Out-Null
+    Assert ((Invoke-AsStandardUser $write) -eq 0) 'a standard user writes to a new folder on the system drive'
+
+    Install $Installer 'installservice'
+    Assert (Wait-ForHealth) 'the service runs from a custom folder'
+    Assert ((Invoke-AsStandardUser $write) -eq 5) 'a standard user cannot change files that were in the custom folder'
+    Assert ((Invoke-AsStandardUser "[IO.File]::WriteAllText('$app\added.txt', 'x')") -eq 5) 'a standard user cannot add files to the custom folder'
+    Assert ((Invoke-AsStandardUser "[IO.File]::Open('$app\Cleanuparr.exe', 'Open', 'Write', 'ReadWrite, Delete').Dispose()") -eq 5) 'a standard user cannot change the program'
+    Assert ((Invoke-AsStandardUser "[IO.File]::Open('$app\Cleanuparr.exe', 'Open', 'Read', 'ReadWrite, Delete').Dispose()") -eq 0) 'a standard user can still read the program'
+    Assert ((Get-ReadResult) -eq 5) 'a standard user cannot read the config in the custom folder'
+    Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
 }
 finally {
     Remove-LocalUser $userName
