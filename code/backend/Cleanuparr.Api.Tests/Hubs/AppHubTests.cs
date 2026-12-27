@@ -1,10 +1,14 @@
+using System.Collections;
 using Cleanuparr.Api.Contracts.Responses;
 using Cleanuparr.Api.Hubs;
 using Cleanuparr.Api.Tests.TestHelpers;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Events;
+using Cleanuparr.Persistence.Models.State;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -90,4 +94,90 @@ public sealed class AppHubTests : IDisposable
         // Assert
         await _caller.Received(1).SendCoreAsync("AppStatusUpdated", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(2, 2)]
+    [InlineData(500, 100)]
+    public async Task GetRecentEvents_KeepsTheCountWithinTheCap(int count, int expected)
+    {
+        // Arrange
+        for (int i = 0; i < 101; i++)
+        {
+            _eventsContext.Events.Add(new AppEvent
+            {
+                EventType = EventType.StalledStrike,
+                Message = $"event {i}",
+                Severity = EventSeverity.Information,
+            });
+        }
+
+        await _eventsContext.SaveChangesAsync();
+
+        // Act
+        await _hub.GetRecentEvents(count);
+
+        // Assert
+        await AssertSentAsync("EventsReceived", expected);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(2, 2)]
+    [InlineData(500, 100)]
+    public async Task GetRecentManualEvents_KeepsTheCountWithinTheCap(int count, int expected)
+    {
+        // Arrange
+        for (int i = 0; i < 101; i++)
+        {
+            _eventsContext.ManualEvents.Add(new ManualEvent
+            {
+                Message = $"manual event {i}",
+                Severity = EventSeverity.Warning,
+                Type = ManualEventType.RecurringDownload,
+            });
+        }
+
+        await _eventsContext.SaveChangesAsync();
+
+        // Act
+        await _hub.GetRecentManualEvents(count);
+
+        // Assert
+        await AssertSentAsync("ManualEventsReceived", expected);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(2, 2)]
+    [InlineData(500, 50)]
+    public async Task GetRecentStrikes_KeepsTheCountWithinTheCap(int count, int expected)
+    {
+        // Arrange
+        JobRun jobRun = new() { Id = Guid.NewGuid(), Type = JobType.QueueCleaner };
+        DownloadItem downloadItem = new() { DownloadId = "hash", Title = "download" };
+        for (int i = 0; i < 51; i++)
+        {
+            _eventsContext.Strikes.Add(new Strike
+            {
+                DownloadItem = downloadItem,
+                JobRun = jobRun,
+                Type = StrikeType.Stalled,
+            });
+        }
+
+        await _eventsContext.SaveChangesAsync();
+
+        // Act
+        await _hub.GetRecentStrikes(count);
+
+        // Assert
+        await AssertSentAsync("StrikesReceived", expected);
+    }
+
+    private Task AssertSentAsync(string method, int expected) =>
+        _caller.Received(1).SendCoreAsync(
+            method,
+            Arg.Is<object?[]>(args => args.Length == 1 && ((ICollection)args[0]!).Count == expected),
+            Arg.Any<CancellationToken>());
 }

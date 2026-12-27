@@ -77,6 +77,43 @@ public class SearchStatsControllerTests : IDisposable
         summary.SearchesLast30Days.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task GetSummary_LeavesDryRunSearchesOutOfTheTotals()
+    {
+        ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        AddInstanceConfig(radarr.Id, Guid.NewGuid());
+        AddSearchEvent();
+        AddSearchEvent(isDryRun: true);
+        AddHistory(radarr.Id, externalItemId: 5, searchCount: 1, lastSearchedAt: Now.AddDays(-1));
+        AddHistory(radarr.Id, externalItemId: 5, searchCount: 3, lastSearchedAt: Now, isDryRun: true);
+        AddHistory(radarr.Id, externalItemId: 6, searchCount: 4, lastSearchedAt: Now, isDryRun: true);
+
+        SearchStatsSummaryResponse summary = Summary(await _controller.GetSummary());
+
+        summary.TotalSearchesAllTime.ShouldBe(1);
+        summary.SearchesLast7Days.ShouldBe(1);
+        summary.SearchesLast30Days.ShouldBe(1);
+        summary.UniqueItemsSearched.ShouldBe(1);
+        InstanceSearchStat stat = summary.PerInstanceStats.ShouldHaveSingleItem();
+        stat.ItemsTracked.ShouldBe(1);
+        stat.TotalSearchCount.ShouldBe(1);
+        stat.LastSearchedAt.ShouldBe(Now.AddDays(-1));
+    }
+
+    [Fact]
+    public async Task GetSummary_CountsTheSameItemIdOncePerInstance()
+    {
+        Guid sonarrId = Guid.NewGuid();
+        Guid radarrId = Guid.NewGuid();
+        AddHistory(sonarrId, externalItemId: 5, seasonNumber: 1);
+        AddHistory(sonarrId, externalItemId: 5, seasonNumber: 2);
+        AddHistory(radarrId, externalItemId: 5);
+
+        SearchStatsSummaryResponse summary = Summary(await _controller.GetSummary());
+
+        summary.UniqueItemsSearched.ShouldBe(2);
+    }
+
     #endregion
 
     #region GetSummary Funnel
@@ -583,6 +620,28 @@ public class SearchStatsControllerTests : IDisposable
 
     #region Helpers
 
+    private void AddHistory(
+        Guid arrInstanceId,
+        long externalItemId,
+        int seasonNumber = 0,
+        int searchCount = 1,
+        DateTimeOffset? lastSearchedAt = null,
+        bool isDryRun = false)
+    {
+        _eventsContext.SeekerHistory.Add(new SeekerHistory
+        {
+            ArrInstanceId = arrInstanceId,
+            ExternalItemId = externalItemId,
+            ItemType = InstanceType.Radarr,
+            SeasonNumber = seasonNumber,
+            CycleId = Guid.NewGuid(),
+            LastSearchedAt = lastSearchedAt ?? Now,
+            SearchCount = searchCount,
+            IsDryRun = isDryRun,
+        });
+        _eventsContext.SaveChanges();
+    }
+
     private void AddSearchEvent(
         string? itemTitle = null,
         SeekerSearchType searchType = SeekerSearchType.Proactive,
@@ -592,7 +651,8 @@ public class SearchStatsControllerTests : IDisposable
         Guid? arrInstanceId = null,
         Guid? cycleId = null,
         SearchCommandStatus? searchStatus = null,
-        DateTime? timestamp = null)
+        DateTime? timestamp = null,
+        bool isDryRun = false)
     {
         var appEvent = new AppEvent
         {
@@ -602,7 +662,8 @@ public class SearchStatsControllerTests : IDisposable
             ArrInstanceId = arrInstanceId,
             CycleId = cycleId,
             SearchStatus = searchStatus,
-            Timestamp = timestamp ?? Now.UtcDateTime
+            Timestamp = timestamp ?? Now.UtcDateTime,
+            IsDryRun = isDryRun,
         };
 
         if (itemTitle is not null)

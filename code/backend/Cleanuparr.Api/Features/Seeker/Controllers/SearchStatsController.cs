@@ -40,16 +40,19 @@ public sealed class SearchStatsController : ControllerBase
         // Event counts from EventsContext
         var searchEvents = _eventsContext.Events
             .AsNoTracking()
-            .Where(e => e.EventType == EventType.SearchTriggered);
+            .Where(e => e.EventType == EventType.SearchTriggered && !e.IsDryRun);
 
         int totalSearchesAllTime = await searchEvents.CountAsync();
         int searchesLast7Days = await searchEvents.CountAsync(e => e.Timestamp >= sevenDaysAgo);
         int searchesLast30Days = await searchEvents.CountAsync(e => e.Timestamp >= thirtyDaysAgo);
 
         // History stats from DataContext
-        int uniqueItemsSearched = await _eventsContext.SeekerHistory
+        IQueryable<SeekerHistory> liveHistory = _eventsContext.SeekerHistory
             .AsNoTracking()
-            .Select(h => h.ExternalItemId)
+            .Where(h => !h.IsDryRun);
+
+        int uniqueItemsSearched = await liveHistory
+            .Select(h => new { h.ArrInstanceId, h.ExternalItemId })
             .Distinct()
             .CountAsync();
 
@@ -63,8 +66,7 @@ public sealed class SearchStatsController : ControllerBase
             .Where(s => s.Enabled && s.ArrInstance.Enabled)
             .ToListAsync();
 
-        var historyByInstance = await _eventsContext.SeekerHistory
-            .AsNoTracking()
+        var historyByInstance = await liveHistory
             .GroupBy(h => h.ArrInstanceId)
             .Select(g => new
             {

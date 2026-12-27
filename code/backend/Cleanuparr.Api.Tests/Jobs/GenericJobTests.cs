@@ -78,6 +78,7 @@ public sealed class GenericJobTests : IDisposable
 
         JobRun run = await _eventsContext.JobRuns.SingleAsync();
         run.Status.ShouldBe(JobRunStatus.Completed);
+        run.StartedAt.ShouldBe(Now);
         run.CompletedAt.ShouldNotBeNull();
         run.CompletedAt!.Value.ShouldBe(Now);
     }

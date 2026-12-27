@@ -54,7 +54,7 @@ public sealed class GenericJob<T> : IJob
             var jobManagementService = scope.ServiceProvider.GetRequiredService<IJobManagementService>();
             var dryRunInterceptor = scope.ServiceProvider.GetRequiredService<IDryRunInterceptor>();
 
-            var jobRun = new JobRun { Id = jobRunId, Type = jobType };
+            var jobRun = new JobRun { Id = jobRunId, Type = jobType, StartedAt = _timeProvider.GetUtcNow() };
             eventsContext.JobRuns.Add(jobRun);
             await eventsContext.SaveChangesAsync();
 

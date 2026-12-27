@@ -15,6 +15,7 @@ public class CleanedV2Stats
     /// <summary>
     /// Cleaned downloads grouped by clean reason (MaxRatioReached, MaxSeedTimeReached).
     /// Keys are PascalCase clean-reason names; only reasons with activity are present.
+    /// Downloads recorded without a reason are under None.
     /// </summary>
     public Dictionary<string, int> ByReason { get; set; } = new();
 }

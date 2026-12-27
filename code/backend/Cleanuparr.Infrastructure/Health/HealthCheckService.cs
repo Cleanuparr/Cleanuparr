@@ -80,7 +80,12 @@ public class HealthCheckService : IHealthCheckService
                     ErrorMessage = "Client not found in configuration"
                 };
                 
-                UpdateHealthStatus(notFoundStatus);
+                // An id that was never configured must not count against readiness
+                if (GetClientHealth(clientId) is not null)
+                {
+                    UpdateHealthStatus(notFoundStatus);
+                }
+
                 return notFoundStatus;
             }
 
@@ -221,7 +226,12 @@ public class HealthCheckService : IHealthCheckService
                     ErrorMessage = "Arr instance not found in configuration"
                 };
 
-                UpdateArrHealthStatus(notFoundStatus);
+                // An id that was never configured must not count against readiness
+                if (GetArrInstanceHealth(instanceId) is not null)
+                {
+                    UpdateArrHealthStatus(notFoundStatus);
+                }
+
                 return notFoundStatus;
             }
 

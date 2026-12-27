@@ -151,9 +151,9 @@ public class StatsService : IStatsService
     {
         var grouped = await _eventsContext.Events
             .Where(e => e.Timestamp >= cutoff && (includeDryRun || !e.IsDryRun)
-                && e.EventType == EventType.QueueItemDeleted
-                && e.DeleteReason != null && e.DeleteReason != DeleteReason.None)
-            .GroupBy(e => e.DeleteReason!.Value)
+                && e.EventType == EventType.QueueItemDeleted)
+            // Events from before the reason column have none
+            .GroupBy(e => e.DeleteReason ?? DeleteReason.None)
             .Select(g => new { Reason = g.Key, Count = g.Count() })
             .ToListAsync();
 
@@ -164,9 +164,9 @@ public class StatsService : IStatsService
     {
         var grouped = await _eventsContext.Events
             .Where(e => e.Timestamp >= cutoff && (includeDryRun || !e.IsDryRun)
-                && e.EventType == EventType.DownloadCleaned
-                && e.CleanReason != null && e.CleanReason != CleanReason.None)
-            .GroupBy(e => e.CleanReason!.Value)
+                && e.EventType == EventType.DownloadCleaned)
+            // Events from before the reason column have none
+            .GroupBy(e => e.CleanReason ?? CleanReason.None)
             .Select(g => new { Reason = g.Key, Count = g.Count() })
             .ToListAsync();
 
@@ -254,12 +254,6 @@ public class StatsService : IStatsService
         return rows.ToDictionary(
             r => TimelineBucketing.ParseKey(r.Bucket, size),
             r => r.Count);
-    }
-
-    private sealed class BucketCount
-    {
-        public string Bucket { get; set; } = string.Empty;
-        public int Count { get; set; }
     }
 
     private async Task<JobV2Stats> GetJobV2StatsAsync(DateTimeOffset cutoff)

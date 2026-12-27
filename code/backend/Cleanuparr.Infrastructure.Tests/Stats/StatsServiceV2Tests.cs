@@ -128,6 +128,21 @@ public class StatsServiceV2Tests : IDisposable
     }
 
     [Fact]
+    public async Task GetStatsV2Async_RemovalsWithoutAReasonAreGroupedUnderNone()
+    {
+        _context.Events.Add(Event(EventType.QueueItemDeleted, deleteReason: DeleteReason.Stalled));
+        _context.Events.Add(Event(EventType.QueueItemDeleted, deleteReason: DeleteReason.None));
+        _context.Events.Add(Event(EventType.QueueItemDeleted));
+        await _context.SaveChangesAsync();
+
+        StatsV2Response stats = await _service.GetStatsV2Async(24);
+
+        stats.Removals.ByReason["Stalled"].ShouldBe(1);
+        stats.Removals.ByReason["None"].ShouldBe(2);
+        stats.Removals.Total.ShouldBe(stats.Removals.ByReason.Values.Sum());
+    }
+
+    [Fact]
     public async Task GetStatsV2Async_StrikesRespectTimeframe()
     {
         _context.Events.Add(Event(EventType.StalledStrike));
@@ -157,20 +172,21 @@ public class StatsServiceV2Tests : IDisposable
     }
 
     [Fact]
-    public async Task GetStatsV2Async_CleanedGroupsByReasonSkippingNone()
+    public async Task GetStatsV2Async_CleanedWithoutAReasonAreGroupedUnderNone()
     {
         _context.Events.Add(Event(EventType.DownloadCleaned, cleanReason: CleanReason.MaxRatioReached));
         _context.Events.Add(Event(EventType.DownloadCleaned, cleanReason: CleanReason.MaxRatioReached));
         _context.Events.Add(Event(EventType.DownloadCleaned, cleanReason: CleanReason.MaxSeedTimeReached));
         _context.Events.Add(Event(EventType.DownloadCleaned, cleanReason: CleanReason.None));
+        _context.Events.Add(Event(EventType.DownloadCleaned));
         await _context.SaveChangesAsync();
 
         StatsV2Response stats = await _service.GetStatsV2Async(24);
 
-        stats.Cleaned.Total.ShouldBe(4);
+        stats.Cleaned.Total.ShouldBe(5);
         stats.Cleaned.ByReason["MaxRatioReached"].ShouldBe(2);
         stats.Cleaned.ByReason["MaxSeedTimeReached"].ShouldBe(1);
-        stats.Cleaned.ByReason.ShouldNotContainKey("None");
+        stats.Cleaned.ByReason["None"].ShouldBe(2);
     }
 
     [Fact]

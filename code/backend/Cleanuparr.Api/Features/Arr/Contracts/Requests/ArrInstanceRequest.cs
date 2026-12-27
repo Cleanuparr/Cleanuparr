@@ -35,8 +35,8 @@ public sealed record ArrInstanceRequest
         {
             Enabled = Enabled,
             Name = Name,
-            Url = new Uri(Url),
-            ExternalUrl = ExternalUrl is not null ? new Uri(ExternalUrl) : null,
+            Url = ParseUrl(Url, "URL"),
+            ExternalUrl = ExternalUrl is not null ? ParseUrl(ExternalUrl, "External URL") : null,
             ApiKey = ApiKey,
             ArrConfigId = configId,
             Version = Version,
@@ -47,9 +47,19 @@ public sealed record ArrInstanceRequest
     {
         instance.Enabled = Enabled;
         instance.Name = Name;
-        instance.Url = new Uri(Url);
-        instance.ExternalUrl = ExternalUrl is not null ? new Uri(ExternalUrl) : null;
+        instance.Url = ParseUrl(Url, "URL");
+        instance.ExternalUrl = ExternalUrl is not null ? ParseUrl(ExternalUrl, "External URL") : null;
         instance.ApiKey = ApiKey.IsPlaceholder() ? instance.ApiKey : ApiKey;
         instance.Version = Version;
+    }
+
+    private static Uri ParseUrl(string value, string fieldName)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
+        {
+            throw new CustomValidationException($"{fieldName} is not a valid URL");
+        }
+
+        return uri;
     }
 }
