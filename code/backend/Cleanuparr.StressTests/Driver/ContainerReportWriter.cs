@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -56,30 +55,6 @@ public static class ContainerReportWriter
         }
 
         Console.WriteLine($"reports written to {outputDir}");
-    }
-
-    public static string? TryReadGitSha()
-    {
-        try
-        {
-            ProcessStartInfo psi = new()
-            {
-                FileName = "git",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-            };
-            psi.ArgumentList.Add("rev-parse");
-            psi.ArgumentList.Add("HEAD");
-
-            using Process process = Process.Start(psi)!;
-            string sha = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit();
-            return process.ExitCode == 0 ? sha : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 
     private static long Mb(long bytes) => bytes / (1024 * 1024);

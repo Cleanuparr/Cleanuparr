@@ -22,6 +22,27 @@ public static class DockerCli
         }
     }
 
+    public static async Task<string?> TryReadLabelAsync(string container, string label)
+    {
+        try
+        {
+            string output = await RunDockerAsync(
+                "inspect",
+                "--format",
+                $"{{{{index .Config.Labels \"{label}\"}}}}",
+                container);
+            string value = output.Trim();
+            return string.IsNullOrEmpty(value) || string.Equals(value, "<no value>", StringComparison.Ordinal)
+                ? null
+                : value;
+        }
+        catch (InvalidOperationException)
+        {
+            // missing container or label leaves the commit unknown
+            return null;
+        }
+    }
+
     public static async Task CopyFromContainerAsync(string container, string containerPath, string hostPath)
     {
         ProcessStartInfo psi = new()

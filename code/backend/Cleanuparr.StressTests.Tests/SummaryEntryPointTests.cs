@@ -60,6 +60,38 @@ public sealed class SummaryEntryPointTests
         }
     }
 
+    [Fact]
+    public async Task Damaged_summary_gives_a_failed_row_and_other_rows_still_print()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"cleanuparr-summary-test-{Guid.NewGuid():N}");
+        string startupDir = Path.Combine(root, "startup");
+        string brokenDir = Path.Combine(root, "event-cleanup");
+        Directory.CreateDirectory(startupDir);
+        Directory.CreateDirectory(brokenDir);
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(startupDir, "summary.json"),
+                """{"failures":[],"checks":[],"scenarioMetrics":{"startupMs":10.0},"aggregates":{}}""");
+            await File.WriteAllTextAsync(Path.Combine(brokenDir, "summary.json"), """{"failures":[""");
+            StringWriter output = new();
+
+            int exitCode = await SummaryEntryPoint.RunAsync(["--root", root, "startup", "event-cleanup"], output);
+
+            exitCode.ShouldBe(1);
+            string table = output.ToString();
+            table.ShouldContain("startup");
+            table.ShouldContain("PASS");
+            table.ShouldContain("event-cleanup");
+            table.ShouldContain("FAIL");
+            table.ShouldContain("summary.json invalid");
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
     private static void TryDelete(string path)
     {
         try

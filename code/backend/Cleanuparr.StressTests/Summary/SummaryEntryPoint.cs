@@ -49,9 +49,19 @@ public static class SummaryEntryPoint
         }
 
         string text = await File.ReadAllTextAsync(summaryPath);
-        using JsonDocument document = JsonDocument.Parse(text);
-        JsonElement rootElement = document.RootElement;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(text);
+            return BuildRow(scenario, document.RootElement);
+        }
+        catch (JsonException ex)
+        {
+            return new SummaryRow(scenario, false, 0, "-", $"summary.json invalid: {ex.Message}");
+        }
+    }
 
+    private static SummaryRow BuildRow(string scenario, JsonElement rootElement)
+    {
         List<string> failures = [];
         if (rootElement.TryGetProperty("failures", out JsonElement failuresElement) && failuresElement.ValueKind is JsonValueKind.Array)
         {

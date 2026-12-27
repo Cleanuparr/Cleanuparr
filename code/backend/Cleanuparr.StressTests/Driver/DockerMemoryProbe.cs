@@ -22,12 +22,6 @@ public sealed class DockerMemoryProbe
         }
     }
 
-    public async Task<long> ReadPeakBytesAsync()
-    {
-        string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.peak");
-        return long.Parse(output.Trim());
-    }
-
     public async Task<long> ReadCurrentBytesAsync()
     {
         string output = await DockerCli.ExecAsync(_container, "cat", "/sys/fs/cgroup/memory.current");

@@ -9,6 +9,7 @@ public static class StressDriver
     private const int NoStartGraceSeconds = 30;
     private const int SettleSeconds = 30;
     private const int SeekerSearchIntervalMinutes = 360;
+    private const string GitRevisionLabel = "org.opencontainers.image.revision";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -659,7 +660,8 @@ public static class StressDriver
         List<ScenarioCheck> checks,
         List<string> failures)
     {
-        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt, scenarioMetrics, checks, failures);
+        string? gitSha = await DockerCli.TryReadLabelAsync(options.AppContainer, GitRevisionLabel);
+        ContainerStressReport report = BuildReport(options, scenario, runs, startedAt, scenarioMetrics, checks, failures, gitSha);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
         foreach (string failure in failures)
         {
@@ -676,7 +678,8 @@ public static class StressDriver
         DateTimeOffset startedAt,
         Dictionary<string, double> scenarioMetrics,
         List<ScenarioCheck> checks,
-        List<string> failures)
+        List<string> failures,
+        string? gitSha)
     {
         StressRunMetrics? first = runs.Count > 0 ? runs[0] : null;
         return new ContainerStressReport(
@@ -697,7 +700,7 @@ public static class StressDriver
             first?.CpuTimeMs ?? 0,
             first?.DatabaseSizeBeforeBytes,
             first?.DatabaseSizeAfterBytes,
-            ContainerReportWriter.TryReadGitSha(),
+            gitSha,
             startedAt,
             runs,
             MetricAggregator.Aggregate(runs),

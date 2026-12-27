@@ -139,7 +139,9 @@ stress-build-app:
 	git worktree add --detach $(STRESS_WORKTREE) $(STRESS_APP_REF)
 	git -C $(STRESS_WORKTREE) apply --check $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
 	git -C $(STRESS_WORKTREE) apply $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
+	sha=$$(git rev-parse $(STRESS_APP_REF)); \
 	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
+		--label org.opencontainers.image.revision=$$sha \
 		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
 		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) \
 		-t $(STRESS_APP_IMAGE) $(STRESS_WORKTREE)/code

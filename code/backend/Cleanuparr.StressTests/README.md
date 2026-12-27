@@ -228,11 +228,12 @@ STRESS_PROJECT_NAME=stack-b STRESS_APP_PORT=5002 STRESS_POSTGRES_PORT=55434 make
 wait
 ```
 
-## Background: memory.peak
+## Background: memory sampling
 
-The app-only headline number is the `app` container's cgroup v2 `memory.peak`, read via
-`docker exec cat`. It captures resident memory under the real container limits, including native
-allocations and thread stacks.
+The app-only headline numbers are the highest samples of the `app` container's cgroup v2
+`memory.current` and `memory.stat` (`anon`, `file`), read via `docker exec cat` over the job and
+its 30 second settle window. They capture resident memory under the real container limits,
+including native allocations and thread stacks.
 
 ## Seeding
 
@@ -240,7 +241,7 @@ allocations and thread stacks.
 runs, Seeker history, Seeker cycles, custom format score entries and custom format score history.
 
 ```bash
-dotnet run --project Cleanuparr.StressTests -- --mode seed \
+dotnet run --project backend/Cleanuparr.StressTests -- --mode seed \
   --preset large --seed 42 --now 2026-12-01T00:00:00Z --config /tmp/cleanuparr-seed
 ```
 
