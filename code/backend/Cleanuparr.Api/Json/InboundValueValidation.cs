@@ -44,6 +44,7 @@ public static class InboundValueValidation
     {
         float number => float.IsFinite(number),
         double number => double.IsFinite(number),
+        Enum member => Enum.IsDefined(member.GetType(), member),
         _ => true,
     };
 }

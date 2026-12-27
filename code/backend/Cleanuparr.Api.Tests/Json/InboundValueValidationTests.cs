@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Cleanuparr.Api.Features.Arr.Contracts.Requests;
 using Cleanuparr.Api.Features.DownloadCleaner.Contracts.Requests;
+using Cleanuparr.Api.Features.General.Contracts.Requests;
 using Cleanuparr.Api.Json;
+using Cleanuparr.Domain.Enums;
 using Shouldly;
 using Xunit;
 
@@ -48,5 +50,32 @@ public class InboundValueValidationTests
         JsonException exception = Should.Throw<JsonException>(() => Read<SeedingRuleRequest>("""{"maxRatio": 1e400}"""));
 
         exception.Path.ShouldBe("$.maxRatio");
+    }
+
+    [Theory]
+    [InlineData("99")]
+    [InlineData("-1")]
+    [InlineData("\"99\"")]
+    public void EnumNumber_WithoutMember_IsRejected(string value)
+    {
+        JsonException general = Should.Throw<JsonException>(
+            () => Read<UpdateGeneralConfigRequest>($$"""{"httpCertificateValidation": {{value}}}"""));
+        JsonException seedingRule = Should.Throw<JsonException>(
+            () => Read<SeedingRuleRequest>($$"""{"privacyType": {{value}}}"""));
+
+        general.Path.ShouldBe("$.httpCertificateValidation");
+        general.Message.ShouldStartWith(
+            "The JSON value could not be converted to Cleanuparr.Domain.Enums.CertificateValidationType. Path: $.httpCertificateValidation");
+        seedingRule.Path.ShouldBe("$.privacyType");
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"1\"")]
+    [InlineData("\"Private\"")]
+    [InlineData("\"private\"")]
+    public void EnumMember_ByNumberOrName_IsRead(string value)
+    {
+        Read<SeedingRuleRequest>($$"""{"privacyType": {{value}}}""").PrivacyType.ShouldBe(TorrentPrivacyType.Private);
     }
 }
