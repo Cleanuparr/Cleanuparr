@@ -103,6 +103,206 @@ public class RTorrentClientTests
         ];
     }
 
+    private static string MulticallResponse(params string[] cells)
+    {
+        string results = string.Concat(cells.Select(cell => $"<value><array><data>{cell}</data></array></value>"));
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><params><param><value><array><data>
+            {results}
+            </data></array></value></param></params></methodResponse>
+            """;
+    }
+
+    private static string FaultCell(string faultString)
+    {
+        return $"""
+            <value><struct>
+              <member><name>faultCode</name><value><i4>-501</i4></value></member>
+              <member><name>faultString</name><value><string>{faultString}</string></value></member>
+            </struct></value>
+            """;
+    }
+
+    private static string MulticallFaultResponse(params string[] faults)
+    {
+        string results = string.Concat(faults);
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><params><param><value><array><data>
+            {results}
+            </data></array></value></param></params></methodResponse>
+            """;
+    }
+
+    private const string TopLevelFaultResponse = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <methodResponse><fault><value><struct>
+          <member><name>faultCode</name><value><i4>-501</i4></value></member>
+          <member><name>faultString</name><value><string>Method system.multicall not defined</string></value></member>
+        </struct></value></fault></methodResponse>
+        """;
+
+    private static string SingleResponse(string valueXml)
+    {
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><params><param><value>{valueXml}</value></param></params></methodResponse>
+            """;
+    }
+
+    private static readonly Dictionary<string, string> SingleValues = new()
+    {
+        ["d.hash"] = "<string>HASH1</string>",
+        ["d.name"] = "<string>Torrent 1</string>",
+        ["d.is_private"] = "<i8>1</i8>",
+        ["d.size_bytes"] = "<i8>1000</i8>",
+        ["d.completed_bytes"] = "<i8>500</i8>",
+        ["d.down.rate"] = "<i8>0</i8>",
+        ["d.ratio"] = "<i8>0</i8>",
+        ["d.state"] = "<i8>1</i8>",
+        ["d.complete"] = "<i8>0</i8>",
+        ["d.timestamp.finished"] = "<i8>0</i8>",
+        ["d.custom1"] = "<string>tv</string>",
+        ["d.base_path"] = "<string>/downloads/Torrent 1</string>",
+        ["d.directory"] = "<string>/downloads</string>",
+        ["d.is_active"] = "<i8>0</i8>",
+        ["d.is_multi_file"] = "<i8>0</i8>",
+    };
+
+    [Fact]
+    public async Task GetTorrentAsync_SendsOneMulticallRequestAndParsesAllValues()
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallResponse(TorrentCells()));
+
+        RTorrentTorrent? torrent = await client.GetTorrentAsync("HASH1");
+
+        handler.CapturedRequests.Count.ShouldBe(1);
+        XDocument body = XDocument.Parse(handler.CapturedRequestBodies[0]!);
+        body.Root!.Element("methodName")!.Value.ShouldBe("system.multicall");
+        body.Descendants("struct").Count().ShouldBe(15);
+        torrent.ShouldNotBeNull();
+        torrent.Hash.ShouldBe("HASH1");
+        torrent.Name.ShouldBe("Torrent 1");
+        torrent.IsPrivate.ShouldBe(1);
+        torrent.SizeBytes.ShouldBe(1000);
+        torrent.CompletedBytes.ShouldBe(500);
+        torrent.DownRate.ShouldBe(0);
+        torrent.Ratio.ShouldBe(0);
+        torrent.State.ShouldBe(1);
+        torrent.Complete.ShouldBe(0);
+        torrent.TimestampFinished.ShouldBe(0);
+        torrent.Label.ShouldBe("tv");
+        torrent.BasePath.ShouldBe("/downloads/Torrent 1");
+        torrent.Directory.ShouldBe("/downloads");
+        torrent.IsActive.ShouldBe(0);
+        torrent.IsMultiFile.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetTorrentAsync_WhenMulticallReturnsFaultsForEveryEntry_ReturnsNullWithoutFallback()
+    {
+        string[] faults = Enumerable.Repeat(FaultCell("Could not find info-hash."), 15).ToArray();
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallFaultResponse(faults));
+
+        RTorrentTorrent? first = await client.GetTorrentAsync("MISSING");
+        RTorrentTorrent? second = await client.GetTorrentAsync("MISSING");
+
+        first.ShouldBeNull();
+        second.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(2);
+        handler.CapturedRequestBodies.ShouldAllBe(b => b!.Contains("system.multicall"));
+    }
+
+    [Theory]
+    [InlineData(14)]
+    [InlineData(16)]
+    public async Task GetTorrentAsync_WhenMulticallReturnsWrongNumberOfEntries_ReturnsNull(int count)
+    {
+        string[] cells = Enumerable.Repeat(TorrentCells(), count).SelectMany(c => c).Take(count).ToArray();
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallResponse(cells));
+
+        RTorrentTorrent? torrent = await client.GetTorrentAsync("HASH1");
+
+        torrent.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetTorrentAsync_WhenMulticallUnsupported_FallsBackToSingleCallsAndRemembers()
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient("");
+        handler.SetupResponse(async (request, cancellationToken) =>
+        {
+            string body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            if (body.Contains("<methodName>system.multicall</methodName>"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(TopLevelFaultResponse)
+                };
+            }
+
+            string method = XDocument.Parse(body).Root!.Element("methodName")!.Value;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(SingleResponse(SingleValues[method]))
+            };
+        });
+
+        RTorrentTorrent? first = await client.GetTorrentAsync("HASH1");
+
+        first.ShouldNotBeNull();
+        first.Name.ShouldBe("Torrent 1");
+        handler.CapturedRequests.Count.ShouldBe(16);
+        handler.CapturedRequestBodies[0]!.ShouldContain("system.multicall");
+
+        RTorrentTorrent? second = await client.GetTorrentAsync("HASH1");
+
+        second.ShouldNotBeNull();
+        handler.CapturedRequests.Count.ShouldBe(31);
+        handler.CapturedRequestBodies.Skip(16).ShouldAllBe(b => !b!.Contains("system.multicall"));
+    }
+
+    [Fact]
+    public async Task GetTorrentAsync_WhenMulticallIsRefusedOverHttp_FallsBackAndTriesAgainNextTime()
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient("");
+        handler.SetupResponse(async (request, cancellationToken) =>
+        {
+            string body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            string method = XDocument.Parse(body).Root!.Element("methodName")!.Value;
+            if (method == "system.multicall")
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(SingleResponse(SingleValues[method]))
+            };
+        });
+
+        RTorrentTorrent? first = await client.GetTorrentAsync("HASH1");
+        RTorrentTorrent? second = await client.GetTorrentAsync("HASH1");
+
+        first.ShouldNotBeNull();
+        second.ShouldNotBeNull();
+        handler.CapturedRequests.Count.ShouldBe(32);
+    }
+
+    [Fact]
+    public async Task GetTorrentAsync_WhenConnectionFails_ReturnsNullWithoutFallback()
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient("");
+        handler.SetupThrow(new HttpRequestException("connection refused"));
+
+        RTorrentTorrent? torrent = await client.GetTorrentAsync("HASH1");
+
+        torrent.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
     [Fact]
     public async Task GetAllTorrentsAsync_RequestsIsActive()
     {
