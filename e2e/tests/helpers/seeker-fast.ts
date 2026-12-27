@@ -91,7 +91,7 @@ export function arrStubForApiKey(mapping: Mapping, apiKey: string, priority = 1)
     request: {
       ...mapping.request,
       headers: {
-        ...(mapping.request.headers ?? {}),
+        ...mapping.request.headers,
         'X-Api-Key': { equalTo: apiKey },
       },
     },

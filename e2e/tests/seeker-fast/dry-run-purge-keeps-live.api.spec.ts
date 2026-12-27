@@ -216,7 +216,7 @@ test.describe('Dry-run purge keeps live rows', () => {
 
       const eventsAfter = await eventsFor(api, RUN_TAG);
       expect(eventsAfter.filter((event) => event.isDryRun)).toHaveLength(0);
-      expect(eventsAfter.length).toBe(liveEventIds.length);
+      expect(eventsAfter).toHaveLength(liveEventIds.length);
       for (const id of liveEventIds) {
         expect(eventsAfter.some((event) => event.id === id)).toBe(true);
       }

@@ -69,9 +69,6 @@ test.describe('Seeker: dry-run cycles and reset', () => {
       expect(dry?.cycleItemsTotal).toBe(1);
       expect(dry?.cycleStartedAt).not.toBe(live?.cycleStartedAt);
       expect(dry?.cycleCompletedAt ?? null).toBeNull();
-
-      expect(dry?.cycleStartedAt).not.toBe(live?.cycleStartedAt);
-      expect(dry?.cycleCompletedAt ?? null).toBeNull();
       expect(dry?.itemsTracked).toBe(1);
       const dryCycleId = dry!.currentCycleId as string;
 

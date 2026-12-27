@@ -90,7 +90,7 @@ function computePieces(data: Buffer, pieceLength: number): Buffer {
  * @param sizeBytes - total size of the inner data file
  * @param isPrivate - whether the torrent carries the BEP-27 private flag
  */
-export function buildFolderTorrent(savePath: string, name: string, sizeBytes = 32_768, announce = 'http://tracker.invalid/announce', isPrivate = true): GeneratedTorrent {
+export function buildFolderTorrent(savePath: string, name: string, sizeBytes = 32_768, announce = 'https://tracker.invalid/announce', isPrivate = true): GeneratedTorrent {
   const contentPath = join(savePath, name);
   mkdirShared(contentPath);
 

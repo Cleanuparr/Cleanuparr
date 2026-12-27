@@ -18,7 +18,7 @@ import { QBittorrentDriver } from './torrent-clients/qbittorrent';
 import { buildFolderTorrent, GeneratedTorrent, resetDirectory } from './torrent-fixtures';
 
 export const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
-export const DEAD_ANNOUNCE = 'http://tracker.invalid/announce';
+export const DEAD_ANNOUNCE = 'https://tracker.invalid/announce';
 
 export interface CleanerConfigSnapshot {
   enabled: boolean;
@@ -226,12 +226,12 @@ export async function addSeedingTorrent(
   }
   if (tags.length > 0) {
     await expect
-      .poll(async () => (await qbit.getTorrentTags(fx.infoHash)).map((t) => t.toLowerCase()).sort(), {
+      .poll(async () => (await qbit.getTorrentTags(fx.infoHash)).map((t) => t.toLowerCase()).sort((a, b) => a.localeCompare(b)), {
         message: `${options.name} tags never appeared`,
         timeout: 15_000,
         intervals: [500],
       })
-      .toEqual(tags.map((t) => t.toLowerCase()).sort());
+      .toEqual(tags.map((t) => t.toLowerCase()).sort((a, b) => a.localeCompare(b)));
   }
   return fx;
 }

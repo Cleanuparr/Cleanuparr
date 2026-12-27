@@ -79,7 +79,7 @@ function qbitTorrentMappings(torrent: MockQbitTorrent, priority: number): Mappin
       request: { method: 'GET', urlPath: '/api/v2/torrents/trackers', queryParameters: hashQuery },
       response: {
         status: 200,
-        jsonBody: [{ url: 'http://tracker.invalid/announce', status: 2, num_peers: 0, num_seeds: 0, msg: '' }],
+        jsonBody: [{ url: 'https://tracker.invalid/announce', status: 2, num_peers: 0, num_seeds: 0, msg: '' }],
       },
       priority,
     },

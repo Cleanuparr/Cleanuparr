@@ -162,5 +162,6 @@ test.describe.serial('qBittorrent regressions', () => {
         timeout: 30_000,
       })
       .toBe(true);
+    expect(await queueDeletes(mocks.arr)).toHaveLength(1);
   });
 });
