@@ -497,6 +497,31 @@ public class DeleteDownload_Guard_Scenarios : SabnzbdServiceTests
         }
     }
 
+    [SkippableFact]
+    public void DownloadTargetThatCannotBeResolved_ProtectsEveryPath()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Creating symlinks requires elevation on Windows");
+
+        string baseDir = Directory.CreateTempSubdirectory("sabnzbd-guard-target-loop-").FullName;
+        string first = Path.Combine(baseDir, "first");
+        string second = Path.Combine(baseDir, "second");
+        string job = Path.Combine(baseDir, "downloads", "job");
+        Directory.CreateSymbolicLink(first, second);
+        Directory.CreateSymbolicLink(second, first);
+
+        try
+        {
+            _fixture.CreateSut(ConfigWithTarget(Path.Combine(baseDir, "downloads"))).IsProtectedPath(job).ShouldBeFalse();
+            _fixture.CreateSut(ConfigWithTarget(first)).IsProtectedPath(job).ShouldBeTrue();
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+            Directory.Delete(baseDir);
+        }
+    }
+
     [Fact]
     public void DownloadTargetContainingApplicationFolder_StillProtectsApplicationFolder()
     {
