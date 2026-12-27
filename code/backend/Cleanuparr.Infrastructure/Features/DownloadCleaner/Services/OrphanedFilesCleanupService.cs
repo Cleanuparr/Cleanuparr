@@ -22,6 +22,8 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
     private readonly IDryRunInterceptor _dryRunInterceptor;
     private readonly IEventPublisher _eventPublisher;
 
+    internal Action<string, DateTime, bool> SetLastWriteTimeUtc { get; set; } = DefaultSetLastWriteTimeUtc;
+
     public OrphanedFilesCleanupService(
         ILogger<OrphanedFilesCleanupService> logger,
         DataContext dataContext,
@@ -324,8 +326,13 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
                 string capturedEntry = normalizedPath;
                 string destination = ResolveDestination(capturedEntry, normalizedOrphanedDir, reservedDestinations);
-                _dryRunInterceptor.Intercept(() => MoveToOrphanedDirectory(capturedEntry, destination));
-                await PublishMovedAsync(capturedEntry, destination);
+                // Dry run skips the action, so the simulated move still publishes.
+                bool shouldPublishMoved = true;
+                _dryRunInterceptor.Intercept(() => shouldPublishMoved = MoveToOrphanedDirectory(capturedEntry, destination));
+                if (shouldPublishMoved)
+                {
+                    await PublishMovedAsync(capturedEntry, destination);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -378,24 +385,76 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         bool IsTaken(string candidate) => Path.Exists(candidate) || reservedDestinations.Contains(candidate);
     }
 
-    private void MoveToOrphanedDirectory(string path, string destination)
+    private bool MoveToOrphanedDirectory(string path, string destination)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-
         DateTimeOffset now = _timeProvider.GetUtcNow();
+        bool isDirectory = Directory.Exists(path);
+        DateTime originalWriteTimeUtc = isDirectory
+            ? Directory.GetLastWriteTimeUtc(path)
+            : File.GetLastWriteTimeUtc(path);
 
-        if (Directory.Exists(path))
+        try
         {
-            MoveDirectory(path, destination);
+            SetLastWriteTimeUtc(path, now.UtcDateTime, isDirectory);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _logger.LogWarning(
+                "skip | cannot change the date of {Path} | Cleanuparr must run as the owner of the entry",
+                path);
+            return false;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+
+            if (isDirectory)
+            {
+                MoveDirectory(path, destination);
+            }
+            else
+            {
+                File.Move(path, destination);
+            }
+        }
+        catch
+        {
+            try
+            {
+                SetLastWriteTimeUtc(path, originalWriteTimeUtc, isDirectory);
+            }
+            catch
+            {
+                // Keep the original failure when the restore fails too.
+            }
+
+            throw;
+        }
+
+        if (isDirectory)
+        {
             Directory.SetLastWriteTimeUtc(destination, now.UtcDateTime);
         }
         else
         {
-            File.Move(path, destination);
             File.SetLastWriteTimeUtc(destination, now.UtcDateTime);
         }
 
         _logger.LogInformation("orphaned entry moved | {source} -> {dest}", path, destination);
+        return true;
+    }
+
+    private static void DefaultSetLastWriteTimeUtc(string path, DateTime lastWriteTimeUtc, bool isDirectory)
+    {
+        if (isDirectory)
+        {
+            Directory.SetLastWriteTimeUtc(path, lastWriteTimeUtc);
+        }
+        else
+        {
+            File.SetLastWriteTimeUtc(path, lastWriteTimeUtc);
+        }
     }
 
     private void MoveDirectory(string source, string destination)
