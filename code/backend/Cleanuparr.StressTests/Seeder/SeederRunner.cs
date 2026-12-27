@@ -23,6 +23,15 @@ public static class SeederRunner
         Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
+            if (!options.VerifyOnly)
+            {
+                string? sizeError = ValidateSizes(options.Sizes);
+                if (sizeError is not null)
+                {
+                    return new SeederExecutionResult(false, sizeError, [], new Dictionary<string, long>(), stopwatch.ElapsedMilliseconds);
+                }
+            }
+
             ConfigurationPathProvider.SetConfigPath(options.ConfigDir);
             IDatabaseProvider provider = CreateProvider(options);
             await using EventsContext context = CreateContext(provider);
@@ -36,12 +45,20 @@ public static class SeederRunner
                 return new SeederExecutionResult(true, null, verified, new Dictionary<string, long>(), stopwatch.ElapsedMilliseconds);
             }
 
-            bool hasEvents = await context.Events.AnyAsync(cancellationToken);
-            if (hasEvents && !options.Force)
+            bool hasRows = await context.Events.AnyAsync(cancellationToken)
+                || await context.ManualEvents.AnyAsync(cancellationToken)
+                || await context.Strikes.AnyAsync(cancellationToken)
+                || await context.DownloadItems.AnyAsync(cancellationToken)
+                || await context.JobRuns.AnyAsync(cancellationToken)
+                || await context.SeekerHistory.AnyAsync(cancellationToken)
+                || await context.SeekerCycles.AnyAsync(cancellationToken)
+                || await context.CustomFormatScoreEntries.AnyAsync(cancellationToken)
+                || await context.CustomFormatScoreHistory.AnyAsync(cancellationToken);
+            if (hasRows && !options.Force)
             {
                 return new SeederExecutionResult(
                     false,
-                    "Refusing to seed: the events database already holds events. Pass --force to replace them.",
+                    "Refusing to seed: the events database already holds seeded rows. Pass --force to replace them.",
                     [],
                     new Dictionary<string, long>(),
                     stopwatch.ElapsedMilliseconds);
@@ -77,6 +94,21 @@ public static class SeederRunner
         {
             return new SeederExecutionResult(false, ex.Message, [], new Dictionary<string, long>(), stopwatch.ElapsedMilliseconds);
         }
+    }
+
+    private static string? ValidateSizes(SeederSizes sizes)
+    {
+        if (sizes.Strikes > 0 && sizes.DownloadItems == 0)
+        {
+            return "Cannot seed strikes without download items: set --items-download-items above 0.";
+        }
+
+        if (sizes.Strikes > 0 && sizes.JobRuns == 0)
+        {
+            return "Cannot seed strikes without job runs: set --items-job-runs above 0.";
+        }
+
+        return null;
     }
 
     public static void PrintVerification(TextWriter output, IReadOnlyList<TableVerification> verification)

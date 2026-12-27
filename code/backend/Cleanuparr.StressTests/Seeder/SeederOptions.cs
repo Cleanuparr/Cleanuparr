@@ -46,6 +46,12 @@ public sealed record SeederOptions(
             if (equalsIndex > 0)
             {
                 key = arg[..equalsIndex];
+                if (!valueOptions.Contains(key))
+                {
+                    Console.Error.WriteLine($"unknown or incomplete seed option '{arg}'");
+                    return null;
+                }
+
                 value = arg[(equalsIndex + 1)..];
             }
             else if (valueOptions.Contains(arg) && i + 1 < args.Length)

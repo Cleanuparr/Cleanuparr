@@ -3,6 +3,7 @@ using Shouldly;
 
 namespace Cleanuparr.StressTests.Tests;
 
+[Collection("Seeder")]
 public sealed class SeederDeterminismTests
 {
     [Fact]
@@ -43,6 +44,7 @@ public sealed class SeederDeterminismTests
         SeederOptions? options = SeederOptions.Parse(
         [
             "--config", configDir,
+            "--db", "sqlite",
             "--preset", "small",
             "--seed", seed.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--now", "2026-01-01T00:00:00Z",
