@@ -114,7 +114,9 @@ STRESS_PAGE_REQUESTS ?= 50
 STRESS_PAGE_CONCURRENCY ?= 4
 STRESS_EVENT_RETENTION_DAYS ?= 7
 STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup
-STRESS_OUTPUT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)/$(STRESS_SCENARIO)
+STRESS_OUTPUT_ROOT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
+STRESS_OUTPUT ?= $(STRESS_OUTPUT_ROOT)/$(STRESS_SCENARIO)
+STRESS_ALL_ROOT = $(if $(filter file,$(origin STRESS_OUTPUT)),$(STRESS_OUTPUT_ROOT),$(STRESS_OUTPUT))
 
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
 
@@ -167,19 +169,33 @@ stress-down:
 	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed down -v
 	-git worktree remove --force $(STRESS_WORKTREE)
 
-stress: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down
+stress:
+	@cleanup() { status=$$?; $(MAKE) --no-print-directory stress-down || true; exit $$status; }; \
+	trap cleanup EXIT; \
+	set -e; \
+	$(MAKE) --no-print-directory stress-build-mock; \
+	$(MAKE) --no-print-directory stress-build-app; \
+	$(MAKE) --no-print-directory stress-seed; \
+	$(MAKE) --no-print-directory stress-up; \
+	$(MAKE) --no-print-directory stress-run
 
 stress-all: stress-build-mock stress-build-app
-	rm -rf $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
-	@failed=0; \
+	@all_root='$(STRESS_ALL_ROOT)'; \
+	rm -rf "$$all_root"; \
+	failed=0; \
 	for scenario in $(STRESS_ALL_SCENARIOS); do \
 		echo "=== stress-all: $$scenario"; \
 		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
-		if ! $(MAKE) --no-print-directory stress-seed STRESS_SCENARIO=$$scenario; then failed=1; fi; \
-		if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario; then failed=1; fi; \
-		if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario; then failed=1; fi; \
+		ready=1; \
+		if ! $(MAKE) --no-print-directory stress-seed STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
+		if [ $$ready -eq 1 ]; then \
+			if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
+		fi; \
+		if [ $$ready -eq 1 ]; then \
+			if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; fi; \
+		fi; \
 		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
 	done; \
 	summary_status=0; \
-	(cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- --mode summary --root $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME) $(STRESS_ALL_SCENARIOS)) || summary_status=$$?; \
+	(cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- --mode summary --root "$$all_root" $(STRESS_ALL_SCENARIOS)) || summary_status=$$?; \
 	if [ $$failed -ne 0 ] || [ $$summary_status -ne 0 ]; then exit 1; fi
