@@ -44,7 +44,7 @@ Source: "dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createal
 Source: "Logo\favicon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
-Name: "{app}\config"; Permissions: everyone-full
+Name: "{app}\config"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\favicon.ico"
@@ -156,6 +156,123 @@ begin
   LogInstaller('WARNING: service ' + Name + ' still present after 10 delete attempts (last sc delete ResultCode=' + IntToStr(ResultCode) + ')');
 end;
 
+function RunIcacls(const Params: string): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// Setup can run under another account than the desktop, so the owner of explorer.exe tells who uses it
+function GetDesktopUserSid(): string;
+var
+  ResultCode, i: Integer;
+  SidFile, QuotedSidFile, Sid: string;
+  Content: AnsiString;
+begin
+  Result := '';
+  SidFile := ExpandConstant('{tmp}\desktop-user.txt');
+  QuotedSidFile := SidFile;
+  StringChangeEx(QuotedSidFile, '''', '''''', True);
+
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+              '-NoProfile -Command "$s = (Get-Process -Id $PID).SessionId; ' +
+              '$e = Get-CimInstance Win32_Process -Filter \"Name=''explorer.exe'' AND SessionId=$s\" | Select-Object -First 1; ' +
+              'if (-not $e) { exit 1 }; ' +
+              '[IO.File]::WriteAllText(''' + QuotedSidFile + ''', (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid)"',
+              '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+  begin
+    Exit;
+  end;
+
+  if not LoadStringFromFile(SidFile, Content) then
+  begin
+    Exit;
+  end;
+
+  Sid := String(Content);
+  if Pos('S-1-', Sid) <> 1 then
+  begin
+    Exit;
+  end;
+
+  for i := 1 to Length(Sid) do
+  begin
+    if Pos(Sid[i], 'S-0123456789') = 0 then
+    begin
+      Exit;
+    end;
+  end;
+
+  Result := Sid;
+end;
+
+// Entries take the permissions of the config folder. Links are skipped, their targets are not ours
+procedure InheritPermissions(const Folder: string);
+var
+  FindRec: TFindRec;
+  Entry: string;
+begin
+  if not FindFirst(Folder + '\*', FindRec) then
+  begin
+    Exit;
+  end;
+
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and ((FindRec.Attributes and $400) = 0) then
+      begin
+        Entry := Folder + '\' + FindRec.Name;
+        if not (RunIcacls('"' + Entry + '" /setowner *S-1-5-32-544 /Q') and RunIcacls('"' + Entry + '" /reset /Q')) then
+        begin
+          LogInstaller('WARNING: could not reset the permissions of ' + Entry);
+        end;
+
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          InheritPermissions(Entry);
+        end;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+procedure RestrictConfigFolder();
+var
+  Config, Grants, UserSid: string;
+begin
+  Config := ExpandConstant('{app}\config');
+  Grants := '*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F';
+
+  if not IsTaskSelected('installservice') then
+  begin
+    UserSid := GetDesktopUserSid();
+    if UserSid = '' then
+    begin
+      LogInstaller('WARNING: no desktop user found, config folder permissions left unchanged');
+      Exit;
+    end;
+    Grants := Grants + ' *' + UserSid + ':(OI)(CI)M';
+  end;
+
+  LogInstaller('Setting config folder permissions: ' + Grants);
+  if RunIcacls('"' + Config + '" /setowner *S-1-5-32-544 /Q') and
+     RunIcacls('"' + Config + '" /reset /Q') and
+     RunIcacls('"' + Config + '" /inheritance:r /grant:r ' + Grants + ' /Q') then
+  begin
+    InheritPermissions(Config);
+    Exit;
+  end;
+
+  LogInstaller('ERROR: failed to set the config folder permissions');
+  if not WizardSilent() then
+  begin
+    MsgBox('Setup could not limit access to ' + Config + '. Other users of this computer may be able to read it.', mbError, MB_OK);
+  end;
+end;
+
 procedure CreateOrUpdateService();
 var
   ResultCode: Integer;
@@ -255,6 +372,7 @@ begin
   end
   else if CurStep = ssPostInstall then
   begin
+    RestrictConfigFolder();
     CreateOrUpdateService();
   end;
 end;
