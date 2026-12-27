@@ -98,10 +98,16 @@ test.describe('LazyLibrarian snatching to a live SABnzbd', () => {
 
     // The core assumption this spec exists to check: LazyLibrarian records the SABnzbd
     // nzo_id as the DownloadID, the same way it records a torrent hash.
-    const { queue, history } = await sabnzbd.findJob(snatched.downloadId);
-    expect(queue?.nzo_id ?? history?.nzo_id, 'LazyLibrarian must record the SABnzbd nzo_id as the DownloadID').toBe(
-      snatched.downloadId,
-    );
+    // A job moving from the queue to history can be missing from both reads.
+    await expect
+      .poll(
+        async () => {
+          const { queue, history } = await sabnzbd.findJob(snatched.downloadId);
+          return queue?.nzo_id ?? history?.nzo_id;
+        },
+        { message: 'LazyLibrarian must record the SABnzbd nzo_id as the DownloadID', timeout: 15_000 },
+      )
+      .toBe(snatched.downloadId);
 
     // A missing article can sit out SABnzbd's 60s news server timeout before the job fails.
     await sabnzbd.waitForHistoryStatus(snatched.downloadId, 'Failed', 120_000);
