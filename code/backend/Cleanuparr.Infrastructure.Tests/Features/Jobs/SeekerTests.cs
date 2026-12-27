@@ -6560,6 +6560,55 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
+    public async Task CleanupStaleHistoryAsync_DeletesMoreIdsThanSqliteParameterLimit()
+    {
+        const long keptLibraryId = 1;
+        const int staleCount = 33_000;
+
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        List<SeekerHistory> history = new(staleCount + 1)
+        {
+            new()
+            {
+                ArrInstanceId = radarrInstance.Id,
+                ExternalItemId = keptLibraryId,
+                ItemType = InstanceType.Radarr,
+                CycleId = Guid.NewGuid(),
+                LastSearchedAt = now,
+                ItemTitle = "Kept Movie",
+            },
+        };
+
+        for (long id = keptLibraryId + 1; id <= keptLibraryId + staleCount; id++)
+        {
+            history.Add(new SeekerHistory
+            {
+                ArrInstanceId = radarrInstance.Id,
+                ExternalItemId = id,
+                ItemType = InstanceType.Radarr,
+                CycleId = Guid.NewGuid(),
+                LastSearchedAt = now,
+                ItemTitle = $"Stale Movie {id}",
+            });
+        }
+
+        _fixture.EventsContext.SeekerHistory.AddRange(history);
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        SeekerJob sut = CreateSut();
+        List<long> historyIds = history.Select(h => h.ExternalItemId).ToList();
+
+        await sut.CleanupStaleHistoryAsync(radarrInstance.Id, InstanceType.Radarr, [keptLibraryId], historyIds);
+
+        List<long> remainingIds = await _fixture.EventsContext.SeekerHistory
+            .Where(h => h.ArrInstanceId == radarrInstance.Id)
+            .Select(h => h.ExternalItemId)
+            .ToListAsync();
+        remainingIds.ShouldBe([keptLibraryId]);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_Radarr_Cycle_EligibleNow_UpdatesToMatchEligibleMovies()
     {
         // Arrange
