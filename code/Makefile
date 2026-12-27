@@ -131,9 +131,7 @@ export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTG
 .PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all
 
 stress-build-mock:
-	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) \
-		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
-		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) .
+	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) .
 
 stress-build-app:
 	rm -rf $(STRESS_WORKTREE)
@@ -144,8 +142,6 @@ stress-build-app:
 	sha=$$(git rev-parse $(STRESS_APP_REF)); \
 	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
 		--label org.opencontainers.image.revision=$$sha \
-		--build-arg PACKAGES_USERNAME=$(PACKAGES_USERNAME) \
-		--build-arg PACKAGES_PAT=$(PACKAGES_PAT) \
 		-t $(STRESS_APP_IMAGE) $(STRESS_WORKTREE)/code
 
 stress-seed:

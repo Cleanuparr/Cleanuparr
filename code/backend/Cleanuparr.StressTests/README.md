@@ -45,14 +45,6 @@ reads (`docker exec cat`) and database copy fallbacks, and reads Postgres direct
 
 ## Building and running
 
-Both image builds pull the private FLM.QBittorrent / FLM.Transmission feed, so
-`PACKAGES_USERNAME` and `PACKAGES_PAT` must be set (dummy values work for local builds):
-
-```bash
-export PACKAGES_USERNAME=... PACKAGES_PAT=...
-make stress
-```
-
 All commands run from the `code` directory. `make stress` chains `stress-build-mock`,
 `stress-build-app`, `stress-seed`, `stress-up`, `stress-run`, `stress-down`. Each target is also
 standalone.
@@ -191,8 +183,6 @@ to flat.
 Compare two app images without touching the branch:
 
 ```bash
-export PACKAGES_USERNAME=... PACKAGES_PAT=...
-
 # baseline image from the commit before the fix
 make stress-build-mock STRESS_MOCK_IMAGE=cleanuparr-stress-mock
 STRESS_APP_REF=651a6eb6^ STRESS_WORKTREE=/tmp/cleanuparr-before-wt \
