@@ -164,9 +164,9 @@ public class StatsService : IStatsService
     {
         var grouped = await _eventsContext.Events
             .Where(e => e.Timestamp >= cutoff && (includeDryRun || !e.IsDryRun)
-                && e.EventType == EventType.DownloadCleaned
-                && e.CleanReason != null && e.CleanReason != CleanReason.None)
-            .GroupBy(e => e.CleanReason!.Value)
+                && e.EventType == EventType.DownloadCleaned)
+            // Events from before the reason column have none
+            .GroupBy(e => e.CleanReason ?? CleanReason.None)
             .Select(g => new { Reason = g.Key, Count = g.Count() })
             .ToListAsync();
 

@@ -171,8 +171,9 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
   "cleaned": {
     "total": 6,
     "byReason": {
-      "MaxRatioReached": 4,
-      "MaxSeedTimeReached": 2
+      "MaxRatioReached": 3,
+      "MaxSeedTimeReached": 2,
+      "None": 1
     }
   },
   "searches": {
@@ -378,6 +379,7 @@ Downloads deleted by the `Download Cleaner` in the timeframe. Seeding rules with
 - **byReason**: Cleaned downloads grouped by reason. Possible reasons:
   - `MaxRatioReached`: Cleaned after reaching its maximum seed ratio and minimum seed time.
   - `MaxSeedTimeReached`: Cleaned after reaching its maximum seeding time.
+  - `None`: Cleaned by a version older than v2.9.16, which did not store the reason.
 
 </ConfigSection>
 
