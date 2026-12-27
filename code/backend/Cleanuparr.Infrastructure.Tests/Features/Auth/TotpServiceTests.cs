@@ -86,6 +86,40 @@ public sealed class TotpServiceTests
         _sut.VerifySecondFactor(user, $" {codes[0]}\n").ShouldBeTrue();
     }
 
+    [Fact]
+    public void TryUseCode_AcceptsACodeOnceAndThenTheNextOne()
+    {
+        string secret = _sut.GenerateSecret();
+        string code = ComputeTotp(secret);
+        string nextCode = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp(DateTime.UtcNow.AddSeconds(30));
+
+        _sut.TryUseCode(secret, code).ShouldBeTrue();
+        _sut.TryUseCode(secret, code).ShouldBeFalse();
+        _sut.TryUseCode(secret, nextCode).ShouldBeTrue();
+        _sut.TryUseCode(secret, code).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryUseCode_AfterSetupVerification_StillAcceptsTheCode()
+    {
+        string secret = _sut.GenerateSecret();
+        string code = ComputeTotp(secret);
+
+        _sut.ValidateCode(secret, code).ShouldBeTrue();
+        _sut.TryUseCode(secret, code).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void VerifySecondFactor_WithUsedTotpCode_ReturnsFalse()
+    {
+        string secret = _sut.GenerateSecret();
+        string code = ComputeTotp(secret);
+        User user = CreateUser(secret);
+
+        _sut.TryUseCode(secret, code).ShouldBeTrue();
+        _sut.VerifySecondFactor(user, code).ShouldBeFalse();
+    }
+
     private User CreateUser(string secret, List<string>? recoveryCodes = null)
     {
         return new User
