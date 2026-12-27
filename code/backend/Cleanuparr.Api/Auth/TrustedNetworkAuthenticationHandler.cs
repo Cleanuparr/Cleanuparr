@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Cleanuparr.Api.Extensions;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -12,15 +13,18 @@ namespace Cleanuparr.Api.Auth;
 public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private readonly DataContext _dataContext;
+    private readonly IHostEnvironment _environment;
     
     public TrustedNetworkAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        DataContext dataContext)
+        DataContext dataContext,
+        IHostEnvironment environment)
         : base(options, logger, encoder)
     {
         _dataContext = dataContext;
+        _environment = environment;
     }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -43,6 +47,14 @@ public class TrustedNetworkAuthenticationHandler : AuthenticationHandler<Authent
         // Check if the client IP is trusted
         if (!IsTrustedAddress(clientIp, config.Auth.TrustedNetworks))
         {
+            return AuthenticateResult.NoResult();
+        }
+
+        if (Request.GetOtherSite(_environment.IsDevelopment()) is { } otherSite)
+        {
+            Logger.LogWarning(
+                "Login bypass skipped, a page of {OtherSite} sent the request for {Host}",
+                otherSite, Request.Host.Value);
             return AuthenticateResult.NoResult();
         }
 
