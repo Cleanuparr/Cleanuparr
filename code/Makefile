@@ -82,3 +82,116 @@ endif
 		--build-arg VERSION=$(version) \
 		-t cleanuparr:$(tag) \
 		.
+
+STRESS_PROJECT_NAME ?= cleanuparr-stress
+STRESS_WORKTREE ?= /tmp/$(STRESS_PROJECT_NAME)-wt
+STRESS_APP_REF ?= HEAD
+STRESS_APP_IMAGE ?= $(STRESS_PROJECT_NAME)-app
+STRESS_MOCK_IMAGE ?= $(STRESS_PROJECT_NAME)-mock
+STRESS_APP_PORT ?= 5000
+STRESS_MEM_LIMIT ?= 512m
+STRESS_CPU_LIMIT ?= 1.0
+STRESS_DB ?= sqlite
+STRESS_ITEMS_SERIES ?= $(if $(STRESS_SERIES),$(STRESS_SERIES),1000)
+STRESS_ITEMS_MOVIES ?= $(if $(STRESS_MOVIES),$(STRESS_MOVIES),1000)
+STRESS_ITEMS_EPISODES ?= $(if $(STRESS_EPISODES_PER_SERIES),$(STRESS_EPISODES_PER_SERIES),20)
+STRESS_ITEMS_QUEUE ?= 100
+STRESS_ITEMS_TORRENTS ?= 100
+STRESS_ITEMS_TORRENT_FILES ?= 4
+STRESS_BLOCKED_FILE_SHARE ?= 0.25
+STRESS_SEED ?= 42
+STRESS_SEED_PRESET ?= small
+STRESS_SEED_ARGS ?= --preset $(STRESS_SEED_PRESET)
+STRESS_PUID ?= 1000
+STRESS_PGID ?= 1000
+STRESS_POSTGRES_USER ?= cleanuparr
+STRESS_POSTGRES_PASS ?= cleanuparr
+STRESS_POSTGRES_DB ?= cleanuparr
+STRESS_POSTGRES_PORT ?= 55432
+STRESS_SCENARIO ?= cfsync-sonarr
+STRESS_REPEAT ?= 1
+STRESS_PAGE_REQUESTS ?= 50
+STRESS_PAGE_CONCURRENCY ?= 4
+STRESS_EVENT_RETENTION_DAYS ?= 7
+STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup
+STRESS_OUTPUT_ROOT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
+STRESS_OUTPUT ?= $(STRESS_OUTPUT_ROOT)/$(STRESS_SCENARIO)
+STRESS_ALL_ROOT = $(abspath $(if $(filter file,$(origin STRESS_OUTPUT)),$(STRESS_OUTPUT_ROOT),$(STRESS_OUTPUT)))
+
+STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
+
+export STRESS_PROJECT_NAME STRESS_APP_REF STRESS_APP_IMAGE STRESS_MOCK_IMAGE STRESS_APP_PORT
+export STRESS_MEM_LIMIT STRESS_CPU_LIMIT STRESS_DB
+export STRESS_ITEMS_SERIES STRESS_ITEMS_MOVIES STRESS_ITEMS_EPISODES STRESS_ITEMS_QUEUE
+export STRESS_ITEMS_TORRENTS STRESS_ITEMS_TORRENT_FILES STRESS_BLOCKED_FILE_SHARE
+export STRESS_PAGE_REQUESTS STRESS_PAGE_CONCURRENCY STRESS_EVENT_RETENTION_DAYS
+export STRESS_SEED STRESS_SEED_PRESET STRESS_PUID STRESS_PGID
+export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
+
+.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all
+
+stress-build-mock:
+	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) .
+
+stress-build-app:
+	rm -rf $(STRESS_WORKTREE)
+	git worktree prune
+	git worktree add --detach $(STRESS_WORKTREE) $(STRESS_APP_REF)
+	git -C $(STRESS_WORKTREE) apply --check $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
+	git -C $(STRESS_WORKTREE) apply $(CURDIR)/backend/Cleanuparr.StressTests/stress-fast.patch
+	sha=$$(git rev-parse $(STRESS_APP_REF)); \
+	docker build -f $(STRESS_WORKTREE)/code/Dockerfile \
+		--label org.opencontainers.image.revision=$$sha \
+		-t $(STRESS_APP_IMAGE) $(STRESS_WORKTREE)/code
+
+stress-seed:
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed run --rm --user 0 --entrypoint sh seeder -c 'dotnet Cleanuparr.StressTests.dll --mode seed $(STRESS_SEED_ARGS) && chown -R $$PUID:$$PGID /config'
+
+stress-up:
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) up -d --remove-orphans
+
+stress-run:
+	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
+		--mode driver --scenario $(STRESS_SCENARIO) \
+		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
+		--queue-items $(STRESS_ITEMS_QUEUE) --seed $(STRESS_SEED) \
+		--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
+		--app-url http://localhost:$(STRESS_APP_PORT) \
+		--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \
+		--postgres-user $(STRESS_POSTGRES_USER) --postgres-password $(STRESS_POSTGRES_PASS) \
+		--postgres-database $(STRESS_POSTGRES_DB)
+
+stress-down:
+	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed down -v
+	-git worktree remove --force $(STRESS_WORKTREE)
+
+stress:
+	@cleanup() { status=$$?; $(MAKE) --no-print-directory stress-down || { [ $$status -ne 0 ] || status=1; }; exit $$status; }; \
+	trap cleanup EXIT; \
+	set -e; \
+	$(MAKE) --no-print-directory stress-build-mock; \
+	$(MAKE) --no-print-directory stress-build-app; \
+	$(MAKE) --no-print-directory stress-seed; \
+	$(MAKE) --no-print-directory stress-up; \
+	$(MAKE) --no-print-directory stress-run
+
+stress-all: stress-build-mock stress-build-app
+	@all_root='$(STRESS_ALL_ROOT)'; \
+	failed=0; \
+	for scenario in $(STRESS_ALL_SCENARIOS); do rm -rf "$$all_root/$$scenario"; done; \
+	for scenario in $(STRESS_ALL_SCENARIOS); do \
+		echo "=== stress-all: $$scenario"; \
+		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
+		ready=1; \
+		if ! $(MAKE) --no-print-directory stress-seed STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
+		if [ $$ready -eq 1 ]; then \
+			if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
+		fi; \
+		if [ $$ready -eq 1 ]; then \
+			if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; fi; \
+		fi; \
+		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
+	done; \
+	summary_status=0; \
+	(cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- --mode summary --root "$$all_root" $(STRESS_ALL_SCENARIOS)) || summary_status=$$?; \
+	if [ $$failed -ne 0 ] || [ $$summary_status -ne 0 ]; then exit 1; fi

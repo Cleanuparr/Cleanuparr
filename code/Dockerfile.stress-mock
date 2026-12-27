@@ -1,0 +1,13 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY backend/ ./backend/
+RUN dotnet publish backend/Cleanuparr.StressTests/Cleanuparr.StressTests.csproj \
+    -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app ./
+ENV STRESS_MOCK_PORT=9100
+EXPOSE 9100
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Cleanuparr.StressTests.dll", "--mode", "mock"]

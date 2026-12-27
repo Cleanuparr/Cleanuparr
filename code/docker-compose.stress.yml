@@ -1,0 +1,93 @@
+name: ${STRESS_PROJECT_NAME:-cleanuparr-stress}
+
+services:
+  mock-arr:
+    image: ${STRESS_MOCK_IMAGE:-cleanuparr-stress-mock}
+    environment:
+      STRESS_MOCK_PORT: "9100"
+      STRESS_ITEMS_SERIES: "${STRESS_ITEMS_SERIES:-1000}"
+      STRESS_ITEMS_MOVIES: "${STRESS_ITEMS_MOVIES:-1000}"
+      STRESS_ITEMS_EPISODES: "${STRESS_ITEMS_EPISODES:-20}"
+      STRESS_ITEMS_QUEUE: "${STRESS_ITEMS_QUEUE:-100}"
+      STRESS_ITEMS_TORRENTS: "${STRESS_ITEMS_TORRENTS:-100}"
+      STRESS_ITEMS_TORRENT_FILES: "${STRESS_ITEMS_TORRENT_FILES:-4}"
+      STRESS_BLOCKED_FILE_SHARE: "${STRESS_BLOCKED_FILE_SHARE:-0.25}"
+      STRESS_SEED: "${STRESS_SEED:-42}"
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: "${STRESS_POSTGRES_USER:-cleanuparr}"
+      POSTGRES_PASSWORD: "${STRESS_POSTGRES_PASS:-cleanuparr}"
+      POSTGRES_DB: "${STRESS_POSTGRES_DB:-cleanuparr}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${STRESS_POSTGRES_USER:-cleanuparr} -d ${STRESS_POSTGRES_DB:-cleanuparr}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:${STRESS_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  app:
+    image: ${STRESS_APP_IMAGE:-cleanuparr-stress-app}
+    depends_on:
+      mock-arr:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+        required: false
+    ports:
+      - "127.0.0.1:${STRESS_APP_PORT:-5000}:5000"
+    environment:
+      PORT: "5000"
+      HTTP_PORTS: "5000"
+      Logging__LogLevel__Default: "Warning"
+      PUID: "${STRESS_PUID:-1000}"
+      PGID: "${STRESS_PGID:-1000}"
+      DATABASE_PROVIDER: "${STRESS_DB:-sqlite}"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: "${STRESS_POSTGRES_USER:-cleanuparr}"
+      POSTGRES_PASS: "${STRESS_POSTGRES_PASS:-cleanuparr}"
+      POSTGRES_DB: "${STRESS_POSTGRES_DB:-cleanuparr}"
+    mem_limit: "${STRESS_MEM_LIMIT:-512m}"
+    cpus: "${STRESS_CPU_LIMIT:-1.0}"
+    volumes:
+      - config:/config
+
+  seeder:
+    image: ${STRESS_MOCK_IMAGE:-cleanuparr-stress-mock}
+    profiles: ["seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    environment:
+      DATABASE_PROVIDER: "${STRESS_DB:-sqlite}"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: "${STRESS_POSTGRES_USER:-cleanuparr}"
+      POSTGRES_PASS: "${STRESS_POSTGRES_PASS:-cleanuparr}"
+      POSTGRES_DB: "${STRESS_POSTGRES_DB:-cleanuparr}"
+      PUID: "${STRESS_PUID:-1000}"
+      PGID: "${STRESS_PGID:-1000}"
+      STRESS_SEED: "${STRESS_SEED:-42}"
+      STRESS_NOW: "${STRESS_NOW:-}"
+      STRESS_ITEMS_EVENTS: "${STRESS_ITEMS_EVENTS:-}"
+      STRESS_ITEMS_MANUAL_EVENTS: "${STRESS_ITEMS_MANUAL_EVENTS:-}"
+      STRESS_ITEMS_STRIKES: "${STRESS_ITEMS_STRIKES:-}"
+      STRESS_ITEMS_DOWNLOAD_ITEMS: "${STRESS_ITEMS_DOWNLOAD_ITEMS:-}"
+      STRESS_ITEMS_JOB_RUNS: "${STRESS_ITEMS_JOB_RUNS:-}"
+      STRESS_ITEMS_SEEKER_HISTORY: "${STRESS_ITEMS_SEEKER_HISTORY:-}"
+      STRESS_ITEMS_SEEKER_CYCLES: "${STRESS_ITEMS_SEEKER_CYCLES:-}"
+      STRESS_ITEMS_CF_ENTRIES: "${STRESS_ITEMS_CF_ENTRIES:-}"
+      STRESS_ITEMS_CF_HISTORY: "${STRESS_ITEMS_CF_HISTORY:-}"
+    volumes:
+      - config:/config
+
+volumes:
+  config:
+  postgres-data:

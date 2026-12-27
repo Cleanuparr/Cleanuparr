@@ -4,6 +4,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageVersion Include="BCrypt.Net-Next" Version="4.0.3" />
+        <PackageVersion Include="Bogus" Version="35.6.1" />
         <PackageVersion Include="CliWrap" Version="3.10.0" />
         <PackageVersion Include="coverlet.collector" Version="6.0.4" />
         <PackageVersion Include="EFCore.NamingConventions" Version="10.0.0-rc.2" />

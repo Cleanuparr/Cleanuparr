@@ -4,7 +4,7 @@
     <DataCollectors>
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
-          <Exclude>[*]*.Migrations.*</Exclude>
+          <Exclude>[*]*.Migrations.*,[Cleanuparr.StressTests]*</Exclude>
           <ExcludeByFile>**/Migrations/**/*.cs</ExcludeByFile>
         </Configuration>
       </DataCollector>
