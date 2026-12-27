@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG, farFutureCron } from '../fixtures/base';
 import { ArrStubs } from '../helpers/mocks';
 import type { MockServers } from '../helpers/mocks';
@@ -70,7 +71,7 @@ test.describe.serial('Notifications: force import', () => {
   test('force imported notifies only subscribed providers', async ({ api, mocks }) => {
     test.setTimeout(120_000);
 
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const downloadId = `HASH-FORCE-NOTIFY-${suffix.toUpperCase()}`.replace(/[^A-F0-9]/g, '').padEnd(40, '0').slice(0, 40);
     const hookPath = `/hook-force-${suffix}`;
     const controlPath = `/hook-force-control-${suffix}`;

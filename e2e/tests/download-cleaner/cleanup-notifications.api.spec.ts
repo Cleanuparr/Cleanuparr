@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
@@ -83,7 +84,7 @@ test.describe.serial('Notifications: download cleaner events', () => {
   test('stopping a torrent and changing an unlinked category notify only subscribed providers', async ({ mocks }) => {
     test.setTimeout(120_000);
 
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const stopHash = `${suffix.replace(/[^a-f0-9]/gi, '').toLowerCase()}a1`.padEnd(40, '1').slice(0, 40);
     const unlinkedHash = `${suffix.replace(/[^a-f0-9]/gi, '').toLowerCase()}b2`.padEnd(40, '2').slice(0, 40);
     const stopCategory = `notify-stop-${suffix}`;

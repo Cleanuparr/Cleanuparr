@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '../fixtures/base';
 
 interface FeatureViewsBody {
@@ -6,7 +7,7 @@ interface FeatureViewsBody {
 }
 
 function uniqueSuffix(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${Date.now()}-${randomUUID().slice(0, 8)}`;
 }
 
 test.describe('Account: feature views', () => {

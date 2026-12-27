@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
@@ -57,7 +58,7 @@ test.describe.serial('Notifications: queue rule strikes', () => {
   });
 
   test('a stalled strike notifies only subscribed providers', async ({ mocks }) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const hash = uniqueHash();
     const name = `stalled-notify-${suffix}`;
     const hookPath = `/hook-stalled-${suffix}`;
@@ -136,7 +137,7 @@ test.describe.serial('Notifications: queue rule strikes', () => {
   });
 
   test('a slow time strike notifies only subscribed providers', async ({ mocks }) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const hash = uniqueHash();
     const name = `slow-time-notify-${suffix}`;
     const hookPath = `/hook-slow-time-${suffix}`;

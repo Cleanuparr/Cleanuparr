@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 
 interface NtfyBody {
@@ -8,7 +9,7 @@ interface NtfyBody {
 
 test.describe('Notifications: ntfy priority from configuration', () => {
   test('sends the configured priority regardless of event severity', async ({ api, mocks }) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const lowPath = `/ntfy-low-${suffix}`;
     const highPath = `/ntfy-high-${suffix}`;
     const providerIds: string[] = [];

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '../fixtures/base';
 import type { CleanuparrApi } from '../helpers/api';
 import type { Mapping } from '../helpers/mocks';
@@ -44,7 +45,7 @@ test.describe('Seeker: search stats event filters', () => {
   test('filters events by searchStatus and instanceId with matching and nonmatching rows', async ({ api, mocks }) => {
     test.setTimeout(90_000);
 
-    const marker = `stats-filter-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const marker = `stats-filter-${Date.now()}-${randomUUID().slice(0, 8)}`;
     const titleA = `Completed Row ${marker}`;
     const titleB = `Untracked Row ${marker}`;
 

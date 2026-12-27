@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import type { WireMockClient } from '../helpers/mocks';
 
@@ -12,7 +13,7 @@ test.describe('Notifications: provider event filtering', () => {
     api,
     mocks,
   }) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const name = `filter-radarr-${suffix}`;
     const baseUrl = TEST_CONFIG.mocks.notifyUrl;
     const controlPath = `/hook-control-${suffix}`;

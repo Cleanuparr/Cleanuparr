@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { adminTokens, appLogsSince } from '../helpers/test-lifecycle';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
@@ -12,7 +13,7 @@ const BLACKLIST_PATH = `${TEST_CONFIG.mocks.blocklistUrl}/blacklist`;
 const BLOCKLIST_PATTERNS = ['*.exe', '*.e2e-blacklist'];
 
 function currentTestId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  return `${Date.now()}-${randomUUID().slice(0, 8)}`;
 }
 
 function qbitStubs(): Mapping[] {

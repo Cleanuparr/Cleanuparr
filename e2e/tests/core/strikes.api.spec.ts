@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { ArrStubs, type MockServers } from '../helpers/mocks';
@@ -46,7 +47,7 @@ test.describe('Core — strikes', () => {
     test.setTimeout(90_000);
 
     const token = await loginAndGetToken();
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const marker = `strike-${suffix}`;
     const titleA = `Strike Alpha ${marker}`;
     const titleB = `Strike Beta ${marker}`;

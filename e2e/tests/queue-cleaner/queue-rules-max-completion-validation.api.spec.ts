@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '../fixtures/base';
 import type { QueueRuleKind } from '../helpers/api/queue-cleaner';
 
@@ -38,7 +39,7 @@ test.describe('QueueCleaner: rule max completion validation', () => {
 
   for (const kind of ['stall', 'slow'] as QueueRuleKind[]) {
     test(`${kind}: maxCompletionPercentage 0 returns 400 while 100 is accepted`, async ({ api }) => {
-      const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
       const invalidName = `${kind}-zero-max-${suffix}`;
       const validName = `${kind}-full-max-${suffix}`;
 

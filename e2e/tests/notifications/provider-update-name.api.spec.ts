@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 
 test.describe('Notifications: provider name updates', () => {
   test('a provider keeps its own name and rejects another provider name', async ({ api }) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const base = {
       url: `${TEST_CONFIG.mocks.notifyUrl}/hook-name-${suffix}`,
       method: 'Post',

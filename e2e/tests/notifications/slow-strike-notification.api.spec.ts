@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
@@ -21,7 +22,7 @@ test.describe('Notifications: slow strike', () => {
     const token = await loginAndGetToken();
     const admin = new CleanuparrApi({ token });
     const baseline = await admin.queueCleaner.getJsonConfig();
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const hookPath = `/hook-slow-strike-${suffix}`;
     const ruleName = `slow-strike-rule-${suffix}`;
     const hash = uniqueHash();

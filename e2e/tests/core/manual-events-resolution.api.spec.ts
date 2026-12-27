@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { adminTokens } from '../helpers/test-lifecycle';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
@@ -29,7 +30,7 @@ async function createSearchNotTriggeredEvents(
   mocks: MockServers,
   prefix: string,
 ): Promise<CreatedEvents> {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const titles = [`${prefix}-one-${suffix}`, `${prefix}-two-${suffix}`];
   const hashes = [
     `E2E-${prefix.toUpperCase()}-ONE-${suffix}`.replace(/[^A-Za-z0-9_-]/g, ''),
@@ -85,7 +86,7 @@ test.describe.serial('Core: manual event resolution', () => {
       throw new Error(`queue cleaner updateConfig: ${updated.status} ${await updated.text()}`);
     }
 
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const instance = await api.arr.createInstance('sonarr', {
       name: `manual-events-sonarr-${suffix}`,
       url: TEST_CONFIG.mocks.arrUrl,
@@ -171,7 +172,7 @@ test.describe.serial('Core: manual event resolution', () => {
 
   test('suppresses duplicate unresolved manual events and resolved events within the cooldown', async ({ mocks }) => {
     const token = await loginAndGetToken();
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const prefix = `manual-duplicate-${suffix}`;
     const titleA = `${prefix}-a`;
     const titleB = `${prefix}-b`;

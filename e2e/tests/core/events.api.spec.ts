@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import type { CleanuparrApi } from '../helpers/api';
 import { ArrStubs, type MockServers } from '../helpers/mocks';
@@ -22,7 +23,7 @@ async function seedArrHealthEvents(
   api: CleanuparrApi,
   mocks: MockServers,
 ): Promise<{ name: string; instanceId: string }> {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const name = `events-filter-${suffix}`;
   const apiKey = `events-filter-key-${suffix}`;
   const created = await api.arr.createInstance('radarr', {

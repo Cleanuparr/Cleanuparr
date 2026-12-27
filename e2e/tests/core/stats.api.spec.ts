@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import type { CleanuparrApi } from '../helpers/api';
 import { ArrStubs } from '../helpers/mocks';
@@ -131,7 +132,7 @@ test.describe('Core — stats v2', () => {
 
   test('GET breaks events down by type and severity for seeded events', async ({ api, mocks }) => {
     const baseline = await stats(api);
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const name = `stats-live-${suffix}`;
     const apiKey = `stats-live-key-${suffix}`;
     const created = await api.arr.createInstance('radarr', {
@@ -196,7 +197,7 @@ test.describe('Core — stats v2', () => {
     const beforeAll = await timeline(api, 'events', true);
     const beforeRecovered = await timeline(api, 'recovered', true);
 
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const name = `stats-timeline-${suffix}`;
     const created = await api.arr.createInstance('radarr', {
       name,
@@ -247,7 +248,7 @@ test.describe('Core — stats v2', () => {
 
     const originalGeneral = await api.general.getJsonConfig();
     const originalQueueCleaner = await api.queueCleaner.getJsonConfig();
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const radarrName = `stats-dry-live-${suffix}`;
     const strikeTitle = `Stats Dry Strike ${suffix}`;
     const strikeHash = `STATS-DRY-STRIKE-${suffix}`;

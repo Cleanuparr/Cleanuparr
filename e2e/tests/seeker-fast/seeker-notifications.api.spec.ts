@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { CleanuparrApi } from '../helpers/api';
 import { triggerSeeker } from '../helpers/seeker-live';
@@ -46,7 +47,7 @@ test.describe('Notifications: seeker search events', () => {
     mocks,
   }) => {
     test.setTimeout(90_000);
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const hookPath = `/hook-seeker-${suffix}`;
     const controlPath = `/hook-seeker-control-${suffix}`;
     const title = `Search Notify ${suffix}`;
