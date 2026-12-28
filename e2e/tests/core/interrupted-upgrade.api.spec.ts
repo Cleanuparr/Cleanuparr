@@ -272,6 +272,48 @@ test.describe('Core: interrupted upgrade recovery', () => {
     }
   });
 
+  test('waits while another process holds the upgrade lock', async () => {
+    test.setTimeout(120_000);
+
+    const name = `cleanuparr-lock-${randomUUID().slice(0, 8)}`;
+    const holder = `${name}-holder`;
+    const volume = `${name}-config`;
+
+    try {
+      startContainer(name, volume);
+      await waitHealthy(name, containerPort(name));
+      docker('stop', name);
+
+      docker(
+        'run',
+        '-d',
+        '--name',
+        holder,
+        '--user',
+        '1000:1000',
+        '-v',
+        `${volume}:/config`,
+        '--entrypoint',
+        'flock',
+        appImage(),
+        '/config/upgrade.lock',
+        'sleep',
+        '300',
+      );
+
+      docker('start', name);
+      const port = containerPort(name);
+      await expect(waitHealthy(name, port, 10_000)).rejects.toThrow('was not healthy');
+      expect(docker('inspect', '--format', '{{.State.Running}}', name)).toBe('true');
+
+      tryDocker('rm', '-f', holder);
+      await waitHealthy(name, port);
+    } finally {
+      tryDocker('rm', '-f', holder);
+      removeContainer(name, volume);
+    }
+  });
+
   test('starts healthy after kills during the first startup', async () => {
     test.setTimeout(90_000);
 
