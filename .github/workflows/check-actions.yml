@@ -1,0 +1,22 @@
+name: Check Actions
+
+on:
+  pull_request:
+    paths:
+      - '.github/**'
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Refuse third-party actions without a commit hash
+        run: .github/scripts/check-pinned-actions.sh
