@@ -236,11 +236,32 @@ jobs:
       push_docker: ${{ needs.validate.outputs.is_tag == 'true' || github.event.inputs.pushDocker == 'true' }}
       app_version: ${{ needs.validate.outputs.app_version }}
       ref: ${{ github.sha }}
+      publish: false
     secrets: inherit
+
+  # Publish Docker tags once every binary job has succeeded
+  publish-docker:
+    needs: [validate, build-docker, build-executables, build-windows-installer, build-macos]
+    permissions:
+      contents: read
+      packages: write
+    if: |
+      always() &&
+      needs.validate.result == 'success' &&
+      needs.build-docker.result == 'success' &&
+      (needs.validate.outputs.is_tag == 'true' || github.event.inputs.pushDocker == 'true') &&
+      (needs.build-executables.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true')) &&
+      (needs.build-windows-installer.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true')) &&
+      (needs.build-macos.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true'))
+    uses: ./.github/workflows/publish-docker.yml
+    with:
+      tags: ${{ needs.build-docker.outputs.tags }}
+      version_docker_tag: ${{ needs.build-docker.outputs.version_docker_tag }}
+      revision: ${{ needs.build-docker.outputs.revision }}
 
   # Create GitHub release
   create-release:
-    needs: [validate, build-executables, build-windows-installer, build-macos]
+    needs: [validate, build-executables, build-windows-installer, build-macos, publish-docker]
     runs-on: ubuntu-latest
     if: |
       always() &&
@@ -251,6 +272,10 @@ jobs:
       (
         needs.validate.outputs.is_tag == 'true' ||
         (github.event.inputs.createRelease == 'true' && github.event.inputs.buildBinaries == 'true')
+      ) &&
+      (
+        needs.publish-docker.result == 'success' ||
+        (needs.validate.outputs.is_tag != 'true' && github.event.inputs.pushDocker != 'true')
       )
     
     steps:
