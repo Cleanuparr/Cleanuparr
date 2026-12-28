@@ -285,7 +285,10 @@ test.describe('Core: interrupted upgrade recovery', () => {
         docker('kill', name);
         docker('wait', name);
         docker('start', name);
-        await waitHealthy(name, containerPort(name));
+        const port = containerPort(name);
+        await waitHealthy(name, port);
+        const response = await fetch(`http://127.0.0.1:${port}/health`);
+        expect(response.ok).toBe(true);
       } finally {
         removeContainer(name, volume);
       }
