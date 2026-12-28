@@ -171,11 +171,11 @@ function plantInterruptedUpgrade(directory: string): void {
       }
 
       const last = db
-        .prepare('SELECT "MigrationId" AS id FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1')
+        .prepare('SELECT migration_id AS id FROM "__EFMigrationsHistory" ORDER BY migration_id DESC LIMIT 1')
         .get() as { id: string } | undefined;
 
       if (last !== undefined && last.id.endsWith(RERUNNABLE_SUFFIX)) {
-        db.prepare('DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = ?').run(last.id);
+        db.prepare('DELETE FROM "__EFMigrationsHistory" WHERE migration_id = ?').run(last.id);
       }
     } finally {
       db.close();
