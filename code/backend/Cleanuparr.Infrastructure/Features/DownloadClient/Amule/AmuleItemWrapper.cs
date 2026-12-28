@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Amule.Response;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Domain.Enums;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
@@ -60,12 +61,11 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
         DownloadedBytes = sharedFile.SizeBytes;
         CompletionPercentage = 100.0;
         Ratio = sharedFile.SizeBytes > 0 ? sharedFile.UploadedBytesTotal / (double)sharedFile.SizeBytes : 0.0;
-        SeedingTimeSeconds = sharedFile.SharedSinceAt is { } sharedSince
-            ? Math.Max(0, now.ToUnixTimeSeconds() - sharedSince)
+        DateTimeOffset? sharedSince = UnixTime.FromUnixTimeSecondsOrNull(sharedFile.SharedSinceAt);
+        SeedingTimeSeconds = sharedSince is { } since
+            ? Math.Max(0, (long)(now - since).TotalSeconds)
             : 0;
-        LastActivityTime = sharedFile.LastUploadAt is { } lastUpload
-            ? DateTimeOffset.FromUnixTimeSeconds(lastUpload).UtcDateTime
-            : null;
+        LastActivityTime = UnixTime.FromUnixTimeSecondsOrNull(sharedFile.LastUploadAt)?.UtcDateTime;
         _status = AmuleDownloadStatus.Completed;
         _statusText = "completed";
     }

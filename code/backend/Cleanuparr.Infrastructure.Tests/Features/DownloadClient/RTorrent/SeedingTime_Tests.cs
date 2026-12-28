@@ -47,6 +47,22 @@ public class SeedingTime_Tests
     }
 
     [Fact]
+    public void ReturnsZero_WhenFinishTimestampIsOutOfRange()
+    {
+        RTorrentTorrent torrent = new()
+        {
+            Hash = "HASH1",
+            Name = "Test",
+            Complete = 1,
+            TimestampFinished = -1_000_000_000_000L
+        };
+
+        RTorrentItemWrapper wrapper = new(torrent, null, TimeProvider.System, false);
+
+        wrapper.SeedingTimeSeconds.ShouldBe(0);
+    }
+
+    [Fact]
     public void CalculatesSeedingTime_WhenComplete()
     {
         // Arrange

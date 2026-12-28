@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.UTorrent.Response;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent.Extensions;
 using Cleanuparr.Infrastructure.Services;
 
@@ -55,9 +56,7 @@ public sealed class UTorrentItemWrapper : ITorrentItemWrapper
     public TrackerHealth TrackerHealth => TrackerHealth.Unsupported;
 
     /// <inheritdoc/>
-    public DateTimeOffset? AddedOn => Info.DateAdded > 0
-        ? DateTimeOffset.FromUnixTimeSeconds(Info.DateAdded)
-        : null;
+    public DateTimeOffset? AddedOn => UnixTime.FromUnixTimeSecondsOrNull(Info.DateAdded);
 
     public long Eta => Info.ETA;
     

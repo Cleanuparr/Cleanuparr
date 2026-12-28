@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Services;
 using Transmission.API.RPC.Entity;
@@ -115,9 +116,7 @@ public sealed class TransmissionItemWrapper : ITorrentItemWrapper
     }
 
     /// <inheritdoc/>
-    public DateTimeOffset? AddedOn => Info.AddedDate is { } addedDate
-        ? DateTimeOffset.FromUnixTimeSeconds(addedDate)
-        : null;
+    public DateTimeOffset? AddedOn => UnixTime.FromUnixTimeSecondsOrNull(Info.AddedDate);
 
     public long Eta => Info.Eta ?? 0;
     

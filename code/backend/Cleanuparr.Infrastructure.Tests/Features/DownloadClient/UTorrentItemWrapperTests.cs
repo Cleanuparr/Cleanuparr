@@ -444,6 +444,30 @@ public class UTorrentItemWrapperTests
         result.ShouldBe(DateTimeOffset.FromUnixTimeSeconds(1700000000));
     }
 
+    [Theory]
+    [InlineData(1_700_000_000_000L)]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public void AddedOn_WhenNotADateInSeconds_ReturnsNull(long dateAdded)
+    {
+        var torrentItem = new UTorrentItem { DateAdded = dateAdded };
+        var wrapper = new UTorrentItemWrapper(torrentItem, new UTorrentProperties(), TimeProvider.System);
+
+        wrapper.AddedOn.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(1_700_000_000_000L)]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public void SeedingTimeSeconds_WhenCompletedDateIsNotADateInSeconds_ReturnsZero(long dateCompleted)
+    {
+        var torrentItem = new UTorrentItem { DateCompleted = dateCompleted };
+        var wrapper = new UTorrentItemWrapper(torrentItem, new UTorrentProperties(), TimeProvider.System);
+
+        wrapper.SeedingTimeSeconds.ShouldBe(0);
+    }
+
     [Fact]
     public void AddedOn_WhenZero_ReturnsNull()
     {

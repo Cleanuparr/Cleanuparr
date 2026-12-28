@@ -7,6 +7,7 @@ using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -389,6 +390,70 @@ public class DownloadCleanerIntegrationTests : IDisposable
         events.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task ClientReplyWithImpossibleDate_CleanupStillRemovesTheNormalTorrent()
+    {
+        // Arrange
+        DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            name: "Test aMule",
+            typeName: DownloadClientTypeName.Amule);
+        _fixture.DataContext.AmuleSeedingRules.Add(new AmuleSeedingRule
+        {
+            Id = Guid.NewGuid(),
+            DownloadClientConfigId = downloadClient.Id,
+            Name = "incoming rule",
+            Categories = ["incoming"],
+            TrackerPatterns = [],
+            PrivacyType = TorrentPrivacyType.Both,
+            MaxRatio = -1,
+            MinSeedTime = 0,
+            MaxSeedTime = 1,
+            DeleteSourceFiles = true,
+            Action = SeedingRuleAction.Delete,
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+
+        const string badHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string normalHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        RecordingDownloadService downloadService = new(downloadClient, () =>
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            long milliseconds = now.ToUnixTimeSeconds() * 1000;
+            List<ITorrentItemWrapper> torrents =
+            [
+                new AmuleItemWrapper(
+                    AmuleTestData.SharedDetail(hash: badHash, sharedSince: milliseconds, lastUpload: milliseconds),
+                    "incoming",
+                    now),
+                new AmuleItemWrapper(
+                    AmuleTestData.SharedDetail(
+                        hash: normalHash,
+                        sharedSince: now.ToUnixTimeSeconds() - 7200,
+                        lastUpload: null),
+                    "incoming",
+                    now),
+            ];
+            return torrents;
+        });
+
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .ReturnsForAnyArgs(ci => ci.ArgAt<Func<Task>>(0).Invoke());
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+        _fixture.SetupArrQueueReader();
+
+        DownloadCleaner sut = CreateSut();
+
+        // Act
+        Task executeTask = sut.ExecuteAsync();
+        await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
+
+        // Assert
+        downloadService.DeletedHashes.ShouldBe([normalHash]);
+    }
+
     /// <summary>
     /// Seeds a client with one seeding rule and a recording client over the given torrents.
     /// The cleanup loop itself runs, rather than a mocked service.
@@ -419,9 +484,19 @@ public class DownloadCleanerIntegrationTests : IDisposable
     /// </summary>
     private sealed class RecordingDownloadService : ISeedingCleanupCapable
     {
-        private readonly List<ITorrentItemWrapper> _seedingDownloads;
+        private readonly Func<Task<List<ITorrentItemWrapper>>> _seedingDownloads;
 
         public RecordingDownloadService(DownloadClientConfig clientConfig, List<ITorrentItemWrapper> seedingDownloads)
+            : this(clientConfig, () => Task.FromResult(seedingDownloads))
+        {
+        }
+
+        public RecordingDownloadService(DownloadClientConfig clientConfig, Func<List<ITorrentItemWrapper>> seedingDownloads)
+            : this(clientConfig, () => Task.FromResult(seedingDownloads()))
+        {
+        }
+
+        private RecordingDownloadService(DownloadClientConfig clientConfig, Func<Task<List<ITorrentItemWrapper>>> seedingDownloads)
         {
             ClientConfig = clientConfig;
             _seedingDownloads = seedingDownloads;
@@ -451,7 +526,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<List<ITorrentItemWrapper>> GetSeedingDownloads() => Task.FromResult(_seedingDownloads);
+        public Task<List<ITorrentItemWrapper>> GetSeedingDownloads() => _seedingDownloads();
 
         public void Dispose()
         {

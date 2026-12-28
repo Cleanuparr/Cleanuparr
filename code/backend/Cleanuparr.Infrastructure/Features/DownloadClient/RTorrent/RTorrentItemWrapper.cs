@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Services;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -186,13 +187,18 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
     private long CalculateSeedingTime()
     {
         // If not finished yet, no seeding time
-        if (Info.Complete != 1 || Info.TimestampFinished <= 0)
+        if (Info.Complete != 1)
         {
             return 0;
         }
 
-        long now = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
-        var seedingTime = now - Info.TimestampFinished;
+        DateTimeOffset? finished = UnixTime.FromUnixTimeSecondsOrNull(Info.TimestampFinished);
+        if (finished is null)
+        {
+            return 0;
+        }
+
+        long seedingTime = (long)(_timeProvider.GetUtcNow() - finished.Value).TotalSeconds;
         return seedingTime > 0 ? seedingTime : 0;
     }
 }

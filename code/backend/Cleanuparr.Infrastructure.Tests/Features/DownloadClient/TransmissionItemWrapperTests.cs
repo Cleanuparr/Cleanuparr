@@ -777,6 +777,18 @@ public class TransmissionItemWrapperTests
         result.ShouldBe(TrackerHealth.Inconclusive);
     }
 
+    [Theory]
+    [InlineData(1_700_000_000_000L)]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public void AddedOn_WhenNotADateInSeconds_ReturnsNull(long addedDate)
+    {
+        TorrentInfo torrentInfo = new() { AddedDate = addedDate };
+        TransmissionItemWrapper wrapper = new(torrentInfo);
+
+        wrapper.AddedOn.ShouldBeNull();
+    }
+
     [Fact]
     public void AddedOn_WhenNull_ReturnsNull()
     {

@@ -177,6 +177,20 @@ public class AmuleClientTests
     }
 
     [Fact]
+    public async Task Login_ExpiryIsNotADateInSeconds_LogsInAgainOnTheNextRequest()
+    {
+        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
+        handler.SetupResponse((request, _) => Task.FromResult(IsLogin(request)
+            ? Login(expiresAt: 1_700_000_000_000L)
+            : Json(HttpStatusCode.OK, "{}")));
+
+        await client.GetCategoriesAsync();
+        await client.GetCategoriesAsync();
+
+        handler.CapturedRequests.Count(IsLogin).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Unauthorized_LogsInAgainAndRetriesOnce()
     {
         (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
