@@ -35,10 +35,10 @@ on:
         required: false
         default: false
 
-# An older run must not publish its Docker tags after a newer one.
+# Two releases at once could overwrite each other's Docker tags.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
