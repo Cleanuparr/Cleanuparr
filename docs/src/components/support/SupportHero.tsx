@@ -11,7 +11,7 @@ export default function SupportHero() {
           Support Cleanuparr
         </h1>
         <p className={styles.heroSubtitle}>
-          Help us grow Cleanuparr into a full-featured download manager. Your support enables us to maintain the project,
+          Help grow Cleanuparr into a full-featured download manager. Your support makes it possible to maintain the project,
           add new features, and provide better documentation for the community.
         </p>
       </div>

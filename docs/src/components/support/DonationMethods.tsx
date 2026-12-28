@@ -10,7 +10,7 @@ export default function DonationMethods() {
 
   return (
     <section className={styles.donationMethodsSection}>
-      <h2 className={styles.sectionTitle}>Support Our Development</h2>
+      <h2 className={styles.sectionTitle}>Support the Development</h2>
       <div className={styles.donationGrid}>
         {donationMethods.map((method) => (
           <DonationCard

@@ -18,14 +18,14 @@ But it is **very** wrong to rely solely on AI tools to write, review and test yo
 
 ### Announce Your Intent
 
-Before starting any work, please let us know what you want to contribute:
+Before starting any work, please announce what you want to contribute:
 
 - For existing issues: Comment on the issue stating you'd like to work on it
 - For new features/changes: Create a new issue first and mention that you want to work on it
 
-This helps us avoid redundant work, git conflicts, and contributions that may not align with the project's direction.
+This helps avoid redundant work, git conflicts, and contributions that may not align with the project's direction.
 
-**Wait for approval from the maintainers before proceeding with your contribution.**
+**Wait for approval from the maintainer before proceeding with your contribution.**
 
 ## Development Setup
 
@@ -325,17 +325,17 @@ git push origin feature/your-feature-name
 
 ### Help Test New Features
 
-We're always looking for testers to help validate new features before they are released. If you'd like to help test upcoming changes:
+Testers who help validate new features before they are released are always welcome. If you'd like to help test upcoming changes:
 
-1. Join our [Discord community](https://discord.gg/SCtMCgtsc4)
-2. Let us know you're interested in testing
-3. We'll provide you with pre-release builds and testing instructions
+1. Join the [Discord community](https://discord.gg/SCtMCgtsc4)
+2. Say that you're interested in testing
+3. You'll get pre-release builds and testing instructions
 
-Your feedback helps us catch issues early and deliver better releases.
+Your feedback helps catch issues early and makes releases better.
 
 ## Getting Help
 
-- Discord: Join our [Discord community](https://discord.gg/SCtMCgtsc4) for real-time help
+- Discord: Join the [Discord community](https://discord.gg/SCtMCgtsc4) for real-time help
 - Issues: Check existing [GitHub issues](https://github.com/Cleanuparr/Cleanuparr/issues) or create a new one
 - Documentation: Review the [complete documentation](https://cleanuparr.github.io/Cleanuparr/)
 

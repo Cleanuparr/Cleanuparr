@@ -12,7 +12,7 @@ export default function AlternativeSupport() {
       </h2>
       <p className={styles.alternativeDescription}>
         Not able to contribute financially? No problem! There are many other ways you can help support
-        the Cleanuparr project and our community:
+        the Cleanuparr project and its community:
       </p>
 
       <div className={styles.alternativeGrid}>
@@ -54,7 +54,7 @@ export default function AlternativeSupport() {
         </h3>
         <p style={{ margin: 0, opacity: 0.9, fontSize: '1.1rem', lineHeight: 1.6 }}>
           Every contribution, whether financial or through community participation, helps make Cleanuparr better for everyone.
-          We're grateful for your support and involvement in our open-source community.
+          Your support and involvement in the open-source community are appreciated.
         </p>
       </div>
     </section>

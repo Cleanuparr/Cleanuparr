@@ -84,8 +84,8 @@ export default function SupportBanner({ compact = false, showDismiss = false, on
 
       <p style={descriptionStyle}>
         {compact
-          ? 'Help us keep improving Cleanuparr for everyone!'
-          : 'Help us maintain and improve Cleanuparr by supporting our development efforts.'
+          ? 'Help keep improving Cleanuparr for everyone!'
+          : 'Help maintain and improve Cleanuparr by supporting its development.'
         }
       </p>
 
@@ -101,7 +101,7 @@ export default function SupportBanner({ compact = false, showDismiss = false, on
           e.currentTarget.style.transform = 'translateY(0)';
         }}
       >
-        {compact ? 'Support Us' : 'Support the Project'}
+        {compact ? 'Support Cleanuparr' : 'Support the Project'}
       </Link>
     </div>
   );
