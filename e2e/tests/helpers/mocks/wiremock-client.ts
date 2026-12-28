@@ -25,6 +25,10 @@ export interface MappingResponse {
   bodyFileName?: string;
   headers?: Record<string, string>;
   fixedDelayMilliseconds?: number;
+  chunkedDribbleDelay?: {
+    numberOfChunks: number;
+    totalDuration: number;
+  };
   proxyBaseUrl?: string;
   proxyUrlPrefixToRemove?: string;
   additionalProxyRequestHeaders?: Record<string, string>;
