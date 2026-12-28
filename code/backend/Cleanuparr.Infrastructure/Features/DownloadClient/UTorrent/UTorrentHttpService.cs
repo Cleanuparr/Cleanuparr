@@ -66,14 +66,17 @@ public class UTorrentHttpService : IUTorrentHttpService
             if (!response.IsSuccessStatusCode)
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
-                _logger.LogError("UTorrent API request failed: {StatusCode} - {Content}", response.StatusCode, errorContent);
-                
+                _logger.LogError(
+                    "UTorrent API request failed: {StatusCode} - response body length {ContentLength}",
+                    response.StatusCode,
+                    errorContent.Length);
+
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
                     throw new UTorrentAuthenticationException("Authentication failed - invalid credentials or token expired");
                 }
 
-                throw new UTorrentException($"HTTP request failed: {response.StatusCode} - {errorContent}");
+                throw new UTorrentException($"HTTP request failed: {response.StatusCode}");
             }
 
             var jsonResponse = await response.Content.ReadAsStringAsync();
@@ -120,24 +123,29 @@ public class UTorrentHttpService : IUTorrentHttpService
             if (!response.IsSuccessStatusCode)
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
-                _logger.LogError("Failed to retrieve authentication token: {StatusCode} - {Content}", 
-                    response.StatusCode, errorContent);
-                
+                _logger.LogError(
+                    "Failed to retrieve authentication token: {StatusCode} - response body length {ContentLength}",
+                    response.StatusCode,
+                    errorContent.Length);
+
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
                     throw new UTorrentAuthenticationException("Authentication failed - check username and password");
                 }
 
-                throw new UTorrentException($"Token retrieval failed: {response.StatusCode} - {errorContent}");
+                throw new UTorrentException($"Token retrieval failed: {response.StatusCode}");
             }
 
             var html = await response.Content.ReadAsStringAsync();
-            
+
             // Extract token from HTML
             var tokenMatch = TokenRegex.Match(html);
             if (!tokenMatch.Success)
             {
-                _logger.LogError("Failed to extract token from HTML response: {Html}", html);
+                _logger.LogError(
+                    "Failed to extract token from HTML response: {StatusCode} - response body length {ContentLength}",
+                    response.StatusCode,
+                    html.Length);
                 throw new UTorrentAuthenticationException("Failed to extract authentication token from response");
             }
 

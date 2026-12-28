@@ -42,6 +42,32 @@ public class DownloadClientSecretLeakTests
         factory.Logs.Entries.ShouldContain(entry => entry.Contains("***"));
     }
 
+    [Fact]
+    public async Task UTorrent_UnreadableTokenPage_LogsStatusAndLengthWithoutToken()
+    {
+        const string html = "<html><body>unexpected page token=top-secret-token</body></html>";
+        using TestFactory factory = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(html),
+        });
+        using HttpClient client = await TestApiClient.CreateAuthenticatedClientAsync(factory);
+
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/configuration/download_client/test", new
+        {
+            typeName = "uTorrent",
+            name = "ut-leak",
+            host = "http://ut.test:8080",
+            username = "admin",
+            password = "password",
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        string body = await response.Content.ReadAsStringAsync();
+        body.ShouldNotContain("top-secret-token");
+        factory.Logs.Entries.ShouldNotContain(entry => entry.Contains("top-secret-token"));
+        factory.Logs.Entries.ShouldContain(entry => entry.Contains($"response body length {html.Length}"));
+    }
+
     private sealed class TestFactory : CustomWebApplicationFactory
     {
         private readonly StubHttpClientProvider _httpClientProvider;
