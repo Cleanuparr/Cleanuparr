@@ -96,6 +96,53 @@ public class UTorrentClientTests
         ex.Message.ShouldContain("Failed to start torrents");
     }
 
+    [Fact]
+    public async Task TestConnectionAsync_SendsOneRequestWithoutAnAction()
+    {
+        _httpService.SendRawRequestAsync(Arg.Any<UTorrentRequest>(), "guid-cookie").Returns("{\"build\":30470}");
+
+        await _client.TestConnectionAsync();
+
+        await _httpService.Received(1).SendRawRequestAsync(Arg.Any<UTorrentRequest>(), Arg.Any<string>());
+        await _httpService.Received(1).SendRawRequestAsync(
+            Arg.Is<UTorrentRequest>(r => r.Action == "" && r.Token == "csrf-token" && r.Parameters.Count == 0),
+            "guid-cookie");
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_WhenTheClientFails_ThrowsUTorrentException()
+    {
+        _httpService.SendRawRequestAsync(Arg.Any<UTorrentRequest>(), Arg.Any<string>())
+            .ThrowsAsync(new HttpRequestException("connection refused"));
+
+        UTorrentException ex = await Should.ThrowAsync<UTorrentException>(() => _client.TestConnectionAsync());
+
+        ex.Message.ShouldContain("connection refused");
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_WhenTheReplyIsNotJson_ThrowsUTorrentException()
+    {
+        _httpService.SendRawRequestAsync(Arg.Any<UTorrentRequest>(), Arg.Any<string>())
+            .Returns("<html>login</html>");
+
+        await Should.ThrowAsync<UTorrentException>(() => _client.TestConnectionAsync());
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_WhenTheSessionIsStale_LogsInAgain()
+    {
+        _httpService.SendRawRequestAsync(Arg.Any<UTorrentRequest>(), Arg.Any<string>())
+            .Returns(
+                _ => throw new UTorrentException("HTTP request failed: BadRequest"),
+                _ => "{\"build\":30470}");
+
+        await _client.TestConnectionAsync();
+
+        await _authenticator.Received(1).InvalidateSessionAsync();
+        await _httpService.Received(2).SendRawRequestAsync(Arg.Any<UTorrentRequest>(), "guid-cookie");
+    }
+
     private static bool HasHash(UTorrentRequest request, string hash) =>
         request.Parameters.Any(p => p.Name == "hash" && p.Value == hash);
 }

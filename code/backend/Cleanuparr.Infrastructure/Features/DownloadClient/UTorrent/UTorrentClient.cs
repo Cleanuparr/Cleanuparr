@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cleanuparr.Domain.Entities.UTorrent.Request;
 using Cleanuparr.Domain.Entities.UTorrent.Response;
 using Cleanuparr.Domain.Exceptions;
@@ -54,7 +55,16 @@ public sealed class UTorrentClient
     /// <exception cref="UTorrentException">Authentication failed or the response could not be read.</exception>
     public async Task TestConnectionAsync()
     {
-        await GetTorrentsAsync();
+        try
+        {
+            string json = await SendAuthenticatedRequestAsync(UTorrentRequestFactory.CreateBuildRequest());
+            using JsonDocument _ = JsonDocument.Parse(json);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Connection test failed for µTorrent client '{ClientName}'", _config.Name);
+            throw new UTorrentException($"Failed to connect to µTorrent: {ex.Message}", ex);
+        }
     }
 
     /// <summary>
