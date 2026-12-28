@@ -103,12 +103,16 @@ jobs:
             const author = pr.data.user.login;
             if (headRepo !== `${context.repo.owner}/${context.repo.repo}` || !ALLOWED_USERS.includes(author.toLowerCase())) {
               core.warning(`PR #${pr.data.number} by ${author} from ${headRepo} is not allowed to run build commands.`);
-              await github.rest.reactions.createForIssueComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: context.payload.comment.id,
-                content: '-1'
-              });
+              try {
+                await github.rest.reactions.createForIssueComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: context.payload.comment.id,
+                  content: '-1'
+                });
+              } catch (e) {
+                console.log(`Could not add reaction: ${e}`);
+              }
               return;
             }
 
