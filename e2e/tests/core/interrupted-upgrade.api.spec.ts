@@ -5,8 +5,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, expect } from '@playwright/test';
+import { appImage } from '../helpers/test-lifecycle';
 
-const APP_IMAGE = process.env.APP_IMAGE ?? 'cleanuparr-e2e-app';
 const CONTAINER_PORT = '11011';
 const HEALTH_TIMEOUT_MS = 60_000;
 const DATABASES = ['cleanuparr.db', 'events.db', 'users.db'] as const;
@@ -46,7 +46,7 @@ function startContainer(name: string, volume: string): void {
     'PUID=1000',
     '-e',
     'PGID=1000',
-    APP_IMAGE,
+    appImage(),
   );
 }
 
@@ -117,7 +117,7 @@ function restoreDatabases(name: string, volume: string, directory: string): void
     `${volume}:/config`,
     '--entrypoint',
     'sh',
-    APP_IMAGE,
+    appImage(),
     '-c',
     'rm -f /config/*.db /config/*.db-wal /config/*.db-shm',
   );
@@ -135,7 +135,7 @@ function restoreDatabases(name: string, volume: string, directory: string): void
     `${volume}:/config`,
     '--entrypoint',
     'chown',
-    APP_IMAGE,
+    appImage(),
     '-R',
     '1000:1000',
     '/config',
