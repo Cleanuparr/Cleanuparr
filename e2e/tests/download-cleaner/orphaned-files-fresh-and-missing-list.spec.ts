@@ -164,6 +164,7 @@ test.describe.serial('Orphaned files cleanup: fresh entries and replies without 
 
     await downloadClientMock.stub(DownloadClientStubs.sabQueueWithoutSlotsStub());
     await downloadClientMock.stub(DownloadClientStubs.sabHistoryStub([]));
+    await downloadClientMock.stub(DownloadClientStubs.sabGetConfigStub('/downloads/incomplete'));
 
     await triggerAndSettle(token);
 
@@ -177,6 +178,7 @@ test.describe.serial('Orphaned files cleanup: fresh entries and replies without 
 
     await downloadClientMock.stub(DownloadClientStubs.sabQueueStub([]));
     await downloadClientMock.stub(DownloadClientStubs.sabHistoryWithoutSlotsStub());
+    await downloadClientMock.stub(DownloadClientStubs.sabGetConfigStub('/downloads/incomplete'));
 
     await triggerAndSettle(token);
 
