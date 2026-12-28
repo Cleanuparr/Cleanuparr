@@ -124,9 +124,9 @@ public class RTorrentClientTests
             """;
     }
 
-    private static string MulticallFaultResponse(params string[] faults)
+    private static string MulticallEntriesResponse(params string[] entries)
     {
-        string results = string.Concat(faults);
+        string results = string.Concat(entries);
         return $"""
             <?xml version="1.0" encoding="UTF-8"?>
             <methodResponse><params><param><value><array><data>
@@ -203,7 +203,7 @@ public class RTorrentClientTests
     public async Task GetTorrentAsync_WhenMulticallReturnsFaultsForEveryEntry_ReturnsNullWithoutFallback()
     {
         string[] faults = Enumerable.Repeat(FaultCell("Could not find info-hash."), 15).ToArray();
-        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallFaultResponse(faults));
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallEntriesResponse(faults));
 
         RTorrentTorrent? first = await client.GetTorrentAsync("MISSING");
         RTorrentTorrent? second = await client.GetTorrentAsync("MISSING");
@@ -229,7 +229,7 @@ public class RTorrentClientTests
     }
 
     [Fact]
-    public async Task GetTorrentAsync_WhenMulticallUnsupported_FallsBackToSingleCallsAndRemembers()
+    public async Task GetTorrentAsync_WhenMulticallFaults_FallsBackAndTriesAgainNextTime()
     {
         (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient("");
         handler.SetupResponse(async (request, cancellationToken) =>
@@ -260,8 +260,8 @@ public class RTorrentClientTests
         RTorrentTorrent? second = await client.GetTorrentAsync("HASH1");
 
         second.ShouldNotBeNull();
-        handler.CapturedRequests.Count.ShouldBe(31);
-        handler.CapturedRequestBodies.Skip(16).ShouldAllBe(b => !b!.Contains("system.multicall"));
+        handler.CapturedRequests.Count.ShouldBe(32);
+        handler.CapturedRequestBodies[16]!.ShouldContain("system.multicall");
     }
 
     [Fact]
@@ -289,6 +289,38 @@ public class RTorrentClientTests
         first.ShouldNotBeNull();
         second.ShouldNotBeNull();
         handler.CapturedRequests.Count.ShouldBe(32);
+    }
+
+    [Theory]
+    [InlineData("<string>no array</string>")]
+    [InlineData("<array></array>")]
+    public async Task GetTorrentAsync_WhenMulticallReplyHoldsNoResults_ReturnsNull(string valueXml)
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(SingleResponse(valueXml));
+
+        RTorrentTorrent? torrent = await client.GetTorrentAsync("HASH1");
+
+        torrent.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("<value><string>bare</string></value>")]
+    [InlineData("<value><array></array></value>")]
+    [InlineData("<value><array><data></data></array></value>")]
+    [InlineData("<value><struct></struct></value>")]
+    public async Task GetTorrentAsync_WhenOneMulticallEntryIsMalformed_ReturnsNull(string entry)
+    {
+        string[] entries = TorrentCells()
+            .Select(cell => $"<value><array><data>{cell}</data></array></value>")
+            .ToArray();
+        entries[^1] = entry;
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(MulticallEntriesResponse(entries));
+
+        RTorrentTorrent? torrent = await client.GetTorrentAsync("HASH1");
+
+        torrent.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
     }
 
     [Fact]

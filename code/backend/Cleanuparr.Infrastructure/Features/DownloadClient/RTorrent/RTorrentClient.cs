@@ -15,7 +15,6 @@ public sealed class RTorrentClient
 {
     private readonly DownloadClientConfig _config;
     private readonly HttpClient _httpClient;
-    private bool _multicallUnsupported;
 
     // Fields to request when fetching torrent data via d.multicall2
     private static readonly string[] TorrentFields =
@@ -79,30 +78,18 @@ public sealed class RTorrentClient
     {
         try
         {
-            if (!_multicallUnsupported)
+            XElement response;
+            try
             {
-                XElement? response = null;
-                try
-                {
-                    response = await CallMulticallAsync(hash);
-                }
-                catch (RTorrentClientException)
-                {
-                    // Older servers fault the whole call when system.multicall is missing.
-                    _multicallUnsupported = true;
-                }
-                catch (HttpRequestException exception) when (exception.StatusCode is not null)
-                {
-                    // Not remembered, because the error may be temporary.
-                }
-
-                if (response != null)
-                {
-                    return ParseMulticallTorrent(response);
-                }
+                response = await CallMulticallAsync(hash);
+            }
+            catch (Exception exception) when (exception is RTorrentClientException or HttpRequestException { StatusCode: not null })
+            {
+                // An old server or a proxy may refuse system.multicall.
+                return await GetTorrentWithSingleCallsAsync(hash);
             }
 
-            return await GetTorrentWithSingleCallsAsync(hash);
+            return ParseMulticallTorrent(response);
         }
         catch (RTorrentClientException)
         {
@@ -145,7 +132,7 @@ public sealed class RTorrentClient
         return ParseXmlRpcResponse(responseXml);
     }
 
-    private RTorrentTorrent? ParseMulticallTorrent(XElement value)
+    private static RTorrentTorrent? ParseMulticallTorrent(XElement value)
     {
         XElement? data = value.Element("array")?.Element("data");
         if (data == null)
