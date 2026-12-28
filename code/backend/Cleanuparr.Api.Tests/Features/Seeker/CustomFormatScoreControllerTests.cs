@@ -547,10 +547,12 @@ public class CustomFormatScoreControllerTests : IDisposable
         sonarrStats.RecentUpgrades.ShouldBe(2);
     }
 
-    [Fact]
-    public async Task GetStats_WithHistoryAtWindowBoundary_IncludesUpgrade()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1_234_567)]
+    public async Task GetStats_WithHistoryAtWindowBoundary_IncludesUpgrade(long extraTicks)
     {
-        DateTimeOffset now = new(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
+        DateTimeOffset now = new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero).AddTicks(extraTicks);
         FakeTimeProvider timeProvider = new(now);
         CustomFormatScoreController controller = new(_dataContext, _eventsContext, new SqliteDatabaseProvider(), timeProvider);
         var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);

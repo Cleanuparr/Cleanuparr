@@ -421,7 +421,7 @@ public sealed class CustomFormatScoreController : ControllerBase
             """;
 
         List<ScoreUpgradeCount> upgradeCounts = await _eventsContext.Database
-            .SqlQueryRaw<ScoreUpgradeCount>(upgradeCountsSql, sevenDaysAgo)
+            .SqlQueryRaw<ScoreUpgradeCount>(upgradeCountsSql, sevenDaysAgo.UtcDateTime)
             .ToListAsync();
 
         int recentUpgrades = (int)upgradeCounts.Sum(u => u.UpgradeCount);
