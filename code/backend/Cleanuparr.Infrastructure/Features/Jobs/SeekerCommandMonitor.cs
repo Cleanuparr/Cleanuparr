@@ -161,7 +161,10 @@ public class SeekerCommandMonitor : BackgroundService
 
         foreach (SeekerCommandTracker tracker in trackers.Where(t => IsTerminal(t.Status)))
         {
-            stoppingToken.ThrowIfCancellationRequested();
+            if (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
 
             didWork = true;
             bool recheckPending = _emptyQueueRechecks.Contains(tracker.Id);
@@ -187,7 +190,8 @@ public class SeekerCommandMonitor : BackgroundService
 
         try
         {
-            await eventsContext.SaveChangesAsync(stoppingToken);
+            // An unsaved tracker would publish its outcome again after the restart.
+            await eventsContext.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateConcurrencyException ex)
         {

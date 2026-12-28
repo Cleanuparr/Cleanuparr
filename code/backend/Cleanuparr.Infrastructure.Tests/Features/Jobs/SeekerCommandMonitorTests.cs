@@ -462,6 +462,33 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Saves_the_published_outcome_when_the_app_stops_before_the_next_one()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+        AddTracker(radarrInstance.Id, Guid.NewGuid(), commandId: 1, status: SearchCommandStatus.Failed);
+        AddTracker(radarrInstance.Id, Guid.NewGuid(), commandId: 2, status: SearchCommandStatus.Failed);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        _eventPublisher
+            .When(publisher => publisher.PublishSearchCompleted(
+                Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>()))
+            .Do(_ => _cts.Cancel());
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(_sut.ExecuteTask!);
+        await _sut.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Assert
+        _eventPublisher.ReceivedCalls()
+            .Count(call => call.GetMethodInfo().Name == nameof(IEventPublisher.PublishSearchCompleted))
+            .ShouldBe(1);
+        (await _eventsContext.SeekerCommandTrackers.AsNoTracking().CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Keeps_the_tracker_when_publishing_the_outcome_fails()
     {
         // Arrange
