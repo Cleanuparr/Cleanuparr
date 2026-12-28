@@ -162,7 +162,9 @@ If you want to **restrict access to a single identity**, click the **Link Accoun
 4. You are redirected back to Cleanuparr with a success message.
 
 <Note>
-You can re-link at any time by clicking **Re-link**. This replaces the currently linked identity with the new one.
+You can re-link at any time by clicking **Re-link**. This replaces the currently linked identity with the new one. Linking and unlinking ask for your account password.
+
+Unlinking through the API (`DELETE /api/account/oidc/link`) requires your account password in the `X-Current-Password` header. The password must be percent-encoded, with a space as `%20`.
 </Note>
 
 </ConfigSection>
@@ -198,6 +200,8 @@ curl -H "X-Api-Key: YOUR_API_KEY" http://localhost:11011/api/v2/stats
 curl "http://localhost:11011/api/v2/stats?apikey=YOUR_API_KEY"
 ```
 
+Reading the key through the API (`GET /api/account/api-key`) requires your account password in the `X-Current-Password` header. The password must be percent-encoded, with a space as `%20`.
+
 </ConfigSection>
 
 <ConfigSection
@@ -205,6 +209,8 @@ curl "http://localhost:11011/api/v2/stats?apikey=YOUR_API_KEY"
 >
 
 Generates a new key and invalidates the old one.
+
+Regenerating through the API (`POST /api/account/api-key/regenerate`) requires your account password in the `X-Current-Password` header. The password must be percent-encoded, with a space as `%20`.
 
 </ConfigSection>
 

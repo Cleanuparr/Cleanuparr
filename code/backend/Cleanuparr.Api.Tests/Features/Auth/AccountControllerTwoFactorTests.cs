@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
@@ -378,6 +379,7 @@ public class AccountControllerTwoFactorTests : IClassFixture<CustomWebApplicatio
         string loginToken = await RequestLoginToken();
 
         HttpClient bearerClient = _factory.CreateClient();
+        bearerClient.AddCurrentPassword(Password);
         bearerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginToken);
         HttpResponseMessage apiKeyResponse = await bearerClient.GetAsync("/api/account/api-key");
 
@@ -407,6 +409,7 @@ public class AccountControllerTwoFactorTests : IClassFixture<CustomWebApplicatio
         string accessToken = body.GetProperty("accessToken").GetString()!;
 
         HttpClient bearerClient = _factory.CreateClient();
+        bearerClient.AddCurrentPassword(Password);
         bearerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         HttpResponseMessage apiKeyResponse = await bearerClient.GetAsync("/api/account/api-key");
 
@@ -421,6 +424,7 @@ public class AccountControllerTwoFactorTests : IClassFixture<CustomWebApplicatio
         string legacyLoginToken = await CreateLegacyLoginToken();
 
         HttpClient bearerClient = _factory.CreateClient();
+        bearerClient.AddCurrentPassword(Password);
         bearerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", legacyLoginToken);
         HttpResponseMessage apiKeyResponse = await bearerClient.GetAsync("/api/account/api-key");
 

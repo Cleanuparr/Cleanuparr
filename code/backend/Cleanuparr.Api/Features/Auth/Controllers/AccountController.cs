@@ -78,6 +78,8 @@ public sealed class AccountController : ControllerBase
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             if (await IsOidcExclusiveModeActive())
             {
                 return this.ProblemResult(StatusCodes.Status403Forbidden, "Password changes are disabled while OIDC exclusive mode is active.");
@@ -89,9 +91,11 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.CurrentPassword, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Current password is incorrect");
+                return await CredentialFailureAsync(user, "Current password is incorrect");
             }
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -101,6 +105,7 @@ public sealed class AccountController : ControllerBase
 
             await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("Password changed for user {Username}", user.Username);
 
@@ -119,6 +124,8 @@ public sealed class AccountController : ControllerBase
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             if (await IsOidcExclusiveModeActive())
             {
                 return this.ProblemResult(StatusCodes.Status403Forbidden, "Username changes are disabled while OIDC exclusive mode is active.");
@@ -130,9 +137,11 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.CurrentPassword, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Current password is incorrect");
+                return await CredentialFailureAsync(user, "Current password is incorrect");
             }
 
             // Login compares the stored value, so surrounding whitespace would lock the user out
@@ -156,6 +165,7 @@ public sealed class AccountController : ControllerBase
 
             await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("Username changed from {PreviousUsername} to {Username}",
                 previousUsername.SanitizeForLog(), newUsername.SanitizeForLog());
@@ -173,13 +183,15 @@ public sealed class AccountController : ControllerBase
     {
         User user;
         string? failureMessage = null;
-        int retryAfterSeconds = 0;
         TotpSetupResponse? setup = null;
+        IActionResult? failure = null;
 
         await UsersContext.Lock.WaitAsync();
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             User? currentUser = await GetCurrentUser(includeRecoveryCodes: true);
             if (currentUser is null)
             {
@@ -188,10 +200,7 @@ public sealed class AccountController : ControllerBase
 
             user = currentUser;
 
-            if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
-            {
-                throw new RateLimitException("Account is locked", remaining);
-            }
+            _loginAttemptTracker.ThrowIfLockedOut(user);
 
             // Verify current credentials
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
@@ -211,11 +220,11 @@ public sealed class AccountController : ControllerBase
 
             if (failureMessage is not null)
             {
-                retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+                failure = await CredentialFailureAsync(user, failureMessage);
             }
             else
             {
-                await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+                await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: true);
             }
         }
         finally
@@ -223,10 +232,9 @@ public sealed class AccountController : ControllerBase
             UsersContext.Lock.Release();
         }
 
-        if (failureMessage is not null)
+        if (failure is not null)
         {
-            return this.ProblemResult(StatusCodes.Status400BadRequest, failureMessage,
-                extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+            return failure;
         }
 
         _logger.LogInformation("2FA regenerated for user {Username}", user.Username);
@@ -241,6 +249,8 @@ public sealed class AccountController : ControllerBase
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await GetCurrentUser(includeRecoveryCodes: true);
             if (user is null)
             {
@@ -252,14 +262,17 @@ public sealed class AccountController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status409Conflict, "2FA is already enabled");
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Incorrect password");
+                return await CredentialFailureAsync(user, "Incorrect password");
             }
 
             TotpSetupResponse setup = TwoFactorSecretRotation.Rotate(_totpService, _usersContext, user, _timeProvider);
 
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("2FA setup generated for user {Username}", user.Username);
 
@@ -278,6 +291,8 @@ public sealed class AccountController : ControllerBase
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await GetCurrentUser();
             if (user is null)
             {
@@ -318,12 +333,14 @@ public sealed class AccountController : ControllerBase
     {
         User user;
         string? failureMessage = null;
-        int retryAfterSeconds = 0;
+        IActionResult? failure = null;
 
         await UsersContext.Lock.WaitAsync();
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             User? currentUser = await GetCurrentUser(includeRecoveryCodes: true);
             if (currentUser is null)
             {
@@ -337,10 +354,7 @@ public sealed class AccountController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status400BadRequest, "2FA is not enabled");
             }
 
-            if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
-            {
-                throw new RateLimitException("Account is locked", remaining);
-            }
+            _loginAttemptTracker.ThrowIfLockedOut(user);
 
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
             {
@@ -364,11 +378,11 @@ public sealed class AccountController : ControllerBase
 
             if (failureMessage is not null)
             {
-                retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+                failure = await CredentialFailureAsync(user, failureMessage);
             }
             else
             {
-                await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+                await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: true);
             }
         }
         finally
@@ -376,10 +390,9 @@ public sealed class AccountController : ControllerBase
             UsersContext.Lock.Release();
         }
 
-        if (failureMessage is not null)
+        if (failure is not null)
         {
-            return this.ProblemResult(StatusCodes.Status400BadRequest, failureMessage,
-                extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+            return failure;
         }
 
         _logger.LogInformation("2FA disabled for user {Username}", user.Username);
@@ -388,6 +401,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpGet("api-key")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> GetApiKey()
     {
         var user = await GetCurrentUser();
@@ -400,35 +414,45 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("api-key/regenerate")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> RegenerateApiKey()
     {
-        if (ApiKeyConfigProvider.ConfiguredKey is not null)
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            return this.ProblemResult(
-                StatusCodes.Status409Conflict,
-                $"Regeneration disabled because the {ConfigurationKeys.ApiKey} environment variable is set");
-        }
+            if (ApiKeyConfigProvider.ConfiguredKey is not null)
+            {
+                return this.ProblemResult(
+                    StatusCodes.Status409Conflict,
+                    $"Regeneration disabled because the {ConfigurationKeys.ApiKey} environment variable is set");
+            }
 
-        var user = await GetCurrentUser();
-        if (user is null)
+            User? user = await GetCurrentUserFreshAsync();
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+
+            byte[] bytes = new byte[Constants.TokenByteLength];
+            using RandomNumberGenerator rng = RandomNumberGenerator.Create();
+            rng.GetBytes(bytes);
+
+            user.ApiKey = Convert.ToHexString(bytes).ToLowerInvariant();
+            user.UpdatedAt = _timeProvider.GetUtcNow();
+            await _usersContext.SaveChangesAsync();
+
+            _logger.LogInformation("API key regenerated for user {Username}", user.Username);
+
+            return Ok(new { apiKey = user.ApiKey });
+        }
+        finally
         {
-            return Unauthorized();
+            UsersContext.Lock.Release();
         }
-
-        var bytes = new byte[Constants.TokenByteLength];
-        using var rng = RandomNumberGenerator.Create();
-        rng.GetBytes(bytes);
-
-        user.ApiKey = Convert.ToHexString(bytes).ToLowerInvariant();
-        user.UpdatedAt = _timeProvider.GetUtcNow();
-        await _usersContext.SaveChangesAsync();
-
-        _logger.LogInformation("API key regenerated for user {Username}", user.Username);
-
-        return Ok(new { apiKey = user.ApiKey });
     }
 
     [HttpPost("plex/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> StartPlexLink()
     {
         if (await IsOidcExclusiveModeActive())
@@ -436,12 +460,26 @@ public sealed class AccountController : ControllerBase
             return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
         }
 
-        var pin = await _plexAuthService.RequestPin();
+        PlexPinResult pin = await _plexAuthService.RequestPin();
 
-        return Ok(new { pinId = pin.PinId, authUrl = pin.AuthUrl });
+        await UsersContext.Lock.WaitAsync();
+        try
+        {
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
+            }
+
+            return Ok(new { pinId = pin.PinId, authUrl = pin.AuthUrl });
+        }
+        finally
+        {
+            UsersContext.Lock.Release();
+        }
     }
 
     [HttpPost("plex/link/verify")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> VerifyPlexLink([FromBody] PlexPinRequest request)
     {
         if (await IsOidcExclusiveModeActive())
@@ -449,58 +487,80 @@ public sealed class AccountController : ControllerBase
             return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
         }
 
-        var pinResult = await _plexAuthService.CheckPin(request.PinId);
+        PlexPinCheckResult pinResult = await _plexAuthService.CheckPin(request.PinId);
 
         if (!pinResult.Completed || pinResult.AuthToken is null)
         {
             return Ok(new { completed = false });
         }
 
-        var plexAccount = await _plexAuthService.GetAccount(pinResult.AuthToken);
+        PlexAccountInfo plexAccount = await _plexAuthService.GetAccount(pinResult.AuthToken);
 
-        var user = await GetCurrentUser();
-        if (user is null)
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            return Unauthorized();
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
+            }
+
+            User? user = await GetCurrentUserFreshAsync();
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+
+            user.PlexAccountId = plexAccount.AccountId;
+            user.PlexUsername = plexAccount.Username;
+            user.PlexEmail = plexAccount.Email;
+            user.PlexAuthToken = pinResult.AuthToken;
+            user.UpdatedAt = _timeProvider.GetUtcNow();
+            await _usersContext.SaveChangesAsync();
+
+            _logger.LogInformation("Plex account linked for user {Username}: {PlexUsername}",
+                user.Username, plexAccount.Username);
+
+            return Ok(new { completed = true, plexUsername = plexAccount.Username });
         }
-
-        user.PlexAccountId = plexAccount.AccountId;
-        user.PlexUsername = plexAccount.Username;
-        user.PlexEmail = plexAccount.Email;
-        user.PlexAuthToken = pinResult.AuthToken;
-        user.UpdatedAt = _timeProvider.GetUtcNow();
-        await _usersContext.SaveChangesAsync();
-
-        _logger.LogInformation("Plex account linked for user {Username}: {PlexUsername}",
-            user.Username, plexAccount.Username);
-
-        return Ok(new { completed = true, plexUsername = plexAccount.Username });
+        finally
+        {
+            UsersContext.Lock.Release();
+        }
     }
 
     [HttpDelete("plex/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UnlinkPlex()
     {
-        if (await IsOidcExclusiveModeActive())
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
-        }
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex account management is disabled while OIDC exclusive mode is active.");
+            }
 
-        var user = await GetCurrentUser();
-        if (user is null)
+            User? user = await GetCurrentUserFreshAsync();
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+
+            user.PlexAccountId = null;
+            user.PlexUsername = null;
+            user.PlexEmail = null;
+            user.PlexAuthToken = null;
+            user.UpdatedAt = _timeProvider.GetUtcNow();
+            await _usersContext.SaveChangesAsync();
+
+            _logger.LogInformation("Plex account unlinked for user {Username}", user.Username);
+
+            return Ok(new { Message = "Plex account unlinked" });
+        }
+        finally
         {
-            return Unauthorized();
+            UsersContext.Lock.Release();
         }
-
-        user.PlexAccountId = null;
-        user.PlexUsername = null;
-        user.PlexEmail = null;
-        user.PlexAuthToken = null;
-        user.UpdatedAt = _timeProvider.GetUtcNow();
-        await _usersContext.SaveChangesAsync();
-
-        _logger.LogInformation("Plex account unlinked for user {Username}", user.Username);
-
-        return Ok(new { Message = "Plex account unlinked" });
     }
 
     [HttpGet("oidc")]
@@ -516,13 +576,14 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPut("oidc")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UpdateOidcConfig([FromBody] UpdateOidcConfigRequest request)
     {
         await UsersContext.Lock.WaitAsync();
 
         try
         {
-            User? user = await GetCurrentUser();
+            User? user = await GetCurrentUserFreshAsync();
             if (user is null)
             {
                 return Unauthorized();
@@ -542,9 +603,10 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("oidc/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> StartOidcLink()
     {
-        var user = await GetCurrentUser();
+        User? user = await GetCurrentUser();
         if (user is null)
         {
             return Unauthorized();
@@ -555,17 +617,38 @@ public sealed class AccountController : ControllerBase
             return this.ProblemResult(StatusCodes.Status400BadRequest, "OIDC is not enabled");
         }
 
-        var redirectUri = GetOidcLinkCallbackUrl(user.Oidc.RedirectUrl);
+        string redirectUri = GetOidcLinkCallbackUrl(user.Oidc.RedirectUrl);
         _logger.LogDebug("OIDC link start: using redirect URI {RedirectUri}", redirectUri);
 
+        OidcAuthorizationResult result;
         try
         {
-            var result = await _oidcAuthService.StartAuthorization(redirectUri, user.Id.ToString());
-            return Ok(new OidcStartResponse { AuthorizationUrl = result.AuthorizationUrl });
+            result = await _oidcAuthService.StartAuthorization(redirectUri, user.Id.ToString());
         }
         catch (InvalidOperationException ex)
         {
             throw new RateLimitException(ex.Message, ex);
+        }
+
+        await UsersContext.Lock.WaitAsync();
+        try
+        {
+            User? current = await GetCurrentUserFreshAsync();
+            if (current is null)
+            {
+                return Unauthorized();
+            }
+
+            if (current.Oidc is not { Enabled: true })
+            {
+                return this.ProblemResult(StatusCodes.Status400BadRequest, "OIDC is not enabled");
+            }
+
+            return Ok(new OidcStartResponse { AuthorizationUrl = result.AuthorizationUrl });
+        }
+        finally
+        {
+            UsersContext.Lock.Release();
         }
     }
 
@@ -589,10 +672,12 @@ public sealed class AccountController : ControllerBase
         }
 
         // Fetch any user to get the configured redirect URL for the OIDC callback
-        var oidcConfig = (await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync())?.Oidc;
-        var redirectUri = GetOidcLinkCallbackUrl(oidcConfig?.RedirectUrl);
+        OidcConfig? oidcConfig = (await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync())?.Oidc;
+        string? issuerUrl = oidcConfig?.IssuerUrl;
+        string? clientId = oidcConfig?.ClientId;
+        string redirectUri = GetOidcLinkCallbackUrl(oidcConfig?.RedirectUrl);
         _logger.LogDebug("OIDC link callback: using redirect URI {RedirectUri}", redirectUri);
-        var result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
+        OidcCallbackResult result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
 
         if (!result.Success || string.IsNullOrEmpty(result.Subject))
         {
@@ -609,31 +694,53 @@ public sealed class AccountController : ControllerBase
         }
 
         // Save the authorized subject to the user's OIDC config
-        var user = await _usersContext.Users.FirstOrDefaultAsync(u => u.Id == initiatorId);
-
-        if (user is null)
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            _logger.LogWarning("OIDC link callback initiator user not found: {UserId}", result.InitiatorUserId);
-            return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
+            _usersContext.ChangeTracker.Clear();
+            User? user = await _usersContext.Users.FirstOrDefaultAsync(u => u.Id == initiatorId);
+
+            if (user is null)
+            {
+                _logger.LogWarning("OIDC link callback initiator user not found: {UserId}", result.InitiatorUserId);
+                return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
+            }
+
+            if (!OidcSettingsMatcher.Matches(issuerUrl, clientId, user.Oidc))
+            {
+                _logger.LogWarning("OIDC link rejected because settings changed during authentication");
+                return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
+            }
+
+            if (user.Oidc is not { Enabled: true })
+            {
+                _logger.LogWarning("OIDC link callback rejected because OIDC is disabled");
+                return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
+            }
+
+            user.Oidc.AuthorizedSubject = result.Subject;
+            user.UpdatedAt = _timeProvider.GetUtcNow();
+            await _usersContext.SaveChangesAsync();
+
+            _logger.LogInformation("OIDC account linked with subject: {Subject} by user: {Username}",
+                result.Subject, user.Username);
+
+            return Redirect($"{basePath}/settings/account?oidc_link=success");
         }
-
-        user.Oidc.AuthorizedSubject = result.Subject;
-        user.UpdatedAt = _timeProvider.GetUtcNow();
-        await _usersContext.SaveChangesAsync();
-
-        _logger.LogInformation("OIDC account linked with subject: {Subject} by user: {Username}",
-            result.Subject, user.Username);
-
-        return Redirect($"{basePath}/settings/account?oidc_link=success");
+        finally
+        {
+            UsersContext.Lock.Release();
+        }
     }
 
     [HttpDelete("oidc/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UnlinkOidc()
     {
         await UsersContext.Lock.WaitAsync();
         try
         {
-            var user = await GetCurrentUser();
+            User? user = await GetCurrentUserFreshAsync();
             if (user is null)
             {
                 return Unauthorized();
@@ -676,6 +783,8 @@ public sealed class AccountController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await GetCurrentUser();
             if (user is null)
             {
@@ -727,6 +836,24 @@ public sealed class AccountController : ControllerBase
         }
     }
 
+    private async Task<IActionResult> CredentialFailureAsync(User user, string detail)
+    {
+        int retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+        return this.ProblemResult(
+            StatusCodes.Status400BadRequest,
+            detail,
+            extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+    }
+
+    private async Task ResetAttemptsAfterSuccessAsync(User user, bool secondFactorVerified)
+    {
+        // Password-only confirmation leaves a 2FA-enabled login incomplete.
+        if (secondFactorVerified || !user.TotpEnabled)
+        {
+            await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+        }
+    }
+
     private string GetOidcLinkCallbackUrl(string? redirectUrl = null)
     {
         var baseUrl = string.IsNullOrEmpty(redirectUrl)
@@ -760,6 +887,13 @@ public sealed class AccountController : ControllerBase
 
         var oidc = user.Oidc;
         return oidc is { Enabled: true, ExclusiveMode: true };
+    }
+
+    private async Task<User?> GetCurrentUserFreshAsync()
+    {
+        // The RequireCurrentPassword filter may have tracked the user before this action took the lock.
+        _usersContext.ChangeTracker.Clear();
+        return await GetCurrentUser();
     }
 
     private async Task<User?> GetCurrentUser(bool includeRecoveryCodes = false)

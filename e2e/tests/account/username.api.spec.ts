@@ -49,9 +49,14 @@ test.describe.serial('Account — change username', () => {
   test('rejects a wrong password and keeps the username', async ({ api }) => {
     const res = await api.account.changeUsername('not-the-password', RENAMED);
     expect(res.status).toBe(400);
+    const rejection = await res.json();
+    expect(rejection.detail).toBe('Current password is incorrect');
+    expect(rejection.retryAfterSeconds).toBeGreaterThan(0);
 
     const body = await (await api.account.get()).json();
     expect(body.username).toBe(TEST_CONFIG.adminUsername);
+
+    await new Promise((resolve) => setTimeout(resolve, rejection.retryAfterSeconds * 1000 + 300));
   });
 
   test('rejects a username shorter than three characters', async ({ api }) => {

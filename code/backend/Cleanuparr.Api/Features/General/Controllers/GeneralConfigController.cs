@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 
+using Cleanuparr.Api.Features.Auth;
 using Cleanuparr.Api.Features.General.Contracts.Requests;
 using Cleanuparr.Api.Features.General.Contracts.Responses;
 using Cleanuparr.Infrastructure.Features.DryRun;
@@ -51,13 +52,30 @@ public sealed class GeneralConfigController : ControllerBase
 
     [HttpPut("general")]
     public async Task<IActionResult> UpdateGeneralConfig(
-        [FromBody] UpdateGeneralConfigRequest request)
+        [FromBody] UpdateGeneralConfigRequest request,
+        [FromServices] CurrentPasswordService currentPasswordService)
     {
         await DataContext.Lock.WaitAsync();
         try
         {
-            var config = await _dataContext.GeneralConfigs
+            GeneralConfig config = await _dataContext.GeneralConfigs
                 .FirstAsync();
+
+            UpdateAuthConfigRequest auth = request.Auth ?? new UpdateAuthConfigRequest();
+            List<string> trustedNetworks = auth.TrustedNetworks ?? [];
+
+            bool authChanged = auth.DisableAuthForLocalAddresses != config.Auth.DisableAuthForLocalAddresses
+                || auth.TrustForwardedHeaders != config.Auth.TrustForwardedHeaders
+                || !trustedNetworks.SequenceEqual(config.Auth.TrustedNetworks);
+
+            if (authChanged)
+            {
+                IActionResult? failure = await currentPasswordService.ValidateAsync(HttpContext);
+                if (failure is not null)
+                {
+                    return failure;
+                }
+            }
 
             bool wasDryRun = config.DryRun;
 

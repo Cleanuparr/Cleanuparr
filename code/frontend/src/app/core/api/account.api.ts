@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { currentPasswordHeaders } from '@core/auth/current-password';
 import { OidcConfig } from '@shared/models/oidc-config.model';
 
 export interface AccountInfo {
@@ -83,12 +84,20 @@ export class AccountApi {
     return this.http.post<{ apiKey: string }>('/api/account/api-key/regenerate', {});
   }
 
-  linkPlex(): Observable<PlexPinResponse> {
-    return this.http.post<PlexPinResponse>('/api/account/plex/link', {});
+  linkPlex(password: string): Observable<PlexPinResponse> {
+    return this.http.post<PlexPinResponse>(
+      '/api/account/plex/link',
+      {},
+      { headers: currentPasswordHeaders(password) },
+    );
   }
 
-  verifyPlexLink(pinId: number): Observable<PlexPinStatus> {
-    return this.http.post<PlexPinStatus>('/api/account/plex/link/verify', { pinId });
+  verifyPlexLink(pinId: number, password: string): Observable<PlexPinStatus> {
+    return this.http.post<PlexPinStatus>(
+      '/api/account/plex/link/verify',
+      { pinId },
+      { headers: currentPasswordHeaders(password) },
+    );
   }
 
   unlinkPlex(): Observable<void> {

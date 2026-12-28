@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, input, signal } from '@angu
 import { CardComponent, ButtonComponent, SpinnerComponent, LabelComponent, TooltipComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
@@ -38,7 +39,11 @@ export class ApiKeyCardComponent {
         this.apiKey.set(result.apiKey);
         this.apiKeyRevealed.set(true);
       },
-      error: (err: ApiError) => this.toast.error(`Failed to load API key: ${err.message}`),
+      error: (err: ApiError) => {
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(`Failed to load API key: ${err.message}`);
+        }
+      },
     });
   }
 
@@ -67,7 +72,9 @@ export class ApiKeyCardComponent {
         this.regeneratingApiKey.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.regeneratingApiKey.set(false);
       },
     });

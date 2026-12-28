@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { AccountApi } from './account.api';
 
-type HttpStub = (url: string, body?: unknown) => Observable<null>;
+type HttpStub = (url: string, body?: unknown, options?: unknown) => Observable<null>;
 
 describe('AccountApi', () => {
   function setup() {
@@ -86,14 +86,16 @@ describe('AccountApi', () => {
 
   it('covers the Plex link lifecycle', () => {
     const { api, post, delete: del } = setup();
+    const password = 'päss密';
+    const options = { headers: { 'X-Current-Password': encodeURIComponent(password) } };
 
-    api.linkPlex();
-    api.verifyPlexLink(42);
+    api.linkPlex(password);
+    api.verifyPlexLink(42, password);
     api.unlinkPlex();
 
     expect(post.mock.calls).toEqual([
-      ['/api/account/plex/link', {}],
-      ['/api/account/plex/link/verify', { pinId: 42 }],
+      ['/api/account/plex/link', {}, options],
+      ['/api/account/plex/link/verify', { pinId: 42 }, options],
     ]);
     expect(del).toHaveBeenCalledWith('/api/account/plex/link');
   });

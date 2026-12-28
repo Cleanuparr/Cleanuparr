@@ -1,3 +1,4 @@
+import { currentPasswordHeaders } from '../current-password';
 import { ApiClient } from './client';
 
 export class AccountApi {
@@ -32,11 +33,14 @@ export class AccountApi {
   }
 
   getApiKey(): Promise<Response> {
-    return this.client.get('/api/account/api-key');
+    return this.client.request('/api/account/api-key', { headers: currentPasswordHeaders() });
   }
 
   regenerateApiKey(): Promise<Response> {
-    return this.client.post('/api/account/api-key/regenerate');
+    return this.client.request('/api/account/api-key/regenerate', {
+      method: 'POST',
+      headers: currentPasswordHeaders(),
+    });
   }
 
   getOidcConfig(): Promise<Response> {
@@ -44,11 +48,25 @@ export class AccountApi {
   }
 
   updateOidcConfig(config: Record<string, unknown>): Promise<Response> {
-    return this.client.put('/api/account/oidc', config);
+    return this.client.request('/api/account/oidc', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...currentPasswordHeaders() },
+      body: JSON.stringify(config),
+    });
   }
 
-  unlinkOidc(): Promise<Response> {
-    return this.client.delete('/api/account/oidc/link');
+  unlinkPlex(password?: string): Promise<Response> {
+    return this.client.request('/api/account/plex/link', {
+      method: 'DELETE',
+      headers: currentPasswordHeaders(password),
+    });
+  }
+
+  unlinkOidc(password?: string): Promise<Response> {
+    return this.client.request('/api/account/oidc/link', {
+      method: 'DELETE',
+      headers: currentPasswordHeaders(password),
+    });
   }
 
   async patchOidcConfig(updates: Record<string, unknown>): Promise<void> {

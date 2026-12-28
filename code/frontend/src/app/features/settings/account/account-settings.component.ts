@@ -11,6 +11,7 @@ import {
 import { forkJoin } from 'rxjs';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
@@ -193,7 +194,9 @@ export class AccountSettingsComponent implements OnInit {
         setTimeout(() => this.oidcSaved.set(false), 1500);
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.oidcSaving.set(false);
       },
     });
@@ -206,7 +209,9 @@ export class AccountSettingsComponent implements OnInit {
         window.location.href = result.authorizationUrl;
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.oidcLinking.set(false);
       },
     });
@@ -229,7 +234,9 @@ export class AccountSettingsComponent implements OnInit {
         this.oidcUnlinking.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.oidcUnlinking.set(false);
       },
     });

@@ -1,7 +1,9 @@
+using Cleanuparr.Api.Features.Auth;
 using Cleanuparr.Api.Features.General.Contracts.Requests;
 using Cleanuparr.Api.Features.General.Contracts.Responses;
 using Cleanuparr.Api.Features.General.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
+using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Infrastructure.Features.DryRun;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
@@ -9,9 +11,11 @@ using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.General;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -24,6 +28,8 @@ public class GeneralConfigControllerTests : IDisposable
     private readonly EventsContext _eventsContext;
     private readonly IDynamicHttpClientFactory _dynamicHttpClientFactory;
     private readonly DryRunActivity _dryRunActivity;
+    private readonly UsersContext _usersContext;
+    private readonly CurrentPasswordService _currentPasswordService;
     private readonly GeneralConfigController _controller;
 
     public GeneralConfigControllerTests()
@@ -35,6 +41,30 @@ public class GeneralConfigControllerTests : IDisposable
 
         var logger = Substitute.For<ILogger<GeneralConfigController>>();
         _controller = new GeneralConfigController(logger, _dataContext, _dryRunActivity);
+        _usersContext = new UsersContext(
+            new DbContextOptionsBuilder<UsersContext>()
+                .UseSqlite("DataSource=:memory:")
+                .Options);
+        ProblemDetailsFactory problemDetailsFactory = Substitute.For<ProblemDetailsFactory>();
+        problemDetailsFactory
+            .CreateProblemDetails(
+                Arg.Any<HttpContext>(),
+                Arg.Any<int?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>())
+            .Returns(call => new ProblemDetails
+            {
+                Status = call.ArgAt<int?>(1),
+                Title = call.ArgAt<string?>(2),
+                Detail = call.ArgAt<string?>(4),
+            });
+        _currentPasswordService = new CurrentPasswordService(
+            _usersContext,
+            Substitute.For<IPasswordService>(),
+            new LoginAttemptTracker(_usersContext, NullLogger<LoginAttemptTracker>.Instance, TimeProvider.System),
+            problemDetailsFactory);
 
         // Mount a DefaultHttpContext with a ServiceProvider that resolves IDynamicHttpClientFactory
         var services = new ServiceCollection();
@@ -51,6 +81,7 @@ public class GeneralConfigControllerTests : IDisposable
     {
         _dataContext.Dispose();
         _eventsContext.Dispose();
+        _usersContext.Dispose();
         Striker.RecurringHashes.Clear();
         GC.SuppressFinalize(this);
     }
@@ -86,7 +117,7 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act
-        var result = await _controller.UpdateGeneralConfig(request);
+        var result = await _controller.UpdateGeneralConfig(request, _currentPasswordService);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
@@ -115,7 +146,7 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act / Assert
-        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request));
+        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request, _currentPasswordService));
     }
 
     [Fact]
@@ -132,7 +163,7 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act / Assert
-        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request));
+        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request, _currentPasswordService));
     }
 
     [Fact]
@@ -151,7 +182,7 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act / Assert
-        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request));
+        await Should.ThrowAsync<Exception>(() => _controller.UpdateGeneralConfig(request, _currentPasswordService));
     }
 
     [Fact]
@@ -172,7 +203,7 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act
-        await _controller.UpdateGeneralConfig(request);
+        await _controller.UpdateGeneralConfig(request, _currentPasswordService);
 
         // Assert
         (await _dryRunActivity.WaitForPurgeRequestAsync(CancellationToken.None)).ShouldBeTrue();
@@ -199,12 +230,52 @@ public class GeneralConfigControllerTests : IDisposable
         };
 
         // Act
-        await _controller.UpdateGeneralConfig(request);
+        await _controller.UpdateGeneralConfig(request, _currentPasswordService);
 
         // Assert
         Task<bool> waitTask = _dryRunActivity.WaitForPurgeRequestAsync(CancellationToken.None).AsTask();
         await Task.Yield();
         waitTask.IsCompleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateGeneralConfig_AuthChangeWhileWaitingForLock_IsRefused()
+    {
+        GeneralConfig existing = await _dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        UpdateGeneralConfigRequest request = new()
+        {
+            DryRun = existing.DryRun,
+            HttpTimeout = 60,
+            StrikeInactivityWindowHours = 24,
+            Log = MatchingLogRequest(existing.Log),
+            Auth = new UpdateAuthConfigRequest
+            {
+                DisableAuthForLocalAddresses = existing.Auth.DisableAuthForLocalAddresses,
+                TrustForwardedHeaders = existing.Auth.TrustForwardedHeaders,
+                TrustedNetworks = [.. existing.Auth.TrustedNetworks],
+            },
+        };
+
+        await DataContext.Lock.WaitAsync();
+        Task<IActionResult> pending;
+        try
+        {
+            pending = _controller.UpdateGeneralConfig(request, _currentPasswordService);
+
+            GeneralConfig changed = await _dataContext.GeneralConfigs.FirstAsync();
+            changed.Auth.DisableAuthForLocalAddresses = true;
+            await _dataContext.SaveChangesAsync();
+        }
+        finally
+        {
+            DataContext.Lock.Release();
+        }
+
+        IActionResult result = await pending;
+
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+        GeneralConfig saved = await _dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        saved.Auth.DisableAuthForLocalAddresses.ShouldBeTrue();
     }
 
     [Fact]

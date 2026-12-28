@@ -58,6 +58,8 @@ When disabled, the version check and "update available" notification in the side
 
 <SectionTitle>Authentication</SectionTitle>
 
+Cleanuparr asks for your password when you show or regenerate the API key, link or unlink a Plex or OIDC account, change the OIDC settings, or change the authentication settings.
+
 <ConfigSection
   title="Disable Auth for Local Addresses"
 >
@@ -75,7 +77,7 @@ Bypass authentication for requests originating from local network addresses. Whe
 Only enable this if your Cleanuparr instance is not exposed to the internet. Anyone on your local network will have full access without authentication.
 </Warning>
 
-Requests that another website sends through your browser still need a login.
+Cleanuparr refuses the skipped login for requests that name another website as their source.
 
 <Note>
 Behind a reverse proxy, forward the original host name. Otherwise Cleanuparr treats its own pages as another website and asks for a login. For Nginx:

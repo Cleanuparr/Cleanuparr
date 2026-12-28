@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Shared.Configuration;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Configuration;
@@ -26,6 +27,7 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
     {
         _factory = factory;
         _client = factory.CreateClient();
+        _client.AddCurrentPassword(Password);
 
         if (_accessToken is not null)
         {
@@ -62,6 +64,7 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
     public async Task ConfiguredKey_AuthenticatesAndIsReturnedByGetApiKey()
     {
         using HttpRequestMessage request = new(HttpMethod.Get, "/api/account/api-key");
+        request.AddCurrentPassword(Password);
         request.Headers.Add("X-Api-Key", ConfiguredKey);
 
         using HttpClient anonymous = _factory.CreateClient();
@@ -76,6 +79,7 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
     public async Task ConfiguredKey_InUppercase_Authenticates()
     {
         using HttpRequestMessage request = new(HttpMethod.Get, "/api/account/api-key");
+        request.AddCurrentPassword(Password);
         request.Headers.Add("X-Api-Key", ConfiguredKey.ToUpperInvariant());
 
         using HttpClient anonymous = _factory.CreateClient();
@@ -91,6 +95,7 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
     public async Task DifferentKey_IsRefused(string key)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, "/api/account/api-key");
+        request.AddCurrentPassword(Password);
         request.Headers.Add("X-Api-Key", key);
 
         using HttpClient anonymous = _factory.CreateClient();
@@ -123,6 +128,7 @@ public class AccountControllerApiKeyFromEnvironmentTests : IClassFixture<Account
     public async Task RegenerateApiKey_WithApiKeyHeader_ReturnsConflictAndKeepsTheKey()
     {
         using HttpRequestMessage request = new(HttpMethod.Post, "/api/account/api-key/regenerate");
+        request.AddCurrentPassword(Password);
         request.Headers.Add("X-Api-Key", ConfiguredKey);
         request.Content = JsonContent.Create(new { });
 

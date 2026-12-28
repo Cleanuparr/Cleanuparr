@@ -41,6 +41,10 @@ describe('TwoFactorCardComponent', () => {
       options.rateLimitedSeconds
         ? { message: 'Account is locked', retryAfterSeconds: options.rateLimitedSeconds }
         : { message: '2FA operation failed' };
+    const enableFailure = () =>
+      options.rateLimitedSeconds
+        ? { message: 'Account is locked', retryAfterSeconds: options.rateLimitedSeconds }
+        : { message: 'Wrong password' };
     const toasts: string[] = [];
     const confirmations: ConfirmOptions[] = [];
     const enablePasswords: string[] = [];
@@ -55,7 +59,7 @@ describe('TwoFactorCardComponent', () => {
           useValue: {
             enable2fa: (password: string) => {
               enablePasswords.push(password);
-              return options.enableFails ? throwError(() => ({ message: 'Wrong password' })) : of(SETUP);
+              return options.enableFails ? throwError(enableFailure) : of(SETUP);
             },
             verifyEnable2fa: (code: string) => {
               verifiedCodes.push(code);
@@ -168,6 +172,30 @@ describe('TwoFactorCardComponent', () => {
     expect(card(fixture).enableSetup()).toBe(false);
     expect(secret(fixture)).toBeNull();
     expect(toasts).toEqual(['error:Wrong password']);
+  });
+
+  it('reports the lockout and counts it down when enabling is rate limited', () => {
+    vi.useFakeTimers();
+
+    try {
+      const { fixture, toasts } = setup({ enableFails: true, rateLimitedSeconds: 4 });
+
+      type(fixture, 'Enter your password to enable 2FA', 'wrong-password');
+      click(fixture, 'Enable 2FA');
+
+      expect(toasts).toEqual(['error:Too many failed attempts. Try again in 4s.']);
+      expect(card(fixture).enableSetup()).toBe(false);
+      expect(countdown(fixture)).toBe('Try again in 4s');
+      expect(button(fixture, 'Enable 2FA').disabled).toBe(true);
+
+      vi.advanceTimersByTime(4000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBeNull();
+      expect(button(fixture, 'Enable 2FA').disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects an invalid verification code without enabling 2FA', () => {

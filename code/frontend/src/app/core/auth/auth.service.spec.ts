@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ACCESS_TOKEN_KEY, AuthService, AuthStatus, REFRESH_TOKEN_KEY, TokenResponse } from './auth.service';
 import { ROUTES } from '@shared/routes';
 
@@ -605,12 +606,30 @@ describe('AuthService', () => {
       expect(service.isAuthenticated()).toBe(false);
     });
 
-    it('keeps the stored tokens when the refresh fails for a transient reason', () => {
+    it('cancels an open password prompt when the server rejects the refresh token', async () => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(600));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'revoked');
+      const { service } = setup({
+        responses: { '/api/auth/refresh': throwError(() => apiError(401)) },
+      });
+      const prompt = TestBed.inject(PasswordPromptService);
+      const pending = prompt.prompt();
+
+      service.refreshToken().subscribe();
+
+      await expect(pending).resolves.toBeNull();
+      expect(prompt.state()).toBeNull();
+    });
+
+    it('keeps the stored tokens and an open password prompt when the refresh fails for a transient reason', async () => {
       localStorage.setItem(ACCESS_TOKEN_KEY, jwt(600));
       localStorage.setItem(REFRESH_TOKEN_KEY, 'still-good');
       const { service } = setup({
         responses: { '/api/auth/refresh': throwError(() => apiError(503)) },
       });
+
+      const prompt = TestBed.inject(PasswordPromptService);
+      const pending = prompt.prompt();
 
       let result: TokenResponse | null | undefined;
       service.refreshToken().subscribe((value) => {
@@ -619,6 +638,9 @@ describe('AuthService', () => {
 
       expect(result).toBeNull();
       expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('still-good');
+      expect(prompt.state()).not.toBeNull();
+      prompt.cancel();
+      await expect(pending).resolves.toBeNull();
     });
   });
 
@@ -731,6 +753,17 @@ describe('AuthService', () => {
       expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
       expect(service.isAuthenticated()).toBe(false);
       expect(navigations).toEqual([[ROUTES.login]]);
+    });
+
+    it('cancels an open password prompt', async () => {
+      const { service } = setup();
+      const prompt = TestBed.inject(PasswordPromptService);
+      const pending = prompt.prompt();
+
+      service.logout();
+
+      await expect(pending).resolves.toBeNull();
+      expect(prompt.state()).toBeNull();
     });
 
     it('skips the revocation call when no refresh token is stored', () => {

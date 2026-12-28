@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
+import { currentPasswordHeaders } from '../helpers/current-password';
 
 let adminToken: string;
 
@@ -41,15 +42,22 @@ test.describe.serial('OIDC: exclusive mode blocks credential and Plex APIs', () 
   });
 
   test('Plex link, link verify and unlink are refused', async () => {
-    const link = await adminApi().client.post('/api/account/plex/link');
+    const link = await adminApi().client.request('/api/account/plex/link', {
+      method: 'POST',
+      headers: currentPasswordHeaders(),
+    });
     expect(link.status).toBe(403);
     expect((await link.json()).detail).toContain('OIDC exclusive mode');
 
-    const verify = await adminApi().client.post('/api/account/plex/link/verify', { pinId: 1 });
+    const verify = await adminApi().client.request('/api/account/plex/link/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...currentPasswordHeaders() },
+      body: JSON.stringify({ pinId: 1 }),
+    });
     expect(verify.status).toBe(403);
     expect((await verify.json()).detail).toContain('OIDC exclusive mode');
 
-    const unlink = await adminApi().client.delete('/api/account/plex/link');
+    const unlink = await adminApi().account.unlinkPlex();
     expect(unlink.status).toBe(403);
     expect((await unlink.json()).detail).toContain('OIDC exclusive mode');
   });

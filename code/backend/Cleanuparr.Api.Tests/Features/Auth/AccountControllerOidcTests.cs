@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cleanuparr.Api.Features.Auth;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
@@ -36,6 +38,7 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
         {
             AllowAutoRedirect = false
         });
+        _client.AddCurrentPassword("LinkPassword123!");
         
         if (_accessToken is not null)
         {
@@ -298,6 +301,7 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
         });
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
 
         var login = await _factory.CreateClient().PostAsJsonAsync("/api/auth/login", new
         {
@@ -306,6 +310,102 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
         });
 
         login.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    #endregion
+
+    #region Settings Changed During Callback
+
+    [Fact, TestPriority(19)]
+    public async Task OidcLinkCallback_WhenIssuerUrlChangesDuringCallback_RedirectsFailedAndKeepsSubject()
+    {
+        UseCurrentPassword("NewPassword789!");
+        string? subjectBefore = await _factory.GetAuthorizedSubjectAsync();
+
+        var linkResponse = await _client.PostAsync("/api/account/oidc/link", null);
+        linkResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        _factory.SetDuringCallback(() => _factory.SetOidcIssuerUrlAsync("https://changed-oidc-provider.test"));
+        try
+        {
+            var response = await _client.GetAsync(
+                $"/api/account/oidc/link/callback?code=valid-code&state={MockOidcAuthService.LinkSuccessState}");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var location = response.Headers.Location?.ToString();
+            location.ShouldNotBeNull();
+            location.ShouldContain("oidc_link_error=failed");
+            location.ShouldNotContain("oidc_link=success");
+            (await _factory.GetAuthorizedSubjectAsync()).ShouldBe(subjectBefore);
+        }
+        finally
+        {
+            _factory.SetDuringCallback(null);
+            await _factory.SetOidcIssuerUrlAsync("https://mock-oidc-provider.test");
+        }
+    }
+
+    [Fact, TestPriority(20)]
+    public async Task OidcLinkCallback_WhenClientIdChangesDuringCallback_RedirectsFailedAndKeepsSubject()
+    {
+        UseCurrentPassword("NewPassword789!");
+        string? subjectBefore = await _factory.GetAuthorizedSubjectAsync();
+
+        var linkResponse = await _client.PostAsync("/api/account/oidc/link", null);
+        linkResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        _factory.SetDuringCallback(() => _factory.SetOidcClientIdAsync("changed-client"));
+        try
+        {
+            var response = await _client.GetAsync(
+                $"/api/account/oidc/link/callback?code=valid-code&state={MockOidcAuthService.LinkSuccessState}");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var location = response.Headers.Location?.ToString();
+            location.ShouldNotBeNull();
+            location.ShouldContain("oidc_link_error=failed");
+            location.ShouldNotContain("oidc_link=success");
+            (await _factory.GetAuthorizedSubjectAsync()).ShouldBe(subjectBefore);
+        }
+        finally
+        {
+            _factory.SetDuringCallback(null);
+            await _factory.SetOidcClientIdAsync("test-client");
+        }
+    }
+
+    [Fact, TestPriority(21)]
+    public async Task OidcLinkCallback_WhenProviderNameChangesDuringCallback_SavesSubject()
+    {
+        UseCurrentPassword("NewPassword789!");
+
+        var linkResponse = await _client.PostAsync("/api/account/oidc/link", null);
+        linkResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        _factory.SetDuringCallback(() => _factory.SetOidcProviderNameAsync("ChangedProvider"));
+        try
+        {
+            var response = await _client.GetAsync(
+                $"/api/account/oidc/link/callback?code=valid-code&state={MockOidcAuthService.LinkSuccessState}");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var location = response.Headers.Location?.ToString();
+            location.ShouldNotBeNull();
+            location.ShouldContain("oidc_link=success");
+            location.ShouldNotContain("oidc_link_error");
+            (await _factory.GetAuthorizedSubjectAsync()).ShouldBe(MockOidcAuthService.LinkedSubject);
+        }
+        finally
+        {
+            _factory.SetDuringCallback(null);
+            await _factory.SetOidcProviderNameAsync("TestProvider");
+        }
+    }
+
+    private void UseCurrentPassword(string password)
+    {
+        _client.DefaultRequestHeaders.Remove(CurrentPasswordService.HeaderName);
+        _client.AddCurrentPassword(password);
     }
 
     #endregion
@@ -374,6 +474,50 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
             }
         }
 
+        public async Task SetOidcIssuerUrlAsync(string issuerUrl)
+        {
+            using var scope = Services.CreateScope();
+            var usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+
+            var user = await usersContext.Users.FirstOrDefaultAsync();
+            if (user is not null)
+            {
+                user.Oidc.IssuerUrl = issuerUrl;
+                await usersContext.SaveChangesAsync();
+            }
+        }
+
+        public async Task SetOidcClientIdAsync(string clientId)
+        {
+            using var scope = Services.CreateScope();
+            var usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+
+            var user = await usersContext.Users.FirstOrDefaultAsync();
+            if (user is not null)
+            {
+                user.Oidc.ClientId = clientId;
+                await usersContext.SaveChangesAsync();
+            }
+        }
+
+        public async Task SetOidcProviderNameAsync(string providerName)
+        {
+            using var scope = Services.CreateScope();
+            var usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+
+            var user = await usersContext.Users.FirstOrDefaultAsync();
+            if (user is not null)
+            {
+                user.Oidc.ProviderName = providerName;
+                await usersContext.SaveChangesAsync();
+            }
+        }
+
+        public void SetDuringCallback(Func<Task>? action)
+        {
+            ((MockOidcAuthService)Services.GetRequiredService<IOidcAuthService>()).DuringCallback = action;
+        }
+
         public async Task<bool> GetExclusiveModeAsync()
         {
             using var scope = Services.CreateScope();
@@ -394,6 +538,8 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
         private string? _lastInitiatorUserId;
         private readonly ConcurrentDictionary<string, OidcTokenExchangeResult> _oneTimeCodes = new();
 
+        public Func<Task>? DuringCallback { get; set; }
+
         public Task<OidcAuthorizationResult> StartAuthorization(string redirectUri, string? initiatorUserId = null)
         {
             _lastInitiatorUserId = initiatorUserId;
@@ -404,35 +550,40 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
             });
         }
 
-        public Task<OidcCallbackResult> HandleCallback(string code, string state, string redirectUri)
+        public async Task<OidcCallbackResult> HandleCallback(string code, string state, string redirectUri)
         {
+            if (DuringCallback is not null)
+            {
+                await DuringCallback();
+            }
+
             if (state == LinkSuccessState)
             {
-                return Task.FromResult(new OidcCallbackResult
+                return new OidcCallbackResult
                 {
                     Success = true,
                     Subject = LinkedSubject,
                     PreferredUsername = "linkuser",
                     Email = "link@example.com",
                     InitiatorUserId = _lastInitiatorUserId
-                });
+                };
             }
 
             if (state == NoInitiatorState)
             {
-                return Task.FromResult(new OidcCallbackResult
+                return new OidcCallbackResult
                 {
                     Success = true,
                     Subject = LinkedSubject,
-                    InitiatorUserId = null // No initiator — controller should redirect with error
-                });
+                    InitiatorUserId = null // No initiator, controller should redirect with error
+                };
             }
 
-            return Task.FromResult(new OidcCallbackResult
+            return new OidcCallbackResult
             {
                 Success = false,
                 Error = "Invalid or expired OIDC state"
-            });
+            };
         }
 
         public string StoreOneTimeCode(string accessToken, string refreshToken, int expiresIn)

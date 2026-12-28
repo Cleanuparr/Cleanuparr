@@ -2,17 +2,18 @@ import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/cor
 import { RouterOutlet } from '@angular/router';
 import { ThemeService } from '@core/services/theme.service';
 import { AuthService } from '@core/auth/auth.service';
-import { ToastContainerComponent, ConfirmDialogComponent } from '@ui';
+import { ToastContainerComponent, ConfirmDialogComponent, PasswordPromptDialogComponent } from '@ui';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [RouterOutlet, ToastContainerComponent, ConfirmDialogComponent, PasswordPromptDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <router-outlet />
     <app-toast-container />
     <app-confirm-dialog />
+    <app-password-prompt-dialog />
   `,
 })
 export class App implements OnInit {

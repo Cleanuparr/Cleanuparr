@@ -1,3 +1,4 @@
+import { currentPasswordHeaders } from '../current-password';
 import { ApiClient } from './client';
 
 export interface AuthBypassOptions {
@@ -14,7 +15,11 @@ export class GeneralApi {
   }
 
   updateConfig(body: Record<string, unknown>): Promise<Response> {
-    return this.client.put('/api/configuration/general', body);
+    return this.client.request('/api/configuration/general', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...currentPasswordHeaders() },
+      body: JSON.stringify(body),
+    });
   }
 
   purgeStrikes(): Promise<Response> {

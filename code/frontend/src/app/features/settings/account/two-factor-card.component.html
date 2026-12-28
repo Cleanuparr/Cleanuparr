@@ -156,10 +156,13 @@
           [value]="enablePassword()"
           (valueChange)="enablePassword.set($event)"
         />
+        @if (retryCountdown() > 0) {
+          <output class="retry-countdown">Try again in {{ retryCountdown() }}s</output>
+        }
         <div class="form-actions">
           <app-button
             variant="primary"
-            [disabled]="!enablePassword() || enabling2fa()"
+            [disabled]="!enablePassword() || enabling2fa() || retryCountdown() > 0"
             (clicked)="startEnable2fa()"
           >
             @if (enabling2fa()) {

@@ -5,7 +5,16 @@ import { AccountApi } from '@core/api/account.api';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
 import { DocumentationService } from '@core/services/documentation.service';
 import { ToastService } from '@core/services/toast.service';
+import { ApiError } from '@core/interceptors/error.interceptor';
+import { PASSWORD_PROMPT_CANCELLED_CODE } from '@core/interceptors/password-required.interceptor';
 import { ApiKeyCardComponent } from './api-key-card.component';
+
+function promptCancelledError(): ApiError {
+  const error = new ApiError('Password prompt cancelled');
+  error.statusCode = 403;
+  error.code = PASSWORD_PROMPT_CANCELLED_CODE;
+  return error;
+}
 
 @Component({
   standalone: true,
@@ -25,6 +34,8 @@ describe('ApiKeyCardComponent', () => {
   function setup(options: {
     revealFails?: boolean;
     regenerateFails?: boolean;
+    revealError?: ApiError;
+    regenerateError?: ApiError;
     clipboardFails?: boolean;
     confirmAnswer?: boolean;
     apiKeyFromEnvironment?: boolean;
@@ -43,10 +54,19 @@ describe('ApiKeyCardComponent', () => {
         {
           provide: AccountApi,
           useValue: {
-            getApiKey: () =>
-              options.revealFails ? throwError(() => ({ message: 'boom' })) : of({ apiKey: 'live-key-1234' }),
+            getApiKey: () => {
+              if (options.revealError) {
+                return throwError(() => options.revealError);
+              }
+              return options.revealFails
+                ? throwError(() => ({ message: 'boom' }))
+                : of({ apiKey: 'live-key-1234' });
+            },
             regenerateApiKey: () => {
               regenerateCalls++;
+              if (options.regenerateError) {
+                return throwError(() => options.regenerateError);
+              }
               if (options.regenerate$) {
                 return options.regenerate$;
               }
@@ -135,6 +155,27 @@ describe('ApiKeyCardComponent', () => {
     expect(component.apiKeyRevealed()).toBe(false);
     expect(shownKey(fixture)).toBe('live****1234');
     expect(toasts).toEqual(['error:Failed to load API key: boom']);
+  });
+
+  it('hides the prompt cancellation without a toast when revealing', () => {
+    const { fixture, component, toasts } = setup({ revealError: promptCancelledError() });
+
+    click(fixture, 'Reveal');
+
+    expect(component.apiKeyRevealed()).toBe(false);
+    expect(shownKey(fixture)).toBe('live****1234');
+    expect(toasts).toEqual([]);
+  });
+
+  it('clears the regenerating state without a toast when the prompt is cancelled', async () => {
+    const { fixture, component, toasts } = setup({ regenerateError: promptCancelledError() });
+
+    await component.confirmRegenerateApiKey();
+    fixture.detectChanges();
+
+    expect(component.regeneratingApiKey()).toBe(false);
+    expect(component.apiKeyRevealed()).toBe(false);
+    expect(toasts).toEqual([]);
   });
 
   it('copies the revealed key to the clipboard', async () => {

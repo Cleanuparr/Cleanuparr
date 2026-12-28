@@ -1,5 +1,6 @@
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { createKeycloakUser, deleteKeycloakUser } from '../helpers/keycloak';
+import { fillPasswordPrompt } from '../helpers/ui';
 
 const ANOTHER_USER = 'anotheruser';
 const ANOTHER_PASS = 'anotherpass';
@@ -34,6 +35,7 @@ test.describe.serial('OIDC — unlink allows any user', () => {
     const confirmButton = page.getByRole('alertdialog').getByRole('button', { name: 'Unlink' });
     await expect(confirmButton).toBeVisible({ timeout: 5_000 });
     await confirmButton.click();
+    await fillPasswordPrompt(page);
 
     await expect(page.getByText('OIDC account unlinked')).toBeVisible({ timeout: 5_000 });
     await expect(subjectEl).not.toBeVisible({ timeout: 5_000 });

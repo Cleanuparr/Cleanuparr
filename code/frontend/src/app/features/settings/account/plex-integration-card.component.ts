@@ -2,8 +2,10 @@ import { Component, ChangeDetectionStrategy, inject, input, output, signal, Dest
 import { CardComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
+import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { pollPlexPin } from '@shared/utils/plex-pin-poller';
 
 @Component({
@@ -18,6 +20,7 @@ export class PlexIntegrationCardComponent {
   private readonly api = inject(AccountApi);
   private readonly toast = inject(ToastService);
   private readonly confirmService = inject(ConfirmService);
+  private readonly passwordPrompt = inject(PasswordPromptService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly linked = input(false);
@@ -30,21 +33,43 @@ export class PlexIntegrationCardComponent {
   readonly plexLinking = signal(false);
   readonly plexUnlinking = signal(false);
 
-  startPlexLink(): void {
-    // Open the popup synchronously on the click so popup blockers allow it, then
-    // point it at the auth URL once the PIN request resolves.
+  private readonly promptOwner = {};
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.passwordPrompt.cancel(this.promptOwner);
+    });
+  }
+
+  async startPlexLink(): Promise<void> {
+    const password = await this.passwordPrompt.prompt({}, this.promptOwner);
+    if (password === null || this.destroyed) {
+      return;
+    }
+
+    // Opened within the password submit click so popup blockers allow it.
     const authWindow = window.open('', '_blank');
     this.plexLinking.set(true);
-    this.api.linkPlex().subscribe({
+    this.api.linkPlex(password).subscribe({
       next: (result) => {
+        if (this.destroyed) {
+          authWindow?.close();
+          return;
+        }
         if (authWindow) {
           authWindow.location.href = result.authUrl;
         } else {
           window.open(result.authUrl, '_blank');
         }
-        this.pollPlexLink(result.pinId);
+        this.pollPlexLink(result.pinId, password, authWindow);
       },
       error: (err: ApiError) => {
+        if (this.destroyed) {
+          authWindow?.close();
+          return;
+        }
         authWindow?.close();
         this.toast.error(err.message);
         this.plexLinking.set(false);
@@ -52,19 +77,21 @@ export class PlexIntegrationCardComponent {
     });
   }
 
-  private pollPlexLink(pinId: number): void {
+  private pollPlexLink(pinId: number, password: string, authWindow: Window | null): void {
     pollPlexPin({
-      verify: () => this.api.verifyPlexLink(pinId),
+      verify: () => this.api.verifyPlexLink(pinId, password),
       onCompleted: () => {
         this.plexLinking.set(false);
         this.toast.success('Plex account linked');
         this.changed.emit();
       },
       onError: (err) => {
+        authWindow?.close();
         this.plexLinking.set(false);
         this.toast.error(err.message);
       },
       onTimeout: () => {
+        authWindow?.close();
         this.plexLinking.set(false);
         this.toast.error('Plex linking timed out');
       },
@@ -89,7 +116,9 @@ export class PlexIntegrationCardComponent {
         this.changed.emit();
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.plexUnlinking.set(false);
       },
     });

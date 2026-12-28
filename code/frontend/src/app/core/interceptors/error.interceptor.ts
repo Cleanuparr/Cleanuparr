@@ -6,11 +6,13 @@ interface ProblemDetails {
   title?: string;
   status?: number;
   detail?: string;
+  code?: string;
   traceId?: string;
   retryAfterSeconds?: number;
 }
 
 export class ApiError extends Error {
+  code?: string;
   retryAfterSeconds?: number;
   statusCode?: number;
   traceId?: string;
@@ -46,6 +48,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       const body = error.error;
       if (body && typeof body === 'object' && !(body instanceof ErrorEvent) && !(body instanceof ProgressEvent)) {
         const problem = body as ProblemDetails;
+        apiError.code = problem.code;
         apiError.retryAfterSeconds = problem.retryAfterSeconds;
         apiError.traceId = problem.traceId;
       }

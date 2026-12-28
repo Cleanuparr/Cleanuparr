@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
@@ -168,6 +169,7 @@ public class SetupTokenTests : IClassFixture<SetupTokenTests.SetupTokenFactory>
     public async Task SetupToken_AsBearerToken_IsRefused()
     {
         using HttpClient bearerClient = _factory.CreateClient();
+        bearerClient.AddCurrentPassword(Password);
         bearerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _setupToken);
 
         HttpResponseMessage response = await bearerClient.GetAsync("/api/account/api-key");

@@ -51,7 +51,7 @@ public sealed record UpdateGeneralConfigRequest
         existingConfig.HistoryRetentionDays = HistoryRetentionDays;
 
         bool loggingChanged = Log.ApplyTo(existingConfig.Log);
-        Auth.ApplyTo(existingConfig.Auth);
+        (Auth ?? new UpdateAuthConfigRequest()).ApplyTo(existingConfig.Auth);
 
         existingConfig.Validate();
 
