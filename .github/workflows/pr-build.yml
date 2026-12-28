@@ -98,6 +98,20 @@ jobs:
               return;
             }
 
+            // Build jobs run the PR's code with access to secrets.
+            const headRepo = pr.data.head.repo?.full_name;
+            const author = pr.data.user.login;
+            if (headRepo !== `${context.repo.owner}/${context.repo.repo}` || !ALLOWED_USERS.includes(author.toLowerCase())) {
+              core.warning(`PR #${pr.data.number} by ${author} from ${headRepo} is not allowed to run build commands.`);
+              await github.rest.reactions.createForIssueComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: context.payload.comment.id,
+                content: '-1'
+              });
+              return;
+            }
+
             console.log(`${login} triggered ${comment} on PR #${pr.data.number} @ ${pr.data.head.sha}.`);
 
             try {
