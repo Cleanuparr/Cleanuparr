@@ -267,6 +267,28 @@ public class BlacklistSynchronizerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_CancelledDuringRemoteRead_ThrowsWithoutRecordingHistory()
+    {
+        TaskCompletionSource requestReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _httpMessageHandler.SetupResponse(async (_, cancellationToken) =>
+        {
+            requestReceived.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("the handler should only complete by cancellation");
+        });
+        await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "https://example.com/blocklist.txt");
+        await AddDownloadClient(DownloadClientTypeName.qBittorrent, enabled: true);
+
+        using CancellationTokenSource cts = new();
+        Task execute = _synchronizer.ExecuteAsync(cts.Token);
+        await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CancelledDuringFirstClient_CompletesFirstAndSkipsSecond()
     {
         List<DownloadClientConfig> clients = await SetupTwoQBittorrentClientsAsync();

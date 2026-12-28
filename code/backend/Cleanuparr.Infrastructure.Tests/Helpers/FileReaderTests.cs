@@ -1,4 +1,7 @@
+using System.Net;
+using System.Text;
 using Cleanuparr.Infrastructure.Helpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -60,13 +63,89 @@ public class FileReaderTests
         {
             FileReader reader = new(Substitute.For<IHttpClientFactory>());
 
-            string[] lines = await reader.ReadContentAsync(new Uri(file).AbsoluteUri);
+            string[] lines = await reader.ReadContentAsync(new Uri(file).AbsoluteUri, CancellationToken.None);
 
             lines.ShouldBe(["first-pattern"]);
         }
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task ReadContentAsync_CancelWhileWaitingForRemoteReply_Throws()
+    {
+        TaskCompletionSource requestReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse(async (_, cancellationToken) =>
+        {
+            requestReceived.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("the handler should only complete by cancellation");
+        });
+        FileReader reader = CreateReader(handler);
+        using CancellationTokenSource cts = new();
+
+        Task<string[]> read = reader.ReadContentAsync("https://example.test/blocklist.txt", cts.Token);
+        await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public async Task ReadContentAsync_CancelWhileBodyArrives_Throws()
+    {
+        TaskCompletionSource bodyStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new SlowBodyContent(bodyStarted)
+        }));
+        FileReader reader = CreateReader(handler);
+        using CancellationTokenSource cts = new();
+
+        Task<string[]> read = reader.ReadContentAsync("https://example.test/blocklist.txt", cts.Token);
+        await bodyStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    private static FileReader CreateReader(FakeHttpMessageHandler handler)
+    {
+        IHttpClientFactory factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));
+        return new FileReader(factory);
+    }
+
+    private sealed class SlowBodyContent : HttpContent
+    {
+        private readonly TaskCompletionSource _bodyStarted;
+
+        public SlowBodyContent(TaskCompletionSource bodyStarted)
+        {
+            _bodyStarted = bodyStarted;
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            return SerializeToStreamAsync(stream, context, CancellationToken.None);
+        }
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes("first-pattern"), cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+            _bodyStarted.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
         }
     }
 }

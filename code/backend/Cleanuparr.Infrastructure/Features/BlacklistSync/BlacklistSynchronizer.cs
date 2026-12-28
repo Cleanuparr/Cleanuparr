@@ -59,7 +59,7 @@ public sealed class BlacklistSynchronizer : IHandler
             return;
         }
         
-        string[] patterns = await _fileReader.ReadContentAsync(config.BlacklistPath);
+        string[] patterns = await _fileReader.ReadContentAsync(config.BlacklistPath, cancellationToken);
         List<string> excludedPatterns = [];
         foreach (string pattern in patterns)
         {

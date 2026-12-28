@@ -32,30 +32,31 @@ public class FileReader
     /// Extracted from BlocklistProvider.ReadContentAsync for reuse
     /// </summary>
     /// <param name="path">File path or URL</param>
+    /// <param name="cancellationToken">Cancels waiting for the remote reply or the local read</param>
     /// <returns>Array of lines from the content</returns>
-    public async Task<string[]> ReadContentAsync(string path)
+    public async Task<string[]> ReadContentAsync(string path, CancellationToken cancellationToken)
     {
         if (IsRemote(path))
         {
-            return await ReadFromUrlAsync(path);
+            return await ReadFromUrlAsync(path, cancellationToken);
         }
 
         string localPath = ToLocalPath(path);
 
         if (File.Exists(localPath))
         {
-            return await File.ReadAllLinesAsync(localPath);
+            return await File.ReadAllLinesAsync(localPath, cancellationToken);
         }
 
         throw new ArgumentException($"File not found: {path}");
     }
 
-    private async Task<string[]> ReadFromUrlAsync(string url)
+    private async Task<string[]> ReadFromUrlAsync(string url, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _httpClient.GetAsync(url);
+        using HttpResponseMessage response = await _httpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         
-        return (await response.Content.ReadAsStringAsync())
+        return (await response.Content.ReadAsStringAsync(cancellationToken))
             .Split(['\r','\n'], StringSplitOptions.RemoveEmptyEntries);
     }
 }
