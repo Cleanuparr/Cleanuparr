@@ -18,9 +18,9 @@
     <!-- Discord Fields -->
     @if (modalType() === 'Discord') {
       <app-input label="Webhook URL" placeholder="https://discord.com/api/webhooks/..." type="password" [revealable]="false" [formField]="modalForm.webhookUrl"
-        hint="Your Discord webhook URL. Create one in your Discord server's channel settings under Integrations."
+        hint="Your Discord or Fluxer webhook URL. Create one in your Discord server's channel settings under Integrations."
         [error]="modalForm.webhookUrl().errors()[0]?.message"
-        helpKey="notifications/discord:webhookUrl" />
+        helpKey="notifications/discord:webhookUrl" featureId="fluxer-webhooks" />
       <app-input label="Username" placeholder="Cleanuparr" [formField]="modalForm.username"
         hint="Override the default webhook username. Leave empty to use the webhook's default name."
         helpKey="notifications/discord:username" />
