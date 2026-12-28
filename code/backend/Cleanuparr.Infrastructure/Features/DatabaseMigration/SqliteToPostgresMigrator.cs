@@ -22,6 +22,8 @@ public sealed class SqliteToPostgresMigrator
 
         try
         {
+            new SqliteDatabaseProvider().ValidateStartupFiles();
+
             string connectionString = BuildPostgresConnectionString();
 
             if (!force)
@@ -75,6 +77,10 @@ public sealed class SqliteToPostgresMigrator
             return new MigrationResult(true, null, counts);
         }
         catch (UnknownEnumValueException exception)
+        {
+            return new MigrationResult(false, exception.Message, counts);
+        }
+        catch (EmptyDatabaseFileException exception)
         {
             return new MigrationResult(false, exception.Message, counts);
         }

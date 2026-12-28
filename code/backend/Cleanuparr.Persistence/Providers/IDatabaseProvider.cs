@@ -17,6 +17,11 @@ public interface IDatabaseProvider
 
     void ConfigureConventions(ModelConfigurationBuilder builder);
 
+    /// <summary>
+    /// Refuses damaged database files before any context opens them.
+    /// </summary>
+    void ValidateStartupFiles();
+
     string GetUnresolvedEventFilter();
 
     Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken);
