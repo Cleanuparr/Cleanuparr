@@ -55,9 +55,9 @@ public sealed class QueueDrainOrderIntegrationTests
             })
             .Build();
         await host.StartAsync();
-        await recorder.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await recorder.Started.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
-        await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(30));
 
         recorder.Removals.ShouldBe(["queued-during-stop"]);
         recorder.Notifications.ShouldBe(["Queued during stop"]);

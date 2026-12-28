@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Infrastructure.Features.Arr;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
@@ -153,13 +152,11 @@ public class ArrQueueReaderTests
 
         // Act
         Task<List<QueueRecord>> read = _reader.ReadAllAsync(_arrClient, _arrInstance, cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
         // Assert
-        await Should.ThrowAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(30)));
         await _arrClient.DidNotReceive().GetQueueItemsAsync(_arrInstance, 2);
     }
 

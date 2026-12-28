@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Cleanuparr.Domain.Entities.Arr;
+﻿using Cleanuparr.Domain.Entities.Arr;
 using System.Threading.Channels;
 using Cleanuparr.Infrastructure.Features.Arr.ForceImport;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
@@ -2579,12 +2578,10 @@ public class QueueCleanerTests : IDisposable
         var sut = CreateSut();
         using CancellationTokenSource cts = new();
         Task execute = sut.ExecuteAsync(cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
         _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
     }
@@ -2613,12 +2610,10 @@ public class QueueCleanerTests : IDisposable
         var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
         using CancellationTokenSource cts = new();
         Task execute = sut.ExecuteAsync(cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
     }
 

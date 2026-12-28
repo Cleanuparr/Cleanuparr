@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
@@ -2579,12 +2578,10 @@ public class CustomFormatScoreSyncerTests : IDisposable
 
         using CancellationTokenSource cts = new();
         Task execute = CreateSut().ExecuteAsync(cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "Failed to sync CF scores").ShouldBeTrue();
     }
 

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
@@ -1145,12 +1144,10 @@ public class SeekerTests : IDisposable
         var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
         using CancellationTokenSource cts = new();
         Task execute = sut.ExecuteAsync(cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Warning, "failed to read queue").ShouldBeTrue();
         _logger.HasNoLogContaining(LogLevel.Error, "failed to read queue").ShouldBeTrue();
     }

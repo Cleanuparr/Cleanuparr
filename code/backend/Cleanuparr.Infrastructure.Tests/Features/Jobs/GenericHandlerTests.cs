@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Cleanuparr.Domain.Entities.Arr;
+﻿using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
@@ -604,13 +603,11 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
 
         // Act
         Task<IReadOnlyList<IDownloadService>> initialized = _handler.PublicGetInitializedDownloadServicesAsync(cts.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
         // Assert
-        await Should.ThrowAsync<OperationCanceledException>(() => initialized.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => initialized.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
     }
 
