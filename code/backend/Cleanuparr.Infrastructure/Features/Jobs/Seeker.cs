@@ -162,6 +162,15 @@ public sealed class Seeker : IHandler
         ContextProvider.Set(ContextProvider.Keys.ArrInstanceId, arrInstance.Id);
         ContextProvider.Set(ContextProvider.Keys.ArrInstanceUrl, arrInstance.ExternalOrInternalUrl);
 
+        List<Guid> queueIds = await _eventsContext.SearchQueue
+            .Where(q => q.ArrInstanceId == item.ArrInstanceId
+                && q.ItemId == item.ItemId
+                && q.SeriesId == item.SeriesId
+                && q.SearchType == item.SearchType
+                && q.IsDryRun == item.IsDryRun)
+            .Select(q => q.Id)
+            .ToListAsync();
+
         try
         {
             IArrClient arrClient = _arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
@@ -190,13 +199,13 @@ public sealed class Seeker : IHandler
         }
         finally
         {
-            await _eventsContext.SearchQueue
-                .Where(q => q.ArrInstanceId == item.ArrInstanceId
-                    && q.ItemId == item.ItemId
-                    && q.SeriesId == item.SeriesId
-                    && q.SearchType == item.SearchType
-                    && q.IsDryRun == item.IsDryRun)
-                .ExecuteDeleteAsync();
+            foreach (Guid[] chunk in queueIds.Chunk(ChunkSize))
+            {
+                List<Guid> chunkList = chunk.ToList();
+                await _eventsContext.SearchQueue
+                    .Where(q => chunkList.Contains(q.Id))
+                    .ExecuteDeleteAsync();
+            }
         }
     }
 
