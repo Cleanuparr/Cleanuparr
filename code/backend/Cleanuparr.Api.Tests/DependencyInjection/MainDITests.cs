@@ -3,6 +3,8 @@ using Cleanuparr.Infrastructure.Health;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Cleanuparr.Shared.Helpers;
+using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
@@ -26,5 +28,17 @@ public sealed class MainDITests
 
         dispatcher.ShouldBeGreaterThanOrEqualTo(0);
         sweep.ShouldBeGreaterThan(dispatcher);
+    }
+
+    [Fact]
+    public void AddInfrastructure_SetsTheShutdownTimeout()
+    {
+        ServiceCollection services = new();
+
+        services.AddInfrastructure(new ConfigurationBuilder().Build());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout
+            .ShouldBe(TimeSpan.FromSeconds(8));
     }
 }

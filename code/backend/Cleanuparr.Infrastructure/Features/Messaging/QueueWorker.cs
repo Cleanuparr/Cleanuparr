@@ -34,9 +34,19 @@ public sealed class QueueWorker<TMessage> : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (TMessage message in _channel.Reader.ReadAllAsync(stoppingToken))
+        try
         {
-            await HandleAsync(message);
+            while (await _channel.Reader.WaitToReadAsync(stoppingToken))
+            {
+                while (!stoppingToken.IsCancellationRequested && _channel.Reader.TryRead(out TMessage? message))
+                {
+                    await HandleAsync(message!);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The message in flight finished; undrained messages stay in the channel.
         }
     }
 

@@ -120,6 +120,24 @@ public class QueueWorkerTests : IAsyncDisposable
         await Should.NotThrowAsync(() => _worker.StopAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task StopAsync_FinishesTheMessageInFlight()
+    {
+        _recorder.Gate = new TaskCompletionSource();
+        await _worker.StartAsync(CancellationToken.None);
+        await _channel.Writer.WriteAsync(new TestMessage(1));
+        await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
+
+        Task stop = _worker.StopAsync(CancellationToken.None);
+        await Task.Delay(50);
+        stop.IsCompleted.ShouldBeFalse();
+
+        _recorder.Gate.SetResult();
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _recorder.HandledOrder.ShouldBe([1]);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         DateTime deadline = DateTime.UtcNow.AddSeconds(5);
