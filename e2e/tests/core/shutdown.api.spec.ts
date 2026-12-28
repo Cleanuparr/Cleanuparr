@@ -153,10 +153,11 @@ test.describe('Core: shutdown', () => {
       expect(created.status).toBeLessThan(300);
 
       stopContainer(name);
+      const findLogins = () => mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/api/v2/auth/login' });
+      const loginsAfterStop = (await findLogins()).length;
       docker(['start', name]);
 
-      const findLogins = () => mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/api/v2/auth/login' });
-      await waitForWireMockRequests(findLogins, 1);
+      await waitForWireMockRequests(findLogins, loginsAfterStop + 1);
 
       const { elapsedMs, exitCode } = stopContainer(name);
       expect(elapsedMs, `docker stop took ${elapsedMs}ms`).toBeLessThan(10_000);
