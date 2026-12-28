@@ -4,6 +4,11 @@ set -euo pipefail
 
 dir="${1:-.github}"
 
+if [[ ! -d "$dir" ]]; then
+  echo "Directory not found: $dir" >&2
+  exit 2
+fi
+
 unpinned=$(grep -rnE --include='*.yml' --include='*.yaml' "^[[:space:]]*(-[[:space:]]+)?[\"']?uses[\"']?[[:space:]]*:" "$dir" \
   | grep -vE "^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]+)?[\"']?uses[\"']?[[:space:]]*:[[:space:]]*[\"']?(\./|actions/|[^@[:space:]]+@[0-9a-f]{40}([\"'[:space:]]|$))" || true)
 
