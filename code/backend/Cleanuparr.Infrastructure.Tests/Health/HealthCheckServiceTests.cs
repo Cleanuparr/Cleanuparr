@@ -960,6 +960,54 @@ public sealed class HealthCheckServiceTests : IDisposable
         results[Seeded("broken")].LastChecked.ShouldBe(Now);
     }
 
+    [Fact]
+    public async Task Cancelling_a_client_sweep_leaves_no_status_or_event_behind()
+    {
+        Seed(SeedClient("qbit"));
+        (TaskCompletionSource entered, TaskCompletionSource<HealthCheckResult> release) = GateProbeFor("qbit");
+        HealthCheckService service = BuildService();
+        List<ClientHealthChangedEventArgs> raised = [];
+        service.ClientHealthChanged += (_, e) => raised.Add(e);
+        using CancellationTokenSource cts = new();
+
+        Task<IDictionary<Guid, HealthStatus>> sweep = service.CheckAllClientsHealthAsync(cts.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sweep);
+        release.TrySetResult(new HealthCheckResult { IsHealthy = false });
+        service.GetClientHealth(Seeded("qbit")).ShouldBeNull();
+        raised.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Cancelling_an_arr_sweep_leaves_no_status_or_event_behind()
+    {
+        SeedArr(InstanceType.Sonarr, "main", enabled: true);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _instanceHealthChecker
+            .CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>())
+            .Returns(_ =>
+            {
+                entered.TrySetResult();
+                return completion.Task;
+            });
+        HealthCheckService service = BuildService();
+        List<ArrInstanceHealthChangedEventArgs> raised = [];
+        service.ArrInstanceHealthChanged += (_, e) => raised.Add(e);
+        using CancellationTokenSource cts = new();
+
+        Task<IDictionary<Guid, ArrHealthStatus>> sweep = service.CheckAllArrInstancesHealthAsync(cts.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sweep);
+        completion.TrySetResult();
+        service.GetArrInstanceHealth(Seeded("main")).ShouldBeNull();
+        raised.ShouldBeEmpty();
+    }
+
     #endregion
 
     private Guid Seeded(string name) => _seededIds[name];

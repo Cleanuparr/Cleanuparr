@@ -43,7 +43,7 @@ public class HealthCheckBackgroundService : BackgroundService
                 try
                 {
                     // Check health of all download clients
-                    var clientResults = await _healthCheckService.CheckAllClientsHealthAsync();
+                    var clientResults = await _healthCheckService.CheckAllClientsHealthAsync(stoppingToken).WaitAsync(stoppingToken);
 
                     var clientHealthy = clientResults.Count(r => r.Value.IsHealthy);
                     var clientUnhealthy = clientResults.Count - clientHealthy;
@@ -73,7 +73,7 @@ public class HealthCheckBackgroundService : BackgroundService
                     }
 
                     // Check health of all arr instances
-                    var arrResults = await _healthCheckService.CheckAllArrInstancesHealthAsync();
+                    var arrResults = await _healthCheckService.CheckAllArrInstancesHealthAsync(stoppingToken).WaitAsync(stoppingToken);
 
                     var arrHealthy = arrResults.Count(r => r.Value.IsHealthy);
                     var arrUnhealthy = arrResults.Count - arrHealthy;
@@ -101,6 +101,10 @@ public class HealthCheckBackgroundService : BackgroundService
                             result.Value.InstanceName,
                             result.Value.ErrorMessage);
                     }
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

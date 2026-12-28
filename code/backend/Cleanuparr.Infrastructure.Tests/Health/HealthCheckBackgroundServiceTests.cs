@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Health;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -75,14 +76,14 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         int calls = 0;
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 Interlocked.Increment(ref calls);
                 return (IDictionary<Guid, HealthStatus>)new Dictionary<Guid, HealthStatus>();
             });
         _healthCheckService
-            .CheckAllArrInstancesHealthAsync()
+            .CheckAllArrInstancesHealthAsync(Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, ArrHealthStatus>());
 
         using CancellationTokenSource cts = new();
@@ -115,7 +116,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         };
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(healthResults);
 
         using var cts = new CancellationTokenSource();
@@ -128,7 +129,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         await service.StopAsync(CancellationToken.None);
 
         // Assert
-        await _healthCheckService.Received().CheckAllClientsHealthAsync();
+        await _healthCheckService.Received().CheckAllClientsHealthAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -143,7 +144,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         };
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(healthResults);
 
         using var cts = new CancellationTokenSource();
@@ -170,7 +171,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         };
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(healthResults);
 
         using var cts = new CancellationTokenSource();
@@ -193,7 +194,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         var callCount = 0;
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 callCount++;
@@ -227,7 +228,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         var healthResults = new Dictionary<Guid, HealthStatus>();
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(healthResults);
 
         using var cts = new CancellationTokenSource();
@@ -239,7 +240,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         await service.StopAsync(CancellationToken.None);
 
         // Assert - Should handle gracefully
-        await _healthCheckService.Received().CheckAllClientsHealthAsync();
+        await _healthCheckService.Received().CheckAllClientsHealthAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -254,7 +255,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
         };
 
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(healthResults);
 
         using var cts = new CancellationTokenSource();
@@ -281,11 +282,37 @@ public class HealthCheckBackgroundServiceTests : IDisposable
     #region Lifecycle Tests
 
     [Fact]
+    public async Task ExecuteAsync_WhenACheckNeverReturns_StopEndsWithoutUnhealthyWarning()
+    {
+        // Arrange
+        _healthCheckService
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
+            .Returns(new TaskCompletionSource<IDictionary<Guid, HealthStatus>>().Task);
+
+        HealthCheckBackgroundService service = CreateService();
+        using CancellationTokenSource cts = new();
+
+        await service.StartAsync(cts.Token);
+        await Task.Delay(100);
+
+        // Act
+        cts.Cancel();
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        await service.StopAsync(CancellationToken.None);
+        stopwatch.Stop();
+
+        // Assert
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        _logger.HasLogContainingAtLeastOnce(LogLevel.Warning, "unhealthy").ShouldBeFalse();
+        _logger.HasLogContainingAtLeastOnce(LogLevel.Error, "Error performing periodic health check").ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task StartAsync_StartsBackgroundService()
     {
         // Arrange
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, HealthStatus>());
 
         var service = CreateService();
@@ -307,7 +334,7 @@ public class HealthCheckBackgroundServiceTests : IDisposable
     {
         // Arrange
         _healthCheckService
-            .CheckAllClientsHealthAsync()
+            .CheckAllClientsHealthAsync(Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, HealthStatus>());
 
         var service = CreateService();
