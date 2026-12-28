@@ -5,17 +5,14 @@ import { provideIcons } from '@ng-icons/core';
 import { APP_ICONS } from './app.icons';
 
 import { routes } from './app.routes';
-import { authInterceptor } from '@core/auth/auth.interceptor';
-import { baseUrlInterceptor } from '@core/interceptors/base-url.interceptor';
-import { errorInterceptor } from '@core/interceptors/error.interceptor';
-import { passwordRequiredInterceptor } from '@core/interceptors/password-required.interceptor';
+import { APP_HTTP_INTERCEPTORS } from '@core/interceptors/app-interceptors';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
-      withInterceptors([baseUrlInterceptor, authInterceptor, passwordRequiredInterceptor, errorInterceptor]),
+      withInterceptors(APP_HTTP_INTERCEPTORS),
     ),
     provideIcons(APP_ICONS),
   ],
