@@ -95,6 +95,16 @@ public sealed class ResponseTimeoutContentTests
     }
 
     [Fact]
+    public async Task ReadAsStringAsync_BodyWithoutLengthHeader_ReportsTheKnownLength()
+    {
+        ByteArrayContent inner = new(Encoding.UTF8.GetBytes("abc"));
+        using ResponseTimeoutContent content = new(inner, TimeSpan.FromSeconds(5), new FakeTimeProvider());
+
+        content.Headers.ContentLength.ShouldBe(3);
+        (await content.ReadAsStringAsync()).ShouldBe("abc");
+    }
+
+    [Fact]
     public async Task ReadAsStreamAsync_SilentContent_FailsAfterTimeout()
     {
         FakeTimeProvider time = new();
