@@ -4,6 +4,7 @@ using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Time.Testing;
@@ -406,5 +407,21 @@ public class AmuleClientTests
         await Task.WhenAll(calls);
 
         handler.CapturedRequests.Count(IsLogin).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Request_WhenBodyStalls_ThrowsWithRequestContext()
+    {
+        (AmuleClient client, FakeHttpMessageHandler handler, _) = CreateClient();
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        handler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+
+        Task<AmuleHealthResponse?> request = client.GetHealthAsync();
+        await stalled.TimeoutAsync();
+
+        AmuleClientException exception = await Should.ThrowAsync<AmuleClientException>(
+            () => request.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("aMule request failed for GET health");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
     }
 }

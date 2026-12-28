@@ -1,4 +1,5 @@
 using System.Net;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Features.Notifications.Telegram;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Shared.Helpers;
@@ -328,6 +329,22 @@ public class TelegramProxyTests
         var ex = await Should.ThrowAsync<TelegramException>(() =>
             proxy.SendNotification(CreatePayload(), "test-bot-token"));
         ex.Message.ShouldContain("Unable to reach Telegram API");
+    }
+
+    [Fact]
+    public async Task SendNotification_WhenBodyStalls_ThrowsTelegramException()
+    {
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        _httpMessageHandler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+        TelegramProxy proxy = CreateProxy();
+
+        Task send = proxy.SendNotification(CreatePayload(), "test-bot-token");
+        await stalled.TimeoutAsync();
+
+        TelegramException exception = await Should.ThrowAsync<TelegramException>(
+            () => send.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("Unable to reach Telegram API");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
     }
 
     [Fact]

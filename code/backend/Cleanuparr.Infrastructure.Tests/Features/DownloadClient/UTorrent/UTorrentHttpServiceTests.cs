@@ -2,6 +2,7 @@ using System.Net;
 using Cleanuparr.Domain.Entities.UTorrent.Request;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -87,6 +88,38 @@ public sealed class UTorrentHttpServiceTests
         await service.GetTokenAndCookieAsync();
 
         handler.CapturedRequests[0].Headers.Authorization.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SendRawRequestAsync_WhenBodyStalls_ThrowsUTorrentException()
+    {
+        (UTorrentHttpService service, FakeHttpMessageHandler handler) = CreateService(HttpAuthType.Basic);
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        handler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+
+        Task<string> send = service.SendRawRequestAsync(new UTorrentRequest { Action = "list" }, "GUID=abc");
+        await stalled.TimeoutAsync();
+
+        UTorrentException exception = await Should.ThrowAsync<UTorrentException>(
+            () => send.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("HTTP request failed");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
+    }
+
+    [Fact]
+    public async Task GetTokenAndCookieAsync_WhenBodyStalls_ThrowsUTorrentAuthenticationException()
+    {
+        (UTorrentHttpService service, FakeHttpMessageHandler handler) = CreateService(HttpAuthType.Basic);
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        handler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+
+        Task<(string token, string guidCookie)> send = service.GetTokenAndCookieAsync();
+        await stalled.TimeoutAsync();
+
+        UTorrentAuthenticationException exception = await Should.ThrowAsync<UTorrentAuthenticationException>(
+            () => send.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("Token retrieval failed");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Shouldly;
@@ -333,6 +334,20 @@ public class RTorrentClientTests
 
         torrent.ShouldBeNull();
         handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetTorrentAsync_WhenBodyStalls_ReturnsNullWithoutFallback()
+    {
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient("");
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        handler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+
+        Task<RTorrentTorrent?> request = client.GetTorrentAsync("HASH1");
+        await stalled.TimeoutAsync();
+
+        (await request.WaitAsync(TimeSpan.FromSeconds(30))).ShouldBeNull();
+        handler.CapturedRequests.ShouldHaveSingleItem();
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Net;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Features.Notifications.Pushover;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Shared.Helpers;
@@ -323,6 +324,22 @@ public class PushoverProxyTests
         var ex = await Should.ThrowAsync<PushoverException>(() =>
             proxy.SendNotification(CreatePayload()));
         ex.Message.ShouldContain("Unable to connect to Pushover API");
+    }
+
+    [Fact]
+    public async Task SendNotification_WhenBodyStalls_ThrowsPushoverException()
+    {
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        _httpMessageHandler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+        PushoverProxy proxy = CreateProxy();
+
+        Task send = proxy.SendNotification(CreatePayload());
+        await stalled.TimeoutAsync();
+
+        PushoverException exception = await Should.ThrowAsync<PushoverException>(
+            () => send.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("Unable to connect to Pushover API");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
     }
 
     #endregion

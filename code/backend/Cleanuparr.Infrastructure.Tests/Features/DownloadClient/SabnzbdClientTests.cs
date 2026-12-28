@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Entities.Sabnzbd;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Shouldly;
@@ -196,6 +197,22 @@ public class SabnzbdClientTests
         SabnzbdClientException exception = await Should.ThrowAsync<SabnzbdClientException>(() => client.GetQueueAsync());
 
         exception.Message.ShouldContain("SABnzbd request failed for mode 'queue'");
+    }
+
+    [Fact]
+    public async Task GetQueueAsync_WhenBodyStalls_ThrowsSabnzbdClientException()
+    {
+        (SabnzbdClient client, FakeHttpMessageHandler handler) = CreateClient();
+        StalledResponse stalled = new(TimeSpan.FromSeconds(5));
+        handler.SetupResponse((_, _) => Task.FromResult(stalled.CreateResponse()));
+
+        Task<SabnzbdQueueData?> request = client.GetQueueAsync();
+        await stalled.TimeoutAsync();
+
+        SabnzbdClientException exception = await Should.ThrowAsync<SabnzbdClientException>(
+            () => request.WaitAsync(TimeSpan.FromSeconds(30)));
+        exception.Message.ShouldContain("SABnzbd request failed for mode 'queue'");
+        exception.InnerException.ShouldBeOfType<ResponseBodyTimeoutException>();
     }
 
     [Fact]
