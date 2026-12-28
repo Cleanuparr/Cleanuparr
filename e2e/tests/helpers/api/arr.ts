@@ -8,6 +8,7 @@ export interface ArrInstancePayload {
   apiKey: string;
   version?: number;
   enabled?: boolean;
+  externalUrl?: string;
 }
 
 export class ArrApi {
