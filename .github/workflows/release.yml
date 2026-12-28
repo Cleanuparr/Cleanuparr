@@ -35,6 +35,11 @@ on:
         required: false
         default: false
 
+# Two releases at once could overwrite each other's Docker tags.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -158,6 +163,8 @@ jobs:
       contents: read
       pull-requests: read
     uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build frontend once for all build jobs and cache it
@@ -169,6 +176,8 @@ jobs:
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (needs.validate.outputs.is_tag == 'true' || github.event.inputs.buildBinaries == 'true')
     uses: ./.github/workflows/build-frontend.yml
+    with:
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build portable executables
@@ -183,6 +192,7 @@ jobs:
     uses: ./.github/workflows/build-executable.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build Windows installer
@@ -197,6 +207,7 @@ jobs:
     uses: ./.github/workflows/build-windows-installer.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build macOS installers (Intel and ARM)
@@ -211,6 +222,7 @@ jobs:
     uses: ./.github/workflows/build-macos-installer.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build and push Docker image(s)
@@ -228,11 +240,33 @@ jobs:
     with:
       push_docker: ${{ needs.validate.outputs.is_tag == 'true' || github.event.inputs.pushDocker == 'true' }}
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
+      publish: false
     secrets: inherit
+
+  # Publish Docker tags once every binary job has succeeded
+  publish-docker:
+    needs: [validate, build-docker, build-executables, build-windows-installer, build-macos]
+    permissions:
+      contents: read
+      packages: write
+    if: |
+      always() &&
+      needs.validate.result == 'success' &&
+      needs.build-docker.result == 'success' &&
+      (needs.validate.outputs.is_tag == 'true' || github.event.inputs.pushDocker == 'true') &&
+      (needs.build-executables.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true')) &&
+      (needs.build-windows-installer.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true')) &&
+      (needs.build-macos.result == 'success' || (needs.validate.outputs.is_tag != 'true' && github.event.inputs.buildBinaries != 'true'))
+    uses: ./.github/workflows/publish-docker.yml
+    with:
+      tags: ${{ needs.build-docker.outputs.tags }}
+      version_docker_tag: ${{ needs.build-docker.outputs.version_docker_tag }}
+      revision: ${{ needs.build-docker.outputs.revision }}
 
   # Create GitHub release
   create-release:
-    needs: [validate, build-executables, build-windows-installer, build-macos]
+    needs: [validate, build-executables, build-windows-installer, build-macos, publish-docker]
     runs-on: ubuntu-latest
     if: |
       always() &&
@@ -243,6 +277,10 @@ jobs:
       (
         needs.validate.outputs.is_tag == 'true' ||
         (github.event.inputs.createRelease == 'true' && github.event.inputs.buildBinaries == 'true')
+      ) &&
+      (
+        needs.publish-docker.result == 'success' ||
+        (needs.validate.outputs.is_tag != 'true' && (github.event.inputs.pushDocker != 'true' || github.event.inputs.buildDocker != 'true'))
       )
     
     steps:
@@ -290,7 +328,7 @@ jobs:
           tag_name: ${{ needs.validate.outputs.release_version }}
           token: ${{ env.REPO_READONLY_PAT }}
           make_latest: true
-          target_commitish: main
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             ./artifacts/*.zip
@@ -319,7 +357,7 @@ jobs:
 
   # Summary job
   summary:
-    needs: [validate, test, build-frontend, build-executables, build-windows-installer, build-macos, build-docker]
+    needs: [validate, test, build-frontend, build-executables, build-windows-installer, build-macos, build-docker, publish-docker]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -371,6 +409,7 @@ jobs:
           print_result "Windows Installer" "${{ needs.build-windows-installer.result }}"
           print_result "macOS Installers (Intel & ARM)" "${{ needs.build-macos.result }}"
           print_result "Docker Image Build" "${{ needs.build-docker.result }}"
+          print_result "Docker Image Publish" "${{ needs.publish-docker.result }}"
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "🎉 **Build completed!**" >> $GITHUB_STEP_SUMMARY 
