@@ -52,7 +52,9 @@ public class QueueCleanerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private QueueCleanerJob CreateSut(IArrQueueReader? arrQueueReader = null)
+    private QueueCleanerJob CreateSut(
+        IArrQueueReader? arrQueueReader = null,
+        ILazyLibrarianEvaluator? lazyLibrarianEvaluator = null)
     {
         return new QueueCleanerJob(
             _logger,
@@ -67,7 +69,7 @@ public class QueueCleanerTests : IDisposable
             _connectivityChecker,
             _fixture.ForceImportService,
             _fixture.QueueCheckService,
-            _fixture.LazyLibrarianServiceQC
+            lazyLibrarianEvaluator ?? _fixture.LazyLibrarianServiceQC
         );
     }
 
@@ -2310,6 +2312,132 @@ public class QueueCleanerTests : IDisposable
 
         // Assert
         await _fixture.ArrQueueReader.DidNotReceive().ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LazyLibrarian_CancelledAfterFirstDecision_QueuesThatRemovalAndStops()
+    {
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        using CancellationTokenSource cts = new();
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(ci =>
+            {
+                string downloadId = ci.ArgAt<string>(0);
+                if (downloadId == "hash-one")
+                {
+                    cts.Cancel();
+                }
+
+                return new DecidedLookup(new DownloadCheckResult
+                {
+                    Found = true,
+                    ShouldRemove = true,
+                    DeleteFromClient = true,
+                    DeleteReason = DeleteReason.Stalled,
+                    Item = Substitute.For<ITorrentItemWrapper>(),
+                });
+            });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(ci => ((Func<Task>)ci[0])());
+
+        _fixture.LazyLibrarianService
+            .GetQueueAsync(Arg.Any<ArrInstance>())
+            .Returns(
+            [
+                CreateBookItem() with { DownloadId = "hash-one", Title = "First" },
+                CreateBookItem() with { DownloadId = "hash-two", Title = "Second" },
+            ]);
+
+        ILazyLibrarianEvaluator evaluator = new LazyLibrarianServiceQC(
+            Substitute.For<ILogger<LazyLibrarianServiceQC>>(),
+            _fixture.LazyLibrarianService,
+            _fixture.QueueCheckService);
+
+        var sut = CreateSut(lazyLibrarianEvaluator: evaluator);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+
+        QueueItemRemoveRequest removal = _fixture.RemovalQueue.ShouldHaveSingle();
+        removal.LazyTarget().Item.DownloadId.ShouldBe("hash-one");
+        await downloadService.Received(1).FindQueueItemAsync("hash-one", Arg.Any<IReadOnlyList<string>>());
+        await downloadService.DidNotReceive().FindQueueItemAsync("hash-two", Arg.Any<IReadOnlyList<string>>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LazyLibrarian_CancelledDuringRemoval_PublishesEveryDecidedRemovalThenEndsCanceled()
+    {
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        using CancellationTokenSource cts = new();
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        ITorrentItemWrapper firstTorrent = Substitute.For<ITorrentItemWrapper>();
+        firstTorrent.DownloadId.Returns("hash-one");
+        ITorrentItemWrapper secondTorrent = Substitute.For<ITorrentItemWrapper>();
+        secondTorrent.DownloadId.Returns("hash-two");
+        downloadService.DeleteDownload(Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .Returns(ci =>
+            {
+                if (ReferenceEquals(ci.ArgAt<ITorrentItemWrapper>(0), firstTorrent))
+                {
+                    cts.Cancel();
+                }
+
+                return Task.CompletedTask;
+            });
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(ci => ((Func<Task>)ci[0])());
+
+        DownloadClientConfig clientConfig = downloadService.ClientConfig;
+        LazyLibrarianRemovalDecision first = new()
+        {
+            Item = CreateBookItem() with { DownloadId = "hash-one", Title = "First" },
+            DeleteReason = DeleteReason.Stalled,
+            RemoveFromClient = true,
+            DownloadClient = clientConfig,
+            DownloadService = downloadService,
+            Download = firstTorrent,
+        };
+        LazyLibrarianRemovalDecision second = new()
+        {
+            Item = CreateBookItem() with { DownloadId = "hash-two", Title = "Second" },
+            DeleteReason = DeleteReason.Stalled,
+            RemoveFromClient = true,
+            DownloadClient = clientConfig,
+            DownloadService = downloadService,
+            Download = secondTorrent,
+        };
+
+        _fixture.LazyLibrarianServiceQC
+            .EvaluateAsync(
+                Arg.Any<ArrInstance>(),
+                Arg.Any<IReadOnlyList<IDownloadService>>(),
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>())
+            .Returns([first, second]);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        var sut = CreateSut();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+
+        List<QueueItemRemoveRequest> removals = [];
+        while (_fixture.RemovalQueue.Reader.TryRead(out QueueItemRemoveRequest? removal))
+        {
+            removals.Add(removal);
+        }
+
+        removals.Select(r => r.LazyTarget().Item.DownloadId).ShouldBe(["hash-one", "hash-two"]);
     }
 
     #endregion

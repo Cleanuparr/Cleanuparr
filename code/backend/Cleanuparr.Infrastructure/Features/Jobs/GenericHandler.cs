@@ -308,8 +308,6 @@ public abstract class GenericHandler : IHandler
     {
         foreach (LazyLibrarianRemovalDecision decision in decisions)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             string downloadRemovalKey = CacheKeys.DownloadMarkedForRemoval(decision.Item.DownloadId, instance.Url);
 
             if (_cache.TryGetValue(downloadRemovalKey, out bool _))
@@ -319,7 +317,7 @@ public abstract class GenericHandler : IHandler
             }
 
             bool wanted = decision.RemoveFromClient && !decision.Item.WasAdoptedByLazyLibrarian;
-            bool removedFromClient = await TryRemoveFromClientAsync(decision, cancellationToken);
+            bool removedFromClient = await TryRemoveFromClientAsync(decision);
 
             if (wanted && !removedFromClient)
             {
@@ -336,10 +334,6 @@ public abstract class GenericHandler : IHandler
             {
                 await PublishRemovalRequest(instance, target, decision.DeleteReason, downloadClient: decision.DownloadClient);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
             catch (Exception exception)
             {
                 // A failed publish must not skip the next decision.
@@ -350,9 +344,11 @@ public abstract class GenericHandler : IHandler
                 );
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private async Task<bool> TryRemoveFromClientAsync(LazyLibrarianRemovalDecision decision, CancellationToken cancellationToken)
+    private async Task<bool> TryRemoveFromClientAsync(LazyLibrarianRemovalDecision decision)
     {
         if (!decision.RemoveFromClient)
         {
@@ -389,10 +385,6 @@ public abstract class GenericHandler : IHandler
             );
 
             return true;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
         }
         catch (Exception exception)
         {

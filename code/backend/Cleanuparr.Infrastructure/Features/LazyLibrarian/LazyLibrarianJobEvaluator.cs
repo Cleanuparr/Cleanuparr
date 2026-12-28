@@ -54,7 +54,10 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
 
         foreach (LazyLibrarianQueueItem item in items)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
 
             if (ignoredDownloads.Any(ignored => item.DownloadId.Equals(ignored, StringComparison.OrdinalIgnoreCase)))
             {
@@ -104,7 +107,10 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
 
         foreach (IDownloadService downloadService in clients)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
 
             try
             {
@@ -119,7 +125,7 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                throw;
+                return null;
             }
             catch (Exception exception)
             {

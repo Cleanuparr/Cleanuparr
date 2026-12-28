@@ -261,6 +261,41 @@ public class LazyLibrarianJobEvaluatorTests
     }
 
     [Fact]
+    public async Task EvaluateAsync_CancelledAfterFirstDecision_ReturnsFirstDecisionAndStopsEvaluating()
+    {
+        // Arrange
+        StubQueue(CreateItem("HASH1"), CreateItem("HASH2"));
+        IMockDownloadService client = CreateClient();
+        using CancellationTokenSource cts = new();
+        client.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(ci =>
+            {
+                string downloadId = ci.ArgAt<string>(0);
+                if (downloadId == "HASH1")
+                {
+                    cts.Cancel();
+                }
+
+                return new DecidedLookup(new DownloadCheckResult
+                {
+                    Found = true,
+                    ShouldRemove = true,
+                    DeleteReason = DeleteReason.Stalled,
+                    Item = Substitute.For<ITorrentItemWrapper>(),
+                });
+            });
+
+        // Act
+        IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
+            await CreateQueueCleanerEvaluator().EvaluateAsync(_instance, [client], [], cts.Token);
+
+        // Assert
+        decisions.ShouldHaveSingleItem().Item.DownloadId.ShouldBe("HASH1");
+        await client.Received(1).FindQueueItemAsync("HASH1", Arg.Any<IReadOnlyList<string>>());
+        await client.DidNotReceive().FindQueueItemAsync("HASH2", Arg.Any<IReadOnlyList<string>>());
+    }
+
+    [Fact]
     public async Task EvaluateAsync_EvaluatesEveryQueuedDownload()
     {
         // Arrange
