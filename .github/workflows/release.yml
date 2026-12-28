@@ -357,7 +357,7 @@ jobs:
 
   # Summary job
   summary:
-    needs: [validate, test, build-frontend, build-executables, build-windows-installer, build-macos, build-docker]
+    needs: [validate, test, build-frontend, build-executables, build-windows-installer, build-macos, build-docker, publish-docker]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -409,6 +409,7 @@ jobs:
           print_result "Windows Installer" "${{ needs.build-windows-installer.result }}"
           print_result "macOS Installers (Intel & ARM)" "${{ needs.build-macos.result }}"
           print_result "Docker Image Build" "${{ needs.build-docker.result }}"
+          print_result "Docker Image Publish" "${{ needs.publish-docker.result }}"
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "🎉 **Build completed!**" >> $GITHUB_STEP_SUMMARY 
