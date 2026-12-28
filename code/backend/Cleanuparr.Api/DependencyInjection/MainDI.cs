@@ -16,7 +16,10 @@ namespace Cleanuparr.Api.DependencyInjection;
 public static class MainDI
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration) =>
+        // Hosted services stop in reverse registration order: producers first, then removals, then notifications.
         services
+            .AddMessageQueue<NotificationMessage, NotificationConsumer>()
+            .AddMessageQueue<QueueItemRemoveRequest, DownloadRemoverConsumer>()
             .Configure<HostOptions>(options => options.ShutdownTimeout = Constants.ShutdownTimeout)
             .AddHttpClients(configuration)
             .AddSingleton<MemoryCache>()
@@ -24,9 +27,7 @@ public static class MainDI
             .AddServices()
             .AddHealthServices()
             .AddQuartzServices(configuration)
-            .AddNotifications()
-            .AddMessageQueue<QueueItemRemoveRequest, DownloadRemoverConsumer>()
-            .AddMessageQueue<NotificationMessage, NotificationConsumer>();
+            .AddNotifications();
 
     /// <summary>
     /// Registers an unbounded in-process queue for <typeparamref name="TMessage"/>,
