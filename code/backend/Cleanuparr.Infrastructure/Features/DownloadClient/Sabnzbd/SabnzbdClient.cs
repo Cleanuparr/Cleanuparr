@@ -4,6 +4,7 @@ using Cleanuparr.Domain.Entities.Sabnzbd;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Json;
 using Cleanuparr.Persistence.Models.Configuration;
+using Cleanuparr.Shared.Helpers;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 
@@ -113,23 +114,26 @@ public sealed class SabnzbdClient
         }
         catch (HttpRequestException exception)
         {
-            throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {exception.Message}", exception);
+            string message = SensitiveDataHelper.MaskSecret(exception.Message, _config.ApiKey);
+            throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {message}", exception);
         }
         catch (TaskCanceledException exception)
         {
             // no CancellationToken is passed in, so this is always the HttpClient timeout firing.
-            throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {exception.Message}", exception);
+            string message = SensitiveDataHelper.MaskSecret(exception.Message, _config.ApiKey);
+            throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {message}", exception);
         }
 
         using (response)
         {
             string responseBody = await response.Content.ReadAsStringAsync();
+            string maskedBody = SensitiveDataHelper.MaskSecret(responseBody, _config.ApiKey);
 
             // A bad or missing apikey comes back as plain text ("API Key Incorrect") with HTTP 403, not the
             // JSON envelope checked below, so it is surfaced here from the status code.
             if (!response.IsSuccessStatusCode)
             {
-                throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {response.StatusCode} {Truncate(responseBody)}");
+                throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {response.StatusCode} {Truncate(maskedBody)}");
             }
 
             try
@@ -139,14 +143,15 @@ public sealed class SabnzbdClient
 
                 if (envelope is { Status: false })
                 {
-                    throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {envelope.Error}");
+                    string error = SensitiveDataHelper.MaskSecret(envelope.Error ?? string.Empty, _config.ApiKey);
+                    throw new SabnzbdClientException($"SABnzbd request failed for mode '{mode}': {error}");
                 }
 
                 return JsonSerializer.Deserialize<T>(responseBody, CleanuparrJsonOptions.ExternalApiRead);
             }
             catch (JsonException exception)
             {
-                throw new SabnzbdClientException($"failed to deserialize SABnzbd response for mode '{mode}': {Truncate(responseBody)}", exception);
+                throw new SabnzbdClientException($"failed to deserialize SABnzbd response for mode '{mode}': {Truncate(maskedBody)}", exception);
             }
         }
     }

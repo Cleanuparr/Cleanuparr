@@ -41,6 +41,26 @@ public static partial class SensitiveDataHelper
     }
 
     /// <summary>
+    /// Replaces a secret and its URL-encoded form with a fixed mask.
+    /// </summary>
+    public static string MaskSecret(string text, string? secret)
+    {
+        if (string.IsNullOrEmpty(secret))
+        {
+            return text;
+        }
+
+        string encoded = Uri.EscapeDataString(secret);
+        string masked = text;
+        if (!string.Equals(encoded, secret, StringComparison.Ordinal))
+        {
+            masked = masked.Replace(encoded, "***", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return masked.Replace(secret, "***", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Masks the value of each "Name: Value" header and keeps the name.
     /// Input:  "X-Api-Key: secret"
     /// Output: "X-Api-Key: ••••••••"

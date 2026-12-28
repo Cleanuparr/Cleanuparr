@@ -77,6 +77,23 @@ public class SensitiveDataHelperTests
     }
 
     [Theory]
+    [InlineData("apikey=secret-key", "secret-key", "apikey=***")]
+    [InlineData("apikey=secret%2Bkey%2F1%3D", "secret+key/1=", "apikey=***")]
+    [InlineData("plain secret-key and secret%2Bkey%2F1%3D", "secret+key/1=", "plain secret-key and ***")]
+    public void MaskSecret_ReplacesPlainAndEncodedSecret(string text, string secret, string expected)
+    {
+        SensitiveDataHelper.MaskSecret(text, secret).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void MaskSecret_WithEmptySecret_ReturnsTextUnchanged(string? secret)
+    {
+        SensitiveDataHelper.MaskSecret("apikey=secret-key", secret).ShouldBe("apikey=secret-key");
+    }
+
+    [Theory]
     [InlineData("X-Api-Key: secret", "X-Api-Key: ••••••••")]
     [InlineData("Authorization:Bearer abc:def", "Authorization: ••••••••")]
     [InlineData("X-Empty:", "X-Empty: ••••••••")]

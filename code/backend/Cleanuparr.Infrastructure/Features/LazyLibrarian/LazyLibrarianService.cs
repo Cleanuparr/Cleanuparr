@@ -340,7 +340,7 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
         }
 
         // The body can echo the request URI, which carries the api key.
-        string redacted = body.Replace(instance.ApiKey, "***", StringComparison.OrdinalIgnoreCase);
+        string redacted = SensitiveDataHelper.MaskSecret(body, instance.ApiKey);
 
         _logger.LogError("{Context} was refused | {Url} | {Body}", context, instance.Url, redacted);
 
