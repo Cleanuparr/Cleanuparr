@@ -14,6 +14,7 @@ import {
   teardownQueueCleaner,
   waitForArrQueue,
 } from '../helpers/seeker-live';
+import type { TorznabSearchMode } from '../helpers/mocks/torznab-stubs';
 import { grabbableReleases } from '../helpers/mocks/torznab-stubs';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
 
@@ -51,7 +52,7 @@ interface ContentTypeCase {
   url: string;
   apiKey: string;
   version: number;
-  searchMode: 'tvsearch' | 'movie';
+  searchMode: TorznabSearchMode;
   category: number;
   queryParam: 'episodeId' | 'movieId';
   /** Seeded id with no file. */
