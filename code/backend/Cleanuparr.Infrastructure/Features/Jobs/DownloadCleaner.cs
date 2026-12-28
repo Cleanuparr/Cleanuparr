@@ -65,7 +65,7 @@ public sealed class DownloadCleaner : GenericHandler
 
     protected override async Task ExecuteInternalAsync(CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<IDownloadService> downloadServices = await GetInitializedDownloadServicesAsync();
+        IReadOnlyList<IDownloadService> downloadServices = await GetInitializedDownloadServicesAsync(cancellationToken);
 
         if (downloadServices.Count is 0)
         {
@@ -105,6 +105,8 @@ public sealed class DownloadCleaner : GenericHandler
 
         foreach (IDownloadService downloadService in downloadServices)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             using IDisposable _ = LogContext.PushProperty(LogProperties.DownloadClientType, downloadService.ClientConfig.Type.ToString());
             using IDisposable _2 = LogContext.PushProperty(LogProperties.DownloadClientName, downloadService.ClientConfig.Name);
 
@@ -126,6 +128,10 @@ public sealed class DownloadCleaner : GenericHandler
                     downloadServiceToDownloadsMap[seedingCapableService] = clientDownloads;
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to get seeding downloads from download client {clientName}", downloadService.ClientConfig.Name);
@@ -140,21 +146,25 @@ public sealed class DownloadCleaner : GenericHandler
             // wait for the downloads to appear in the arr queue
             await Task.Delay(TimeSpan.FromSeconds(10), _timeProvider, cancellationToken);
 
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Sonarr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Radarr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Lidarr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Readarr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Whisparr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Sportarr)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.LazyLibrarian)), true);
-            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Chaptarr)), true);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Sonarr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Radarr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Lidarr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Readarr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Whisparr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Sportarr)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.LazyLibrarian)), true, cancellationToken);
+            await ProcessArrConfigAsync(ContextProvider.Get<ArrConfig>(nameof(InstanceType.Chaptarr)), true, cancellationToken);
 
             foreach (KeyValuePair<ISeedingCleanupCapable, List<ITorrentItemWrapper>> pair in downloadServiceToDownloadsMap)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 List<ITorrentItemWrapper> filteredDownloads = [];
 
                 foreach (ITorrentItemWrapper download in pair.Value)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     if (download.IsIgnored(ignoredDownloads))
                     {
                         _logger.LogDebug("skip | download is ignored | {name}", download.Name);
@@ -175,13 +185,15 @@ public sealed class DownloadCleaner : GenericHandler
 
             foreach ((ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads) in downloadServiceToDownloadsMap)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 using IDisposable _ = LogContext.PushProperty(LogProperties.DownloadClientType, downloadService.ClientConfig.Type.ToString());
                 using IDisposable _2 = LogContext.PushProperty(LogProperties.DownloadClientName, downloadService.ClientConfig.Name);
 
                 // aMule cannot move a finished file between categories, so it is not IUnlinkedCapable.
                 if (downloadService is IUnlinkedCapable unlinkedCapableService)
                 {
-                    await _unlinkedService.ProcessAsync(unlinkedCapableService, clientDownloads);
+                    await _unlinkedService.ProcessAsync(unlinkedCapableService, clientDownloads, cancellationToken);
                 }
 
                 // rTorrent is IUnlinkedCapable but never reports a seeder count, so it is excluded here.
@@ -189,7 +201,11 @@ public sealed class DownloadCleaner : GenericHandler
                 {
                     try
                     {
-                        await _deadTorrentService.ProcessAsync(deadTorrentCapable, clientDownloads);
+                        await _deadTorrentService.ProcessAsync(deadTorrentCapable, clientDownloads, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -197,7 +213,7 @@ public sealed class DownloadCleaner : GenericHandler
                     }
                 }
 
-                await _seedingRulesService.CleanAsync(downloadService, clientDownloads);
+                await _seedingRulesService.CleanAsync(downloadService, clientDownloads, cancellationToken);
             }
         }
         else
@@ -208,6 +224,10 @@ public sealed class DownloadCleaner : GenericHandler
         try
         {
             await _orphanedFilesService.ProcessAsync(loggedInServices, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -239,6 +259,7 @@ public sealed class DownloadCleaner : GenericHandler
 
         foreach (QueueRecord record in queueRecords.Where(x => !string.IsNullOrEmpty(x.DownloadId)))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _downloadsProcessedByArrs.Add(record.DownloadId);
         }
     }

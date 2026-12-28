@@ -1575,4 +1575,41 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Error, "Failed to purge orphaned entry").ShouldBeTrue();
         await _fixture.EventPublisher.DidNotReceiveWithAnyArgs().PublishOrphanedFilePurged(default!, default);
     }
+
+    [Fact]
+    public async Task OrphanedFiles_CancelledDuringFirstEntry_CompletesFirstAndStops()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        File.WriteAllText(Path.Combine(scanDir, "one.mkv"), "1");
+        File.WriteAllText(Path.Combine(scanDir, "two.mkv"), "2");
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+        SetupDownloadService(dbClient, [DecoyTorrent()]);
+
+        using CancellationTokenSource cts = new();
+        OrphanedFilesCleanupService orphanedService = (OrphanedFilesCleanupService)_fixture.OrphanedFilesService;
+        Action<string, DateTime, bool> original = orphanedService.SetLastWriteTimeUtc;
+        orphanedService.SetLastWriteTimeUtc = (path, date, isDirectory) =>
+        {
+            original(path, date, isDirectory);
+            cts.Cancel();
+        };
+
+        DownloadCleaner sut = CreateSut();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        _fixture.TimeProvider.Advance(TimeSpan.FromSeconds(10));
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute);
+
+        Directory.GetFiles(scanDir).Length.ShouldBe(1);
+        Directory.GetFiles(orphanedDir).Length.ShouldBe(1);
+        await _fixture.EventPublisher.Received(1).PublishOrphanedFileMoved(Arg.Any<string>(), Arg.Any<string>());
+    }
 }

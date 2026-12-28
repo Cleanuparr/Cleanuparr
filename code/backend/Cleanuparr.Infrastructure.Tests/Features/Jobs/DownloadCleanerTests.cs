@@ -1115,4 +1115,101 @@ public class DownloadCleanerTests : IDisposable
     }
 
     #endregion
+
+    #region Cancellation Tests
+
+    private static ITorrentItemWrapper CreateCancellableTorrent(string downloadId)
+    {
+        ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
+        torrent.DownloadId.Returns(downloadId);
+        torrent.Name.Returns(downloadId);
+        torrent.Category.Returns("completed");
+        torrent.Ratio.Returns(2.0);
+        torrent.SeedingTimeSeconds.Returns(36000);
+        torrent.SeederCount.Returns(10);
+        torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
+        torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(false);
+        torrent.IsStopped.Returns(false);
+        return torrent;
+    }
+
+    private (IMockDownloadService Service, ITorrentItemWrapper First, ITorrentItemWrapper Second) SetupCancellableCleanup()
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        QBitSeedingRule rule = TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+
+        ITorrentItemWrapper first = CreateCancellableTorrent("first-hash");
+        ITorrentItemWrapper second = CreateCancellableTorrent("second-hash");
+
+        _fixture.SeedingRuleEvaluator
+            .GetMatchingRule(Arg.Any<ITorrentItemWrapper>(), Arg.Any<IEnumerable<ISeedingRule>>())
+            .Returns(rule);
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(ci => ci.ArgAt<Func<Task>>(0).Invoke());
+
+        IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
+        service.GetSeedingDownloads().Returns([first, second]);
+        service.FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
+            .Returns([first, second]);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(service);
+
+        return (service, first, second);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstTorrent_CompletesFirstAndSkipsSecond()
+    {
+        (IMockDownloadService service, ITorrentItemWrapper first, ITorrentItemWrapper second) = SetupCancellableCleanup();
+        using CancellationTokenSource cts = new();
+
+        service.DeleteDownload(Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .Returns(ci =>
+            {
+                if (ReferenceEquals(ci.ArgAt<ITorrentItemWrapper>(0), first))
+                {
+                    cts.Cancel();
+                }
+
+                return Task.CompletedTask;
+            });
+
+        var sut = CreateSut();
+        Task execute = sut.ExecuteAsync(cts.Token);
+
+        _fixture.TimeProvider.Advance(TimeSpan.FromSeconds(10));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute);
+
+        await service.Received(1).DeleteDownload(first, Arg.Any<bool>());
+        await service.DidNotReceive().DeleteDownload(second, Arg.Any<bool>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstTorrent_StillProcessesSecond()
+    {
+        (IMockDownloadService service, ITorrentItemWrapper first, ITorrentItemWrapper second) = SetupCancellableCleanup();
+
+        service.DeleteDownload(Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .Returns(ci =>
+            {
+                if (ReferenceEquals(ci.ArgAt<ITorrentItemWrapper>(0), first))
+                {
+                    return Task.FromException(new TaskCanceledException("http timeout"));
+                }
+
+                return Task.CompletedTask;
+            });
+
+        var sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await service.Received(1).DeleteDownload(first, Arg.Any<bool>());
+        await service.Received(1).DeleteDownload(second, Arg.Any<bool>());
+    }
+
+    #endregion
 }
