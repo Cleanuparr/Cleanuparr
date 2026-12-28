@@ -337,7 +337,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                     if (ageHours < clientConfig.MinFileAgeHours)
                     {
                         _logger.LogDebug(
-                            "skip | too recent ({age:F1}h < {min}h) | {path}",
+                            "skip | too recent ({Age:F1}h < {Min}h) | {Path}",
                             ageHours, clientConfig.MinFileAgeHours, normalizedPath);
                         continue;
                     }
