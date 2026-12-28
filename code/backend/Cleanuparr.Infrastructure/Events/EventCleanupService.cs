@@ -274,7 +274,7 @@ public class EventCleanupService : BackgroundService
             if (deletedStrikesCount > 0)
             {
                 _logger.LogInformation(
-                    "Cleaned up {count} strikes from {items} inactive items (no new strikes for {hours} hours)",
+                    "Cleaned up {Count} strikes from {Items} inactive items (no new strikes for {Hours} hours)",
                     deletedStrikesCount, inactiveItemCount, inactivityWindowHours);
             }
         }
