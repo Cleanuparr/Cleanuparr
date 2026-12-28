@@ -1,3 +1,5 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { CleanuparrApi } from '../helpers/api';
 import type { ArrType } from '../helpers/api/arr';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
@@ -5,17 +7,19 @@ import {
   cleanupQueueCheckEnvironment,
   setupQueueCheckEnvironment,
   stubQbitMock,
-  uniqueHash, waitForEventCount,
+  uniqueHash,
+  waitForEventCount,
 } from '../helpers/queue-check';
 import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
 
 const ALL_ARR_TYPES: ArrType[] = ['sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'sportarr', 'chaptarr'];
-const STALLED_QUEUE_PATH = '/stalled/api/v3/queue';
 const HEALTHY_QUEUE_PATH = '/healthy/api/v3/queue';
 
 let baselineQc: Record<string, unknown>;
 let baselineGeneral: Record<string, unknown>;
 let token: string;
+let stalledArr: Server | undefined;
+let stalledRequests = 0;
 let admin: CleanuparrApi;
 const ruleIds: string[] = [];
 
@@ -91,6 +95,18 @@ function queueBody(id: number, hash: string, title: string): string {
   });
 }
 
+// WireMock sends no headers before its first delay, so it cannot stall in the middle of a body.
+async function startStalledArr(body: string): Promise<string> {
+  const server = createServer((_request, response) => {
+    stalledRequests += 1;
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.write(body.slice(0, body.length / 2));
+  });
+  stalledArr = server;
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  return `http://localhost:${(server.address() as AddressInfo).port}`;
+}
+
 test.describe.serial('Queue Cleaner: stalled arr response', () => {
   test.beforeAll(async () => {
     token = await loginAndGetToken();
@@ -103,6 +119,9 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
   });
 
   test.afterEach(async () => {
+    stalledArr?.closeAllConnections();
+    stalledArr?.close();
+    stalledArr = undefined;
     await admin.general.updateConfig(baselineGeneral);
     await admin.queueCleaner.updateConfig(baselineQc);
     for (const id of ruleIds.splice(0)) {
@@ -133,10 +152,11 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
     await createSlowRule();
     await admin.general.patch({ httpTimeout: 1 });
 
-    for (const name of ['stalled', 'healthy']) {
+    const stalledUrl = await startStalledArr(queueBody(stalledId, stalledHash, 'stalled-slow'));
+    for (const [name, url] of [['stalled', stalledUrl], ['healthy', `${TEST_CONFIG.mocks.arrUrl}/healthy`]]) {
       const create = await admin.arr.createInstance('sonarr', {
         name,
-        url: `${TEST_CONFIG.mocks.arrUrl}/${name}`,
+        url,
         apiKey: 'k',
         version: 3,
         enabled: true,
@@ -145,16 +165,6 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
     }
 
     await mocks.arr.stubMany([
-      {
-        request: { method: 'GET', urlPath: STALLED_QUEUE_PATH },
-        response: {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-          body: queueBody(stalledId, stalledHash, 'stalled-slow'),
-          chunkedDribbleDelay: { numberOfChunks: 2, totalDuration: 60_000 },
-        },
-        priority: 1,
-      },
       {
         request: { method: 'GET', urlPath: HEALTHY_QUEUE_PATH },
         response: {
@@ -169,6 +179,7 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
     const firstRun = Date.now();
     await runJob(token, 'QueueCleaner', 20_000);
     expect(Date.now() - firstRun, 'the run waited for the stalled reply').toBeLessThan(15_000);
+    expect(stalledRequests, 'the stalled instance was never asked').toBeGreaterThan(0);
 
     await waitForEventCount(admin, 'SlowSpeedStrike', healthyHash, 1);
 
