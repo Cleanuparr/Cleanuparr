@@ -103,6 +103,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var existingUser = await _usersContext.Users.FirstOrDefaultAsync();
             if (existingUser is not null)
             {
@@ -145,6 +147,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await _usersContext.Users
                 .Include(u => u.RecoveryCodes)
                 .FirstOrDefaultAsync();
@@ -187,6 +191,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await _usersContext.Users.FirstOrDefaultAsync();
             if (user is null)
             {
@@ -235,6 +241,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await _usersContext.Users.FirstOrDefaultAsync();
             if (user is null)
             {
@@ -284,7 +292,18 @@ public sealed class AuthController : ControllerBase
 
         try
         {
-            User current = await _usersContext.Users.FirstAsync(u => u.Id == user.Id);
+            _usersContext.ChangeTracker.Clear();
+
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Login with credentials is disabled. Use OIDC to sign in.");
+            }
+
+            User? current = await _usersContext.Users.FirstOrDefaultAsync(u => u.Id == user.Id);
+            if (current is null)
+            {
+                return this.ProblemResult(StatusCodes.Status401Unauthorized, "Invalid credentials");
+            }
 
             // Check lockout
             if (_loginAttemptTracker.GetLockoutSecondsRemaining(current) is { } remaining)
@@ -293,6 +312,7 @@ public sealed class AuthController : ControllerBase
             }
 
             bool credentialsValid = passwordValid
+                && current.SetupCompleted
                 && string.Equals(current.Username, request.Username, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(current.PasswordHash, verifiedHash, StringComparison.Ordinal);
 
@@ -352,6 +372,13 @@ public sealed class AuthController : ControllerBase
 
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Login with credentials is disabled. Use OIDC to sign in.");
+            }
+
             var user = await _usersContext.Users
                 .Include(u => u.RecoveryCodes)
                 .FirstOrDefaultAsync(u => u.Id == userId.Value);
@@ -400,6 +427,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var tokenHash = HashRefreshToken(request.RefreshToken);
 
             var storedToken = await _usersContext.RefreshTokens
@@ -432,6 +461,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var tokenHash = HashRefreshToken(request.RefreshToken);
 
             var storedToken = await _usersContext.RefreshTokens
@@ -514,6 +545,8 @@ public sealed class AuthController : ControllerBase
         await UsersContext.Lock.WaitAsync();
         try
         {
+            _usersContext.ChangeTracker.Clear();
+
             var user = await _usersContext.Users.FirstOrDefaultAsync();
             if (user is null)
             {
@@ -584,40 +617,61 @@ public sealed class AuthController : ControllerBase
             return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex login is disabled. Use OIDC to sign in.");
         }
 
-        var user = await _usersContext.Users.FirstOrDefaultAsync();
+        User? user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();
         if (user is null || !user.SetupCompleted || user.PlexAccountId is null)
         {
             return this.ProblemResult(StatusCodes.Status400BadRequest, "Plex login is not available");
         }
 
-        var pinResult = await _plexAuthService.CheckPin(request.PinId);
+        PlexPinCheckResult pinResult = await _plexAuthService.CheckPin(request.PinId);
 
         if (!pinResult.Completed || pinResult.AuthToken is null)
         {
             return Ok(new PlexVerifyResponse { Completed = false });
         }
 
-        // Verify the Plex account matches the linked one
-        var plexAccount = await _plexAuthService.GetAccount(pinResult.AuthToken);
+        PlexAccountInfo plexAccount = await _plexAuthService.GetAccount(pinResult.AuthToken);
 
-        if (plexAccount.AccountId != user.PlexAccountId)
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            return this.ProblemResult(StatusCodes.Status401Unauthorized, "Plex account does not match the linked account");
+            _usersContext.ChangeTracker.Clear();
+
+            if (await IsOidcExclusiveModeActive())
+            {
+                return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex login is disabled. Use OIDC to sign in.");
+            }
+
+            User? current = await _usersContext.Users.FirstOrDefaultAsync();
+            if (current is null || !current.SetupCompleted || current.PlexAccountId is null)
+            {
+                return this.ProblemResult(StatusCodes.Status400BadRequest, "Plex login is not available");
+            }
+
+            // Verify the Plex account matches the linked one
+            if (plexAccount.AccountId != current.PlexAccountId)
+            {
+                return this.ProblemResult(StatusCodes.Status401Unauthorized, "Plex account does not match the linked account");
+            }
+
+            // Plex OAuth acts as a trusted identity provider — the user explicitly linked their
+            // Plex account during setup or via account settings (both require authentication).
+            // Since Plex login verifies the exact same Plex account ID that was linked,
+            // 2FA is not required for Plex login.
+            _logger.LogInformation("User {Username} logged in via Plex", current.Username);
+
+            TokenResponse tokenResponse = await GenerateTokenResponse(current);
+
+            return Ok(new PlexVerifyResponse
+            {
+                Completed = true,
+                Tokens = tokenResponse
+            });
         }
-
-        // Plex OAuth acts as a trusted identity provider — the user explicitly linked their
-        // Plex account during setup or via account settings (both require authentication).
-        // Since Plex login verifies the exact same Plex account ID that was linked,
-        // 2FA is not required for Plex login.
-        _logger.LogInformation("User {Username} logged in via Plex", user.Username);
-
-        var tokenResponse = await GenerateTokenResponse(user);
-
-        return Ok(new PlexVerifyResponse
+        finally
         {
-            Completed = true,
-            Tokens = tokenResponse
-        });
+            UsersContext.Lock.Release();
+        }
     }
 
     [HttpPost("oidc/start")]
@@ -668,15 +722,15 @@ public sealed class AuthController : ControllerBase
         }
 
         // Load the user early so we can use the configured redirect URL
-        var user = await _usersContext.Users.FirstOrDefaultAsync(u => u.SetupCompleted);
+        User? user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.SetupCompleted);
         if (user is null)
         {
             return Redirect($"{basePath}/auth/login?oidc_error=no_account");
         }
 
-        var redirectUri = GetOidcCallbackUrl(user.Oidc.RedirectUrl);
+        string redirectUri = GetOidcCallbackUrl(user.Oidc.RedirectUrl);
         _logger.LogDebug("OIDC login callback: using redirect URI {RedirectUri}", redirectUri);
-        var result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
+        OidcCallbackResult result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
 
         if (!result.Success)
         {
@@ -684,26 +738,41 @@ public sealed class AuthController : ControllerBase
             return Redirect($"{basePath}/auth/login?oidc_error=authentication_failed");
         }
 
-        if (!string.IsNullOrEmpty(user.Oidc.AuthorizedSubject) &&
-            result.Subject != user.Oidc.AuthorizedSubject)
+        await UsersContext.Lock.WaitAsync();
+        try
         {
-            _logger.LogWarning("OIDC subject mismatch. Expected: {Expected}, Got: {Got}",
-                user.Oidc.AuthorizedSubject, result.Subject);
-            return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
+            _usersContext.ChangeTracker.Clear();
+            User? current = await _usersContext.Users.FirstOrDefaultAsync(u => u.SetupCompleted);
+            if (current is null)
+            {
+                return Redirect($"{basePath}/auth/login?oidc_error=no_account");
+            }
+
+            if (!string.IsNullOrEmpty(current.Oidc.AuthorizedSubject) &&
+                result.Subject != current.Oidc.AuthorizedSubject)
+            {
+                _logger.LogWarning("OIDC subject mismatch. Expected: {Expected}, Got: {Got}",
+                    current.Oidc.AuthorizedSubject, result.Subject);
+                return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
+            }
+
+            TokenResponse tokenResponse = await GenerateTokenResponse(current);
+
+            // Store tokens with a one-time code (never put tokens in the URL)
+            string oneTimeCode = _oidcAuthService.StoreOneTimeCode(
+                tokenResponse.AccessToken,
+                tokenResponse.RefreshToken,
+                tokenResponse.ExpiresIn);
+
+            _logger.LogInformation("User {Username} authenticated via OIDC (subject: {Subject})",
+                current.Username, result.Subject);
+
+            return Redirect($"{basePath}/auth/oidc/callback?code={Uri.EscapeDataString(oneTimeCode)}");
         }
-
-        var tokenResponse = await GenerateTokenResponse(user);
-
-        // Store tokens with a one-time code (never put tokens in the URL)
-        var oneTimeCode = _oidcAuthService.StoreOneTimeCode(
-            tokenResponse.AccessToken,
-            tokenResponse.RefreshToken,
-            tokenResponse.ExpiresIn);
-
-        _logger.LogInformation("User {Username} authenticated via OIDC (subject: {Subject})",
-            user.Username, result.Subject);
-
-        return Redirect($"{basePath}/auth/oidc/callback?code={Uri.EscapeDataString(oneTimeCode)}");
+        finally
+        {
+            UsersContext.Lock.Release();
+        }
     }
 
     [HttpPost("oidc/exchange")]

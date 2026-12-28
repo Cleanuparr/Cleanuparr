@@ -538,6 +538,46 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     }
 
     [Fact]
+    public async Task RequireCurrentPasswordFilterAndActionDoNotDeadlock()
+    {
+        HttpRequestMessage request = new(HttpMethod.Post, "/api/account/api-key/regenerate")
+        {
+            Content = JsonContent.Create(new { })
+        };
+        request.Headers.TryAddWithoutValidation(
+            CurrentPasswordService.HeaderName, Uri.EscapeDataString(Password));
+
+        await UsersContext.Lock.WaitAsync();
+        bool held = true;
+        try
+        {
+            Task<HttpResponseMessage> pending = _client.SendAsync(request);
+            await Task.Delay(100);
+            pending.IsCompleted.ShouldBeFalse();
+
+            UsersContext.Lock.Release();
+            held = false;
+
+            using HttpResponseMessage response = await pending;
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        finally
+        {
+            if (held)
+            {
+                UsersContext.Lock.Release();
+            }
+        }
+
+        bool acquired = UsersContext.Lock.Wait(0);
+        acquired.ShouldBeTrue();
+        if (acquired)
+        {
+            UsersContext.Lock.Release();
+        }
+    }
+
+    [Fact]
     public async Task UnrelatedGeneralSettingChange_NeedsNoPassword()
     {
         JsonObject config = await GetGeneralConfigJsonAsync();
