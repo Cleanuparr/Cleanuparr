@@ -92,6 +92,22 @@ public class UTorrentResponseParserTests
     }
 
     [Fact]
+    public void ParseTorrentList_MissingTorrents_Throws()
+    {
+        const string json = """{"build": 1, "label": []}""";
+
+        Should.Throw<UTorrentParsingException>(() => _parser.ParseTorrentList(json));
+    }
+
+    [Fact]
+    public void ParseTorrentList_NullTorrents_Throws()
+    {
+        const string json = """{"build": 1, "torrents": null, "label": []}""";
+
+        Should.Throw<UTorrentParsingException>(() => _parser.ParseTorrentList(json));
+    }
+
+    [Fact]
     public void ParseTorrentList_RowShorterThan27Fields_Throws()
     {
         // Only 5 fields per torrent.

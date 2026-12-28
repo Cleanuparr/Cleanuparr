@@ -97,6 +97,70 @@ public class SabnzbdClientTests
         queue.ShouldNotBeNull();
     }
 
+    [Theory]
+    [InlineData("""{"queue":{}}""")]
+    [InlineData("""{"queue":{"slots":null}}""")]
+    public async Task GetQueueAsync_MissingOrNullSlots_ReturnsNullSlots(string body)
+    {
+        (SabnzbdClient client, FakeHttpMessageHandler handler) = CreateClient();
+        handler.SetupResponse((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body)
+        }));
+
+        SabnzbdQueueData? queue = await client.GetQueueAsync();
+
+        queue.ShouldNotBeNull();
+        queue.Slots.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetQueueAsync_EmptySlots_ReturnsEmptySlots()
+    {
+        (SabnzbdClient client, FakeHttpMessageHandler handler) = CreateClient();
+        handler.SetupResponse((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"queue":{"slots":[]}}""")
+        }));
+
+        SabnzbdQueueData? queue = await client.GetQueueAsync();
+
+        queue.ShouldNotBeNull();
+        queue.Slots.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("""{"history":{}}""")]
+    [InlineData("""{"history":{"slots":null}}""")]
+    public async Task GetHistoryAsync_MissingOrNullSlots_ReturnsNullSlots(string body)
+    {
+        (SabnzbdClient client, FakeHttpMessageHandler handler) = CreateClient();
+        handler.SetupResponse((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body)
+        }));
+
+        SabnzbdHistoryData? history = await client.GetHistoryAsync();
+
+        history.ShouldNotBeNull();
+        history.Slots.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetHistoryAsync_EmptySlots_ReturnsEmptySlots()
+    {
+        (SabnzbdClient client, FakeHttpMessageHandler handler) = CreateClient();
+        handler.SetupResponse((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"history":{"slots":[]}}""")
+        }));
+
+        SabnzbdHistoryData? history = await client.GetHistoryAsync();
+
+        history.ShouldNotBeNull();
+        history.Slots.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task DeleteFromQueueAsync_StatusFalse_ThrowsWithSabnzbdsErrorText()
     {

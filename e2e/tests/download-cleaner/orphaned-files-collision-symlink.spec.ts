@@ -19,6 +19,7 @@ import {
   snapshotGeneralConfig,
 } from '../helpers/download-cleaner';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { agePoolEntry, ORPHAN_FILES_VOLUME, takeAgedDirectory, takeAgedFile } from '../helpers/orphan-pool';
 import { buildFolderTorrent } from '../helpers/torrent-fixtures';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
@@ -84,9 +85,8 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
     test.setTimeout(90_000);
 
     const existing = join(HOST_ORPHANED_DIR, 'collision.bin');
-    const incoming = join(HOST_SLUG, 'collision.bin');
+    const incoming = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SLUG, 'collision.bin'), 'incoming');
     writeFileShared(existing, 'existing');
-    writeFileShared(incoming, 'incoming');
 
     await runJob(token, 'DownloadCleaner');
 
@@ -106,7 +106,9 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
   test('a symlink in the scan directory is left alone together with its target', async () => {
     test.setTimeout(90_000);
 
+    const keepDir = takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_SLUG, 'keep'));
     const keep = buildFolderTorrent(HOST_SLUG, 'keep', 32_768);
+    agePoolEntry(ORPHAN_FILES_VOLUME, keepDir);
     await qbit.addTorrent({
       metainfo: keep.metainfo,
       savePath: CLIENT_SAVE_PATH,
@@ -123,7 +125,7 @@ test.describe.serial('Orphaned files collision and symlink safety', () => {
 
     const symlinkPath = join(HOST_SLUG, 'keep-link');
     symlinkSync('keep', symlinkPath, 'dir');
-    writeFileShared(join(HOST_SLUG, 'orphan.bin'), 'orphan');
+    takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SLUG, 'orphan.bin'), 'orphan');
 
     await runJob(token, 'DownloadCleaner');
 

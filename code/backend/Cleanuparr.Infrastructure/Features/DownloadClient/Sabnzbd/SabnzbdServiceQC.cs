@@ -51,7 +51,7 @@ public partial class SabnzbdService
     private async Task<(SabnzbdQueueSlot? Queue, SabnzbdHistorySlot? History)> FindAsync(string nzoId)
     {
         SabnzbdQueueData? queue = await _client.GetQueueAsync(nzoId);
-        SabnzbdQueueSlot? queueSlot = queue?.Slots.FirstOrDefault(s => string.Equals(s.NzoId, nzoId, StringComparison.OrdinalIgnoreCase));
+        SabnzbdQueueSlot? queueSlot = queue?.Slots?.FirstOrDefault(s => string.Equals(s.NzoId, nzoId, StringComparison.OrdinalIgnoreCase));
 
         if (queueSlot is not null)
         {
@@ -59,7 +59,7 @@ public partial class SabnzbdService
         }
 
         SabnzbdHistoryData? history = await _client.GetHistoryAsync(nzoId);
-        SabnzbdHistorySlot? historySlot = history?.Slots.FirstOrDefault(s => string.Equals(s.NzoId, nzoId, StringComparison.OrdinalIgnoreCase));
+        SabnzbdHistorySlot? historySlot = history?.Slots?.FirstOrDefault(s => string.Equals(s.NzoId, nzoId, StringComparison.OrdinalIgnoreCase));
 
         return (null, historySlot);
     }

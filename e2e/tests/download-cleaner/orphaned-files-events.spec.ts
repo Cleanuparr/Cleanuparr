@@ -18,6 +18,7 @@ import {
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 import { WireMockClient } from '../helpers/mocks/wiremock-client';
 import { ntfyTopicStub } from '../helpers/mocks/notification-stubs';
 import { TEST_CONFIG } from '../helpers/test-config';
@@ -198,7 +199,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
     test.setTimeout(90_000);
 
     const name = attemptName('moved-event');
-    const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
+    const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, name), 'orphan');
     await configure(null);
 
     await trigger();
@@ -248,7 +249,7 @@ test.describe.serial('Orphaned files cleanup: events and notifications', () => {
       test.setTimeout(90_000);
 
       const name = attemptName('dry-run-event');
-      const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
+      const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, name), 'orphan');
       const current = await getGeneralConfig(token);
       await updateGeneralConfig(token, { ...current, dryRun: true });
       await configure(null);

@@ -133,6 +133,20 @@ public sealed class TorrentListErrorSurfacingTests
     }
 
     [Fact]
+    public async Task RTorrent_ListCallReturnsMissingArrayData_Throws()
+    {
+        const string missing = """
+            <?xml version="1.0"?>
+            <methodResponse><params><param><value><array/></value></param></params></methodResponse>
+            """;
+
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse((_, _) => Task.FromResult(Respond(HttpStatusCode.OK, missing, "text/xml")));
+
+        await Should.ThrowAsync<Exception>(() => RTorrent(handler).GetAllTorrentsAsync());
+    }
+
+    [Fact]
     public async Task RTorrent_ListCallReturnsEmptyArray_ReturnsEmptyWithoutThrowing()
     {
         const string empty = """
@@ -277,6 +291,34 @@ public sealed class TorrentListErrorSurfacingTests
         AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, string.Empty));
 
         (await client.GetDownloadsAsync()).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"downloads":null}""")]
+    public async Task Amule_ListCallReturnsMissingOrNullDownloads_ClientHandsBackNull(string body)
+    {
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, body, "application/json"));
+
+        (await client.GetDownloadsAsync()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Amule_ListCallReturnsEmptyDownloads_ReturnsEmptyList()
+    {
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, """{"downloads":[]}""", "application/json"));
+
+        (await client.GetDownloadsAsync()).ShouldNotBeNull().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"shared":null}""")]
+    public async Task Amule_ListCallReturnsMissingOrNullShared_ClientHandsBackNull(string body)
+    {
+        AmuleClient client = Amule(new FakeHttpMessageHandler(), () => Respond(HttpStatusCode.OK, body, "application/json"));
+
+        (await client.GetSharedAsync()).ShouldBeNull();
     }
 
     [Fact]

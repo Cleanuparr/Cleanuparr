@@ -15,7 +15,8 @@ import { DownloadClientStubs } from '../helpers/mocks';
 import { WireMockClient } from '../helpers/mocks/wiremock-client';
 import { TEST_CONFIG } from '../helpers/test-config';
 import { resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { mkdirShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 
 /**
@@ -50,13 +51,6 @@ const APP_CONTROL_ORPHANED_DIR = `${APP_CONTROL_SCAN_DIR}/orphaned`;
 
 const healthy = new QBittorrentDriver();
 const brokenClient = new WireMockClient(TEST_CONFIG.mocks.downloadClientAdminUrl);
-
-function writeFile(dir: string, name: string, content = 'real-download'): string {
-  mkdirShared(dir);
-  const path = join(dir, name);
-  writeFileShared(path, content);
-  return path;
-}
 
 test.describe.serial('Orphaned files cleanup — refuses to scan when client data is untrusted', () => {
   let token: string;
@@ -125,7 +119,7 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
   async function expectFilesLeftAlone(host: string): Promise<void> {
     test.setTimeout(90_000);
 
-    const realDownload = writeFile(HOST_SCAN_DIR, 'real-download.mkv');
+    const realDownload = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'real-download.mkv'), 'real-download');
 
     const createRes = await createDownloadClient(token, {
       enabled: true,
@@ -149,7 +143,7 @@ test.describe.serial('Orphaned files cleanup — refuses to scan when client dat
     expect(ofcRes.ok, `updateOrphanedFilesConfig: ${ofcRes.status}`).toBe(true);
 
     // A healthy client with an empty torrent list still scans: it moves its own orphan.
-    const controlOrphan = writeFile(HOST_CONTROL_SCAN_DIR, 'control-orphan.mkv', 'orphan');
+    const controlOrphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_CONTROL_SCAN_DIR, 'control-orphan.mkv'), 'orphan');
     const controlRes = await createDownloadClient(token, {
       enabled: true,
       name: 'qBittorrent unreachable control',

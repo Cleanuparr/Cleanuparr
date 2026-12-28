@@ -14,6 +14,7 @@ import {
 } from '../helpers/download-cleaner';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { agePoolEntry, ORPHAN_FILES_VOLUME, takeAgedDirectory, takeAgedFile } from '../helpers/orphan-pool';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { TransmissionDriver } from '../helpers/torrent-clients/transmission';
 import { adminTokens } from '../helpers/test-lifecycle';
@@ -137,10 +138,11 @@ test.describe.serial('Orphaned files cleanup unions claims across scan-enabled c
         .toBe(true);
 
       // Its claim path is trAppScan/qbitSlug; create that entry and an unclaimed orphan.
-      mkdirShared(join(trHostDir, qbitSlug));
-      writeFileShared(join(trHostDir, qbitSlug, 'active.bin'), 'active');
+      const claimedDir = takeAgedDirectory(ORPHAN_FILES_VOLUME, join(trHostDir, qbitSlug));
+      writeFileShared(join(claimedDir, 'active.bin'), 'active');
+      agePoolEntry(ORPHAN_FILES_VOLUME, claimedDir);
       const controlName = `control-orphan-${id}.bin`;
-      writeFileShared(join(trHostDir, controlName), 'orphan');
+      takeAgedFile(ORPHAN_FILES_VOLUME, join(trHostDir, controlName), 'orphan');
 
       await runJob(token, 'DownloadCleaner');
 

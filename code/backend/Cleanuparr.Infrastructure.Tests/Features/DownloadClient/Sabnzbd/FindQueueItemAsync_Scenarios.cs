@@ -34,6 +34,21 @@ public class FindQueueItemAsync_Scenarios : SabnzbdServiceTests
     }
 
     [Fact]
+    public async Task MissingSlots_ReturnsNotFoundWithoutThrowing()
+    {
+        const string nzoId = "SABnzbd_nzo_no_slots";
+        var sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper.GetQueueAsync(nzoId).Returns(new SabnzbdQueueData());
+        _fixture.ClientWrapper.GetHistoryAsync(nzoId).Returns(new SabnzbdHistoryData());
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        lookup.Result.Found.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task FoundInHistoryAsFailed_RemovesWithDownloadFailedReason_DeletesFromClient()
     {
         const string nzoId = "SABnzbd_nzo_failed";

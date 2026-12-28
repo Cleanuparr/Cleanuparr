@@ -14,6 +14,7 @@ import {
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, chmodIgnoringEPERM, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedDirectory, takeAgedFile } from '../helpers/orphan-pool';
 
 /**
  * This is a regression test for issue #700. The test moves an orphaned
@@ -123,11 +124,13 @@ test.describe.serial('Orphaned files cleanup — cross-device move', () => {
     resetDirectory(HOST_SCAN_DIR);
     resetDirectory(HOST_ORPHANED_MOUNT);
 
-    const orphanRoot = join(HOST_SCAN_DIR, 'xdev-show');
+    const orphanRoot = takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'xdev-show'), (directory) => {
+      const tree = join(directory, 'season 1');
+      mkdirShared(tree);
+      writeFileShared(join(tree, 'episode.mkv'), 'episode');
+    });
     const orphanTree = join(orphanRoot, 'season 1');
-    mkdirShared(orphanTree);
-    writeFileShared(join(orphanTree, 'episode.mkv'), 'episode');
-    writeFileShared(join(HOST_SCAN_DIR, 'loose.bin'), 'loose');
+    takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'loose.bin'), 'loose');
     chmodIgnoringEPERM(HOST_SCAN_DIR, 0o777);
     chmodIgnoringEPERM(orphanRoot, 0o777);
     chmodIgnoringEPERM(orphanTree, 0o777);

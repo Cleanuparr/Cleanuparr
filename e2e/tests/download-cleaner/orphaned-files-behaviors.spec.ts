@@ -17,6 +17,7 @@ import {
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 import { TEST_CONFIG } from '../helpers/test-config';
 
 /**
@@ -31,12 +32,7 @@ import { TEST_CONFIG } from '../helpers/test-config';
  *   - Per-client config disabled = no-op
  *   - DryRun = read-only
  *
- * "Aged" is simulated by backdating mtime via `utimesSync` after the file
- * exists. This is reliable for the purge path (which only consults
- * `GetLastWriteTimeUtc`) but not for the move path's MinFileAgeHours check,
- * which compares against `MAX(lastWrite, created)` — Linux birthtime
- * cannot be portably backdated. That scenario is covered by unit tests.
- */
+ * Move-path entries come from the orphan pool; the purge path backdates mtime. */
 
 const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const APP_DOWNLOADS = '/e2e-downloads';
@@ -290,9 +286,11 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
   test('MinFileAgeHours skips fresh entries in the scan directory', async () => {
     test.setTimeout(60_000);
 
-    const fresh = writeOrphanFile(HOST_SCAN_DIR, 'too-fresh.bin');
+    const fresh = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'too-fresh.bin'));
+    const twoMinutesAgo = (Date.now() - 120_000) / 1000;
+    utimesSync(fresh, twoMinutesAgo, twoMinutesAgo);
     await createControlClient({ minFileAgeHours: 0 });
-    writeOrphanFile(HOST_CONTROL_SCAN_DIR, 'control-move.bin');
+    takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_CONTROL_SCAN_DIR, 'control-move.bin'));
     await configureOrphanedFiles({ minFileAgeHours: 1 });
 
     await triggerAndSettle(token);
@@ -309,8 +307,8 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
   test('ExcludePatterns prevents matching entries from being moved', async () => {
     test.setTimeout(60_000);
 
-    const excluded = writeOrphanFile(HOST_SCAN_DIR, 'metadata.nfo');
-    const matched = writeOrphanFile(HOST_SCAN_DIR, 'real-orphan.bin');
+    const excluded = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'metadata.nfo'), 'orphan');
+    const matched = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'real-orphan.bin'), 'orphan');
     await configureOrphanedFiles({ excludePatterns: ['*.nfo'] });
 
     await triggerAndSettle(token);
@@ -326,9 +324,9 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
   test('Disabled per-client config is a no-op', async () => {
     test.setTimeout(60_000);
 
-    const orphan = writeOrphanFile(HOST_SCAN_DIR, 'leave-me.bin');
+    const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'leave-me.bin'), 'orphan');
     await createControlClient();
-    writeOrphanFile(HOST_CONTROL_SCAN_DIR, 'control-move.bin');
+    takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_CONTROL_SCAN_DIR, 'control-move.bin'), 'orphan');
     await configureOrphanedFiles({ enabled: false });
 
     await triggerAndSettle(token);
@@ -352,7 +350,7 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
       test.setTimeout(60_000);
 
       const name = `pretend-only-${Date.now().toString(36)}.bin`;
-      const orphan = writeOrphanFile(HOST_SCAN_DIR, name);
+      const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, name), 'orphan');
 
       const current = await getGeneralConfig(token);
       await updateGeneralConfig(token, { ...current, dryRun: true });

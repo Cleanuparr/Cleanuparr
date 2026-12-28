@@ -9,6 +9,7 @@ using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
 using NSubstitute.ExceptionExtensions;
@@ -29,6 +30,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         _fixture = fixture;
         _fixture.RecreateDataContext();
         _fixture.ResetMocks();
+        _fixture.TimeProvider.SetUtcNow(DateTimeOffset.UtcNow.AddMinutes(2));
         _logger = _fixture.CreateLogger<DownloadCleaner>();
         _tempRoot = Path.Combine(Path.GetTempPath(), "cleanuparr-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempRoot);
@@ -392,7 +394,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_PurgeAfterHours_DeletesAgedFilesAndDirectoriesButKeepsRecentOnes()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -401,16 +403,16 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         string agedFile = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(agedFile, "old");
-        File.SetLastWriteTimeUtc(agedFile, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(agedFile, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         string agedDir = Path.Combine(orphanedDir, "aged-show");
         Directory.CreateDirectory(agedDir);
         File.WriteAllText(Path.Combine(agedDir, "episode.mkv"), "old");
-        Directory.SetLastWriteTimeUtc(agedDir, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Directory.SetLastWriteTimeUtc(agedDir, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         string recentFile = Path.Combine(orphanedDir, "recent.bin");
         File.WriteAllText(recentFile, "new");
-        File.SetLastWriteTimeUtc(recentFile, new DateTime(2026, 1, 1, 11, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(recentFile, new DateTime(2030, 1, 1, 11, 0, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -433,7 +435,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_PurgeAfterHours_DryRun_KeepsAgedEntries()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
@@ -443,12 +445,12 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         string agedFile = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(agedFile, "old");
-        File.SetLastWriteTimeUtc(agedFile, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(agedFile, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         string agedDir = Path.Combine(orphanedDir, "aged-show");
         Directory.CreateDirectory(agedDir);
         File.WriteAllText(Path.Combine(agedDir, "episode.mkv"), "old");
-        Directory.SetLastWriteTimeUtc(agedDir, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Directory.SetLastWriteTimeUtc(agedDir, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -471,7 +473,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_PurgeAfterHoursNotConfigured_NothingIsPurged()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -756,7 +758,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_ZeroTorrents_PurgeStillRuns()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -765,7 +767,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         string agedOrphan = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(agedOrphan, "old");
-        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -786,13 +788,13 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_ZeroTorrents_ExcludePatternsAndMinFileAgeStillApply()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
         Directory.CreateDirectory(scanDir);
 
-        DateTime aged = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime aged = new(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         string agedOrphan = Path.Combine(scanDir, "aged.bin");
         File.WriteAllText(agedOrphan, "x");
@@ -806,8 +808,8 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
 
         string freshOrphan = Path.Combine(scanDir, "fresh.bin");
         File.WriteAllText(freshOrphan, "x");
-        File.SetLastWriteTimeUtc(freshOrphan, new DateTime(2026, 1, 1, 11, 45, 0, DateTimeKind.Utc));
-        File.SetCreationTimeUtc(freshOrphan, new DateTime(2026, 1, 1, 11, 45, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(freshOrphan, new DateTime(2030, 1, 1, 11, 45, 0, DateTimeKind.Utc));
+        File.SetCreationTimeUtc(freshOrphan, new DateTime(2030, 1, 1, 11, 45, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -1007,13 +1009,13 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_RootScanDirectory_SkipsClientAndKeepsEntries()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
         Directory.CreateDirectory(orphanedDir);
         string agedOrphan = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(agedOrphan, "old");
-        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -1063,7 +1065,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     {
         // Anchor the fake clock somewhere sensible so we can backdate a file
         // by a known amount and rely on the purge cutoff being well-defined.
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -1073,7 +1075,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         // Aged orphan: with a 24h purge cutoff, this file would be deleted on a healthy run.
         string agedOrphan = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(agedOrphan, "old");
-        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(agedOrphan, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
@@ -1233,6 +1235,210 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(unclaimedFile).ShouldBeFalse();
     }
 
+    private static void WriteFileTime(string path, DateTimeOffset timestamp) =>
+        File.SetLastWriteTimeUtc(path, timestamp.UtcDateTime);
+
+    private static void WriteDirectoryTime(string path, DateTimeOffset timestamp) =>
+        Directory.SetLastWriteTimeUtc(path, timestamp.UtcDateTime);
+
+    private async Task RunOrphanedFilesScanAsync(
+        string[] scanDirectories,
+        string orphanedDirectory,
+        DateTimeOffset listLoadAt,
+        int minFileAgeHours = 0,
+        FakeTimeProvider? timeProvider = null,
+        OrphanedFilesCleanupService? service = null)
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext,
+            dbClient,
+            scanDirectories: scanDirectories.ToList(),
+            orphanedDirectory: orphanedDirectory,
+            minFileAgeHours: minFileAgeHours);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, [DecoyTorrent()]);
+        FakeTimeProvider clock = timeProvider ?? new FakeTimeProvider();
+        clock.SetUtcNow(listLoadAt);
+        service ??= new OrphanedFilesCleanupService(
+            _fixture.OrphanedFilesLogger,
+            _fixture.DataContext,
+            clock,
+            _fixture.DryRunInterceptor,
+            _fixture.EventPublisher);
+        await service.ProcessAsync([svc], CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_EntriesAroundListLoadGraceLimit_OnlyOlderEntriesMove()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+
+        DateTimeOffset listLoadAt = DateTimeOffset.UtcNow.AddMinutes(5);
+        DateTimeOffset cutoff = listLoadAt.AddMinutes(-1);
+
+        string beforeFile = Path.Combine(scanDir, "before-file.mkv");
+        string insideFile = Path.Combine(scanDir, "inside-file.mkv");
+        string edgeFile = Path.Combine(scanDir, "edge-file.mkv");
+        string afterFile = Path.Combine(scanDir, "after-file.mkv");
+        foreach (string file in new[] { beforeFile, insideFile, edgeFile, afterFile })
+        {
+            File.WriteAllText(file, "x");
+        }
+
+        WriteFileTime(beforeFile, cutoff.AddSeconds(-1));
+        WriteFileTime(insideFile, listLoadAt.AddSeconds(-30));
+        WriteFileTime(edgeFile, cutoff.AddSeconds(1));
+        WriteFileTime(afterFile, listLoadAt.AddSeconds(30));
+
+        string beforeDir = Path.Combine(scanDir, "before-dir");
+        string insideDir = Path.Combine(scanDir, "inside-dir");
+        string edgeDir = Path.Combine(scanDir, "edge-dir");
+        string afterDir = Path.Combine(scanDir, "after-dir");
+        foreach (string dir in new[] { beforeDir, insideDir, edgeDir, afterDir })
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        WriteDirectoryTime(beforeDir, cutoff.AddSeconds(-1));
+        WriteDirectoryTime(insideDir, listLoadAt.AddSeconds(-30));
+        WriteDirectoryTime(edgeDir, cutoff.AddSeconds(1));
+        WriteDirectoryTime(afterDir, listLoadAt.AddSeconds(30));
+
+        await RunOrphanedFilesScanAsync([scanDir], orphanedDir, listLoadAt);
+
+        File.Exists(beforeFile).ShouldBeFalse();
+        Directory.Exists(beforeDir).ShouldBeFalse();
+        File.Exists(Path.Combine(orphanedDir, "before-file.mkv")).ShouldBeTrue();
+        Directory.Exists(Path.Combine(orphanedDir, "before-dir")).ShouldBeTrue();
+        File.Exists(insideFile).ShouldBeTrue();
+        File.Exists(edgeFile).ShouldBeTrue();
+        File.Exists(afterFile).ShouldBeTrue();
+        Directory.Exists(insideDir).ShouldBeTrue();
+        Directory.Exists(edgeDir).ShouldBeTrue();
+        Directory.Exists(afterDir).ShouldBeTrue();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Debug, "m < 1m)", count: 6).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_EntriesCreatedWithinMinuteBeforeListLoad_AreNotMoved()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+
+        string file = Path.Combine(scanDir, "fresh.mkv");
+        File.WriteAllText(file, "x");
+        string dir = Path.Combine(scanDir, "fresh-dir");
+        Directory.CreateDirectory(dir);
+
+        DateTimeOffset created = File.GetCreationTimeUtc(file);
+        DateTimeOffset dirCreated = Directory.GetCreationTimeUtc(dir);
+        DateTimeOffset latestCreated = dirCreated > created ? dirCreated : created;
+        DateTimeOffset listLoadAt = latestCreated.AddSeconds(30);
+        if (!OperatingSystem.IsLinux())
+        {
+            // Linux has no creation time, so an old write time would also age the entry.
+            DateTimeOffset oldWrite = latestCreated.AddDays(-1);
+            WriteFileTime(file, oldWrite);
+            WriteDirectoryTime(dir, oldWrite);
+        }
+
+        await RunOrphanedFilesScanAsync([scanDir], orphanedDir, listLoadAt);
+
+        File.Exists(file).ShouldBeTrue();
+        Directory.Exists(dir).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Debug, "m < 1m)", count: 2).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_OldFileWithNewWriteTime_IsNotMoved()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string file = Path.Combine(scanDir, "old-file.mkv");
+        File.WriteAllText(file, "x");
+
+        DateTimeOffset created = File.GetCreationTimeUtc(file);
+        DateTimeOffset listLoadAt = created.AddMinutes(5);
+        WriteFileTime(file, listLoadAt.AddSeconds(-30));
+
+        await RunOrphanedFilesScanAsync([scanDir], orphanedDir, listLoadAt);
+
+        File.Exists(file).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_LongScan_ProtectedEntryUsesListLoadTimestamp()
+    {
+        string firstDir = Path.Combine(_tempRoot, "first");
+        string secondDir = Path.Combine(_tempRoot, "second");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(firstDir);
+        Directory.CreateDirectory(secondDir);
+
+        string oldFile = Path.Combine(firstDir, "old.mkv");
+        File.WriteAllText(oldFile, "x");
+        string youngFile = Path.Combine(secondDir, "young.mkv");
+        File.WriteAllText(youngFile, "x");
+
+        DateTimeOffset listLoadAt = DateTimeOffset.UtcNow.AddMinutes(5);
+        WriteFileTime(youngFile, listLoadAt.AddSeconds(-30));
+
+        FakeTimeProvider timeProvider = new();
+        OrphanedFilesCleanupService service = new(
+            _fixture.OrphanedFilesLogger,
+            _fixture.DataContext,
+            timeProvider,
+            _fixture.DryRunInterceptor,
+            _fixture.EventPublisher);
+        service.SetLastWriteTimeUtc = (string path, DateTime lastWriteTimeUtc, bool isDirectory) =>
+        {
+            if (isDirectory)
+            {
+                Directory.SetLastWriteTimeUtc(path, lastWriteTimeUtc);
+            }
+            else
+            {
+                File.SetLastWriteTimeUtc(path, lastWriteTimeUtc);
+            }
+
+            timeProvider.Advance(TimeSpan.FromMinutes(5));
+        };
+
+        await RunOrphanedFilesScanAsync([firstDir, secondDir], orphanedDir, listLoadAt, timeProvider: timeProvider, service: service);
+
+        File.Exists(oldFile).ShouldBeFalse();
+        File.Exists(Path.Combine(orphanedDir, "old.mkv")).ShouldBeTrue();
+        File.Exists(youngFile).ShouldBeTrue();
+        File.Exists(Path.Combine(orphanedDir, "young.mkv")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_MinFileAgeHoursLargerThanGracePeriod_IsStillApplied()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string file = Path.Combine(scanDir, "recent.mkv");
+        File.WriteAllText(file, "x");
+
+        DateTimeOffset created = File.GetCreationTimeUtc(file);
+        DateTimeOffset listLoadAt = created.AddMinutes(5);
+
+        await RunOrphanedFilesScanAsync([scanDir], orphanedDir, listLoadAt, minFileAgeHours: 1);
+
+        File.Exists(file).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Debug, "h < 1h)").ShouldBeTrue();
+    }
+
     private async Task RunScanAsync(
         string scanDir,
         string orphanedDir,
@@ -1337,8 +1543,6 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_DateCannotBeSet_EntryStaysAndIsNotPurgedOrPublished()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
-
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
         Directory.CreateDirectory(scanDir);
@@ -1364,8 +1568,9 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_FailedMove_RestoresLastWriteTime()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
-        DateTime now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        DateTimeOffset fakeNow = DateTimeOffset.UtcNow.AddMinutes(2);
+        _fixture.TimeProvider.SetUtcNow(fakeNow);
+        DateTime now = fakeNow.UtcDateTime;
 
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -1461,7 +1666,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_PurgedEntry_PublishesPurgedEventForAgedEntriesOnly()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
         Directory.CreateDirectory(scanDir);
@@ -1470,8 +1675,8 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         string fresh = Path.Combine(orphanedDir, "fresh.bin");
         File.WriteAllText(aged, "old");
         File.WriteAllText(fresh, "new");
-        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        File.SetLastWriteTimeUtc(fresh, new DateTime(2026, 1, 1, 11, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(aged, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(fresh, new DateTime(2030, 1, 1, 11, 0, 0, DateTimeKind.Utc));
 
         await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
 
@@ -1483,7 +1688,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_PurgeDryRun_KeepsEntryAndStillPublishesPurgedEvent()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
@@ -1491,7 +1696,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.CreateDirectory(orphanedDir);
         string aged = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(aged, "old");
-        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(aged, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
 
@@ -1502,7 +1707,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_ThrowingPurgePublisher_DoesNotStopPurge()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         string scanDir = Path.Combine(_tempRoot, "downloads");
         string orphanedDir = Path.Combine(_tempRoot, "orphaned");
         Directory.CreateDirectory(scanDir);
@@ -1528,7 +1733,6 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_DryRunSameNameInTwoScanDirectories_PublishesDistinctDestinations()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
         string tvDir = Path.Combine(_tempRoot, "tv");
         string moviesDir = Path.Combine(_tempRoot, "movies");
@@ -1558,7 +1762,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_FailedPurge_LogsErrorAndPublishesNothing()
     {
-        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         _fixture.DryRunInterceptor.ClearSubstitute(ClearOptions.CallActions);
         _fixture.DryRunInterceptor.When(x => x.Intercept(Arg.Any<Action>(), Arg.Is<string?>(e => e != null && e.Contains("DeleteOrphanedEntry"))))
             .Do(_ => throw new IOException("read-only"));
@@ -1568,7 +1772,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.CreateDirectory(orphanedDir);
         string aged = Path.Combine(orphanedDir, "aged.bin");
         File.WriteAllText(aged, "old");
-        File.SetLastWriteTimeUtc(aged, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(aged, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         await RunScanAsync(scanDir, orphanedDir, purgeAfterHours: 24);
 
