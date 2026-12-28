@@ -298,7 +298,7 @@ jobs:
           tag_name: ${{ needs.validate.outputs.release_version }}
           token: ${{ env.REPO_READONLY_PAT }}
           make_latest: true
-          target_commitish: main
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             ./artifacts/*.zip
