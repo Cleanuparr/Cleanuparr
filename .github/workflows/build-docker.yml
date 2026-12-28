@@ -69,7 +69,7 @@ jobs:
 
           if [[ -n "$inputVersion" ]]; then
             # Version provided via input (manual release)
-            branch="main"
+            branch="${inputRef:-main}"
             latestDockerTag="latest"
             versionDockerTag="$inputVersion"
             version="$inputVersion"
