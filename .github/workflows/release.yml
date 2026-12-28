@@ -158,6 +158,8 @@ jobs:
       contents: read
       pull-requests: read
     uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build frontend once for all build jobs and cache it
@@ -169,6 +171,8 @@ jobs:
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (needs.validate.outputs.is_tag == 'true' || github.event.inputs.buildBinaries == 'true')
     uses: ./.github/workflows/build-frontend.yml
+    with:
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build portable executables
@@ -183,6 +187,7 @@ jobs:
     uses: ./.github/workflows/build-executable.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build Windows installer
@@ -197,6 +202,7 @@ jobs:
     uses: ./.github/workflows/build-windows-installer.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build macOS installers (Intel and ARM)
@@ -211,6 +217,7 @@ jobs:
     uses: ./.github/workflows/build-macos-installer.yml
     with:
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Build and push Docker image(s)
@@ -228,6 +235,7 @@ jobs:
     with:
       push_docker: ${{ needs.validate.outputs.is_tag == 'true' || github.event.inputs.pushDocker == 'true' }}
       app_version: ${{ needs.validate.outputs.app_version }}
+      ref: ${{ github.sha }}
     secrets: inherit
 
   # Create GitHub release
