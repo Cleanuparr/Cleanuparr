@@ -59,6 +59,8 @@ The internal URL to access your *arr application's API.
 - `http://sonarr:8989` (Docker container name)
 - `https://sonarr.mydomain.com` (reverse proxy with SSL)
 
+Do not include `user:password@` in the URL. Use the API key instead.
+
 </ConfigSection>
 
 <ConfigSection
@@ -77,6 +79,8 @@ Optional external URL used in notification messages instead of the internal URL.
 - `http://192.168.1.100:8989`
 
 If not set, the internal URL will be used in notifications.
+
+Do not include `user:password@` in the URL.
 
 </ConfigSection>
 
