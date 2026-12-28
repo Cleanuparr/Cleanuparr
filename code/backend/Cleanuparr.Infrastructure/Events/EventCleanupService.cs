@@ -162,11 +162,7 @@ public class EventCleanupService : BackgroundService
                 try
                 {
                     var dryRunPurger = scope.ServiceProvider.GetRequiredService<IDryRunPurger>();
-                    await dryRunPurger.PurgeAsync().WaitAsync(cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
+                    await dryRunPurger.PurgeAsync();
                 }
                 catch (Exception ex)
                 {
