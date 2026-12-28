@@ -164,8 +164,8 @@ public sealed class OidcAuthServiceTests : IDisposable
         await EnableOidcInConfig();
         var service = CreateService();
 
-        // This will fail at the discovery document fetch since we don't have a real IdP,
-        // but we can at least verify the config check passes.
+        // This will fail at the discovery document fetch without a real IdP,
+        // but at least the config check can be verified.
         // The actual StartAuthorization requires a reachable discovery endpoint.
         // Full flow testing is done in integration tests.
         await Should.ThrowAsync<Exception>(

@@ -103,7 +103,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     [Fact, TestPriority(4)]
     public async Task Setup_Verify2FA_WithValidCode_Succeeds()
     {
-        // If we don't have the secret from the previous test, generate it again
+        // Generate the secret again when the previous test left none
         if (string.IsNullOrEmpty(_totpSecret))
         {
             var genResponse = await _client.PostAsJsonAsync("/api/auth/setup/2fa/generate", new { });

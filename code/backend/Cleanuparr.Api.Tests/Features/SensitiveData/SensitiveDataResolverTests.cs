@@ -73,7 +73,7 @@ public class SensitiveDataResolverTests
     [Fact]
     public void ArrInstance_NullApiKey_RemainsNull()
     {
-        // ApiKey is required, but let's test with the DTO which might handle null
+        // ApiKey is required, but the DTO might still handle null
         var dto = new ArrInstanceResponse
         {
             Name = "Sonarr",

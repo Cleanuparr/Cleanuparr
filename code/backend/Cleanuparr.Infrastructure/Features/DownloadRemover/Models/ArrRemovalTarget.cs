@@ -15,7 +15,7 @@ public sealed record ArrRemovalTarget : RemovalTarget
     public IReadOnlyList<SearchItem> AdditionalSearchItems { get; init; } = [];
 
     /// <summary>
-    /// The *arr removes the download from the client on our behalf.
+    /// The *arr performs the removal from the download client.
     /// Mutually exclusive with <see cref="ChangeCategory"/>.
     /// </summary>
     public required bool RemoveFromClient { get; init; }

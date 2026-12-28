@@ -153,8 +153,8 @@ public partial class SabnzbdService
 
     /// <summary>
     /// History delete always archives off (<c>archive=0</c> on the client call), so the job disappears for good.
-    /// SABnzbd's own <c>del_files</c> only deletes a <b>Failed</b> job's files; for a Completed job we delete the
-    /// storage folder ourselves, the same way Sonarr does for its own usenet clients.
+    /// SABnzbd's own <c>del_files</c> only deletes a <b>Failed</b> job's files; for a Completed job the
+    /// storage folder is deleted directly, the same way Sonarr does for its own usenet clients.
     /// </summary>
     /// <inheritdoc/>
     public override async Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)

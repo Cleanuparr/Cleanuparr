@@ -92,7 +92,7 @@ async function triggerAndSettle(token: string): Promise<void> {
   expect(res.ok, `triggerJob: ${res.status}`).toBe(true);
   // The cleaner is async on a worker thread. Give it time to walk the dirs.
   // No seeding downloads means no 10s arr-settle delay — a couple of seconds
-  // is plenty in practice, but we still poll where it matters.
+  // is plenty in practice; polling still runs where it matters.
   await new Promise((r) => setTimeout(r, 3000));
 }
 
@@ -139,8 +139,8 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
       await deleteDownloadClient(token, client.id);
     }
 
-    // Enable the global download cleaner. Schedule is irrelevant — we
-    // trigger the job manually.
+    // Enable the global download cleaner. Schedule is irrelevant since
+    // the job is triggered manually.
     const dcCurrent = await (await getDownloadCleanerConfig(token)).json();
     await updateDownloadCleanerConfig(token, {
       enabled: true,

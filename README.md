@@ -115,12 +115,12 @@ http://localhost:11011
 
 ## 🤝 Contributing
 
-We welcome contributions from the community! Whether it's bug fixes, new features, documentation improvements, or testing, your help is appreciated.
+Contributions from the community are welcome! Whether it's bug fixes, new features, documentation improvements, or testing, your help is appreciated.
 
-**Before contributing:** Please read our [Contributing Guide](CONTRIBUTING.md) and announce your intent to work on an issue before starting.
+**Before contributing:** Please read the [Contributing Guide](CONTRIBUTING.md) and announce your intent to work on an issue before starting.
 
 - **[Contributing Guide](CONTRIBUTING.md)** - Learn how to set up your development environment and submit contributions
-- **[Report Issues](https://github.com/Cleanuparr/Cleanuparr/issues/new/choose)** - Found a bug? Let us know!
+- **[Report Issues](https://github.com/Cleanuparr/Cleanuparr/issues/new/choose)** - Found a bug? Report it!
 - **[Feature Requests](https://github.com/Cleanuparr/Cleanuparr/issues/new/choose)** - Share your ideas for new features
 - **[Help Test Features](https://discord.gg/SCtMCgtsc4)** - Join Discord to test pre-release features and provide feedback
 

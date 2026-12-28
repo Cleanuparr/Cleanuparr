@@ -185,11 +185,11 @@ public class DynamicHttpClientFactory : IDynamicHttpClientFactory
             return new KeyValuePair<string, HttpClientConfig>(kvp.Key, config);
         }).ToList();
 
-        // Apply all updates to our configuration store
+        // Apply all updates to the configuration store
         _configStore.UpdateConfigurations(updatedConfigurations);
         
         // CRITICAL: Invalidate IHttpClientFactory's cached configurations
-        // This forces the factory to call our Configure() method again with updated settings
+        // Forces the factory to call Configure() again with updated settings
         var clientNames = updatedConfigurations.Select(kvp => kvp.Key).ToList();
         foreach (string clientName in clientNames)
         {

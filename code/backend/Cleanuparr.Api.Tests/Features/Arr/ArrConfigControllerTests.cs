@@ -666,7 +666,7 @@ public class ArrConfigControllerTests : IDisposable
     [Fact]
     public async Task TestSonarrInstance_PlaceholderApiKeyNoInstanceId_ReturnsBadRequest()
     {
-        // Arrange — placeholder API key with no InstanceId means we can't resolve it; ToTestInstance throws
+        // Arrange: placeholder API key with no InstanceId cannot be resolved; ToTestInstance throws
         var request = new TestArrInstanceRequest
         {
             Url = "http://sonarr.test:8989",

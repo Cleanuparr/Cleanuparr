@@ -31,7 +31,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
         _factory = factory;
         _client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
-            AllowAutoRedirect = false // We want to inspect redirects
+            AllowAutoRedirect = false // Inspect redirects
         });
     }
 
@@ -136,7 +136,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
     [Fact, TestPriority(8)]
     public async Task EnableOidcConfig_ViaDirectDbUpdate()
     {
-        // Simulate enabling OIDC via direct DB manipulation (since we'd normally do this through settings UI)
+        // Enable OIDC via direct DB write, bypassing the settings UI
         await _factory.EnableOidcAsync();
 
         // Verify auth status reflects OIDC enabled
@@ -273,7 +273,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
             password = "TestPassword123!"
         });
 
-        // Should succeed (no 2FA since we skipped it in setup)
+        // Should succeed; setup skipped 2FA
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();

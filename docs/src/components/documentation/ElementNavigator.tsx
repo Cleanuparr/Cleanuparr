@@ -54,7 +54,7 @@ export default function ElementNavigator() {
       
       attemptCount++;
 
-      // Retry if we haven't exceeded max attempts
+      // Retry until the attempt limit
       if (attemptCount < maxAttempts) {
         setTimeout(tryScroll, 100);
       }

@@ -6,7 +6,7 @@ export default function Support() {
   return (
     <Layout
       title="Support Cleanuparr"
-      description="Support the Cleanuparr project through donations, contributions, and community participation. Help us grow Cleanuparr into a full-featured download manager."
+      description="Support the Cleanuparr project through donations, contributions, and community participation. Help grow Cleanuparr into a full-featured download manager."
     >
       <SupportPage />
     </Layout>

@@ -32,7 +32,7 @@ body:
     attributes:
       label: What would you like to see implemented next?
       description: |
-        Links? References? Anything that will give us more context about your idea!
+        Links? References? Anything that gives more context about your idea!
 
         Tip: You can attach images or log files by clicking this area to highlight it and then dragging files in.
     validations:

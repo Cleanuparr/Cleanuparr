@@ -67,7 +67,7 @@ public class HealthController : ControllerBase
                 return Ok(new { status = "ready", timestamp = _timeProvider.GetUtcNow() });
             }
             
-            // For readiness, we consider degraded as not ready
+            // Readiness treats degraded as not ready
             return StatusCode(503, new { 
                 status = "not_ready", 
                 timestamp = _timeProvider.GetUtcNow(),

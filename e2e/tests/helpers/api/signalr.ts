@@ -23,8 +23,8 @@ export function buildHubConnection(opts: SignalRConnectOptions): HubConnection {
 /**
  * Subscribes to a SignalR client method. The .NET hub publishes events with
  * PascalCase names (`EventsReceived`), but the @microsoft/signalr Node client
- * matches them after lowercasing on the wire — so we register both casings
- * defensively so neither side has to know which is being used.
+ * matches them after lowercasing on the wire, so both casings are registered
+ * defensively and neither side needs to know which is used.
  */
 export async function waitForEvent<T = unknown>(
   connection: HubConnection,

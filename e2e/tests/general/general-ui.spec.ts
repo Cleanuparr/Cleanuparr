@@ -79,7 +79,7 @@ test.describe('General Settings UI', () => {
       await ensureToggle(toggle(page, 'Display Support Banner'), bannerBefore);
       await numberInput(page, 'Strike Inactivity Window').fill(windowBefore);
       // The chip is gone when it failed to persist, and clicking a missing Remove would
-      // time out and replace the assertion error that got us here.
+      // time out and hide the real assertion error.
       if (await ignoredChip(page, ignored).count()) {
         await ignoredChip(page, ignored).getByRole('button', { name: 'Remove' }).click();
       }

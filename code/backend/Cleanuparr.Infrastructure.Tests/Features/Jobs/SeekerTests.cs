@@ -2169,7 +2169,7 @@ public class SeekerTests : IDisposable
         await _fixture.DataContext.SaveChangesAsync();
         await _fixture.EventsContext.SaveChangesAsync();
 
-        // Add a valid instance just so we can create the queue item with its ID, then detach it
+        // Add a valid instance to create the queue item with its ID, then detach it
         var radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
         var instanceId = radarrInstance.Id;
 

@@ -5,7 +5,7 @@ import { TorrentClientDriver, pollUntilOk } from './types';
  *
  * Transmission requires a CSRF-style session id obtained by issuing any RPC
  * call and reading the `X-Transmission-Session-Id` header from the 409
- * response, then replaying with that header. We refresh the id transparently
+ * response, then replaying with that header. The id is refreshed transparently
  * on each request.
  *
  * Compose wires linuxserver/transmission with USER=transmission /
@@ -78,7 +78,7 @@ export class TransmissionDriver implements TorrentClientDriver {
       paused: true,
     });
     // The torrent is added in a paused, unverified state. Transmission will
-    // try to verify on resume — we never resume, so it stays in stopped/
+    // try to verify on resume; it is never resumed, so it stays in stopped/
     // queued state with savePath populated, which is enough for the cleaner
     // to pick it up via GetAllTorrentsLite.
     void infoHash;

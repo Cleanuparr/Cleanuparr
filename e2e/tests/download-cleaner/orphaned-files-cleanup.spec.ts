@@ -146,8 +146,8 @@ test.describe.serial('Orphaned files cleanup', () => {
       await deleteDownloadClient(token, client.id);
     }
 
-    // Enable the global download cleaner. Schedule is irrelevant since we
-    // trigger the job manually.
+    // Enable the global download cleaner. Schedule is irrelevant since the
+    // job is triggered manually.
     const dcCurrent = await (await getDownloadCleanerConfig(token)).json();
     await updateDownloadCleanerConfig(token, {
       enabled: true,

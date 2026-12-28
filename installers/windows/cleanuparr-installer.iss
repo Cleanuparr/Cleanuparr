@@ -236,7 +236,7 @@ begin
     '[IO.File]::WriteAllText($f, ([Security.Principal.NTAccount]$n).Translate([Security.Principal.SecurityIdentifier]).Value)');
 end;
 
-// Links are skipped, their targets are not ours
+// Links are skipped, their targets are left untouched
 procedure InheritPermissions(const Folder, SkippedName: string);
 var
   FindRec: TFindRec;

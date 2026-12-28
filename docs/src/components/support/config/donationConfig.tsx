@@ -45,7 +45,7 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'github',
     title: 'GitHub Sponsors',
-    description: 'Support us through GitHub Sponsors with monthly or one-time contributions. This helps us maintain and improve Cleanuparr.',
+    description: 'Support Cleanuparr through GitHub Sponsors with monthly or one-time contributions. This helps maintain and improve it.',
     icon: <IconHeart size={24} stroke={1.5} />,
     buttonText: 'Sponsor on GitHub',
     url: 'https://github.com/sponsors/Cleanuparr',
@@ -56,7 +56,7 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'buymeacoffee',
     title: 'Buy Me A Coffee',
-    description: 'Support us with a coffee! Quick and easy one-time donations to fuel our development efforts.',
+    description: 'Buy a coffee! Quick and easy one-time donations to fuel the development.',
     icon: <IconCoffee size={24} stroke={1.5} />,
     buttonText: 'Buy Me A Coffee',
     url: 'https://buymeacoffee.com/flaminel',
@@ -66,7 +66,7 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'crypto',
     title: 'Cryptocurrency',
-    description: 'Support us with Bitcoin, Ethereum, or other cryptocurrencies. Decentralized donations welcome!',
+    description: 'Support Cleanuparr with Bitcoin, Ethereum, or other cryptocurrencies. Decentralized donations welcome!',
     icon: <IconCurrencyBitcoin size={24} stroke={1.5} />,
     buttonText: 'View Crypto Options',
     accentColor: 'var(--support-crypto)',
@@ -96,7 +96,7 @@ export const cryptoCurrencies: CryptoCurrency[] = [
 export const alternativeSupport: AlternativeSupport[] = [
   {
     title: 'Star on GitHub',
-    description: 'Give us a star on GitHub to help increase visibility and show your support.',
+    description: 'Give Cleanuparr a star on GitHub to help increase visibility and show your support.',
     icon: <IconStar size={20} stroke={1.5} />,
     link: 'https://github.com/Cleanuparr/Cleanuparr',
     linkText: 'Star the Repository'
@@ -110,7 +110,7 @@ export const alternativeSupport: AlternativeSupport[] = [
   },
   {
     title: 'Join Discord',
-    description: 'Join our Discord community to help other users and participate in discussions.',
+    description: 'Join the Discord community to help other users and participate in discussions.',
     icon: <IconMessageCircle size={20} stroke={1.5} />,
     link: 'https://discord.gg/SCtMCgtsc4',
     linkText: 'Join Discord'
@@ -129,7 +129,7 @@ export const alternativeSupport: AlternativeSupport[] = [
   },
   {
     title: 'Write Documentation',
-    description: 'Help improve our documentation to make Cleanuparr easier to use for everyone.',
+    description: 'Help improve the documentation to make Cleanuparr easier to use for everyone.',
     icon: <IconBook size={20} stroke={1.5} />
   }
 ];

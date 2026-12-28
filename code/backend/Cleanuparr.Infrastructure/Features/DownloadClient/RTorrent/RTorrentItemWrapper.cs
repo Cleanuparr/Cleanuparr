@@ -182,7 +182,7 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
 
     /// <summary>
     /// Calculate seeding time based on the timestamp when the torrent finished downloading.
-    /// rTorrent doesn't natively track seeding time, so we calculate it from completion timestamp.
+    /// rTorrent doesn't natively track seeding time; derive it from the completion timestamp.
     /// </summary>
     private long CalculateSeedingTime()
     {

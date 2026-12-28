@@ -504,7 +504,7 @@ interface ClientUnderProbe {
   /** Host directory bind-mounted as the client's /downloads. */
   slug: string;
   raw: RawClient;
-  /** What we believe a flipped-case hash does, printed next to what it did. */
+  /** Expected effect of a flipped-case hash, printed next to the actual result. */
   expectation: 'resolves' | 'does not resolve';
   /** Carried into every row of this client, for facts a probe cannot measure. */
   clientNote?: string;

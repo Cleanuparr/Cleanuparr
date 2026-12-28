@@ -125,7 +125,7 @@ public sealed class UTorrentItemWrapper : ITorrentItemWrapper
 
     /// <summary>
     /// Calculate seeding time based on the timestamp when the torrent finished downloading.
-    /// µTorrent doesn't natively track seeding time, so we calculate it from completion timestamp.
+    /// µTorrent doesn't natively track seeding time; derive it from the completion timestamp.
     /// </summary>
     private long CalculateSeedingTime()
     {
