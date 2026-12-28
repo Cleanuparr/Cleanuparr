@@ -14,7 +14,7 @@ public static class LazyLibrarianSourceExtensions
     };
 
     /// <summary>
-    /// The Cleanuparr client type that can query this source, or null when it never reaches a client we can query
+    /// The Cleanuparr client type that can query this source, or null when it never reaches a queryable client
     /// (blackhole, Synology, direct, irc, or an unsupported usenet downloader like NZBGet).
     /// Its DownloadID is then a path or a task id, so it collides across unrelated rows.
     /// </summary>

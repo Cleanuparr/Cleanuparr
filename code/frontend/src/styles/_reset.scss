@@ -54,7 +54,7 @@ table {
   border-spacing: 0;
 }
 
-// Remove default focus outline (we provide our own via glass-focus mixin)
+// Remove default focus outline (glass-focus mixin provides its own)
 :focus:not(:focus-visible) {
   outline: none;
 }

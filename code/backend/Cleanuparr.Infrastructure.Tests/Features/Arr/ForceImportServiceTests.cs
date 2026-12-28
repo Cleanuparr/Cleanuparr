@@ -820,7 +820,7 @@ public class ForceImportServiceTests : IDisposable
     [Fact]
     public async Task TryImportAsync_TheSightingWindowPassed_WaitsForASecondSightingAgain()
     {
-        // Arrange: a sighting that old says nothing about the block in front of us
+        // Arrange: a sighting that old says nothing about the current block
         QueueRecord record = BuildRecord(state: "importPending");
         StubCandidates(BuildCandidate(SafeReason));
 

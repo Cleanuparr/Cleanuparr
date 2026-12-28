@@ -163,7 +163,7 @@ generalConfig.HttpSendUserAgent = true;
 generalConfig.StatusCheckEnabled = true;
 await data.SaveChangesAsync();
 
-// ---- Arr configs: the initial migration seeds one row per InstanceType we care about ----
+// ---- Arr configs: the initial migration seeds one row per InstanceType ----
 async Task<ArrConfig> GetArrConfig(InstanceType type)
 {
     ArrConfig config = await data.ArrConfigs.FirstAsync(c => c.Type == type);

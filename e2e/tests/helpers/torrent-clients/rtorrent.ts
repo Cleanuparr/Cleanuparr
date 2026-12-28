@@ -6,8 +6,8 @@ import { TorrentClientDriver, pollUntilOk } from './types';
  *
  * rTorrent is the most awkward of the supported clients to drive from a
  * test runner because:
- *   - It uses XML-RPC (not JSON), so we hand-build the request/response
- *   - There is no native "skip hash check" — we use `load.raw` (load only,
+ *   - It uses XML-RPC (not JSON), so requests and responses are hand-built
+ *   - There is no native "skip hash check": `load.raw` is used (load only,
  *     no auto-start) so rTorrent never tries to peer or verify pieces.
  *
  * If the spec for this client fails because of XML escaping or because the
@@ -56,7 +56,7 @@ export class RTorrentDriver implements TorrentClientDriver {
 
   async addTorrent({ metainfo, savePath, name, infoHash }: { metainfo: Buffer; savePath: string; name: string; infoHash: string }): Promise<void> {
     // load.raw_start_verbose loads AND starts the torrent. Starting triggers
-    // an immediate hash check, which (for our tiny 32KB files matching the
+    // an immediate hash check, which (for the tiny 32KB files matching the
     // metainfo piece hashes) populates `d.base_path` — the field Cleanuparr
     // reads as the torrent's save path. Without starting, `d.base_path`
     // stays empty and Cleanuparr can't build a claimed-paths set.
@@ -205,7 +205,7 @@ function parseValue(xml: string): unknown {
   }
   const type = tag[1];
   if (type === 'array') {
-    // Greedy — for nested arrays, we want the OUTER </data> not the first inner one.
+    // Greedy: for nested arrays, match the OUTER </data>, not the first inner close.
     const inner = xml.match(/<array>\s*<data>([\s\S]*)<\/data>\s*<\/array>/)?.[1] ?? '';
     return splitValues(inner).map(parseValue);
   }

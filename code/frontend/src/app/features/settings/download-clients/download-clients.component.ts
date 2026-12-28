@@ -243,7 +243,7 @@ export class DownloadClientsComponent implements HasPendingChanges {
     return 'Optional URL base path, leave blank for default';
   });
 
-  // typeName is owned by [formField]; here we only apply type-specific defaults,
+  // typeName is owned by [formField]; only type-specific defaults are applied here,
   // guarded so they never clobber values already loaded when editing a client.
   onClientTypeChange(value: unknown): void {
     const newType = value as DownloadClientTypeName;

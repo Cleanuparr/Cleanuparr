@@ -149,7 +149,7 @@ public sealed class DeadTorrentService : IDeadTorrentService
 
         TimeSpan age = _timeProvider.GetUtcNow() - torrent.AddedOn.Value;
 
-        // A client clock ahead of ours yields a negative age, which is not newly added.
+        // A client clock ahead of local time yields a negative age, not newly added.
         return age >= TimeSpan.Zero && age < UnregisteredGracePeriod;
     }
 }

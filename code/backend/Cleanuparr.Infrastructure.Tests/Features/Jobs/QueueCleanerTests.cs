@@ -1959,8 +1959,8 @@ public class QueueCleanerTests : IDisposable
         // Set DeletePrivate = true so RemoveFromClient would be true without the ChangeCategory override.
         // This makes the RemoveFromClient == false assertion below conclusive.
         queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { ChangeCategory = true, DeletePrivate = false };
-        // Validate gate prevents both flags being true at once; we keep DeletePrivate=false here, but rely on
-        // IsPrivate=false from the mock so removeFromClient resolves to !changeCategory.
+        // The gate prevents both flags being true at once; DeletePrivate stays false here, and
+        // IsPrivate=false from the mock makes removeFromClient resolve to !changeCategory.
         _fixture.DataContext.SaveChanges();
 
         var mockArrClient = Substitute.For<IArrClient>();

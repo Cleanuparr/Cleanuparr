@@ -191,7 +191,7 @@ public class JobManagementService : IJobManagementService
                 return null;
             }
 
-            // Look for the main trigger (follows our naming convention)
+            // Look for the main trigger (follows the naming convention)
             var mainTriggerKey = new TriggerKey($"{jobName}-trigger");
             return await scheduler.GetTrigger(mainTriggerKey);
         }
@@ -217,7 +217,7 @@ public class JobManagementService : IJobManagementService
                 return false;
             }
 
-            // Clean up all triggers for this job (reuse our centralized method)
+            // Clean up all triggers for this job with the centralized helper
             await CleanupAllTriggersForJob(scheduler, jobKey);
 
             _logger.LogInformation("Job {name} stopped successfully", jobName);

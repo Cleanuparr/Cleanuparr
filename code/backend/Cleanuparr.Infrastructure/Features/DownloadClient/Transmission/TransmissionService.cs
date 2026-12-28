@@ -96,14 +96,14 @@ public partial class TransmissionService : DownloadService, IOrphanClaimsCapable
 
             if (hasCredentials)
             {
-                // If credentials are provided, we must be able to authenticate for the service to be healthy
+                // Health requires successful authentication when credentials are provided
                 await _client.GetSessionInformationAsync();
                 _logger.LogDebug("Health check: Successfully authenticated with Transmission client {clientId}", _downloadClientConfig.Id);
             }
             else
             {
                 // If no credentials, test basic connectivity with a simple RPC call
-                // This will likely fail with authentication error, but that tells us the service is running
+                // Likely fails with an authentication error, which proves the service is running
                 try
                 {
                     await _client.GetSessionInformationAsync();

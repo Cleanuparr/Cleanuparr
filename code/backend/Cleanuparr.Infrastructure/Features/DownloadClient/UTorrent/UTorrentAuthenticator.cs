@@ -88,7 +88,7 @@ public class UTorrentAuthenticator : IUTorrentAuthenticator
     {
         var cacheKey = CacheKeys.UTorrent.GetAuthTokenKey(_clientKey);
         
-        // Fast path: Check if we have valid cached auth
+        // Fast path: use valid cached auth
         if (_cache.TryGetValue(cacheKey, out UTorrentAuthCache? cachedAuth) && 
             cachedAuth?.IsValid(_timeProvider.GetUtcNow()) == true)
         {
@@ -202,12 +202,12 @@ public class UTorrentAuthenticator : IUTorrentAuthenticator
     {
         var cacheKey = CacheKeys.UTorrent.GetAuthTokenKey(_clientKey);
         
-        // Wait for our turn to authenticate (per client instance)
+        // Serialize authentication per client instance
         await _authSemaphore.WaitAsync();
         
         try
         {
-            // Double-check: another thread might have refreshed while we were waiting
+            // Re-check: another thread may have refreshed while waiting
             if (_cache.TryGetValue(cacheKey, out UTorrentAuthCache? cachedAuth) && 
                 cachedAuth?.IsValid(_timeProvider.GetUtcNow()) == true)
             {

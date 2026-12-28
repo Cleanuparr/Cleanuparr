@@ -721,7 +721,7 @@ public sealed class AuthController : ControllerBase
             return Redirect($"{basePath}/auth/login?oidc_error=invalid_request");
         }
 
-        // Load the user early so we can use the configured redirect URL
+        // Load the user early for the OIDC settings and redirect URL
         User? user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.SetupCompleted);
         if (user is null)
         {

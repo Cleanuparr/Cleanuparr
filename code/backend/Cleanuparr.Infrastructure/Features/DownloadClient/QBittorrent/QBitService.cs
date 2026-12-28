@@ -90,7 +90,7 @@ public partial class QBitService : DownloadService, IOrphanClaimsCapable, IQueue
             }
             else if (hasCredentials)
             {
-                // If credentials are provided, we must be able to log in for the service to be healthy
+                // Health requires a successful login when credentials are provided
                 await _client.LoginAsync(_downloadClientConfig.Username, _downloadClientConfig.Password);
                 _logger.LogDebug("Health check: Successfully logged in to qBittorrent client {ClientId}", _downloadClientConfig.Id);
             }

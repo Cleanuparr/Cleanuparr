@@ -19,7 +19,7 @@ public class TimingTestWebApplicationFactory : CustomWebApplicationFactory
 
         builder.ConfigureServices(services =>
         {
-            // Replace IPasswordService with our tracking spy
+            // Replace IPasswordService with the tracking spy
             var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(IPasswordService));
             if (descriptor != null) services.Remove(descriptor);
 

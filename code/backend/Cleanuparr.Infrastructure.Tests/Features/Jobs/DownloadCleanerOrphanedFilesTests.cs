@@ -1063,8 +1063,8 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_ClientFails_PurgeIsAlsoSkipped()
     {
-        // Anchor the fake clock somewhere sensible so we can backdate a file
-        // by a known amount and rely on the purge cutoff being well-defined.
+        // Anchor the fake clock so a file can be backdated
+        // by a known amount against a well-defined purge cutoff.
         _fixture.TimeProvider.SetUtcNow(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
         string scanDir = Path.Combine(_tempRoot, "downloads");

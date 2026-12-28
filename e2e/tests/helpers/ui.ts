@@ -124,7 +124,7 @@ export async function saveSettings(page: Page, configName: string): Promise<void
 // --- Unsaved-changes navigation guard ---------------------------------------
 // pendingChangesGuard shows a confirm alertdialog titled "Unsaved Changes"
 // (buttons "Leave" / "Stay") when leaving a dirty settings route via a router
-// link. We navigate via the sidebar link so the Angular guard actually fires
+// link. Navigation goes through the sidebar link so the Angular guard fires
 // (a full page.goto would bypass canDeactivate).
 
 const GUARD = { name: 'Unsaved Changes' } as const;

@@ -484,7 +484,7 @@ public class RuleIntervalValidatorTests
             MaxCompletionPercentage = 100
         };
 
-        // Now we enable the first rule (same ID, but now enabled)
+        // Enable the first rule (same ID, now enabled)
         var nowEnabledRule = new StallRule
         {
             Id = ruleId,

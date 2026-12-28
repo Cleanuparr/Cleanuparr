@@ -44,7 +44,7 @@ export class DelugeDriver implements TorrentClientDriver {
     );
 
     // Ensure Web UI is bound to the local daemon. On a fresh install the
-    // Web UI starts unconnected and `core.*` calls fail until we connect.
+    // Web UI starts unconnected and `core.*` calls fail until connected.
     const connected = await this.call<boolean>('web.connected', []);
     if (!connected) {
       const hosts = await this.call<Array<Array<string>>>('web.get_hosts', []);

@@ -460,7 +460,7 @@ public class ArrClientTests
     [Fact]
     public async Task ShouldRemoveFromQueue_WarnImportBlocked_StrikesAndPropagatesLimitResult()
     {
-        // Arrange — exclude-mode + non-matching pattern means we WILL strike
+        // Arrange: exclude mode plus a non-matching pattern still strikes
         SetQueueCleanerConfig(new QueueCleanerConfig
         {
             FailedImport = new FailedImportConfig
