@@ -3,6 +3,7 @@ using Cleanuparr.Infrastructure.Features.BlacklistSync;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Helpers;
+using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
@@ -13,6 +14,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using QBittorrent.Client;
 using System.Net;
 using Xunit;
 using Shouldly;
@@ -236,7 +238,89 @@ public class BlacklistSynchronizerTests : IDisposable
 
     #endregion
 
+    #region ExecuteAsync - Wildcard-Only Patterns Tests
+
+    [Fact]
+    public async Task ExecuteAsync_SkipsWildcardOnlyPatternsBeforeHashingAndSyncing()
+    {
+        // Arrange
+        await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "https://example.com/blacklist.txt");
+        SetupHttpResponse("*\n**\n * \nregex:\\.exe$\n*.exe\npattern\n");
+        SetupQBitService(out IQBittorrentClientWrapper clientWrapper);
+        List<Preferences> sentPreferences = [];
+        clientWrapper.SetPreferencesAsync(Arg.Do<Preferences>(preferences => sentPreferences.Add(preferences)))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _synchronizer.ExecuteAsync();
+
+        // Assert
+        string expected = "regex:\\.exe$\n*.exe\npattern";
+        Preferences preferences = sentPreferences.ShouldHaveSingleItem();
+        preferences.AdditionalData["excluded_file_names"]!.ToString().ShouldBe(expected);
+
+        BlacklistSyncHistory history = (await _dataContext.BlacklistSyncHistory.ToListAsync()).ShouldHaveSingleItem();
+        history.Hash.ShouldBe(ComputeHash(expected));
+        _logger.HasLogContaining(LogLevel.Warning, "invalid pattern", 3).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AllWildcardOnlyPatterns_SyncsAnEmptyListLikeAnEmptyFile()
+    {
+        // Arrange
+        await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "https://example.com/blacklist.txt");
+        SetupHttpResponse("*\n**\n * \n");
+        SetupQBitService(out IQBittorrentClientWrapper clientWrapper);
+        List<string?> sentValues = [];
+        clientWrapper.SetPreferencesAsync(Arg.Do<Preferences>(preferences =>
+        {
+            sentValues.Add(preferences.AdditionalData["excluded_file_names"]?.ToString());
+        })).Returns(Task.CompletedTask);
+
+        // Act
+        await _synchronizer.ExecuteAsync();
+
+        // Assert
+        sentValues.ShouldHaveSingleItem().ShouldBe(string.Empty);
+        BlacklistSyncHistory history = (await _dataContext.BlacklistSyncHistory.ToListAsync()).ShouldHaveSingleItem();
+        history.Hash.ShouldBe(ComputeHash(string.Empty));
+        _logger.HasLogContaining(LogLevel.Warning, "invalid pattern", 3).ShouldBeTrue();
+    }
+
+    #endregion
+
     #region Helper Methods
+
+    private QBitService SetupQBitService(out IQBittorrentClientWrapper clientWrapper)
+    {
+        clientWrapper = Substitute.For<IQBittorrentClientWrapper>();
+
+        DownloadClientConfig clientConfig = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Test qBittorrent Client",
+            TypeName = DownloadClientTypeName.qBittorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://test.example.com"),
+            Enabled = true
+        };
+
+        _dataContext.DownloadClients.Add(clientConfig);
+        _dataContext.SaveChanges();
+
+        IDynamicHttpClientProvider httpClientProvider = Substitute.For<IDynamicHttpClientProvider>();
+        httpClientProvider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient());
+
+        QBitService qBitService = new(
+            Substitute.For<ILogger<QBitService>>(),
+            _dryRunInterceptor,
+            httpClientProvider,
+            clientConfig,
+            clientWrapper);
+
+        _downloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(qBitService);
+        return qBitService;
+    }
 
     private async Task SetupBlacklistSyncConfig(bool enabled, string? blacklistPath = null)
     {
