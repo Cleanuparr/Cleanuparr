@@ -62,6 +62,9 @@ function restartAppContainer(): void {
 /** Image of the running app container. CI sets APP_IMAGE only for the step that starts the app. */
 export function appImage(): string {
   const containerId = execSync(`docker compose -f ${COMPOSE_FILE} ps -q app`).toString().trim();
+  if (!containerId) {
+    throw new Error('The app container is not running, start the e2e stack first.');
+  }
   return execSync(`docker inspect --format '{{.Config.Image}}' ${containerId}`).toString().trim();
 }
 
