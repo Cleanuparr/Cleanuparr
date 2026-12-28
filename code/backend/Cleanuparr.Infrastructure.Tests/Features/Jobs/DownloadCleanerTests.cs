@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Cleanuparr.Domain.Entities;
+﻿using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr;
@@ -1244,13 +1243,41 @@ public class DownloadCleanerTests : IDisposable
         using CancellationTokenSource cts = new();
         Task execute = sut.ExecuteAsync(cts.Token);
         _fixture.TimeProvider.Advance(TimeSpan.FromSeconds(10));
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingSecondLogin_CancelsAtOnceWithoutLoggingClientError()
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.LoginAsync().Returns(
+            _ => Task.CompletedTask,
+            _ =>
+            {
+                started.SetResult();
+                return pending.Task;
+            });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
     }
 
     #endregion

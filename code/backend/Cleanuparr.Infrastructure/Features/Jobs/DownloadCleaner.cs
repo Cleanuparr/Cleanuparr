@@ -112,7 +112,7 @@ public sealed class DownloadCleaner : GenericHandler
 
             try
             {
-                await downloadService.LoginAsync();
+                await downloadService.LoginAsync().WaitAsync(cancellationToken);
                 loggedInServices.Add(downloadService);
 
                 // Usenet downloads do not seed - there is nothing for the seeding/unlinked/dead-torrent steps to evaluate.
