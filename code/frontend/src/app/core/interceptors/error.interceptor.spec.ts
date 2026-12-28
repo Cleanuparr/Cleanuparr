@@ -75,11 +75,17 @@ describe('errorInterceptor', () => {
     const error = intercept(
       new HttpErrorResponse({
         status: 429,
-        error: { detail: 'slow down', traceId: 'trace-1', retryAfterSeconds: 30 },
+        error: {
+          detail: 'slow down',
+          code: 'password_required',
+          traceId: 'trace-1',
+          retryAfterSeconds: 30,
+        },
       }),
     );
 
     expect(error.statusCode).toBe(429);
+    expect(error.code).toBe('password_required');
     expect(error.traceId).toBe('trace-1');
     expect(error.retryAfterSeconds).toBe(30);
   });

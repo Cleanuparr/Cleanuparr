@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { AccountApi, PlexPinResponse, PlexPinStatus } from '@core/api/account.api';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
+import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ToastService } from '@core/services/toast.service';
 import { PlexIntegrationCardComponent } from './plex-integration-card.component';
 
@@ -38,6 +39,7 @@ describe('PlexIntegrationCardComponent', () => {
     linked?: boolean;
     linkFails?: boolean;
     popupBlocked?: boolean;
+    promptAnswer?: string | null;
     verify?: () => Observable<PlexPinStatus>;
     unlinkFails?: boolean;
     confirmAnswer?: boolean;
@@ -45,6 +47,9 @@ describe('PlexIntegrationCardComponent', () => {
     const toasts: string[] = [];
     const confirmations: ConfirmOptions[] = [];
     const verifiedPins: number[] = [];
+    const verifiedPasswords: string[] = [];
+    const linkPasswords: string[] = [];
+    let promptCalls = 0;
     const authWindow = { location: { href: '' }, close: vi.fn() };
     const opened: string[] = [];
     const open = vi.fn((url: string) => {
@@ -58,9 +63,13 @@ describe('PlexIntegrationCardComponent', () => {
         {
           provide: AccountApi,
           useValue: {
-            linkPlex: () => (options.linkFails ? throwError(() => ({ message: 'boom' })) : of(PIN)),
-            verifyPlexLink: (pinId: number) => {
+            linkPlex: (password: string) => {
+              linkPasswords.push(password);
+              return options.linkFails ? throwError(() => ({ message: 'boom' })) : of(PIN);
+            },
+            verifyPlexLink: (pinId: number, password: string) => {
               verifiedPins.push(pinId);
+              verifiedPasswords.push(password);
               return options.verify ? options.verify() : of({ completed: false } as PlexPinStatus);
             },
             unlinkPlex: () => (options.unlinkFails ? throwError(() => ({ message: 'boom' })) : of(undefined)),
@@ -82,13 +91,35 @@ describe('PlexIntegrationCardComponent', () => {
             },
           },
         },
+        {
+          provide: PasswordPromptService,
+          useValue: {
+            prompt: () => {
+              promptCalls++;
+              return Promise.resolve(
+                options.promptAnswer === undefined ? 'secret' : options.promptAnswer,
+              );
+            },
+          },
+        },
       ],
     });
 
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.linked.set(options.linked ?? false);
     fixture.detectChanges();
-    return { fixture, toasts, confirmations, verifiedPins, authWindow, opened, open };
+    return {
+      fixture,
+      toasts,
+      confirmations,
+      verifiedPins,
+      verifiedPasswords,
+      linkPasswords,
+      promptCalls: () => promptCalls,
+      authWindow,
+      opened,
+      open,
+    };
   }
 
   function card(fixture: ComponentFixture<HostComponent>): PlexIntegrationCardComponent {
@@ -99,35 +130,51 @@ describe('PlexIntegrationCardComponent', () => {
     return fixture.nativeElement.querySelector('button.btn') as HTMLButtonElement;
   }
 
-  function click(fixture: ComponentFixture<HostComponent>): void {
+  async function click(fixture: ComponentFixture<HostComponent>): Promise<void> {
     actionButton(fixture).click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    await Promise.resolve();
     fixture.detectChanges();
   }
 
-  it('opens the popup up front and sends it to the Plex auth url once the pin arrives', () => {
-    const { fixture, authWindow, opened } = setup();
+  it('asks for the password, opens the popup and sends the password to link and verify', async () => {
+    const { fixture, authWindow, opened, linkPasswords } = setup();
 
-    click(fixture);
+    await click(fixture);
 
     expect(opened).toEqual(['']);
     expect(authWindow.location.href).toBe(PIN.authUrl);
+    expect(linkPasswords).toEqual(['secret']);
     expect(card(fixture).plexLinking()).toBe(true);
     expect(actionButton(fixture).textContent!.trim()).toBe('Waiting for Plex...');
     expect(actionButton(fixture).disabled).toBe(true);
   });
 
-  it('opens the auth url in a fresh window when the popup was blocked', () => {
+  it('does nothing when the password prompt is cancelled', async () => {
+    const { fixture, toasts, opened, linkPasswords, promptCalls } = setup({ promptAnswer: null });
+
+    await click(fixture);
+
+    expect(promptCalls()).toBe(1);
+    expect(opened).toEqual([]);
+    expect(linkPasswords).toEqual([]);
+    expect(card(fixture).plexLinking()).toBe(false);
+    expect(toasts).toEqual([]);
+  });
+
+  it('opens the auth url in a fresh window when the popup was blocked', async () => {
     const { fixture, opened } = setup({ popupBlocked: true });
 
-    click(fixture);
+    await click(fixture);
 
     expect(opened).toEqual(['', PIN.authUrl]);
   });
 
-  it('closes the popup and reports a failed link start', () => {
+  it('closes the popup and reports a failed link start', async () => {
     const { fixture, toasts, authWindow, verifiedPins } = setup({ linkFails: true });
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(10000);
 
     expect(authWindow.close).toHaveBeenCalledTimes(1);
@@ -136,14 +183,17 @@ describe('PlexIntegrationCardComponent', () => {
     expect(verifiedPins).toEqual([]);
   });
 
-  it('polls the pin every two seconds and links the account once it completes', () => {
+  it('polls the pin every two seconds with the password and links the account once it completes', async () => {
     let completed = false;
-    const { fixture, toasts, verifiedPins } = setup({ verify: () => of({ completed, plexUsername: 'ziggy' }) });
+    const { fixture, toasts, verifiedPins, verifiedPasswords } = setup({
+      verify: () => of({ completed, plexUsername: 'ziggy' }),
+    });
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(4000);
 
     expect(verifiedPins).toEqual([4242, 4242]);
+    expect(verifiedPasswords).toEqual(['secret', 'secret']);
     expect(fixture.componentInstance.changes).toEqual([]);
 
     completed = true;
@@ -159,37 +209,41 @@ describe('PlexIntegrationCardComponent', () => {
     expect(verifiedPins).toHaveLength(3);
   });
 
-  it('surfaces a verify failure and stops polling', () => {
-    const { fixture, toasts, verifiedPins } = setup({ verify: () => throwError(() => new Error('plex down')) });
+  it('surfaces a verify failure, closes the popup and stops polling', async () => {
+    const { fixture, toasts, verifiedPins, authWindow } = setup({
+      verify: () => throwError(() => new Error('plex down')),
+    });
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(10000);
     fixture.detectChanges();
 
     expect(verifiedPins).toEqual([4242]);
+    expect(authWindow.close).toHaveBeenCalledTimes(1);
     expect(toasts).toEqual(['error:plex down']);
     expect(card(fixture).plexLinking()).toBe(false);
     expect(fixture.componentInstance.changes).toEqual([]);
   });
 
-  it('reports poll onError with the ApiError message', () => {
-    const { fixture, toasts, verifiedPins } = setup({
+  it('reports poll onError with the ApiError message', async () => {
+    const { fixture, toasts, verifiedPins, authWindow } = setup({
       verify: () => throwError(() => new Error('Plex service down')),
     });
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(10000);
     fixture.detectChanges();
 
     expect(verifiedPins).toEqual([4242]);
+    expect(authWindow.close).toHaveBeenCalledTimes(1);
     expect(toasts).toEqual(['error:Plex service down']);
     expect(card(fixture).plexLinking()).toBe(false);
   });
 
-  it('times out after the poller gives up', () => {
-    const { fixture, toasts, verifiedPins } = setup();
+  it('times out after the poller gives up', async () => {
+    const { fixture, toasts, verifiedPins, authWindow } = setup();
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(120000);
 
     expect(verifiedPins).toHaveLength(60);
@@ -198,14 +252,15 @@ describe('PlexIntegrationCardComponent', () => {
     vi.advanceTimersByTime(2000);
     fixture.detectChanges();
 
+    expect(authWindow.close).toHaveBeenCalledTimes(1);
     expect(toasts).toEqual(['error:Plex linking timed out']);
     expect(card(fixture).plexLinking()).toBe(false);
   });
 
-  it('stops polling when the card is destroyed', () => {
+  it('stops polling when the card is destroyed', async () => {
     const { fixture, verifiedPins } = setup();
 
-    click(fixture);
+    await click(fixture);
     vi.advanceTimersByTime(4000);
 
     expect(verifiedPins).toHaveLength(2);

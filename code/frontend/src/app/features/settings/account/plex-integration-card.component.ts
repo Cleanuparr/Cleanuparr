@@ -4,6 +4,7 @@ import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
+import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { pollPlexPin } from '@shared/utils/plex-pin-poller';
 
 @Component({
@@ -18,6 +19,7 @@ export class PlexIntegrationCardComponent {
   private readonly api = inject(AccountApi);
   private readonly toast = inject(ToastService);
   private readonly confirmService = inject(ConfirmService);
+  private readonly passwordPrompt = inject(PasswordPromptService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly linked = input(false);
@@ -30,19 +32,23 @@ export class PlexIntegrationCardComponent {
   readonly plexLinking = signal(false);
   readonly plexUnlinking = signal(false);
 
-  startPlexLink(): void {
-    // Open the popup synchronously on the click so popup blockers allow it, then
-    // point it at the auth URL once the PIN request resolves.
+  async startPlexLink(): Promise<void> {
+    const password = await this.passwordPrompt.prompt();
+    if (password === null) {
+      return;
+    }
+
+    // Opened within the password submit click so popup blockers allow it.
     const authWindow = window.open('', '_blank');
     this.plexLinking.set(true);
-    this.api.linkPlex().subscribe({
+    this.api.linkPlex(password).subscribe({
       next: (result) => {
         if (authWindow) {
           authWindow.location.href = result.authUrl;
         } else {
           window.open(result.authUrl, '_blank');
         }
-        this.pollPlexLink(result.pinId);
+        this.pollPlexLink(result.pinId, password, authWindow);
       },
       error: (err: ApiError) => {
         authWindow?.close();
@@ -52,19 +58,21 @@ export class PlexIntegrationCardComponent {
     });
   }
 
-  private pollPlexLink(pinId: number): void {
+  private pollPlexLink(pinId: number, password: string, authWindow: Window | null): void {
     pollPlexPin({
-      verify: () => this.api.verifyPlexLink(pinId),
+      verify: () => this.api.verifyPlexLink(pinId, password),
       onCompleted: () => {
         this.plexLinking.set(false);
         this.toast.success('Plex account linked');
         this.changed.emit();
       },
       onError: (err) => {
+        authWindow?.close();
         this.plexLinking.set(false);
         this.toast.error(err.message);
       },
       onTimeout: () => {
+        authWindow?.close();
         this.plexLinking.set(false);
         this.toast.error('Plex linking timed out');
       },
