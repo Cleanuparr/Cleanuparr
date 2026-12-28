@@ -4,6 +4,7 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.Jobs;
+using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Helpers;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
@@ -57,7 +58,24 @@ public sealed class BlacklistSynchronizer : IHandler
         }
         
         string[] patterns = await _fileReader.ReadContentAsync(config.BlacklistPath);
-        string excludedFileNames = string.Join('\n', patterns.Where(p => !string.IsNullOrWhiteSpace(p)));
+        List<string> excludedPatterns = [];
+        foreach (string pattern in patterns)
+        {
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                continue;
+            }
+
+            if (FilenameEvaluator.IsWildcardOnlyPattern(pattern))
+            {
+                _logger.LogWarning("invalid pattern | {pattern}", pattern);
+                continue;
+            }
+
+            excludedPatterns.Add(pattern);
+        }
+
+        string excludedFileNames = string.Join('\n', excludedPatterns);
 
         string currentHash = ComputeHash(excludedFileNames);
         
