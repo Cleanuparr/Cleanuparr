@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
 
+UnhandledExceptionHandler.Register();
+
 if (MigrateToPostgresCommand.Matches(args))
 {
     Environment.Exit(await MigrateToPostgresCommand.RunAsync(args));
@@ -122,7 +124,9 @@ if (basePath is not null)
     if (!validationResult.IsValid)
     {
         logger.LogError("Invalid BASE_PATH configuration: {ErrorMessage}", validationResult.ErrorMessage);
-        return;
+        await Console.Error.WriteLineAsync($"Invalid BASE_PATH configuration: {validationResult.ErrorMessage}");
+        await Log.CloseAndFlushAsync();
+        Environment.Exit(1);
     }
 
     // Normalize the base path

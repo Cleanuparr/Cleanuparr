@@ -61,6 +61,35 @@ public static partial class SensitiveDataHelper
     }
 
     /// <summary>
+    /// Masks configured Apprise service addresses and any other URL in CLI output, keeping only each scheme.
+    /// </summary>
+    public static string MaskAppriseServiceAddresses(string? output, IEnumerable<string>? serviceAddresses)
+    {
+        if (string.IsNullOrEmpty(output))
+        {
+            return string.Empty;
+        }
+
+        string masked = output;
+
+        if (serviceAddresses is not null)
+        {
+            string[] addresses = serviceAddresses
+                .Where(address => !string.IsNullOrWhiteSpace(address))
+                .Select(address => address.Trim())
+                .OrderByDescending(address => address.Length)
+                .ToArray();
+
+            foreach (string address in addresses)
+            {
+                masked = masked.Replace(address, MaskServiceAddress(address), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return AppriseServiceAddressPattern().Replace(masked, match => $"{match.Groups[1].Value}://***");
+    }
+
+    /// <summary>
     /// Masks the value of each "Name: Value" header and keeps the name.
     /// Input:  "X-Api-Key: secret"
     /// Output: "X-Api-Key: ••••••••"
@@ -293,6 +322,18 @@ public static partial class SensitiveDataHelper
         return true;
     }
 
+    private static string MaskServiceAddress(string address)
+    {
+        Match schemeMatch = AppriseSchemePattern().Match(address);
+        return schemeMatch.Success ? $"{schemeMatch.Groups[1].Value}://***" : "***";
+    }
+
     [GeneratedRegex(@"([a-zA-Z][a-zA-Z0-9+.\-]*)://\S+")]
     private static partial Regex AppriseUrlPattern();
+
+    [GeneratedRegex(@"(?i)([a-z][a-z0-9+.\-]*)(?::\/\/|%3a%2f%2f)[^\s""'<>]+")]
+    private static partial Regex AppriseServiceAddressPattern();
+
+    [GeneratedRegex(@"(?i)^([a-z][a-z0-9+.\-]*)(?::\/\/|%3a%2f%2f)")]
+    private static partial Regex AppriseSchemePattern();
 }

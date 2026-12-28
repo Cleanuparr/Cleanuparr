@@ -59,15 +59,20 @@ function restartAppContainer(): void {
   });
 }
 
+/** Image of the running app container. CI sets APP_IMAGE only for the step that starts the app. */
+export function appImage(): string {
+  const containerId = execSync(`docker compose -f ${COMPOSE_FILE} ps -q app`).toString().trim();
+  if (!containerId) {
+    throw new Error('The app container is not running, start the e2e stack first.');
+  }
+  return execSync(`docker inspect --format '{{.Config.Image}}' ${containerId}`).toString().trim();
+}
+
 /** Recreates the app container from its current image, so compose re-reads its environment. */
 export function recreateAppWithEnv(env: Record<string, string>): void {
-  // CI sets APP_IMAGE only for the step that starts the app.
-  const containerId = execSync(`docker compose -f ${COMPOSE_FILE} ps -q app`).toString().trim();
-  const image = execSync(`docker inspect --format '{{.Config.Image}}' ${containerId}`).toString().trim();
-
   execSync(`docker compose -f ${COMPOSE_FILE} up -d --force-recreate --no-deps --no-build app`, {
     stdio: 'inherit',
-    env: { ...process.env, APP_IMAGE: image, ...env },
+    env: { ...process.env, APP_IMAGE: appImage(), ...env },
   });
 }
 

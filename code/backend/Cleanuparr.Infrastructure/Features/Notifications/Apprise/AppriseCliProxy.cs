@@ -1,5 +1,6 @@
 using System.Text;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
+using Cleanuparr.Shared.Helpers;
 using CliWrap;
 
 namespace Cleanuparr.Infrastructure.Features.Notifications.Apprise;
@@ -10,10 +11,10 @@ public sealed class AppriseCliProxy : IAppriseCliProxy
 
     public async Task SendNotification(ApprisePayload payload, AppriseConfig config)
     {
-        var serviceUrls = config.ServiceUrls?
+        string[]? serviceUrls = config.ServiceUrls?
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(u => u.Trim())
-            .Where(u => !string.IsNullOrEmpty(u))
+            .Select(url => url.Trim())
+            .Where(url => !string.IsNullOrEmpty(url))
             .ToArray();
 
         if (serviceUrls == null || serviceUrls.Length == 0)
@@ -21,7 +22,7 @@ public sealed class AppriseCliProxy : IAppriseCliProxy
             throw new AppriseException("No service URLs configured");
         }
 
-        var args = new List<string> { "--verbose" };
+        List<string> args = ["--verbose"];
 
         if (!string.IsNullOrEmpty(payload.Title))
         {
@@ -37,12 +38,12 @@ public sealed class AppriseCliProxy : IAppriseCliProxy
 
         args.AddRange(serviceUrls);
 
-        await ExecuteAppriseAsync(args);
+        await ExecuteAppriseAsync(args, serviceUrls);
     }
 
-    private static async Task ExecuteAppriseAsync(IEnumerable<string> arguments)
+    private static async Task ExecuteAppriseAsync(IReadOnlyCollection<string> arguments, IReadOnlyCollection<string> serviceUrls)
     {
-        using var cts = new CancellationTokenSource(DefaultTimeout);
+        using CancellationTokenSource cts = new(DefaultTimeout);
         StringBuilder message = new();
 
         try
@@ -56,7 +57,8 @@ public sealed class AppriseCliProxy : IAppriseCliProxy
 
             if (!result.IsSuccess)
             {
-                throw new AppriseException($"Apprise CLI failed with: {message}");
+                string output = SensitiveDataHelper.MaskAppriseServiceAddresses(message.ToString(), serviceUrls);
+                throw new AppriseException($"Apprise CLI failed with: {output}");
             }
         }
         catch (AppriseException)
@@ -69,7 +71,28 @@ public sealed class AppriseCliProxy : IAppriseCliProxy
         }
         catch (Exception exception)
         {
-            throw new AppriseException("Apprise CLI failed", exception);
+            string? sanitizedMessage = SanitizedExceptionMessage(exception, serviceUrls);
+            if (sanitizedMessage is null)
+            {
+                throw new AppriseException("Apprise CLI failed", exception);
+            }
+
+            throw new AppriseException($"Apprise CLI failed: {sanitizedMessage}");
         }
+    }
+
+    private static string? SanitizedExceptionMessage(Exception exception, IReadOnlyCollection<string> serviceUrls)
+    {
+        List<string> messages = new();
+        bool changed = false;
+
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            string message = SensitiveDataHelper.MaskAppriseServiceAddresses(current.Message, serviceUrls);
+            changed |= message != current.Message;
+            messages.Add(message);
+        }
+
+        return changed ? string.Join(" -> ", messages) : null;
     }
 }
