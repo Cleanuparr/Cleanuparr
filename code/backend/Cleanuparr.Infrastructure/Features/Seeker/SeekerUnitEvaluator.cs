@@ -1407,7 +1407,7 @@ public sealed class SeekerUnitEvaluator
             {
                 episodes = await SeriesClient(arrInstance).GetEpisodesAsync(arrInstance, seriesId, cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }

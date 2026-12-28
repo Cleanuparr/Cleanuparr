@@ -150,11 +150,12 @@ public class SeekerTests : IDisposable
         await Task.CompletedTask;
     }
 
-    private static async IAsyncEnumerable<SearchableMovie> ThrowsCancellationAfterFirstMovie()
+    private static async IAsyncEnumerable<SearchableMovie> ThrowsCancellationAfterFirstMovie(CancellationTokenSource cts)
     {
         yield return new SearchableMovie { Id = 1, Title = "Movie 1", Status = "released", Monitored = true, Tags = [] };
         await Task.CompletedTask;
-        throw new OperationCanceledException();
+        cts.Cancel();
+        throw new OperationCanceledException(cts.Token);
     }
 
     /// <summary>
@@ -1046,9 +1047,10 @@ public class SeekerTests : IDisposable
             .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
             .Returns([]);
 
+        using CancellationTokenSource cts = new();
         _radarrClient
             .StreamAllMoviesAsync(radarrInstance, Arg.Any<CancellationToken>())
-            .Returns(ThrowsCancellationAfterFirstMovie());
+            .Returns(ThrowsCancellationAfterFirstMovie(cts));
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())
@@ -1056,7 +1058,7 @@ public class SeekerTests : IDisposable
 
         var sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
     }
 
     [Fact]
@@ -1091,9 +1093,14 @@ public class SeekerTests : IDisposable
                 new SearchableSeries { Id = 10, Title = "Series Ten", Status = "continuing", Monitored = true, Tags = [], Statistics = new SeriesStatistics { EpisodeCount = 10, EpisodeFileCount = 5 } }
             ]));
 
+        using CancellationTokenSource cts = new();
         _sonarrClient
             .GetMissingEpisodesAsync(Arg.Any<ArrInstance>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<List<SearchableEpisode>>(new OperationCanceledException()));
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<List<SearchableEpisode>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Sonarr, Arg.Any<float>())
@@ -1101,7 +1108,7 @@ public class SeekerTests : IDisposable
 
         var sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
     }
 
     [Fact]
@@ -8279,9 +8286,14 @@ public class SeekerTests : IDisposable
             .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
             .Returns([]);
 
+        using CancellationTokenSource cts = new();
         _radarrClient
             .GetRecentlyGrabbedMovieIdsAsync(radarrInstance, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<HashSet<long>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())
@@ -8290,7 +8302,7 @@ public class SeekerTests : IDisposable
         SeekerJob sut = CreateSut();
 
         // Act & assert
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
 
         await mockArrClient.DidNotReceive()
             .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
@@ -10360,9 +10372,14 @@ public class SeekerTests : IDisposable
             new SearchableEpisode { Id = 801, SeriesId = 10, SeasonNumber = 1, EpisodeNumber = 1, Monitored = true, AirDateUtc = pastDate, HasFile = false }
         ]);
 
+        using CancellationTokenSource cts = new();
         _sonarrClient
             .GetEpisodesAsync(Arg.Is<ArrInstance>(a => a.Id == sonarrInstance.Id), 10, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<List<SearchableEpisode>>(new OperationCanceledException()));
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<List<SearchableEpisode>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Sonarr, Arg.Any<float>())
@@ -10370,7 +10387,7 @@ public class SeekerTests : IDisposable
 
         SeekerJob sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
     }
 
     [Theory]
@@ -11266,6 +11283,107 @@ public class SeekerTests : IDisposable
         // Assert
         (await _fixture.EventsContext.SeekerHistory.AnyAsync(h => h.ExternalItemId == 99)).ShouldBeFalse();
         (await _fixture.EventsContext.SeekerHistory.AnyAsync(h => h.ExternalItemId == 5)).ShouldBeTrue();
+    }
+
+    #endregion
+
+    #region Cancellation Tests
+
+    private async Task<(List<ArrInstance> Instances, IArrClient ArrClient)> ArrangeTwoRadarrInstancesAsync()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        config.ProactiveSearchEnabled = true;
+        config.UseRoundRobin = false;
+        config.QuietHoursEnabled = false;
+
+        ArrInstance first = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr1:7878");
+        ArrInstance second = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr2:7878");
+        List<ArrInstance> instances = [first, second];
+        foreach (ArrInstance instance in instances)
+        {
+            _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+            {
+                ArrInstanceId = instance.Id,
+                ArrInstance = instance,
+                Enabled = true,
+                MonitoredOnly = true
+            });
+        }
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrQueueReader.ReadAllAsync(arrClient, Arg.Any<ArrInstance>()).Returns([]);
+        _fixture.ArrClientFactory.GetClient(InstanceType.Radarr, Arg.Any<float>()).Returns(arrClient);
+
+        foreach (ArrInstance instance in instances)
+        {
+            List<SearchableMovie> movies =
+            [
+                new SearchableMovie { Id = 1, Title = $"Movie {instance.Name}", Status = "released", Monitored = true, Tags = [] }
+            ];
+            _radarrClient
+                .StreamAllMoviesAsync(Arg.Is<ArrInstance>(a => a.Id == instance.Id), Arg.Any<CancellationToken>())
+                .Returns(ToAsyncEnumerable(movies));
+            StubRadarrWanted(instance, movies);
+        }
+
+        return (instances, arrClient);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstInstance_CompletesFirstAndSkipsSecond()
+    {
+        (List<ArrInstance> instances, IArrClient arrClient) = await ArrangeTwoRadarrInstancesAsync();
+        using CancellationTokenSource cts = new();
+        List<ArrInstance> searched = [];
+
+        arrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(ci =>
+            {
+                searched.Add(ci.ArgAt<ArrInstance>(0));
+                cts.Cancel();
+                return Task.FromResult<long?>(100L);
+            });
+
+        await Should.ThrowAsync<OperationCanceledException>(() => CreateSut().ExecuteAsync(cts.Token));
+
+        searched.Count.ShouldBe(1);
+        (await _fixture.EventsContext.SeekerHistory.CountAsync()).ShouldBe(1);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(1);
+        await arrClient.DidNotReceive().SearchItemAsync(
+            Arg.Is<ArrInstance>(a => a.Id == instances.Single(i => i.Id != searched[0].Id).Id),
+            Arg.Any<SearchItem>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstInstance_StillProcessesSecond()
+    {
+        (List<ArrInstance> instances, IArrClient arrClient) = await ArrangeTwoRadarrInstancesAsync();
+        List<ArrInstance> searched = [];
+        ArrInstance failed = instances[0];
+
+        arrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(ci =>
+            {
+                ArrInstance instance = ci.ArgAt<ArrInstance>(0);
+                searched.Add(instance);
+                if (instance.Id == failed.Id)
+                {
+                    return Task.FromException<long?>(new TaskCanceledException("http timeout"));
+                }
+
+                return Task.FromResult<long?>(100L);
+            });
+
+        await CreateSut().ExecuteAsync();
+
+        searched.Count.ShouldBe(2);
+        (await _fixture.EventsContext.SeekerHistory.CountAsync()).ShouldBe(1);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(1);
     }
 
     #endregion
