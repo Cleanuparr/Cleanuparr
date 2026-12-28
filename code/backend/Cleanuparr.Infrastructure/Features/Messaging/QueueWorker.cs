@@ -32,9 +32,28 @@ public sealed class QueueWorker<TMessage> : BackgroundService
     }
 
     /// <inheritdoc />
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+
+        // The read loop ends without a last look at the queue when the stop comes before it waits.
+        await HandleRemainingAsync(cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await foreach (TMessage message in _channel.Reader.ReadAllAsync(stoppingToken))
+        {
+            await HandleAsync(message);
+        }
+    }
+
+    private async Task HandleRemainingAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested && _channel.Reader.TryRead(out TMessage? message))
         {
             await HandleAsync(message);
         }

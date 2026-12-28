@@ -139,6 +139,43 @@ public class QueueWorkerTests : IAsyncDisposable
         _recorder.HandledOrder.ShouldBe([1, 2]);
     }
 
+    [Fact]
+    public async Task StopAsync_HandlesQueuedMessages_WhenTheReadLoopAlreadyEnded()
+    {
+        await _channel.Writer.WriteAsync(new TestMessage(1));
+        await _channel.Writer.WriteAsync(new TestMessage(2));
+        await StartWithEndedReadLoopAsync();
+
+        await _worker.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        _recorder.HandledOrder.ShouldBe([1, 2]);
+    }
+
+    [Fact]
+    public async Task StopAsync_ReturnsAtTheStopLimit_WhenARemainingMessageHangs()
+    {
+        _recorder.Gate = new TaskCompletionSource();
+        await _channel.Writer.WriteAsync(new TestMessage(1));
+        await _channel.Writer.WriteAsync(new TestMessage(2));
+        await StartWithEndedReadLoopAsync();
+        using CancellationTokenSource limit = new();
+
+        Task stop = _worker.StopAsync(limit.Token);
+        await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
+        await limit.CancelAsync();
+        await stop.WaitAsync(TimeSpan.FromSeconds(30));
+
+        _recorder.HandledOrder.ShouldBeEmpty();
+        _recorder.Gate.SetResult();
+        await WaitUntilAsync(() => _recorder.HandledOrder.Count == 1);
+    }
+
+    private async Task StartWithEndedReadLoopAsync()
+    {
+        await _worker.StartAsync(new CancellationToken(canceled: true))
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         DateTime deadline = DateTime.UtcNow.AddSeconds(5);
