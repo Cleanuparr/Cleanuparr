@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cleanuparr.Api.Tests.TestHelpers;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Apprise;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
@@ -127,6 +128,47 @@ public class NotificationSecretLeakTests
                 .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
             stored.Url.ShouldBe("http://user:p%40ss%3Aword@localhost:9300/new");
         }
+    }
+
+    [Fact]
+    public async Task Apprise_CliModeUpdate_UrlPasswordForChangedHost_ReturnsBadRequest()
+    {
+        using NotificationTestFactory factory = new();
+        using HttpClient client = await TestApiClient.CreateAuthenticatedClientAsync(factory);
+        string name = $"apprise-cli-leak-{Guid.NewGuid():N}";
+
+        HttpResponseMessage create = await client.PostAsJsonAsync("/api/configuration/notification_providers/apprise", new
+        {
+            name,
+            mode = "Api",
+            url = "http://user:p%40ss%3Aword@localhost:9300/old",
+            key = "apprise-key",
+            isEnabled = true,
+        });
+        create.StatusCode.ShouldBe(HttpStatusCode.Created);
+        Guid id = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        HttpResponseMessage update = await client.PutAsJsonAsync($"/api/configuration/notification_providers/apprise/{id}", new
+        {
+            name,
+            mode = "Cli",
+            url = "http://user:••••••••@other.example.com:9300/new",
+            key = "apprise-key",
+            serviceUrls = "discord://webhook_id/webhook_token",
+            isEnabled = true,
+        });
+        update.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await update.Content.ReadAsStringAsync())
+            .ShouldContain("Enter the password again, because the server address changed");
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        DataContext dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
+        AppriseConfig stored = (await dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe("http://user:p%40ss%3Aword@localhost:9300/old");
+        stored.Mode.ShouldBe(AppriseMode.Api);
     }
 
     private sealed class NotificationTestFactory : CustomWebApplicationFactory

@@ -652,6 +652,147 @@ public class NotificationProvidersControllerTests : IDisposable
         stored.Url.ShouldBe("http://user:new%40sec:ret@new.example.com:9000/base");
     }
 
+    [Fact]
+    public async Task UpdateAppriseProvider_InCliMode_WithPlaceholderUrlPasswordForChangedHost_ThrowsWithoutSaving()
+    {
+        const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+            {
+                Name = "Apprise",
+                Mode = AppriseMode.Cli,
+                Url = "http://user:••••••••@other.example.com:8000/new",
+                Key = "config-key",
+                ServiceUrls = "discord://webhook_id/webhook_token",
+            })));
+
+        exception.Message.ShouldBe("Enter the password again, because the server address changed");
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe(storedUrl);
+        stored.Mode.ShouldBe(AppriseMode.Api);
+    }
+
+    [Fact]
+    public async Task TestAppriseProvider_InCliMode_WithPlaceholderUrlPasswordForChangedHost_ReturnsBadRequestWithoutSending()
+    {
+        const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
+        {
+            Mode = AppriseMode.Cli,
+            Url = "http://user:••••••••@other.example.com:8000/new",
+            Key = "config-key",
+            ServiceUrls = "discord://webhook_id/webhook_token",
+            ProviderId = id,
+        }));
+
+        Problem(result).Detail.ShouldBe("Enter the password again, because the server address changed");
+        _providerFactory.DidNotReceive().CreateProvider(Arg.Any<NotificationProviderDto>());
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_InCliMode_WithPlaceholderUrlPasswordForSameHost_KeepsStoredPassword()
+    {
+        const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        await _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            Url = "http://user:••••••••@apprise.example.com:8000/new",
+            Key = "config-key",
+            ServiceUrls = "discord://webhook_id/webhook_token",
+        }));
+
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe("http://user:p%40ss%3Aword@apprise.example.com:8000/new");
+        stored.Mode.ShouldBe(AppriseMode.Cli);
+    }
+
+    [Fact]
+    public async Task TestAppriseProvider_InCliMode_WithPlaceholderUrlPasswordForSameHost_UsesStoredPassword()
+    {
+        const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        IActionResult result = await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
+        {
+            Mode = AppriseMode.Cli,
+            Url = "http://user:••••••••@apprise.example.com:8000/new",
+            Key = "••••••••",
+            ServiceUrls = "discord://webhook_id/webhook_token",
+            ProviderId = id,
+        }));
+
+        result.ShouldBeOfType<OkObjectResult>();
+        _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
+            ((AppriseConfig)dto.Configuration).Url == "http://user:p%40ss%3Aword@apprise.example.com:8000/new" &&
+            ((AppriseConfig)dto.Configuration).Key == "config-key"));
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_InCliMode_WithNewUrlWithoutUserInfo_SavesNewUrlAndKeepsKey()
+    {
+        const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        await _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            Url = "http://other.example.com:8000/new",
+            Key = "••••••••",
+            ServiceUrls = "discord://webhook_id/webhook_token",
+        }));
+
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe("http://other.example.com:8000/new");
+        stored.Key.ShouldBe("config-key");
+    }
+
     #endregion
 
     #region Ntfy

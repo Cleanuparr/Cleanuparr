@@ -681,13 +681,14 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         string url,
         string key)
     {
+        ServerSecretGuard.EnsureUrlPasswordEntered(url, existing?.Url, "password");
+
         if (mode != AppriseMode.Api)
         {
             return;
         }
 
         ServerSecretGuard.EnsureSecretEntered(key, existing?.Key, existing?.Url, url, "key");
-        ServerSecretGuard.EnsureUrlPasswordEntered(url, existing?.Url, "password");
     }
 
     private static string ResolveAppriseUrl(string requestedUrl, AppriseConfig? existing)
