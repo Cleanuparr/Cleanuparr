@@ -94,7 +94,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
     public async Task<IUpgradeLock> AcquireUpgradeLockAsync(TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         string lockPath = GetUpgradeLockPath();
-        DateTimeOffset deadline = timeProvider.GetUtcNow() + UpgradeLockTimeout;
+        long startTimestamp = timeProvider.GetTimestamp();
 
         while (true)
         {
@@ -105,7 +105,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
             }
             catch (IOException exception) when (IsSharingViolation(exception))
             {
-                if (timeProvider.GetUtcNow() >= deadline)
+                if (timeProvider.GetElapsedTime(startTimestamp) >= UpgradeLockTimeout)
                 {
                     throw new TimeoutException(
                         $"Timed out after {UpgradeLockTimeout.TotalSeconds:0} seconds waiting for the upgrade lock at '{lockPath}'. Another Cleanuparr may be using the config folder.",

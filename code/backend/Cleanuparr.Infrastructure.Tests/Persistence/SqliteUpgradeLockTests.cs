@@ -78,6 +78,59 @@ public sealed class SqliteUpgradeLockTests : IDisposable
     }
 
     [Fact]
+    public async Task Wall_clock_jump_forward_does_not_end_the_wait()
+    {
+        using IUpgradeLock first = await _provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
+        WallClockTimeProvider timeProvider = new();
+        Task<IUpgradeLock> acquisition = _provider.AcquireUpgradeLockAsync(timeProvider, CancellationToken.None);
+
+        for (int tick = 0; tick < 10; tick++)
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+
+        timeProvider.JumpWallClock(TimeSpan.FromHours(1));
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+        await Task.Delay(20);
+
+        acquisition.IsCompleted.ShouldBeFalse();
+
+        for (int tick = 0; tick < 300 && !acquisition.IsCompleted; tick++)
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+
+        TimeoutException exception = await Should.ThrowAsync<TimeoutException>(
+            () => acquisition.WaitAsync(TimeSpan.FromSeconds(5)));
+        exception.Message.ShouldContain("upgrade.lock");
+    }
+
+    [Fact]
+    public async Task Wall_clock_jump_backward_does_not_extend_the_wait()
+    {
+        using IUpgradeLock first = await _provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
+        WallClockTimeProvider timeProvider = new();
+        Task<IUpgradeLock> acquisition = _provider.AcquireUpgradeLockAsync(timeProvider, CancellationToken.None);
+
+        for (int tick = 0; tick < 300 && !acquisition.IsCompleted; tick++)
+        {
+            if (tick == 5)
+            {
+                timeProvider.JumpWallClock(TimeSpan.FromHours(-1));
+            }
+
+            timeProvider.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+
+        TimeoutException exception = await Should.ThrowAsync<TimeoutException>(
+            () => acquisition.WaitAsync(TimeSpan.FromSeconds(5)));
+        exception.Message.ShouldContain("upgrade.lock");
+    }
+
+    [Fact]
     public async Task Leftover_lock_file_without_an_owner_does_not_block()
     {
         string lockPath = Path.Combine(_configDir, "upgrade.lock");
@@ -224,5 +277,31 @@ public sealed class SqliteUpgradeLockTests : IDisposable
 
         applied.Count.ShouldBe(expected.Count);
         applied.ShouldBe(expected, ignoreOrder: true);
+    }
+
+    private sealed class WallClockTimeProvider : TimeProvider
+    {
+        private readonly FakeTimeProvider _monotonicClock = new();
+        private DateTimeOffset _wallClock = DateTimeOffset.UnixEpoch;
+
+        public override DateTimeOffset GetUtcNow() => _wallClock;
+
+        public override long GetTimestamp() => _monotonicClock.GetTimestamp();
+
+        public override long TimestampFrequency => _monotonicClock.TimestampFrequency;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            _monotonicClock.CreateTimer(callback, state, dueTime, period);
+
+        public void Advance(TimeSpan delta)
+        {
+            _monotonicClock.Advance(delta);
+            _wallClock += delta;
+        }
+
+        public void JumpWallClock(TimeSpan delta)
+        {
+            _wallClock += delta;
+        }
     }
 }
