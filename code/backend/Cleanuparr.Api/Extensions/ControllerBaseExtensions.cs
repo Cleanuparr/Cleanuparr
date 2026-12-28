@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace Cleanuparr.Api.Extensions;
 
@@ -18,8 +19,20 @@ public static class ControllerBaseExtensions
         string? title = null,
         IReadOnlyDictionary<string, object?>? extensions = null)
     {
-        ProblemDetails problemDetails = controller.ProblemDetailsFactory
-            .CreateProblemDetails(controller.HttpContext, statusCode: statusCode, title: title, detail: detail);
+        return controller.ProblemDetailsFactory.ProblemResult(
+            controller.HttpContext, statusCode, detail, title, extensions);
+    }
+
+    public static ObjectResult ProblemResult(
+        this ProblemDetailsFactory problemDetailsFactory,
+        HttpContext httpContext,
+        int statusCode,
+        string detail,
+        string? title = null,
+        IReadOnlyDictionary<string, object?>? extensions = null)
+    {
+        ProblemDetails problemDetails = problemDetailsFactory
+            .CreateProblemDetails(httpContext, statusCode: statusCode, title: title, detail: detail);
 
         if (extensions is not null)
         {

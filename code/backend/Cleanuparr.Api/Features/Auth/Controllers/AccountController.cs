@@ -388,6 +388,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpGet("api-key")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> GetApiKey()
     {
         var user = await GetCurrentUser();
@@ -400,6 +401,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("api-key/regenerate")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> RegenerateApiKey()
     {
         if (ApiKeyConfigProvider.ConfiguredKey is not null)
@@ -429,6 +431,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("plex/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> StartPlexLink()
     {
         if (await IsOidcExclusiveModeActive())
@@ -442,6 +445,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("plex/link/verify")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> VerifyPlexLink([FromBody] PlexPinRequest request)
     {
         if (await IsOidcExclusiveModeActive())
@@ -516,6 +520,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPut("oidc")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UpdateOidcConfig([FromBody] UpdateOidcConfigRequest request)
     {
         await UsersContext.Lock.WaitAsync();
@@ -542,6 +547,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpPost("oidc/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> StartOidcLink()
     {
         var user = await GetCurrentUser();

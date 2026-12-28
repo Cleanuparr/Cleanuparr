@@ -14,6 +14,6 @@ public sealed record UpdateAuthConfigRequest
     {
         existingConfig.DisableAuthForLocalAddresses = DisableAuthForLocalAddresses;
         existingConfig.TrustForwardedHeaders = TrustForwardedHeaders;
-        existingConfig.TrustedNetworks = TrustedNetworks;
+        existingConfig.TrustedNetworks = TrustedNetworks ?? [];
     }
 }

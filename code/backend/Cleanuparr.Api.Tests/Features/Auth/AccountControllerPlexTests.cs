@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
@@ -34,6 +35,7 @@ public class AccountControllerPlexTests : IClassFixture<AccountControllerPlexTes
     {
         _factory = factory;
         _client = factory.CreateClient();
+        _client.AddCurrentPassword(Password);
 
         if (_accessToken is not null)
         {

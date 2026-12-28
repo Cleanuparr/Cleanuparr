@@ -40,6 +40,7 @@ public static class ServicesDI
             .AddSingleton<IPasswordService, PasswordService>()
             .AddSingleton<ITotpService, TotpService>()
             .AddScoped<LoginAttemptTracker>()
+            .AddScoped<CurrentPasswordService>()
             .AddScoped<IPlexAuthService, PlexAuthService>()
             .AddScoped<IOidcAuthService, OidcAuthService>()
             .AddHostedService<OidcCleanupService>()
