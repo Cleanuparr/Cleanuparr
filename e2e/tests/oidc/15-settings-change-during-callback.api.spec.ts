@@ -128,11 +128,11 @@ async function startFakeProvider(): Promise<FakeProvider> {
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
+    server.listen(0, () => resolve());
   });
 
   const address = server.address() as AddressInfo;
-  issuerUrl = `http://127.0.0.1:${address.port}`;
+  issuerUrl = `http://localhost:${address.port}`;
 
   return {
     issuerUrl,
