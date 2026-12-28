@@ -19,4 +19,4 @@ jobs:
           persist-credentials: false
 
       - name: Refuse third-party actions without a commit hash
-        run: .github/scripts/check-pinned-actions.sh
+        run: bash .github/scripts/check-pinned-actions.sh
