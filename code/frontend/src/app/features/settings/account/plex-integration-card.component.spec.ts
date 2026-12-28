@@ -40,6 +40,7 @@ describe('PlexIntegrationCardComponent', () => {
     linkFails?: boolean;
     popupBlocked?: boolean;
     promptAnswer?: string | null;
+    deferPrompt?: boolean;
     verify?: () => Observable<PlexPinStatus>;
     unlinkFails?: boolean;
     confirmAnswer?: boolean;
@@ -50,6 +51,11 @@ describe('PlexIntegrationCardComponent', () => {
     const verifiedPasswords: string[] = [];
     const linkPasswords: string[] = [];
     let promptCalls = 0;
+    let resolvePrompt: ((password: string | null) => void) | null = null;
+    const cancelPrompt = vi.fn(() => {
+      resolvePrompt?.(null);
+      resolvePrompt = null;
+    });
     const authWindow = { location: { href: '' }, close: vi.fn() };
     const opened: string[] = [];
     const open = vi.fn((url: string) => {
@@ -96,10 +102,16 @@ describe('PlexIntegrationCardComponent', () => {
           useValue: {
             prompt: () => {
               promptCalls++;
+              if (options.deferPrompt) {
+                return new Promise<string | null>((resolve) => {
+                  resolvePrompt = resolve;
+                });
+              }
               return Promise.resolve(
                 options.promptAnswer === undefined ? 'secret' : options.promptAnswer,
               );
             },
+            cancel: cancelPrompt,
           },
         },
       ],
@@ -116,6 +128,7 @@ describe('PlexIntegrationCardComponent', () => {
       verifiedPasswords,
       linkPasswords,
       promptCalls: () => promptCalls,
+      cancelPrompt,
       authWindow,
       opened,
       open,
@@ -161,6 +174,23 @@ describe('PlexIntegrationCardComponent', () => {
     expect(linkPasswords).toEqual([]);
     expect(card(fixture).plexLinking()).toBe(false);
     expect(toasts).toEqual([]);
+  });
+
+  it('cancels the prompt and skips linking when destroyed while the prompt is open', async () => {
+    const { fixture, opened, linkPasswords, promptCalls, cancelPrompt } = setup({ deferPrompt: true });
+
+    actionButton(fixture).click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(promptCalls()).toBe(1);
+
+    fixture.destroy();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(cancelPrompt).toHaveBeenCalledTimes(1);
+    expect(opened).toEqual([]);
+    expect(linkPasswords).toEqual([]);
   });
 
   it('opens the auth url in a fresh window when the popup was blocked', async () => {
