@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
@@ -43,6 +43,7 @@ describe('PlexIntegrationCardComponent', () => {
     popupBlocked?: boolean;
     promptAnswer?: string | null;
     deferPrompt?: boolean;
+    useRealPrompt?: boolean;
     verify?: () => Observable<PlexPinStatus>;
     unlinkFails?: boolean;
     unlinkError?: ApiError;
@@ -53,9 +54,14 @@ describe('PlexIntegrationCardComponent', () => {
     const verifiedPins: number[] = [];
     const verifiedPasswords: string[] = [];
     const linkPasswords: string[] = [];
+    const promptOwners: (object | undefined)[] = [];
     let promptCalls = 0;
     let resolvePrompt: ((password: string | null) => void) | null = null;
-    const cancelPrompt = vi.fn(() => {
+    const cancelPrompt = vi.fn((owner?: object) => {
+      const currentOwner = promptOwners[promptOwners.length - 1];
+      if (owner !== undefined && owner !== currentOwner) {
+        return;
+      }
       resolvePrompt?.(null);
       resolvePrompt = null;
     });
@@ -67,63 +73,67 @@ describe('PlexIntegrationCardComponent', () => {
     });
     vi.stubGlobal('open', open);
 
-    TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: AccountApi,
-          useValue: {
-            linkPlex: (password: string) => {
-              linkPasswords.push(password);
-              return options.linkFails ? throwError(() => ({ message: 'boom' })) : of(PIN);
-            },
-            verifyPlexLink: (pinId: number, password: string) => {
-              verifiedPins.push(pinId);
-              verifiedPasswords.push(password);
-              return options.verify ? options.verify() : of({ completed: false } as PlexPinStatus);
-            },
-            unlinkPlex: () =>
-              options.unlinkError
-                ? throwError(() => options.unlinkError)
-                : options.unlinkFails
-                  ? throwError(() => ({ message: 'boom' }))
-                  : of(undefined),
+    const providers: Provider[] = [
+      {
+        provide: AccountApi,
+        useValue: {
+          linkPlex: (password: string) => {
+            linkPasswords.push(password);
+            return options.linkFails ? throwError(() => ({ message: 'boom' })) : of(PIN);
+          },
+          verifyPlexLink: (pinId: number, password: string) => {
+            verifiedPins.push(pinId);
+            verifiedPasswords.push(password);
+            return options.verify ? options.verify() : of({ completed: false } as PlexPinStatus);
+          },
+          unlinkPlex: () =>
+            options.unlinkError
+              ? throwError(() => options.unlinkError)
+              : options.unlinkFails
+                ? throwError(() => ({ message: 'boom' }))
+                : of(undefined),
+        },
+      },
+      {
+        provide: ToastService,
+        useValue: {
+          success: (message: string) => toasts.push(`success:${message}`),
+          error: (message: string) => toasts.push(`error:${message}`),
+        },
+      },
+      {
+        provide: ConfirmService,
+        useValue: {
+          confirm: (confirmOptions: ConfirmOptions) => {
+            confirmations.push(confirmOptions);
+            return Promise.resolve(options.confirmAnswer ?? true);
           },
         },
-        {
-          provide: ToastService,
-          useValue: {
-            success: (message: string) => toasts.push(`success:${message}`),
-            error: (message: string) => toasts.push(`error:${message}`),
+      },
+    ];
+
+    if (!options.useRealPrompt) {
+      providers.push({
+        provide: PasswordPromptService,
+        useValue: {
+          prompt: (_promptOptions?: unknown, owner?: object) => {
+            promptCalls++;
+            promptOwners.push(owner);
+            if (options.deferPrompt) {
+              return new Promise<string | null>((resolve) => {
+                resolvePrompt = resolve;
+              });
+            }
+            return Promise.resolve(
+              options.promptAnswer === undefined ? 'secret' : options.promptAnswer,
+            );
           },
+          cancel: cancelPrompt,
         },
-        {
-          provide: ConfirmService,
-          useValue: {
-            confirm: (confirmOptions: ConfirmOptions) => {
-              confirmations.push(confirmOptions);
-              return Promise.resolve(options.confirmAnswer ?? true);
-            },
-          },
-        },
-        {
-          provide: PasswordPromptService,
-          useValue: {
-            prompt: () => {
-              promptCalls++;
-              if (options.deferPrompt) {
-                return new Promise<string | null>((resolve) => {
-                  resolvePrompt = resolve;
-                });
-              }
-              return Promise.resolve(
-                options.promptAnswer === undefined ? 'secret' : options.promptAnswer,
-              );
-            },
-            cancel: cancelPrompt,
-          },
-        },
-      ],
-    });
+      });
+    }
+
+    TestBed.configureTestingModule({ providers });
 
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.linked.set(options.linked ?? false);
@@ -136,6 +146,7 @@ describe('PlexIntegrationCardComponent', () => {
       verifiedPasswords,
       linkPasswords,
       promptCalls: () => promptCalls,
+      promptOwners,
       cancelPrompt,
       authWindow,
       opened,
@@ -185,7 +196,7 @@ describe('PlexIntegrationCardComponent', () => {
   });
 
   it('cancels the prompt and skips linking when destroyed while the prompt is open', async () => {
-    const { fixture, opened, linkPasswords, promptCalls, cancelPrompt } = setup({ deferPrompt: true });
+    const { fixture, opened, linkPasswords, promptCalls, promptOwners, cancelPrompt } = setup({ deferPrompt: true });
 
     actionButton(fixture).click();
     fixture.detectChanges();
@@ -197,8 +208,29 @@ describe('PlexIntegrationCardComponent', () => {
     await Promise.resolve();
 
     expect(cancelPrompt).toHaveBeenCalledTimes(1);
+    expect(promptOwners[0]).toBeDefined();
+    expect(cancelPrompt).toHaveBeenCalledWith(promptOwners[0]);
     expect(opened).toEqual([]);
     expect(linkPasswords).toEqual([]);
+  });
+
+  it('leaves a prompt opened by someone else open when destroyed', async () => {
+    const { fixture } = setup({ useRealPrompt: true });
+    const prompt = TestBed.inject(PasswordPromptService);
+
+    actionButton(fixture).click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(prompt.state()).not.toBeNull();
+
+    const other = prompt.prompt({ message: 'Other prompt' });
+    expect(prompt.state()?.message).toBe('Other prompt');
+
+    fixture.destroy();
+
+    expect(prompt.state()?.message).toBe('Other prompt');
+    prompt.submit('secret');
+    await expect(other).resolves.toBe('secret');
   });
 
   it('opens the auth url in a fresh window when the popup was blocked', async () => {

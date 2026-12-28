@@ -8,6 +8,7 @@ export interface PasswordPromptOptions {
 
 export interface PasswordPromptState extends Required<Omit<PasswordPromptOptions, 'error'>> {
   error: string | null;
+  owner?: object;
   resolve: (password: string | null) => void;
 }
 
@@ -15,7 +16,7 @@ export interface PasswordPromptState extends Required<Omit<PasswordPromptOptions
 export class PasswordPromptService {
   readonly state = signal<PasswordPromptState | null>(null);
 
-  prompt(options: PasswordPromptOptions = {}): Promise<string | null> {
+  prompt(options: PasswordPromptOptions = {}, owner?: object): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
       const previous = this.state();
       previous?.resolve(null);
@@ -23,6 +24,7 @@ export class PasswordPromptService {
         title: options.title ?? 'Password Required',
         message: options.message ?? 'Enter your account password to continue.',
         error: options.error ?? null,
+        owner,
         resolve,
       });
     });
@@ -37,9 +39,12 @@ export class PasswordPromptService {
     state.resolve(password);
   }
 
-  cancel(): void {
+  cancel(owner?: object): void {
     const state = this.state();
     if (!state) {
+      return;
+    }
+    if (owner !== undefined && state.owner !== owner) {
       return;
     }
     this.state.set(null);

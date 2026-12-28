@@ -34,4 +34,26 @@ describe('PasswordPromptService', () => {
     await expect(pending).resolves.toBeNull();
     expect(service.state()).toBeNull();
   });
+
+  it('cancels the prompt owned by the given owner', async () => {
+    const owner = {};
+    const pending = service.prompt({}, owner);
+
+    service.cancel(owner);
+
+    await expect(pending).resolves.toBeNull();
+    expect(service.state()).toBeNull();
+  });
+
+  it('leaves a prompt opened by another owner open', async () => {
+    const owner = {};
+    const otherOwner = {};
+    const pending = service.prompt({}, owner);
+
+    service.cancel(otherOwner);
+
+    expect(service.state()).not.toBeNull();
+    service.submit('secret');
+    await expect(pending).resolves.toBe('secret');
+  });
 });

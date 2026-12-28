@@ -33,17 +33,18 @@ export class PlexIntegrationCardComponent {
   readonly plexLinking = signal(false);
   readonly plexUnlinking = signal(false);
 
+  private readonly promptOwner = {};
   private destroyed = false;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
-      this.passwordPrompt.cancel();
+      this.passwordPrompt.cancel(this.promptOwner);
     });
   }
 
   async startPlexLink(): Promise<void> {
-    const password = await this.passwordPrompt.prompt();
+    const password = await this.passwordPrompt.prompt({}, this.promptOwner);
     if (password === null || this.destroyed) {
       return;
     }
