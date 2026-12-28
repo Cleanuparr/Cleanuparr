@@ -31,6 +31,11 @@ public sealed class MockUTorrentEndpoints
         app.MapGet("/gui/", (HttpContext ctx) =>
         {
             string action = ctx.Request.Query["action"].ToString();
+            if (string.IsNullOrEmpty(action) && !ctx.Request.Query.ContainsKey("list"))
+            {
+                return Results.Text("{\"build\":45816}", "application/json");
+            }
+
             if (string.IsNullOrEmpty(action))
             {
                 byte[] body = _source.Cached("list", BuildList);
