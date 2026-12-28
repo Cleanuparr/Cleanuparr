@@ -225,12 +225,12 @@ public class QBitItemWrapperTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
-    public void Ratio_NotFiniteValue_ReturnsZero(double ratio)
+    public void Ratio_NotFiniteValue_ReturnsRawValue(double ratio)
     {
         TorrentInfo torrentInfo = new() { Ratio = ratio };
         QBitItemWrapper wrapper = new(torrentInfo, new List<TorrentTracker>(), false);
 
-        wrapper.Ratio.ShouldBe(0.0);
+        wrapper.Ratio.ShouldBe(ratio);
     }
 
     [Fact]

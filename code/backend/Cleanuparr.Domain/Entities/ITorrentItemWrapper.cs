@@ -19,6 +19,9 @@ public interface ITorrentItemWrapper : IDownloadItem
 
     bool IsDownloading();
 
+    /// <summary>
+    /// The ratio the download client reports. Can be NaN or infinity.
+    /// </summary>
     double Ratio { get; }
 
     /// <summary>

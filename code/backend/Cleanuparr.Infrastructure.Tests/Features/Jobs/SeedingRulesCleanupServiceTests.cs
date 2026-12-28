@@ -703,6 +703,34 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task PublishesZeroRatio_WhenDeletedRatioIsNotFinite(double ratio)
+    {
+        AddRule("movies", maxRatio: -1, maxSeedTime: 0);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+
+        await _eventPublisher.Received(1).PublishDownloadCleaned(
+            0.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task PublishesZeroRatio_WhenStoppedRatioIsNotFinite(double ratio)
+    {
+        AddRule("movies", action: SeedingRuleAction.Stop, maxRatio: -1, maxSeedTime: 0);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+
+        await _eventPublisher.Received(1).PublishDownloadStopped(
+            0.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
+    }
+
+    [Theory]
     [InlineData(DownloadClientTypeName.Deluge)]
     [InlineData(DownloadClientTypeName.Transmission)]
     [InlineData(DownloadClientTypeName.uTorrent)]

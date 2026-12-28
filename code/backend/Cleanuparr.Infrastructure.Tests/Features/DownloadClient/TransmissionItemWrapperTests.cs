@@ -175,12 +175,12 @@ public class TransmissionItemWrapperTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
-    public void Ratio_NotFiniteValue_ReturnsZero(double uploadRatio)
+    public void Ratio_NotFiniteValue_ReturnsRawValue(double uploadRatio)
     {
         TorrentInfo torrentInfo = new() { uploadRatio = uploadRatio };
         TransmissionItemWrapper wrapper = new(torrentInfo);
 
-        wrapper.Ratio.ShouldBe(0.0);
+        wrapper.Ratio.ShouldBe(uploadRatio);
     }
 
     [Theory]

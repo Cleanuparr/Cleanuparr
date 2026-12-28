@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
@@ -261,7 +262,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             {
                 _logger.LogInformation("download stopped | {Reason} reached | {Name}", reason, torrent.Name);
 
-                await _eventPublisher.PublishDownloadStopped(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+                await _eventPublisher.PublishDownloadStopped(FiniteNumber.OrZero(torrent.Ratio), seedingTime, torrent.Category ?? string.Empty, result.Reason);
                 continue;
             }
 
@@ -272,7 +273,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                 torrent.Name
             );
 
-            await _eventPublisher.PublishDownloadCleaned(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+            await _eventPublisher.PublishDownloadCleaned(FiniteNumber.OrZero(torrent.Ratio), seedingTime, torrent.Category ?? string.Empty, result.Reason);
         }
     }
 

@@ -46,7 +46,7 @@ public sealed class UTorrentItemWrapper : ITorrentItemWrapper
 
     public long DownloadSpeed => Info.DownloadSpeed;
     
-    public double Ratio => FiniteNumber.OrZero(Info.Ratio);
+    public double Ratio => Info.Ratio;
 
     /// <inheritdoc/>
     public int? SeederCount => Info.SeedsInSwarm;

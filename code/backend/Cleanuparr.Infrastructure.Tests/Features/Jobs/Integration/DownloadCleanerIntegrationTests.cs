@@ -1,6 +1,7 @@
 ﻿using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr.Queue;
+using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
@@ -8,7 +9,9 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -28,6 +31,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using QBittorrent.Client;
 using Shouldly;
+using TransmissionTorrentInfo = Transmission.API.RPC.Entity.TorrentInfo;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.Jobs.Integration;
@@ -456,6 +460,126 @@ public class DownloadCleanerIntegrationTests : IDisposable
         downloadService.DeletedHashes.ShouldBe([normalHash]);
     }
 
+    public static TheoryData<DownloadClientTypeName, double> NonFiniteClientRatios => new()
+    {
+        { DownloadClientTypeName.qBittorrent, double.NaN },
+        { DownloadClientTypeName.qBittorrent, double.PositiveInfinity },
+        { DownloadClientTypeName.Deluge, double.NaN },
+        { DownloadClientTypeName.Deluge, double.PositiveInfinity },
+        { DownloadClientTypeName.Transmission, double.NaN },
+        { DownloadClientTypeName.Transmission, double.PositiveInfinity },
+    };
+
+    [Theory]
+    [MemberData(nameof(NonFiniteClientRatios))]
+    public async Task NonFiniteRatio_WhenMaxRatioIsZero_KeepsTorrent(DownloadClientTypeName typeName, double ratio)
+    {
+        const string hash = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+        ITorrentItemWrapper torrent = CreateClientWrapper(typeName, hash, ratio);
+        RecordingDownloadService downloadService = SetupSeedingRuleRun(typeName, SeedingRuleAction.Delete, 0, 0, -1, torrent);
+
+        DownloadCleaner sut = CreateSut();
+
+        Task executeTask = sut.ExecuteAsync();
+        await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
+
+        downloadService.DeletedHashes.ShouldBeEmpty();
+        (await _fixture.EventsContext.Events.ToListAsync()).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(NonFiniteClientRatios))]
+    public async Task NonFiniteRatio_WhenMaxSeedTimeIsReached_RemovesTorrentAndRecordsZeroRatio(
+        DownloadClientTypeName typeName,
+        double ratio)
+    {
+        const string hash = "ffffffffffffffffffffffffffffffff";
+        ITorrentItemWrapper torrent = CreateClientWrapper(typeName, hash, ratio);
+        RecordingDownloadService downloadService = SetupSeedingRuleRun(typeName, SeedingRuleAction.Delete, -1, 0, 1, torrent);
+
+        DownloadCleaner sut = CreateSut();
+
+        Task executeTask = sut.ExecuteAsync();
+        await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
+
+        downloadService.DeletedHashes.ShouldBe([hash]);
+        AppEvent cleanedEvent = (await _fixture.EventsContext.Events.ToListAsync()).ShouldHaveSingleItem();
+        cleanedEvent.EventType.ShouldBe(EventType.DownloadCleaned);
+        cleanedEvent.CleanReason.ShouldBe(CleanReason.MaxSeedTimeReached);
+        cleanedEvent.SeedRatio.ShouldBe(0.0);
+    }
+
+    private static ITorrentItemWrapper CreateClientWrapper(DownloadClientTypeName typeName, string hash, double ratio)
+    {
+        const string category = "completed";
+        const long seedingTimeSeconds = 10 * 3600;
+        return typeName switch
+        {
+            DownloadClientTypeName.qBittorrent => new QBitItemWrapper(
+                new TorrentInfo
+                {
+                    Hash = hash,
+                    Name = "Non-finite ratio",
+                    Category = category,
+                    Ratio = ratio,
+                    SeedingTime = TimeSpan.FromSeconds(seedingTimeSeconds),
+                },
+                new List<TorrentTracker>(),
+                isPrivate: false),
+            DownloadClientTypeName.Deluge => new DelugeItemWrapper(new DownloadStatus
+            {
+                Hash = hash,
+                Name = "Non-finite ratio",
+                State = DelugeState.Seeding,
+                Label = category,
+                Ratio = (float)ratio,
+                SeedingTime = seedingTimeSeconds,
+                Trackers = new List<Tracker>(),
+                DownloadLocation = $"/downloads/{category}",
+            }),
+            DownloadClientTypeName.Transmission => new TransmissionItemWrapper(new TransmissionTorrentInfo
+            {
+                HashString = hash,
+                Name = "Non-finite ratio",
+                DownloadDir = $"/downloads/{category}",
+                uploadRatio = ratio,
+                SecondsSeeding = seedingTimeSeconds,
+                Status = 6,
+            }),
+            _ => throw new ArgumentOutOfRangeException(nameof(typeName)),
+        };
+    }
+
+    private void AddSeedingRule(
+        DownloadClientConfig downloadClient,
+        DownloadClientTypeName typeName,
+        SeedingRuleAction action,
+        double maxRatio,
+        double minSeedTime,
+        double maxSeedTime)
+    {
+        ISeedingRule rule = typeName switch
+        {
+            DownloadClientTypeName.qBittorrent => new QBitSeedingRule(),
+            DownloadClientTypeName.Deluge => new DelugeSeedingRule(),
+            DownloadClientTypeName.Transmission => new TransmissionSeedingRule(),
+            DownloadClientTypeName.uTorrent => new UTorrentSeedingRule(),
+            DownloadClientTypeName.rTorrent => new RTorrentSeedingRule(),
+            DownloadClientTypeName.Amule => new AmuleSeedingRule(),
+            _ => throw new ArgumentOutOfRangeException(nameof(typeName)),
+        };
+        rule.Name = "Test rule";
+        rule.Categories = ["completed"];
+        rule.PrivacyType = TorrentPrivacyType.Both;
+        rule.MaxRatio = maxRatio;
+        rule.MinSeedTime = minSeedTime;
+        rule.MaxSeedTime = maxSeedTime;
+        rule.Action = action;
+        rule.DownloadClientConfigId = downloadClient.Id;
+        _fixture.DataContext.Add(rule);
+        _fixture.DataContext.SaveChanges();
+    }
+
     [Fact]
     public async Task ClientReplyWithNaNRatio_CleanupKeepsItAndRemovesTheNormalTorrent()
     {
@@ -500,11 +624,20 @@ public class DownloadCleanerIntegrationTests : IDisposable
     /// Seeds a client with one seeding rule and a recording client over the given torrents.
     /// The cleanup loop itself runs, rather than a mocked service.
     /// </summary>
-    private RecordingDownloadService SetupSeedingRuleRun(SeedingRuleAction action, params ITorrentItemWrapper[] torrents)
+    private RecordingDownloadService SetupSeedingRuleRun(SeedingRuleAction action, params ITorrentItemWrapper[] torrents) =>
+        SetupSeedingRuleRun(DownloadClientTypeName.qBittorrent, action, 1.0, 1.0, -1, torrents);
+
+    private RecordingDownloadService SetupSeedingRuleRun(
+        DownloadClientTypeName typeName,
+        SeedingRuleAction action,
+        double maxRatio,
+        double minSeedTime,
+        double maxSeedTime,
+        params ITorrentItemWrapper[] torrents)
     {
         TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
-        DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
-        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, action: action);
+        DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, typeName: typeName);
+        AddSeedingRule(downloadClient, typeName, action, maxRatio, minSeedTime, maxSeedTime);
 
         RecordingDownloadService downloadService = new(downloadClient, torrents.ToList());
 

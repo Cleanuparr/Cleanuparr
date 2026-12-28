@@ -205,7 +205,7 @@ public class DelugeItemWrapperTests
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(float.NegativeInfinity)]
-    public void Ratio_NotFiniteValue_ReturnsZero(float ratio)
+    public void Ratio_NotFiniteValue_ReturnsRawValue(float ratio)
     {
         DownloadStatus downloadStatus = new()
         {
@@ -215,7 +215,7 @@ public class DelugeItemWrapperTests
         };
         DelugeItemWrapper wrapper = new(downloadStatus);
 
-        wrapper.Ratio.ShouldBe(0.0);
+        wrapper.Ratio.ShouldBe((double)ratio);
     }
 
     [Theory]
