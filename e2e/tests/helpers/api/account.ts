@@ -55,8 +55,18 @@ export class AccountApi {
     });
   }
 
-  unlinkOidc(): Promise<Response> {
-    return this.client.delete('/api/account/oidc/link');
+  unlinkPlex(password?: string): Promise<Response> {
+    return this.client.request('/api/account/plex/link', {
+      method: 'DELETE',
+      headers: currentPasswordHeaders(password),
+    });
+  }
+
+  unlinkOidc(password?: string): Promise<Response> {
+    return this.client.request('/api/account/oidc/link', {
+      method: 'DELETE',
+      headers: currentPasswordHeaders(password),
+    });
   }
 
   async patchOidcConfig(updates: Record<string, unknown>): Promise<void> {

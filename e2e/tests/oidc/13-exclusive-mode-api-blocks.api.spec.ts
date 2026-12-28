@@ -57,7 +57,7 @@ test.describe.serial('OIDC: exclusive mode blocks credential and Plex APIs', () 
     expect(verify.status).toBe(403);
     expect((await verify.json()).detail).toContain('OIDC exclusive mode');
 
-    const unlink = await adminApi().client.delete('/api/account/plex/link');
+    const unlink = await adminApi().account.unlinkPlex();
     expect(unlink.status).toBe(403);
     expect((await unlink.json()).detail).toContain('OIDC exclusive mode');
   });
