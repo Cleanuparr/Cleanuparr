@@ -124,8 +124,8 @@ if (basePath is not null)
     if (!validationResult.IsValid)
     {
         logger.LogError("Invalid BASE_PATH configuration: {ErrorMessage}", validationResult.ErrorMessage);
-        Console.Error.WriteLine($"Invalid BASE_PATH configuration: {validationResult.ErrorMessage}");
-        Log.CloseAndFlush();
+        await Console.Error.WriteLineAsync($"Invalid BASE_PATH configuration: {validationResult.ErrorMessage}");
+        await Log.CloseAndFlushAsync();
         Environment.Exit(1);
     }
 
