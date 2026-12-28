@@ -6,6 +6,8 @@ import { AccountApi, AccountInfo } from '@core/api/account.api';
 import { AuthService } from '@core/auth/auth.service';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
 import { ToastService } from '@core/services/toast.service';
+import { ApiError } from '@core/interceptors/error.interceptor';
+import { PASSWORD_PROMPT_CANCELLED_CODE } from '@core/interceptors/password-required.interceptor';
 import { OidcConfig } from '@shared/models/oidc-config.model';
 import { AccountSettingsComponent } from './account-settings.component';
 import { PlexIntegrationCardComponent } from './plex-integration-card.component';
@@ -32,6 +34,13 @@ const OIDC: OidcConfig = {
   exclusiveMode: false,
 };
 
+function promptCancelledError(): ApiError {
+  const error = new ApiError('Password prompt cancelled');
+  error.statusCode = 403;
+  error.code = PASSWORD_PROMPT_CANCELLED_CODE;
+  return error;
+}
+
 const ENABLED_OIDC: OidcConfig = {
   enabled: true,
   issuerUrl: 'https://auth.example.com/',
@@ -55,6 +64,8 @@ describe('AccountSettingsComponent', () => {
     pendingLoad?: boolean;
     account?: AccountInfo;
     saveFails?: boolean;
+    saveError?: ApiError;
+    linkError?: ApiError;
     unlinkFails?: boolean;
     confirmAnswer?: boolean;
     queryParams?: Record<string, string>;
@@ -85,6 +96,9 @@ describe('AccountSettingsComponent', () => {
             getOidcConfig: () => of(options.oidc ?? OIDC),
             updateOidcConfig: (config: Partial<OidcConfig>) => {
               savedConfigs.push(config);
+              if (options.saveError) {
+                return throwError(() => options.saveError);
+              }
               return options.saveFails ? throwError(() => ({ message: 'Invalid issuer URL' })) : of(undefined);
             },
             unlinkOidc: () => {
@@ -107,7 +121,10 @@ describe('AccountSettingsComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            startOidcLink: () => throwError(() => ({ message: 'OIDC configuration invalid' })),
+            startOidcLink: () =>
+              options.linkError
+                ? throwError(() => options.linkError)
+                : throwError(() => ({ message: 'OIDC configuration invalid' })),
             logout: () => undefined,
           },
         },
@@ -358,6 +375,27 @@ describe('AccountSettingsComponent', () => {
     expect(toasts).toEqual(['error:Invalid issuer URL']);
     expect(fixture.componentInstance.oidcSaving()).toBe(false);
     expect(fixture.componentInstance.oidcSaved()).toBe(false);
+  });
+
+  it('keeps the OIDC settings unsaved without a toast when the prompt is cancelled', async () => {
+    const { fixture, toasts } = setup({ oidc: ENABLED_OIDC, saveError: promptCancelledError() });
+
+    await fixture.componentInstance.saveOidcConfig();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([]);
+    expect(fixture.componentInstance.oidcSaving()).toBe(false);
+    expect(fixture.componentInstance.oidcSaved()).toBe(false);
+  });
+
+  it('clears the linking state without a toast when the prompt is cancelled', () => {
+    const { fixture, toasts } = setup({ oidc: ENABLED_OIDC, linkError: promptCancelledError() });
+
+    button(fixture, 'Re-link').click();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([]);
+    expect(fixture.componentInstance.oidcLinking()).toBe(false);
   });
 
   it('clears the subject and exclusive mode after the unlink is confirmed', async () => {

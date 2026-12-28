@@ -5,6 +5,12 @@ import { CURRENT_PASSWORD_HEADER, currentPasswordHeaders } from '@core/auth/curr
 import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ApiError } from './error.interceptor';
 
+export const PASSWORD_PROMPT_CANCELLED_CODE = 'password_prompt_cancelled';
+
+export function isPasswordPromptCancelled(error: unknown): boolean {
+  return error instanceof ApiError && error.code === PASSWORD_PROMPT_CANCELLED_CODE;
+}
+
 function isPasswordRequired(error: unknown): error is ApiError {
   return error instanceof ApiError && error.statusCode === 403 && error.code === 'password_required';
 }
@@ -22,6 +28,7 @@ function withPassword(req: HttpRequest<unknown>, password: string): HttpRequest<
 function cancelledError(): ApiError {
   const error = new ApiError('Password prompt cancelled');
   error.statusCode = 403;
+  error.code = PASSWORD_PROMPT_CANCELLED_CODE;
   return error;
 }
 

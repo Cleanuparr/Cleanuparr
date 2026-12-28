@@ -3,7 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, lastValueFrom, of, throwError } from 'rxjs';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ApiError } from './error.interceptor';
-import { passwordRequiredInterceptor } from './password-required.interceptor';
+import {
+  PASSWORD_PROMPT_CANCELLED_CODE,
+  passwordRequiredInterceptor,
+} from './password-required.interceptor';
 
 function passwordRequiredError(detail = 'Password required'): ApiError {
   const error = new ApiError(detail);
@@ -167,6 +170,7 @@ describe('passwordRequiredInterceptor', () => {
     expect(calls).toBe(1);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).message).toBe('Password prompt cancelled');
+    expect((error as ApiError).code).toBe(PASSWORD_PROMPT_CANCELLED_CODE);
     expect(prompt.state()).toBeNull();
   });
 

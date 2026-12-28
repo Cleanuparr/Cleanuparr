@@ -5,6 +5,8 @@ import { GeneralConfigApi } from '@core/api/general-config.api';
 import { ConfirmService } from '@core/services/confirm.service';
 import { SystemStatusService } from '@core/services/system-status.service';
 import { ToastService } from '@core/services/toast.service';
+import { ApiError } from '@core/interceptors/error.interceptor';
+import { PASSWORD_PROMPT_CANCELLED_CODE } from '@core/interceptors/password-required.interceptor';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
 import { GeneralSettingsComponent } from './general-settings.component';
@@ -345,6 +347,24 @@ describe('GeneralSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(toast.toasts().at(-1)?.message).toBe('Invalid configuration');
+    expect(component.saving()).toBe(false);
+    expect(component.saved()).toBe(false);
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('stays dirty without a toast when the password prompt is cancelled', () => {
+    const { fixture, component, api, toast } = setup();
+    const cancelled = new ApiError('Password prompt cancelled');
+    cancelled.statusCode = 403;
+    cancelled.code = PASSWORD_PROMPT_CANCELLED_CODE;
+    api.update.mockReturnValue(throwError(() => cancelled));
+    component.genForm.dryRun().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(toast.toasts()).toEqual([]);
     expect(component.saving()).toBe(false);
     expect(component.saved()).toBe(false);
     expect(component.dirty()).toBe(true);

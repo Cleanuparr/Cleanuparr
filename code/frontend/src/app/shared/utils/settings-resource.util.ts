@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { ToastService } from '@core/services/toast.service';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { DeferredLoader } from '@shared/utils/loading.util';
 
@@ -88,7 +89,9 @@ export function saveSettings(options: SettingsSaveOptions): void {
       options.onSaved();
     },
     error: (err: ApiError) => {
-      toast.error(err.message);
+      if (!isPasswordPromptCancelled(err)) {
+        toast.error(err.message);
+      }
       saving.set(false);
     },
   });
