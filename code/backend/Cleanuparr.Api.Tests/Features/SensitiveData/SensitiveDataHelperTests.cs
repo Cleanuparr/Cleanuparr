@@ -76,6 +76,104 @@ public class SensitiveDataHelperTests
         SensitiveDataHelper.MaskAppriseUrls(input).ShouldBe(input);
     }
 
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithOneAddress_MasksIt()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Could not load Discord URL: discord://webhook_id/secret_token",
+            ["discord://webhook_id/secret_token"]);
+
+        result.ShouldBe("Could not load Discord URL: discord://***");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithSeveralAddresses_MasksAll()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Failed discord://webhook_id/token one and slack://tokenA/tokenB",
+            ["discord://webhook_id/token", "slack://tokenA/tokenB"]);
+
+        result.ShouldBe("Failed discord://*** one and slack://***");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithPrefixedAddresses_MasksLongestFirst()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Failed secret-abcdef",
+            ["secret-abc", "secret-abcdef"]);
+
+        result.ShouldBe("Failed ***");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithEncodedAddress_MasksScheme()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Unparseable discord%3A%2F%2Fwebhook%2Fsecret%3Fq%3D1",
+            ["discord://webhook/secret"]);
+
+        result.ShouldBe("Unparseable discord://***");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithAddressWithoutScheme_BecomesStars()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Failed plain-secret",
+            ["plain-secret"]);
+
+        result.ShouldBe("Failed ***");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithOtherCaseAndQuotes_MasksAddress()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Failed \"Discord://WEBHOOK/SECRET\" and 'slack://TOKEN'",
+            []);
+
+        result.ShouldBe("Failed \"Discord://***\" and 'slack://***'");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithSpaces_KeepsSurroundingText()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "  Could not load Discord URL: discord://secret_token  try again  ",
+            ["  discord://secret_token  "]);
+
+        result.ShouldBe("  Could not load Discord URL: discord://***  try again  ");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithNoAddress_LeavesOutputUnchanged()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "You must specify at least one server URL",
+            []);
+
+        result.ShouldBe("You must specify at least one server URL");
+    }
+
+    [Fact]
+    public void MaskAppriseServiceAddresses_WithoutConfiguredAddresses_MasksSchemeUrls()
+    {
+        string result = SensitiveDataHelper.MaskAppriseServiceAddresses(
+            "Failed to reach https://example.com/path",
+            []);
+
+        result.ShouldBe("Failed to reach https://***");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void MaskAppriseServiceAddresses_WithEmptyOutput_ReturnsEmpty(string? output)
+    {
+        SensitiveDataHelper.MaskAppriseServiceAddresses(output, ["discord://token"]).ShouldBe(string.Empty);
+    }
+
     [Theory]
     [InlineData("X-Api-Key: secret", "X-Api-Key: ••••••••")]
     [InlineData("Authorization:Bearer abc:def", "Authorization: ••••••••")]

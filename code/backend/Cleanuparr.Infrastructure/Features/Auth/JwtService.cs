@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using Cleanuparr.Persistence.Models.Auth;
 using Cleanuparr.Shared.Helpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Cleanuparr.Infrastructure.Features.Auth;
@@ -31,9 +32,11 @@ public sealed class JwtService : IJwtService
 
     private readonly byte[] _signingKey;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<JwtService>? _logger;
 
-    public JwtService(TimeProvider timeProvider)
+    public JwtService(TimeProvider timeProvider, ILogger<JwtService>? logger = null)
     {
+        _logger = logger;
         _signingKey = GetOrCreateSigningKey();
         _timeProvider = timeProvider;
     }
@@ -92,26 +95,75 @@ public sealed class JwtService : IJwtService
 
     public byte[] GetOrCreateSigningKey()
     {
-        var keyPath = Path.Combine(ConfigurationPathProvider.GetConfigPath(), "jwt-key.bin");
+        string keyPath = Path.GetFullPath(Path.Combine(ConfigurationPathProvider.GetConfigPath(), "jwt-key.bin"));
+        string tempPath = keyPath + ".tmp";
+
+        if (File.Exists(tempPath))
+        {
+            File.Delete(tempPath);
+        }
 
         if (File.Exists(keyPath))
         {
-            return File.ReadAllBytes(keyPath);
+            byte[] existingKey = File.ReadAllBytes(keyPath);
+            if (existingKey.Length >= Constants.TokenByteLength)
+            {
+                return existingKey;
+            }
+
+            LogKeyReplaced(keyPath, existingKey.Length);
         }
 
-        var key = new byte[Constants.TokenByteLength];
-        using var rng = RandomNumberGenerator.Create();
-        rng.GetBytes(key);
+        byte[] key = new byte[Constants.TokenByteLength];
+        using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(key);
+        }
 
-        var directory = Path.GetDirectoryName(keyPath);
+        WriteSigningKey(keyPath, tempPath, key);
+        return key;
+    }
+
+    private void LogKeyReplaced(string keyPath, int actualLength)
+    {
+        const string message = "Signing key {KeyPath} is only {ActualBytes} of {ExpectedBytes} bytes; generated a new key. Open logins must be renewed.";
+
+        if (_logger is not null)
+        {
+            _logger.LogWarning(message, keyPath, actualLength, Constants.TokenByteLength);
+            return;
+        }
+
+        Serilog.Log.Warning(message, keyPath, actualLength, Constants.TokenByteLength);
+    }
+
+    private static void WriteSigningKey(string keyPath, string tempPath, byte[] key)
+    {
+        string? directory = Path.GetDirectoryName(keyPath);
         if (directory is not null && !Directory.Exists(directory))
         {
             Directory.CreateDirectory(directory);
         }
 
-        using FileStream stream = new(keyPath, ConfigFilePermissions.CreateNewFileOptions());
-        stream.Write(key);
-        return key;
+        try
+        {
+            using (FileStream stream = new(tempPath, ConfigFilePermissions.CreateNewFileOptions()))
+            {
+                stream.Write(key);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(tempPath, keyPath, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+
+            throw;
+        }
     }
 
     private Guid? ValidateTokenForUser(string token, string audience, string tokenType)

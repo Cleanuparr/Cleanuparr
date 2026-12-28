@@ -2,9 +2,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Persistence.Models.Auth;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Shared.Helpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
 using Shouldly;
 using Xunit;
 
@@ -166,6 +169,91 @@ public sealed class JwtServiceTests : IDisposable
         (mode & otherPermissions).ShouldBe(UnixFileMode.None);
         mode.HasFlag(UnixFileMode.UserRead).ShouldBeTrue();
         mode.HasFlag(UnixFileMode.UserWrite).ShouldBeTrue();
+    }
+
+
+    private string KeyPath => Path.Combine(_configDir, "jwt-key.bin");
+
+    private static int WarningCount(ILogger<JwtService> logger) =>
+        logger.ReceivedCalls().Count(call =>
+            call.GetMethodInfo().Name == "Log" &&
+            call.GetArguments().Length > 0 &&
+            call.GetArguments()[0] is LogLevel.Warning);
+
+    [Fact]
+    public void GetOrCreateSigningKey_CreatesANewKeyWithoutWarning()
+    {
+        ILogger<JwtService> logger = Substitute.For<ILogger<JwtService>>();
+
+        byte[] key = new JwtService(new FakeTimeProvider(Now), logger).GetOrCreateSigningKey();
+
+        key.Length.ShouldBe(Constants.TokenByteLength);
+        File.ReadAllBytes(KeyPath).ShouldBe(key);
+        WarningCount(logger).ShouldBe(0);
+        File.Exists(KeyPath + ".tmp").ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(Constants.TokenByteLength - 1)]
+    public void GetOrCreateSigningKey_ReplacesAShortKeyAndLogsOneWarning(int existingLength)
+    {
+        File.WriteAllBytes(KeyPath, new byte[existingLength]);
+        ILogger<JwtService> logger = Substitute.For<ILogger<JwtService>>();
+
+        JwtService jwtService = new(new FakeTimeProvider(Now), logger);
+        byte[] key = jwtService.GetOrCreateSigningKey();
+
+        key.Length.ShouldBe(Constants.TokenByteLength);
+        File.ReadAllBytes(KeyPath).ShouldBe(key);
+        WarningCount(logger).ShouldBe(1);
+        logger.HasLogContaining(LogLevel.Warning, KeyPath, count: 1).ShouldBeTrue();
+        logger.HasLogContaining(LogLevel.Warning, "Open logins must be renewed.", count: 1).ShouldBeTrue();
+        File.Exists(KeyPath + ".tmp").ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(Constants.TokenByteLength)]
+    [InlineData(Constants.TokenByteLength + 16)]
+    public void GetOrCreateSigningKey_UsesAKeyAtLeastAsLongAsTokenByteLength(int existingLength)
+    {
+        byte[] existing = Enumerable.Range(0, existingLength).Select(index => (byte)index).ToArray();
+        File.WriteAllBytes(KeyPath, existing);
+        ILogger<JwtService> logger = Substitute.For<ILogger<JwtService>>();
+
+        byte[] key = new JwtService(new FakeTimeProvider(Now), logger).GetOrCreateSigningKey();
+
+        key.ShouldBe(existing);
+        File.ReadAllBytes(KeyPath).ShouldBe(existing);
+        WarningCount(logger).ShouldBe(0);
+    }
+
+    [Fact]
+    public void GetOrCreateSigningKey_RemovesALeftoverTemporaryFile()
+    {
+        File.WriteAllBytes(KeyPath + ".tmp", new byte[3]);
+        ILogger<JwtService> logger = Substitute.For<ILogger<JwtService>>();
+
+        byte[] key = new JwtService(new FakeTimeProvider(Now), logger).GetOrCreateSigningKey();
+
+        File.Exists(KeyPath + ".tmp").ShouldBeFalse();
+        File.ReadAllBytes(KeyPath).ShouldBe(key);
+    }
+
+    [Fact]
+    public void GetOrCreateSigningKey_GivesEveryCallerTheReplacedKey()
+    {
+        File.WriteAllBytes(KeyPath, new byte[5]);
+        ILogger<JwtService> firstLogger = Substitute.For<ILogger<JwtService>>();
+        ILogger<JwtService> secondLogger = Substitute.For<ILogger<JwtService>>();
+
+        byte[] first = new JwtService(new FakeTimeProvider(Now), firstLogger).GetOrCreateSigningKey();
+        byte[] second = new JwtService(new FakeTimeProvider(Now), secondLogger).GetOrCreateSigningKey();
+
+        second.ShouldBe(first);
+        File.ReadAllBytes(KeyPath).ShouldBe(first);
+        WarningCount(firstLogger).ShouldBe(1);
+        WarningCount(secondLogger).ShouldBe(0);
     }
 
     [Fact]

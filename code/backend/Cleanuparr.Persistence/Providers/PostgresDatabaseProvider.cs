@@ -41,6 +41,13 @@ public sealed class PostgresDatabaseProvider : IDatabaseProvider
     {
     }
 
+    /// <summary>
+    /// Refuses damaged database files before any context opens them.
+    /// </summary>
+    public void ValidateStartupFiles()
+    {
+    }
+
     public string GetUnresolvedEventFilter() => "is_resolved = false";
 
     public Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken) => Task.CompletedTask;
