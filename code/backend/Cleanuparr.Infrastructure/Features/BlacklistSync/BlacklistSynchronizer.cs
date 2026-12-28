@@ -40,9 +40,11 @@ public sealed class BlacklistSynchronizer : IHandler
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         BlacklistSyncConfig config = await _dataContext.BlacklistSyncConfigs
             .AsNoTracking()
-            .FirstAsync();
+            .FirstAsync(cancellationToken);
         
         if (!config.Enabled)
         {
@@ -61,18 +63,20 @@ public sealed class BlacklistSynchronizer : IHandler
 
         string currentHash = ComputeHash(excludedFileNames);
         
-        await _dryRunInterceptor.InterceptAsync(() => SyncBlacklist(currentHash, excludedFileNames));
+        await _dryRunInterceptor.InterceptAsync(() => SyncBlacklist(currentHash, excludedFileNames, cancellationToken));
         await _dryRunInterceptor.InterceptAsync(() => RemoveOldSyncDataAsync(currentHash));
 
         _logger.LogDebug("Blacklist synchronization completed");
     }
 
-    private async Task SyncBlacklist(string currentHash, string excludedFileNames)
+    private async Task SyncBlacklist(string currentHash, string excludedFileNames, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         List<DownloadClientConfig> qBittorrentClients = await _dataContext.DownloadClients
             .AsNoTracking()
             .Where(c => c.Enabled && c.TypeName == DownloadClientTypeName.qBittorrent)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
         
         if (qBittorrentClients.Count is 0)
         {
@@ -87,11 +91,13 @@ public sealed class BlacklistSynchronizer : IHandler
             .AsNoTracking()
             .Where(s => s.Hash == currentHash)
             .Select(x => x.DownloadClientId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         // Only update clients not present in history for current hash
         foreach (var clientConfig in qBittorrentClients)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 if (alreadySynced.Contains(clientConfig.Id))
@@ -122,6 +128,10 @@ public sealed class BlacklistSynchronizer : IHandler
                     });
                     await _dataContext.SaveChangesAsync();
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to update blacklist for qBittorrent client {ClientName}", clientConfig.Name);
@@ -131,11 +141,17 @@ public sealed class BlacklistSynchronizer : IHandler
                     qBitService.Dispose();
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to create download service for client {ClientName}", clientConfig.Name);
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static string ComputeHash(string excludedFileNames)

@@ -3,6 +3,7 @@ using Cleanuparr.Infrastructure.Features.BlacklistSync;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Helpers;
+using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
@@ -13,6 +14,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using QBittorrent.Client;
 using System.Net;
 using Xunit;
 using Shouldly;
@@ -232,6 +234,98 @@ public class BlacklistSynchronizerTests : IDisposable
 
         await _dryRunInterceptor.Received()
             .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>());
+    }
+
+    #endregion
+
+    #region Cancellation Tests
+
+    private async Task<List<DownloadClientConfig>> SetupTwoQBittorrentClientsAsync()
+    {
+        await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "https://example.com/blocklist.txt");
+        SetupHttpResponse("pattern1\npattern2");
+        await AddDownloadClient(DownloadClientTypeName.qBittorrent, enabled: true);
+        await AddDownloadClient(DownloadClientTypeName.qBittorrent, enabled: true);
+
+        return await _dataContext.DownloadClients
+            .AsNoTracking()
+            .Where(c => c.TypeName == DownloadClientTypeName.qBittorrent && c.Enabled)
+            .ToListAsync();
+    }
+
+    private QBitService CreateQBitService(DownloadClientConfig config, IQBittorrentClientWrapper wrapper)
+    {
+        IDynamicHttpClientProvider provider = Substitute.For<IDynamicHttpClientProvider>();
+        provider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient());
+
+        return new QBitService(
+            Substitute.For<ILogger<QBitService>>(),
+            _dryRunInterceptor,
+            provider,
+            config,
+            wrapper);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstClient_CompletesFirstAndSkipsSecond()
+    {
+        List<DownloadClientConfig> clients = await SetupTwoQBittorrentClientsAsync();
+        using CancellationTokenSource cts = new();
+        List<Guid> updated = [];
+
+        foreach (DownloadClientConfig config in clients)
+        {
+            IQBittorrentClientWrapper wrapper = Substitute.For<IQBittorrentClientWrapper>();
+            wrapper.SetPreferencesAsync(Arg.Any<Preferences>())
+                .Returns(_ =>
+                {
+                    updated.Add(config.Id);
+                    if (updated.Count == 1)
+                    {
+                        cts.Cancel();
+                    }
+
+                    return Task.CompletedTask;
+                });
+            QBitService service = CreateQBitService(config, wrapper);
+            _downloadServiceFactory.GetDownloadService(Arg.Is<DownloadClientConfig>(c => c.Id == config.Id))
+                .Returns(service);
+        }
+
+        await Should.ThrowAsync<OperationCanceledException>(() => _synchronizer.ExecuteAsync(cts.Token));
+
+        updated.Count.ShouldBe(1);
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstClient_StillProcessesSecond()
+    {
+        List<DownloadClientConfig> clients = await SetupTwoQBittorrentClientsAsync();
+        int calls = 0;
+
+        foreach (DownloadClientConfig config in clients)
+        {
+            IQBittorrentClientWrapper wrapper = Substitute.For<IQBittorrentClientWrapper>();
+            wrapper.SetPreferencesAsync(Arg.Any<Preferences>())
+                .Returns(_ =>
+                {
+                    if (Interlocked.Increment(ref calls) == 1)
+                    {
+                        return Task.FromException(new TaskCanceledException("http timeout"));
+                    }
+
+                    return Task.CompletedTask;
+                });
+            QBitService service = CreateQBitService(config, wrapper);
+            _downloadServiceFactory.GetDownloadService(Arg.Is<DownloadClientConfig>(c => c.Id == config.Id))
+                .Returns(service);
+        }
+
+        await _synchronizer.ExecuteAsync();
+
+        calls.ShouldBe(2);
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(1);
     }
 
     #endregion
