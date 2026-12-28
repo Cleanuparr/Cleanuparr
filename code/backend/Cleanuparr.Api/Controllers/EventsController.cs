@@ -1,6 +1,7 @@
 using Cleanuparr.Api.Common;
 using Cleanuparr.Api.Contracts.Responses;
 using Cleanuparr.Api.Features.Events.Contracts.Responses;
+using Cleanuparr.Api.Features.Events.Models;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Stats;
 using Cleanuparr.Persistence;
@@ -223,12 +224,5 @@ public class EventsController : ControllerBase
             Types = presentTypes.Select(t => t.ToString()).ToList(),
             Buckets = buckets,
         });
-    }
-
-    private sealed class BucketTypeCount
-    {
-        public string Bucket { get; set; } = string.Empty;
-        public string EventType { get; set; } = string.Empty;
-        public int Count { get; set; }
     }
 }
