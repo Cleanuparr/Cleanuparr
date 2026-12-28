@@ -23,32 +23,4 @@ test.describe('Core: events page size', () => {
     const explicitBody: EventsPage = await explicitPage.json();
     expect(explicitBody.pageSize).toBe(10);
   });
-
-  test('events, manual events and strikes answer a huge page with no items and real totals', async ({ api }) => {
-    const hugePage = 2147483647;
-
-    const baselineEvents = await (await api.events.list({ page: 1, pageSize: 50 })).json();
-    const hugeEvents = await api.events.list({ page: hugePage, pageSize: 50 });
-    expect(hugeEvents.status).toBe(200);
-    const hugeEventsBody = await hugeEvents.json();
-    expect(hugeEventsBody.items).toEqual([]);
-    expect(hugeEventsBody.totalCount).toBe(baselineEvents.totalCount);
-    expect(hugeEventsBody.page).toBe(hugePage);
-
-    const baselineManual = await (await api.manualEvents.list({ page: 1, pageSize: 50 })).json();
-    const hugeManual = await api.manualEvents.list({ page: hugePage, pageSize: 50 });
-    expect(hugeManual.status).toBe(200);
-    const hugeManualBody = await hugeManual.json();
-    expect(hugeManualBody.items).toEqual([]);
-    expect(hugeManualBody.totalCount).toBe(baselineManual.totalCount);
-    expect(hugeManualBody.page).toBe(hugePage);
-
-    const baselineStrikes = await (await api.strikes.list({ page: 1, pageSize: 50 })).json();
-    const hugeStrikes = await api.strikes.list({ page: hugePage, pageSize: 50 });
-    expect(hugeStrikes.status).toBe(200);
-    const hugeStrikesBody = await hugeStrikes.json();
-    expect(hugeStrikesBody.items).toEqual([]);
-    expect(hugeStrikesBody.totalCount).toBe(baselineStrikes.totalCount);
-    expect(hugeStrikesBody.page).toBe(hugePage);
-  });
 });

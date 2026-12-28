@@ -226,6 +226,12 @@ test.describe('Seeker: custom format score sync history', () => {
       });
       expect(upgrades[0].upgradedAt).toBeTruthy();
 
+      const hugePage = { page: '2147483647', pageSize: '50' };
+      const hugeScores = await (await api.seeker.listCustomFormatScores({ instanceId, ...hugePage })).json();
+      expect(hugeScores).toMatchObject({ items: [], totalCount: 1 });
+      const hugeUpgrades = await (await api.seeker.listCustomFormatScoreUpgrades({ instanceId, ...hugePage })).json();
+      expect(hugeUpgrades).toMatchObject({ items: [], totalCount: 1 });
+
       const raisedStats = await cfStats(api);
       expect(raisedStats.perInstanceStats.find((stat) => stat.instanceId === instanceId)).toMatchObject({
         totalTracked: 1,

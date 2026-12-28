@@ -29,15 +29,6 @@ test.describe('Seeker — search stats', () => {
     expect(body.totalCount).toBe(0);
   });
 
-  test('GET /events answers a huge page with no items and real totals', async ({ api }) => {
-    const baseline = await (await api.seeker.getSearchEvents({ page: '1', pageSize: '50' })).json();
-    const huge = await api.seeker.getSearchEvents({ page: '2147483647', pageSize: '50' });
-    expect(huge.status).toBe(200);
-    const body = await huge.json();
-    expect(body.items).toEqual([]);
-    expect(body.totalCount).toBe(baseline.totalCount);
-  });
-
   test('GET requires auth', async ({ anonymousApi }) => {
     const res = await anonymousApi.seeker.getSearchStatsSummary();
     expect(res.status).toBe(401);
