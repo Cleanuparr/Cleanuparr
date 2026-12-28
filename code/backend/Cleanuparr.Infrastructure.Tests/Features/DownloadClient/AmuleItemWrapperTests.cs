@@ -118,6 +118,23 @@ public class AmuleItemWrapperTests
         Finished(AmuleTestData.SharedDetail(size: 0, uploadedTotal: 100)).Ratio.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(1_700_000_000_000L)]
+    [InlineData(long.MaxValue)]
+    public void FinishedFile_OutOfRangeDates_LeaveSeedingTimeAndActivityUnknown(long value)
+    {
+        AmuleItemWrapper wrapper = Finished(AmuleTestData.SharedDetail(sharedSince: value, lastUpload: value));
+
+        wrapper.SeedingTimeSeconds.ShouldBe(0);
+        wrapper.LastActivityTime.ShouldBeNull();
+    }
+
+    [Fact]
+    public void FinishedFile_NegativeOutOfRangeSharedSince_HasNoSeedingTime()
+    {
+        Finished(AmuleTestData.SharedDetail(sharedSince: -1_000_000_000_000L)).SeedingTimeSeconds.ShouldBe(0);
+    }
+
     [Fact]
     public void FinishedFile_WithoutSharedSinceOrLastUpload_HasNoSeedingTimeOrActivity()
     {

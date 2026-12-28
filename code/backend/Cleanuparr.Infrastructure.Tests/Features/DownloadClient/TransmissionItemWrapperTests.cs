@@ -172,6 +172,18 @@ public class TransmissionItemWrapperTests
     }
 
     [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Ratio_NotFiniteValue_ReturnsRawValue(double uploadRatio)
+    {
+        TorrentInfo torrentInfo = new() { uploadRatio = uploadRatio };
+        TransmissionItemWrapper wrapper = new(torrentInfo);
+
+        wrapper.Ratio.ShouldBe(uploadRatio);
+    }
+
+    [Theory]
     [InlineData(3600L, 3600L)] // 1 hour
     [InlineData(0L, 0L)]
     [InlineData(-1L, -1L)] // Unknown/infinite
@@ -775,6 +787,18 @@ public class TransmissionItemWrapperTests
 
         // Assert
         result.ShouldBe(TrackerHealth.Inconclusive);
+    }
+
+    [Theory]
+    [InlineData(1_700_000_000_000L)]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public void AddedOn_WhenNotADateInSeconds_ReturnsNull(long addedDate)
+    {
+        TorrentInfo torrentInfo = new() { AddedDate = addedDate };
+        TransmissionItemWrapper wrapper = new(torrentInfo);
+
+        wrapper.AddedOn.ShouldBeNull();
     }
 
     [Fact]

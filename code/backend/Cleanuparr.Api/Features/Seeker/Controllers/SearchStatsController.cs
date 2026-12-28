@@ -258,7 +258,7 @@ public sealed class SearchStatsController : ControllerBase
         }
 
         var rawEvents = await ordered
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.CalculateSkip(page, pageSize))
             .Take(pageSize)
             .ToListAsync();
 

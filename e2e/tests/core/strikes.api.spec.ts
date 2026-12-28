@@ -150,6 +150,13 @@ test.describe('Core — strikes', () => {
       expect(await listStrikes({ search: `Strike Alpha ${marker}` })).toHaveLength(1);
       expect((await listStrikes({ search: `Strike Alpha ${marker}` }))[0].title).toBe(titleA);
 
+      const hugeStrikes = await (await api.strikes.list({ search: marker, page: 2147483647, pageSize: 50 })).json();
+      expect(hugeStrikes).toMatchObject({ items: [], totalCount: 2 });
+      const firstEvents = await (await api.events.list({ page: 1, pageSize: 50 })).json();
+      expect(firstEvents.items.length).toBeGreaterThan(0);
+      const hugeEvents = await (await api.events.list({ page: 2147483647, pageSize: 50 })).json();
+      expect(hugeEvents).toMatchObject({ items: [], totalCount: firstEvents.totalCount });
+
       const deleted = await api.strikes.delete(itemA.downloadItemId);
       expect(deleted.status).toBe(204);
       const afterDelete = await listStrikes({ search: marker });

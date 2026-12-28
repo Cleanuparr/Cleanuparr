@@ -129,7 +129,7 @@ public sealed class CustomFormatScoreController : ControllerBase
 
         var items = await ordered
             .ThenBy(e => e.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.CalculateSkip(page, pageSize))
             .Take(pageSize)
             .Select(e => new CustomFormatScoreEntryResponse
             {
@@ -270,7 +270,7 @@ public sealed class CustomFormatScoreController : ControllerBase
         [
             ..BuildCommonParameters(),
             pageSize,
-            (page - 1) * pageSize,
+            Pagination.CalculateSkip(page, pageSize),
         ];
 
         var rows = await _eventsContext.Database

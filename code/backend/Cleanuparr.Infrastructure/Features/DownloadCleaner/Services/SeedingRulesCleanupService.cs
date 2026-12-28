@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
@@ -261,7 +262,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             {
                 _logger.LogInformation("download stopped | {Reason} reached | {Name}", reason, torrent.Name);
 
-                await _eventPublisher.PublishDownloadStopped(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+                await _eventPublisher.PublishDownloadStopped(FiniteNumber.OrZero(torrent.Ratio), seedingTime, torrent.Category ?? string.Empty, result.Reason);
                 continue;
             }
 
@@ -272,7 +273,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                 torrent.Name
             );
 
-            await _eventPublisher.PublishDownloadCleaned(torrent.Ratio, seedingTime, torrent.Category ?? string.Empty, result.Reason);
+            await _eventPublisher.PublishDownloadCleaned(FiniteNumber.OrZero(torrent.Ratio), seedingTime, torrent.Category ?? string.Empty, result.Reason);
         }
     }
 
@@ -313,18 +314,27 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     private bool DownloadReachedRatio(double ratio, TimeSpan seedingTime, ISeedingRule seedingRule)
     {
-        if (seedingRule.MaxRatio < 0)
+        if (!double.IsFinite(ratio) || !double.IsFinite(seedingRule.MaxRatio) || seedingRule.MaxRatio < 0)
+        {
+            return false;
+        }
+
+        if (!double.IsFinite(seedingRule.MinSeedTime))
         {
             return false;
         }
 
         string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
-        TimeSpan minSeedingTime = TimeSpan.FromHours(seedingRule.MinSeedTime);
 
-        if (seedingRule.MinSeedTime > 0 && seedingTime < minSeedingTime)
+        if (seedingRule.MinSeedTime > 0)
         {
-            _logger.LogDebug("skip | download has not reached MIN_SEED_TIME | {Name}", downloadName);
-            return false;
+            TimeSpan minSeedingTime = TimeSpan.FromHours(seedingRule.MinSeedTime);
+
+            if (seedingTime < minSeedingTime)
+            {
+                _logger.LogDebug("skip | download has not reached MIN_SEED_TIME | {Name}", downloadName);
+                return false;
+            }
         }
 
         if (ratio < seedingRule.MaxRatio)
@@ -394,7 +404,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     private bool DownloadReachedMaxSeedTime(TimeSpan seedingTime, ISeedingRule seedingRule)
     {
-        if (seedingRule.MaxSeedTime < 0)
+        if (!double.IsFinite(seedingRule.MaxSeedTime) || seedingRule.MaxSeedTime < 0)
         {
             return false;
         }

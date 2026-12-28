@@ -19,7 +19,7 @@ function transmissionTorrent(
   id: number,
   hashString: string,
   name: string,
-  uploadRatio: number,
+  uploadRatio: number | string,
   uploadedEver: number,
   downloadedEver: number,
 ): Record<string, unknown> {
@@ -147,5 +147,81 @@ test.describe.serial('Transmission seeding ratio rule', () => {
       .toContain(101);
     const ids = await stopIds();
     expect(ids, 'the below-ratio control was stopped').not.toContain(102);
+  });
+
+  test('keeps non-finite ratios when max ratio is zero', async () => {
+    test.setTimeout(120_000);
+
+    const torrents = [
+      transmissionTorrent(103, 'c'.repeat(40), 'ratio-nan', 'NaN', 0, 1024),
+      transmissionTorrent(104, 'd'.repeat(40), 'ratio-infinite', 'Infinity', 0, 1024),
+      transmissionTorrent(101, 'e'.repeat(40), 'ratio-control', 1.0, 2048, 1024),
+    ];
+    const mappings: Mapping[] = [
+      {
+        request: {
+          method: 'POST',
+          urlPath: '/transmission/rpc',
+          headers: { 'X-Transmission-Session-Id': { equalTo: SESSION_ID } },
+        },
+        response: {
+          status: 200,
+          jsonBody: { result: 'success', arguments: { torrents } },
+        },
+        priority: 1,
+      },
+      {
+        request: { method: 'POST', urlPath: '/transmission/rpc' },
+        response: {
+          status: 409,
+          headers: { 'X-Transmission-Session-Id': SESSION_ID },
+        },
+        priority: 10,
+      },
+    ];
+    await dlc.stubMany(mappings);
+
+    const createRes = await createDownloadClient(token, {
+      enabled: true,
+      name: 'Transmission ratio mock e2e',
+      typeName: 'Transmission',
+      host: TEST_CONFIG.mocks.downloadClientUrl,
+      urlBase: 'transmission',
+      username: 'transmission',
+      password: 'transmission',
+    });
+    expect(createRes.status).toBeLessThan(300);
+    clientId = (await createRes.json()).id;
+    ruleId = await addSeedingRule(token, clientId!, {
+      name: 'transmission non-finite ratio rule',
+      categories: ['ratio-rule'],
+      maxRatio: 0,
+      maxSeedTime: -1,
+      action: 'Stop',
+      deleteSourceFiles: false,
+    });
+
+    await runJob(token, 'DownloadCleaner');
+
+    const stopIds = async (): Promise<number[]> => {
+      const requests = await dlc.findRequests({ method: 'POST', urlPath: '/transmission/rpc' });
+      const ids: number[] = [];
+      for (const request of requests) {
+        if (!request.body?.includes('"torrent-stop"')) {
+          continue;
+        }
+        const body = JSON.parse(request.body) as { arguments?: { ids?: Array<number | string> } };
+        for (const id of body.arguments?.ids ?? []) {
+          ids.push(Number(id));
+        }
+      }
+      return ids;
+    };
+    await expect
+      .poll(stopIds, { message: 'the above-ratio control was never stopped', timeout: 30_000 })
+      .toContain(101);
+    const ids = await stopIds();
+    expect(ids, 'the NaN-ratio torrent was stopped').not.toContain(103);
+    expect(ids, 'the infinite-ratio torrent was stopped').not.toContain(104);
   });
 });

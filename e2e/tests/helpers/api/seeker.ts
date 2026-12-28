@@ -16,8 +16,9 @@ export class SeekerApi {
     return this.client.get(`/api/seeker/cf-scores${qs}`);
   }
 
-  listCustomFormatScoreUpgrades(): Promise<Response> {
-    return this.client.get('/api/seeker/cf-scores/upgrades');
+  listCustomFormatScoreUpgrades(query?: Record<string, string>): Promise<Response> {
+    const qs = query ? '?' + new URLSearchParams(query).toString() : '';
+    return this.client.get(`/api/seeker/cf-scores/upgrades${qs}`);
   }
 
   listCustomFormatScoreInstances(): Promise<Response> {

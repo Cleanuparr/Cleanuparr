@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Cleanuparr.Domain.Helpers;
 
 namespace Cleanuparr.Domain.Entities.UTorrent.Response;
 
@@ -159,7 +160,6 @@ public sealed class UTorrentItem
     /// Date completed as DateTimeOffset (or null if not completed)
     /// </summary>
     [JsonIgnore]
-    public DateTimeOffset? DateCompletedDateTime =>
-        DateCompleted > 0 ? DateTimeOffset.FromUnixTimeSeconds(DateCompleted) : null;
+    public DateTimeOffset? DateCompletedDateTime => UnixTime.FromUnixTimeSecondsOrNull(DateCompleted);
 
 } 

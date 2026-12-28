@@ -79,6 +79,9 @@ test.describe('Seeker: search stats event filters', () => {
     expect(allForMarker.every((event) => event.searchType === 'Proactive')).toBe(true);
     expect(allForMarker.every((event) => event.searchReason === 'Missing')).toBe(true);
 
+    const hugePage = await (await api.seeker.getSearchEvents({ search: marker, page: '2147483647', pageSize: '50' })).json();
+    expect(hugePage).toMatchObject({ items: [], totalCount: 2 });
+
     const onlyA = await filteredEvents(api, { search: marker, instanceId: instanceA });
     expect(onlyA).toHaveLength(1);
     expect(onlyA[0].itemTitle).toBe(titleA);

@@ -400,6 +400,46 @@ public class QueueRuleMatchTests
         rule.MatchesTorrent(publicTorrent).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void StallRule_CompletionPercentage_NotFinite_DoesNotMatch(double completionPercentage)
+    {
+        var rule = new StallRule
+        {
+            Name = "Not Finite",
+            Enabled = true,
+            PrivacyType = TorrentPrivacyType.Public,
+            MaxStrikes = 3,
+            MinCompletionPercentage = 0,
+            MaxCompletionPercentage = 100,
+        };
+
+        rule.MatchesTorrent(CreateTorrent(isPrivate: false, completionPercentage: completionPercentage)).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void SlowRule_CompletionPercentage_NotFinite_DoesNotMatch(double completionPercentage)
+    {
+        var rule = new SlowRule
+        {
+            Name = "Not Finite",
+            Enabled = true,
+            PrivacyType = TorrentPrivacyType.Public,
+            MaxStrikes = 3,
+            MinCompletionPercentage = 0,
+            MaxCompletionPercentage = 100,
+            MaxTimeHours = 1,
+            MinSpeed = string.Empty,
+        };
+
+        rule.MatchesTorrent(CreateTorrent(isPrivate: false, completionPercentage: completionPercentage)).ShouldBeFalse();
+    }
+
     private static ITorrentItemWrapper CreateTorrent(bool isPrivate, double completionPercentage, string size = "10 GB")
     {
         var torrent = Substitute.For<ITorrentItemWrapper>();

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Cleanuparr.Domain.Entities.Amule.Request;
 using Cleanuparr.Domain.Entities.Amule.Response;
 using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Json;
 using Cleanuparr.Persistence.Models.Configuration;
 
@@ -233,11 +234,12 @@ public sealed class AmuleClient
         }
 
         // One reference, so a reader never sees a new token with the old expiry.
-        _session = new AmuleSession(
-            login.Token,
-            login.ExpiresAt > 0
-                ? DateTimeOffset.FromUnixTimeSeconds(login.ExpiresAt)
-                : _timeProvider.GetUtcNow().AddHours(1));
+        // An expiry that is not a date in seconds counts as expired, so the next call logs in again.
+        DateTimeOffset expiresAt = login.ExpiresAt > 0
+            ? UnixTime.FromUnixTimeSecondsOrNull(login.ExpiresAt) ?? _timeProvider.GetUtcNow()
+            : _timeProvider.GetUtcNow().AddHours(1);
+
+        _session = new AmuleSession(login.Token, expiresAt);
 
         return login.Token;
     }
