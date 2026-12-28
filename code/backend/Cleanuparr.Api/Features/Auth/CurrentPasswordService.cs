@@ -56,7 +56,7 @@ public sealed class CurrentPasswordService
                 httpContext, StatusCodes.Status401Unauthorized, "Unauthorized");
         }
 
-        await UsersContext.Lock.WaitAsync();
+        await UsersContext.Lock.WaitAsync(httpContext.RequestAborted);
 
         try
         {
