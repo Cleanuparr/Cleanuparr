@@ -289,6 +289,36 @@ public class BlacklistSynchronizerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_CancelledDuringLogin_ThrowsWithoutUpdatingTheClient()
+    {
+        await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "https://example.com/blocklist.txt");
+        SetupHttpResponse("pattern1");
+        await AddDownloadClient(DownloadClientTypeName.qBittorrent, enabled: true);
+        DownloadClientConfig config = await _dataContext.DownloadClients.AsNoTracking().SingleAsync();
+
+        TaskCompletionSource loginStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pendingLogin = new();
+        IQBittorrentClientWrapper wrapper = Substitute.For<IQBittorrentClientWrapper>();
+        wrapper.LoginAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ =>
+            {
+                loginStarted.TrySetResult();
+                return pendingLogin.Task;
+            });
+        QBitService service = CreateQBitService(config with { Username = "admin", Password = "admin" }, wrapper);
+        _downloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        using CancellationTokenSource cts = new();
+        Task execute = _synchronizer.ExecuteAsync(cts.Token);
+        await loginStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        await wrapper.DidNotReceive().SetPreferencesAsync(Arg.Any<Preferences>());
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CancelledDuringFirstClient_CompletesFirstAndSkipsSecond()
     {
         List<DownloadClientConfig> clients = await SetupTwoQBittorrentClientsAsync();

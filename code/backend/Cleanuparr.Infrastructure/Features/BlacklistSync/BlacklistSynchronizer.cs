@@ -133,7 +133,7 @@ public sealed class BlacklistSynchronizer : IHandler
 
                 try
                 {
-                    await qBitService.LoginAsync();
+                    await qBitService.LoginAsync().WaitAsync(cancellationToken);
                     await qBitService.UpdateBlacklistAsync(excludedFileNames);
                     
                     _logger.LogDebug("Successfully updated blacklist for qBittorrent client {ClientName}", clientConfig.Name);
