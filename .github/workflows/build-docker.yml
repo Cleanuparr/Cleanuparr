@@ -206,6 +206,7 @@ jobs:
           file: ${{ github.workspace }}/code/Dockerfile
           provenance: false
           labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.prepare.outputs.github_sha }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.version_docker_tag }}
           build-args: |
@@ -224,6 +225,7 @@ jobs:
           file: ${{ github.workspace }}/code/Dockerfile
           provenance: false
           labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.prepare.outputs.github_sha }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.version_docker_tag }}
           build-args: |
