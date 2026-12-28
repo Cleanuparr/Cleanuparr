@@ -103,6 +103,7 @@ public class StartupFailureTests
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
+            process.WaitForExit(TimeSpan.FromSeconds(10));
             throw new TimeoutException($"Cleanuparr did not exit within {StartupTimeout.TotalSeconds} seconds.");
         }
 
