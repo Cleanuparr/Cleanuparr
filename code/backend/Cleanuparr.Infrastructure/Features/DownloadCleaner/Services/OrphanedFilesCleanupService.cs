@@ -16,6 +16,8 @@ namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 /// <inheritdoc cref="IOrphanedFilesCleanupService" />
 public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 {
+    private static readonly TimeSpan ListLoadGracePeriod = TimeSpan.FromMinutes(1);
+
     private readonly ILogger<OrphanedFilesCleanupService> _logger;
     private readonly DataContext _dataContext;
     private readonly TimeProvider _timeProvider;
@@ -90,6 +92,8 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             .Select(x => x.DownloadClientConfigId)
             .ToHashSet();
 
+        DateTimeOffset listLoadStartedAt = _timeProvider.GetUtcNow();
+
         // Build set of content paths claimed by active torrents across clients that have ScanDirectories configured.
         HashSet<string> claimedPaths = new(StringComparer.OrdinalIgnoreCase);
         HashSet<Guid> skippedClientIds = new();
@@ -142,7 +146,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
                 try
                 {
-                    await ProcessDirectoryAsync(scanDir, claimedPaths, reservedDestinations, clientConfig, normalizedOrphanedDir, cancellationToken);
+                    await ProcessDirectoryAsync(scanDir, claimedPaths, reservedDestinations, clientConfig, normalizedOrphanedDir, listLoadStartedAt, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -271,6 +275,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
         HashSet<string> reservedDestinations,
         OrphanedFilesConfig clientConfig,
         string normalizedOrphanedDir,
+        DateTimeOffset listLoadStartedAt,
         CancellationToken cancellationToken)
     {
         foreach (string filePath in Directory.EnumerateFileSystemEntries(directory, "*", new EnumerationOptions { RecurseSubdirectories = false }))
@@ -313,11 +318,20 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                     continue;
                 }
 
+                DateTimeOffset mostRecent = GetMostRecentTimestamp(normalizedPath);
+                DateTimeOffset graceCutoff = listLoadStartedAt - ListLoadGracePeriod;
+
+                if (mostRecent > graceCutoff)
+                {
+                    double ageMinutes = (listLoadStartedAt - mostRecent).TotalMinutes;
+                    _logger.LogDebug(
+                        "skip | too recent ({age:F1}m < {min}m) | {path}",
+                        ageMinutes, ListLoadGracePeriod.TotalMinutes, normalizedPath);
+                    continue;
+                }
+
                 if (clientConfig.MinFileAgeHours > 0)
                 {
-                    DateTimeOffset lastWrite = File.GetLastWriteTimeUtc(normalizedPath);
-                    DateTimeOffset created = File.GetCreationTimeUtc(normalizedPath);
-                    DateTimeOffset mostRecent = lastWrite > created ? lastWrite : created;
                     double ageHours = (_timeProvider.GetUtcNow() - mostRecent).TotalHours;
 
                     if (ageHours < clientConfig.MinFileAgeHours)
@@ -350,6 +364,13 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 _logger.LogError(ex, "Failed to handle orphaned entry: {path}", filePath);
             }
         }
+    }
+
+    private static DateTimeOffset GetMostRecentTimestamp(string path)
+    {
+        DateTimeOffset lastWrite = File.GetLastWriteTimeUtc(path);
+        DateTimeOffset created = File.GetCreationTimeUtc(path);
+        return lastWrite > created ? lastWrite : created;
     }
 
     /// <summary>
