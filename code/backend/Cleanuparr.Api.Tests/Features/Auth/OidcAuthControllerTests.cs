@@ -122,6 +122,8 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
     [Fact, TestPriority(7)]
     public async Task OidcCallback_WithInvalidState_RedirectsToLoginWithError()
     {
+        await _factory.EnableOidcAsync();
+
         // Even with code and state, if the state is invalid the mock will return failure
         var response = await _client.GetAsync("/api/auth/oidc/callback?code=some-code&state=invalid-state");
 
@@ -509,6 +511,61 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
         }
     }
 
+    [Fact, TestPriority(30)]
+    public async Task OidcCallback_WhenOidcDisabledDuringCallback_RedirectsUnauthorized()
+    {
+        int refreshTokensBefore = await _factory.CountRefreshTokensAsync();
+        int storedCodesBefore = _factory.MockOidc.StoreOneTimeCodeCallCount;
+        int callbacksBefore = _factory.MockOidc.HandleCallbackCallCount;
+        _factory.SetDuringCallback(() => _factory.SetOidcEnabledAsync(false));
+        try
+        {
+            var response = await _client.GetAsync(
+                $"/api/auth/oidc/callback?code=valid-auth-code&state={MockOidcAuthService.ValidState}");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var location = response.Headers.Location?.ToString();
+            location.ShouldNotBeNull();
+            location.ShouldContain("oidc_error=unauthorized");
+            location.ShouldNotContain("code=");
+            _factory.MockOidc.HandleCallbackCallCount.ShouldBe(callbacksBefore + 1);
+            _factory.MockOidc.StoreOneTimeCodeCallCount.ShouldBe(storedCodesBefore);
+            (await _factory.CountRefreshTokensAsync()).ShouldBe(refreshTokensBefore);
+        }
+        finally
+        {
+            _factory.SetDuringCallback(null);
+            await _factory.SetOidcEnabledAsync(true);
+        }
+    }
+
+    [Fact, TestPriority(31)]
+    public async Task OidcCallback_WhenOidcDisabledBeforeCallback_RedirectsUnauthorizedWithoutContactingProvider()
+    {
+        int refreshTokensBefore = await _factory.CountRefreshTokensAsync();
+        int storedCodesBefore = _factory.MockOidc.StoreOneTimeCodeCallCount;
+        int callbacksBefore = _factory.MockOidc.HandleCallbackCallCount;
+        await _factory.SetOidcEnabledAsync(false);
+        try
+        {
+            var response = await _client.GetAsync(
+                $"/api/auth/oidc/callback?code=valid-auth-code&state={MockOidcAuthService.ValidState}");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var location = response.Headers.Location?.ToString();
+            location.ShouldNotBeNull();
+            location.ShouldContain("oidc_error=unauthorized");
+            location.ShouldNotContain("code=");
+            _factory.MockOidc.HandleCallbackCallCount.ShouldBe(callbacksBefore);
+            _factory.MockOidc.StoreOneTimeCodeCallCount.ShouldBe(storedCodesBefore);
+            (await _factory.CountRefreshTokensAsync()).ShouldBe(refreshTokensBefore);
+        }
+        finally
+        {
+            await _factory.SetOidcEnabledAsync(true);
+        }
+    }
+
     #endregion
 
     #region Test Infrastructure
@@ -591,6 +648,28 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
             }
         }
 
+        public async Task SetOidcEnabledAsync(bool enabled)
+        {
+            using var scope = Services.CreateScope();
+            var usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+
+            var user = await usersContext.Users.FirstOrDefaultAsync();
+            if (user is not null)
+            {
+                user.Oidc.Enabled = enabled;
+                await usersContext.SaveChangesAsync();
+            }
+        }
+
+        public async Task<int> CountRefreshTokensAsync()
+        {
+            using var scope = Services.CreateScope();
+            var usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+            return await usersContext.RefreshTokens.CountAsync();
+        }
+
+        public MockOidcAuthService MockOidc => (MockOidcAuthService)Services.GetRequiredService<IOidcAuthService>();
+
         public async Task SetOidcClientIdAsync(string clientId)
         {
             using var scope = Services.CreateScope();
@@ -662,7 +741,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
     /// <summary>
     /// Mock OIDC auth service that simulates IdP behavior without network calls.
     /// </summary>
-    private sealed class MockOidcAuthService : IOidcAuthService
+    public sealed class MockOidcAuthService : IOidcAuthService
     {
         public const string ValidState = "mock-valid-state";
         public const string WrongSubjectState = "mock-wrong-subject-state";
@@ -671,6 +750,10 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, OidcTokenExchangeResult> _oneTimeCodes = new();
 
         public Func<Task>? DuringCallback { get; set; }
+
+        public int HandleCallbackCallCount { get; private set; }
+
+        public int StoreOneTimeCodeCallCount { get; private set; }
 
         public Task<OidcAuthorizationResult> StartAuthorization(string redirectUri, string? initiatorUserId = null)
         {
@@ -683,6 +766,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
 
         public async Task<OidcCallbackResult> HandleCallback(string code, string state, string redirectUri)
         {
+            HandleCallbackCallCount++;
             if (DuringCallback is not null)
             {
                 await DuringCallback();
@@ -719,6 +803,7 @@ public class OidcAuthControllerTests : IClassFixture<OidcAuthControllerTests.Oid
 
         public string StoreOneTimeCode(string accessToken, string refreshToken, int expiresIn)
         {
+            StoreOneTimeCodeCallCount++;
             var code = Guid.NewGuid().ToString("N");
             _oneTimeCodes.TryAdd(code, new OidcTokenExchangeResult
             {

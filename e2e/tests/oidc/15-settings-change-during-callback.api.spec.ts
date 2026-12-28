@@ -292,4 +292,30 @@ test.describe.serial('OIDC: settings change during callback', () => {
       await provider.close();
     }
   });
+
+  test('rejects login when OIDC is disabled during the token request', async () => {
+    const api = new CleanuparrApi({ token: adminToken });
+    const provider = await startFakeProvider();
+    try {
+      await configureFakeProvider(api, provider);
+      const { state, nonce } = await startLogin(api);
+      provider.setNonce(nonce);
+
+      const callbackPromise = fetch(callbackUrl(state), { redirect: 'manual' });
+      try {
+        await provider.waitForTokenRequest();
+        await api.account.patchOidcConfig({ enabled: false });
+      } finally {
+        provider.releaseToken();
+      }
+      const response = await callbackPromise;
+
+      expect(response.status).toBe(302);
+      const location = response.headers.get('location') ?? '';
+      expect(location).toContain('oidc_error=unauthorized');
+      expect(location).not.toContain('code=');
+    } finally {
+      await provider.close();
+    }
+  });
 });

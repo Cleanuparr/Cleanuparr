@@ -728,6 +728,12 @@ public sealed class AuthController : ControllerBase
             return Redirect($"{basePath}/auth/login?oidc_error=no_account");
         }
 
+        if (user.Oidc is not { Enabled: true })
+        {
+            _logger.LogWarning("OIDC login callback rejected because OIDC is disabled");
+            return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
+        }
+
         string issuerUrl = user.Oidc.IssuerUrl;
         string clientId = user.Oidc.ClientId;
         string redirectUri = GetOidcCallbackUrl(user.Oidc.RedirectUrl);
@@ -753,6 +759,12 @@ public sealed class AuthController : ControllerBase
             if (!OidcSettingsMatcher.Matches(issuerUrl, clientId, current.Oidc))
             {
                 _logger.LogWarning("OIDC login rejected because settings changed during authentication");
+                return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
+            }
+
+            if (current.Oidc is not { Enabled: true })
+            {
+                _logger.LogWarning("OIDC login callback rejected because OIDC is disabled");
                 return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
             }
 
