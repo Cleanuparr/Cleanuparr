@@ -728,6 +728,8 @@ public sealed class AuthController : ControllerBase
             return Redirect($"{basePath}/auth/login?oidc_error=no_account");
         }
 
+        string issuerUrl = user.Oidc.IssuerUrl;
+        string clientId = user.Oidc.ClientId;
         string redirectUri = GetOidcCallbackUrl(user.Oidc.RedirectUrl);
         _logger.LogDebug("OIDC login callback: using redirect URI {RedirectUri}", redirectUri);
         OidcCallbackResult result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
@@ -746,6 +748,12 @@ public sealed class AuthController : ControllerBase
             if (current is null)
             {
                 return Redirect($"{basePath}/auth/login?oidc_error=no_account");
+            }
+
+            if (!OidcSettingsMatcher.Matches(issuerUrl, clientId, current.Oidc))
+            {
+                _logger.LogWarning("OIDC login rejected because settings changed during authentication");
+                return Redirect($"{basePath}/auth/login?oidc_error=unauthorized");
             }
 
             if (!string.IsNullOrEmpty(current.Oidc.AuthorizedSubject) &&

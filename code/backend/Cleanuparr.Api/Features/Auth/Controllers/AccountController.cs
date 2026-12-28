@@ -672,10 +672,12 @@ public sealed class AccountController : ControllerBase
         }
 
         // Fetch any user to get the configured redirect URL for the OIDC callback
-        var oidcConfig = (await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync())?.Oidc;
-        var redirectUri = GetOidcLinkCallbackUrl(oidcConfig?.RedirectUrl);
+        OidcConfig? oidcConfig = (await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync())?.Oidc;
+        string? issuerUrl = oidcConfig?.IssuerUrl;
+        string? clientId = oidcConfig?.ClientId;
+        string redirectUri = GetOidcLinkCallbackUrl(oidcConfig?.RedirectUrl);
         _logger.LogDebug("OIDC link callback: using redirect URI {RedirectUri}", redirectUri);
-        var result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
+        OidcCallbackResult result = await _oidcAuthService.HandleCallback(code, state, redirectUri);
 
         if (!result.Success || string.IsNullOrEmpty(result.Subject))
         {
@@ -701,6 +703,12 @@ public sealed class AccountController : ControllerBase
             if (user is null)
             {
                 _logger.LogWarning("OIDC link callback initiator user not found: {UserId}", result.InitiatorUserId);
+                return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
+            }
+
+            if (!OidcSettingsMatcher.Matches(issuerUrl, clientId, user.Oidc))
+            {
+                _logger.LogWarning("OIDC link rejected because settings changed during authentication");
                 return Redirect($"{basePath}/settings/account?oidc_link_error=failed");
             }
 
