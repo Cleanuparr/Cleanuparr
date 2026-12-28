@@ -12,7 +12,7 @@ const HEALTH_TIMEOUT_MS = 60_000;
 const DATABASES = ['cleanuparr.db', 'events.db', 'users.db'] as const;
 const SQLITE_FILE = /^(?:cleanuparr|events|users)\.db(?:-wal|-shm)?$/;
 
-// Data and Events last migrations are not idempotent; only Users' empty migration can rerun safely.
+// This migration is empty in all three databases, so it can run twice.
 const RERUNNABLE_SUFFIX = '_ConvertDatesToDateTimeOffset';
 
 function docker(...args: string[]): string {
