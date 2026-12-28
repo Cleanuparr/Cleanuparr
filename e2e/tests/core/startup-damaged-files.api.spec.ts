@@ -11,45 +11,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, CleanuparrApi, TEST_CONFIG } from '../fixtures/base';
 import { ensureAdminAccount } from '../helpers/api';
+import { appImage } from '../helpers/test-lifecycle';
 
-const COMPOSE_FILE = 'docker-compose.e2e.yml';
 const CONTAINER_PORT = 11011;
-
-function resolveAppImage(): string {
-  try {
-    const containerId = execFileSync('docker', ['compose', '-f', COMPOSE_FILE, 'ps', '-q', 'app'], {
-      encoding: 'utf8',
-      env: process.env,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .trim()
-      .split('\n')[0];
-
-    if (containerId) {
-      const image = execFileSync('docker', ['inspect', '--format', '{{.Config.Image}}', containerId], {
-        encoding: 'utf8',
-        env: process.env,
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-
-      if (image) {
-        return image;
-      }
-    }
-  } catch {
-    // Fall back to the image name when the shared container is not running.
-  }
-
-  return process.env.APP_IMAGE ?? 'cleanuparr-e2e-app';
-}
 
 class ThrowawayApp {
   private readonly name = `cleanuparr-startup-${randomUUID()}`;
   private readonly configDir = realpathSync(mkdtempSync(join(tmpdir(), 'cleanuparr-startup-e2e-')));
-  private baseUrl = '';
 
   get url(): string {
-    return this.baseUrl;
+    // Docker picks a new host port on every start.
+    const mapping = execFileSync('docker', ['port', this.name, `${CONTAINER_PORT}/tcp`], {
+      encoding: 'utf8',
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+      .trim()
+      .split('\n')[0];
+    const port = mapping.slice(mapping.lastIndexOf(':') + 1);
+    return `http://127.0.0.1:${port}`;
   }
 
   get configPath(): string {
@@ -77,22 +57,12 @@ class ThrowawayApp {
         `PGID=${gid}`,
         '--env',
         'TZ=UTC',
-        resolveAppImage(),
+        appImage(),
       ],
       { encoding: 'utf8', env: process.env, stdio: ['ignore', 'pipe', 'pipe'] },
     );
 
     this.restart();
-
-    const mapping = execFileSync('docker', ['port', this.name, `${CONTAINER_PORT}/tcp`], {
-      encoding: 'utf8',
-      env: process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-      .trim()
-      .split('\n')[0];
-    const port = mapping.slice(mapping.lastIndexOf(':') + 1);
-    this.baseUrl = `http://127.0.0.1:${port}`;
   }
 
   restart(): void {
@@ -186,10 +156,11 @@ test.describe('Startup with damaged files', () => {
       expect(app.logs()).toContain('/config/jwt-key.bin');
       expect(app.logs()).toContain('Open logins must be renewed.');
 
-      const refreshed = await api.auth.refresh(firstTokens.refreshToken);
+      const restartedApi = new CleanuparrApi({ baseUrl: app.url });
+      const refreshed = await restartedApi.auth.refresh(firstTokens.refreshToken);
       expect(refreshed.status).toBe(200);
 
-      const login = await api.auth.login(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
+      const login = await restartedApi.auth.login(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
       expect(login.status).toBe(200);
       const body = await login.json();
       expect(body.tokens.accessToken).toBeTruthy();
@@ -242,7 +213,7 @@ test.describe('Startup with damaged files', () => {
       app.restart();
       await waitForHealthy(app);
 
-      const after = await api.auth.status();
+      const after = await new CleanuparrApi({ baseUrl: app.url }).auth.status();
       expect(after.status).toBe(200);
       expect((await after.json()).setupCompleted).toBe(false);
     } finally {
