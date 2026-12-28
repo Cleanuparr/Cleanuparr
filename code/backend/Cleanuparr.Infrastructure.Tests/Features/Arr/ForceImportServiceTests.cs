@@ -10,7 +10,9 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Helpers;
+using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Infrastructure.Interceptors;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
 using Microsoft.Extensions.Caching.Memory;
@@ -30,6 +32,7 @@ public class ForceImportServiceTests : IDisposable
     private const string SafeReason = "Unable to determine if file is a sample";
 
     private readonly IArrClient _arrClient;
+    private readonly ILogger<ForceImportService> _logger;
     private readonly IStriker _striker;
     private readonly IEventPublisher _eventPublisher;
     private readonly IMemoryCache _cache;
@@ -44,6 +47,7 @@ public class ForceImportServiceTests : IDisposable
     public ForceImportServiceTests()
     {
         _arrClient = Substitute.For<IArrClient>();
+        _logger = Substitute.For<ILogger<ForceImportService>>();
         _striker = Substitute.For<IStriker>();
         _eventPublisher = Substitute.For<IEventPublisher>();
         _cache = new MemoryCache(new MemoryCacheOptions());
@@ -51,8 +55,7 @@ public class ForceImportServiceTests : IDisposable
         _dryRunInterceptor = Substitute.For<IDryRunInterceptor>();
         _dryRunInterceptor.IsDryRunEnabled().Returns(false);
         _sut = new ForceImportService(
-            Substitute.For<ILogger<ForceImportService>>(), _cache, _striker, _eventPublisher, _timeProvider,
-            _dryRunInterceptor);
+            _logger, _cache, _striker, _eventPublisher, _timeProvider, _dryRunInterceptor);
 
         _instance = new ArrInstance
         {
@@ -496,6 +499,27 @@ public class ForceImportServiceTests : IDisposable
         // Assert: a request that never landed keeps the tries intact
         outcome.ShouldBe(ForceImportOutcome.Deferred);
         await _arrClient.Received(3).ForceImportAsync(_instance, Arg.Any<List<ManualImportFile>>());
+    }
+
+    [Fact]
+    public async Task TryImportAsync_StalledReply_CostsNoTryAndLogsTheArrWasNotReached()
+    {
+        // Arrange: a stalled body means the arr was not reached, so the download waits
+        SetConfig(maxTries: 1);
+        _arrClient.ForceImportAsync(Arg.Any<ArrInstance>(), Arg.Any<List<ManualImportFile>>())
+            .Returns(Task.FromException<bool>(new ResponseBodyTimeoutException(TimeSpan.FromSeconds(5))));
+        StubCandidates(BuildCandidate(SafeReason));
+        QueueRecord record = BuildRecord(state: "importBlocked");
+
+        // Act
+        await _sut.TryImportAsync(_arrClient, _instance, record);
+        await _sut.TryImportAsync(_arrClient, _instance, record);
+        await _sut.TryImportAsync(_arrClient, _instance, record);
+
+        // Assert
+        await _arrClient.Received(3).ForceImportAsync(_instance, Arg.Any<List<ManualImportFile>>());
+        _logger.HasLogContaining(LogLevel.Warning, "the arr was not reached", 3).ShouldBeTrue();
+        _logger.HasNoLogContaining(LogLevel.Error, "force import failed").ShouldBeTrue();
     }
 
     [Fact]

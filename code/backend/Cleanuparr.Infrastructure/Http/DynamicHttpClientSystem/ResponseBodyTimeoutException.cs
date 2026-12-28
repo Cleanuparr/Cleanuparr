@@ -5,10 +5,10 @@ namespace Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 /// <summary>
 /// Thrown when a response body stops sending data for longer than the configured HTTP timeout.
 /// </summary>
-public sealed class ResponseBodyTimeoutException : TimeoutException
+public sealed class ResponseBodyTimeoutException : HttpRequestException
 {
     public ResponseBodyTimeoutException(TimeSpan timeout)
-        : base($"no data received for {FormatSeconds(timeout)} seconds")
+        : base($"no data received for {FormatSeconds(timeout)} seconds", null, null)
     {
         Timeout = timeout;
     }

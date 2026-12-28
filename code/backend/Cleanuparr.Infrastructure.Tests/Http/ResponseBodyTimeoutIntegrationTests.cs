@@ -127,13 +127,18 @@ public sealed class ResponseBodyTimeoutIntegrationTests
                     received.Add(buffer[index]);
                 }
 
-                if (received.Count >= 4
-                    && received[^4] == '\r'
-                    && received[^3] == '\n'
-                    && received[^2] == '\r'
-                    && received[^1] == '\n')
+                for (int index = 3; index < received.Count; index++)
                 {
-                    break;
+                    if (received[index - 3] == '\r'
+                        && received[index - 2] == '\n'
+                        && received[index - 1] == '\r'
+                        && received[index] == '\n')
+                    {
+                        string headers = Encoding.ASCII.GetString(received.ToArray(), 0, index + 1);
+                        string requestLine = headers.Split("\r\n", 2)[0];
+                        string[] parts = requestLine.Split(' ');
+                        return parts.Length > 1 ? parts[1] : "/";
+                    }
                 }
 
                 if (received.Count > 16384)
@@ -141,11 +146,6 @@ public sealed class ResponseBodyTimeoutIntegrationTests
                     throw new IOException("headers too large");
                 }
             }
-
-            string headers = Encoding.ASCII.GetString(received.ToArray());
-            string requestLine = headers.Split("\r\n", 2)[0];
-            string[] parts = requestLine.Split(' ');
-            return parts.Length > 1 ? parts[1] : "/";
         }
 
         public async ValueTask DisposeAsync()
@@ -279,6 +279,27 @@ public sealed class ResponseBodyTimeoutIntegrationTests
 
         exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
         yielded.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task PostWithRetry_WhenBodyStalls_SendsOneRequest()
+    {
+        await using StallingServer server = new();
+        using ServiceProvider provider = BuildProvider();
+        IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
+        RegisterRetryClient(factory, timeout: TimeoutSeconds);
+
+        using HttpClient client = factory.CreateClient(Constants.HttpClientWithRetryName);
+        client.Timeout = ReadDeadline;
+        using StringContent content = new("{}");
+        Task<HttpResponseMessage> post = client.PostAsync(server.BaseUri, content);
+
+        ResponseBodyTimeoutException exception = await Should.ThrowAsync<ResponseBodyTimeoutException>(
+            () => post.WaitAsync(ReadDeadline));
+
+        exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
+        exception.ShouldBeAssignableTo<HttpRequestException>();
+        server.RequestCount.ShouldBe(1);
     }
 
     [Fact]
