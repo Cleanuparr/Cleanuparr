@@ -66,6 +66,24 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitForLog(name: string, text: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    try {
+      if (docker('logs', name).includes(text)) {
+        return;
+      }
+    } catch {
+      // container may not have produced output yet
+    }
+
+    await delay(100);
+  }
+
+  throw new Error(`Container ${name} did not log "${text}" within ${timeoutMs}ms`);
+}
+
 async function waitHealthy(name: string, port: number, timeoutMs = HEALTH_TIMEOUT_MS): Promise<void> {
   const deadline = Date.now() + timeoutMs;
 
@@ -294,12 +312,12 @@ test.describe('Core: interrupted upgrade recovery', () => {
         '-v',
         `${volume}:/config`,
         '--entrypoint',
-        'flock',
+        'sh',
         appImage(),
-        '/config/upgrade.lock',
-        'sleep',
-        '300',
+        '-c',
+        "flock /config/upgrade.lock sh -c 'echo held; exec sleep 300'",
       );
+      await waitForLog(holder, 'held', 10_000);
 
       docker('start', name);
       const port = containerPort(name);
