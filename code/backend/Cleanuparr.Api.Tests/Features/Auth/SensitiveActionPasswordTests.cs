@@ -27,10 +27,12 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     private const string Username = "sensitiveadmin";
     private const string Password = "SensitivePassword123!";
     private const string NonAsciiPassword = "Pässwördé密123!";
+    private const string SpacePassword = "Space Password123!";
     private const string ApiKey = "0123456789abcdef0123456789abcdef";
 
     private static readonly string PasswordHash = new PasswordService().HashPassword(Password);
     private static readonly string NonAsciiPasswordHash = new PasswordService().HashPassword(NonAsciiPassword);
+    private static readonly string SpacePasswordHash = new PasswordService().HashPassword(SpacePassword);
 
     private readonly SensitiveActionFactory _factory;
     private readonly HttpClient _client;
@@ -182,6 +184,19 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
         HttpRequestMessage request = BuildRequest(action);
         request.Headers.TryAddWithoutValidation(
             CurrentPasswordService.HeaderName, Uri.EscapeDataString(NonAsciiPassword));
+
+        using HttpResponseMessage response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task WithSpacePasswordSentAsPercentTwenty_Succeeds()
+    {
+        await SetPasswordHashAsync(SpacePasswordHash);
+        HttpRequestMessage request = BuildRequest("get-api-key");
+        request.Headers.TryAddWithoutValidation(
+            CurrentPasswordService.HeaderName, "Space%20Password123!");
 
         using HttpResponseMessage response = await _client.SendAsync(request);
 
