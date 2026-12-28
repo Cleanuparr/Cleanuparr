@@ -74,7 +74,7 @@ async function waitForHealthy(name: string, timeoutMs = STARTUP_TIMEOUT_MS): Pro
       throw new Error(`Container ${name} stopped before becoming healthy.\n${containerLogs(name)}`);
     }
 
-    const probe = spawnSync('docker', ['exec', name, 'curl', '-fsS', `http://localhost:${HEALTH_PORT}/health`], {
+    const probe = spawnSync('docker', ['exec', name, 'curl', '-fsS', '-m', '5', `http://localhost:${HEALTH_PORT}/health`], {
       encoding: 'utf8',
       env: process.env,
     });
