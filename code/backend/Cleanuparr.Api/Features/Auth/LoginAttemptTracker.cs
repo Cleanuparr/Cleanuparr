@@ -1,3 +1,4 @@
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,17 @@ public sealed class LoginAttemptTracker
         }
 
         return (int)Math.Ceiling((user.LockoutEnd.Value - now).TotalSeconds);
+    }
+
+    /// <summary>
+    /// Throws <see cref="RateLimitException"/> while the account is locked.
+    /// </summary>
+    public void ThrowIfLockedOut(User user)
+    {
+        if (GetLockoutSecondsRemaining(user) is { } remaining)
+        {
+            throw new RateLimitException("Account is locked", remaining);
+        }
     }
 
     /// <summary>

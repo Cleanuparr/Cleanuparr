@@ -1,10 +1,11 @@
-import { Component, ChangeDetectionStrategy, inject, input, signal, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, signal, effect, untracked } from '@angular/core';
 import { form, required, validate, FormField } from '@angular/forms/signals';
 import { CardComponent, InputComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
+import { createRetryCountdown } from '@shared/utils/retry-countdown';
 
 interface ChangeUsernameFormModel {
   newUsername: string;
@@ -50,6 +51,9 @@ export class ChangeUsernameCardComponent {
 
   readonly changingUsername = signal(false);
 
+  private readonly countdown = createRetryCountdown(inject(DestroyRef));
+  readonly retryCountdown = this.countdown.seconds;
+
   constructor() {
     effect(() => {
       const username = this.currentUsername();
@@ -71,9 +75,19 @@ export class ChangeUsernameCardComponent {
         this.auth.logout();
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        this.toast.error(this.rateLimitMessage(err) ?? err.message);
         this.changingUsername.set(false);
       },
     });
+  }
+
+  private rateLimitMessage(err: unknown): string | null {
+    const retryAfter = (err as ApiError)?.retryAfterSeconds;
+    if (!retryAfter || retryAfter <= 0) {
+      return null;
+    }
+
+    this.countdown.start(retryAfter);
+    return `Too many failed attempts. Try again in ${retryAfter}s.`;
   }
 }

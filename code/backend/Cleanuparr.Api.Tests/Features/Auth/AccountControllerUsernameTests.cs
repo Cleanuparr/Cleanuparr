@@ -87,6 +87,7 @@ public class AccountControllerUsernameTests : IClassFixture<CustomWebApplication
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await GetStoredUsername()).ShouldBe(Username);
+        await ClearLockout();
     }
 
     [Fact, TestPriority(3)]

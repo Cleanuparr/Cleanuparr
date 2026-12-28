@@ -94,6 +94,7 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
             ProviderName = "OIDC"
         };
 
+        usersContext.RecoveryCodes.RemoveRange(usersContext.RecoveryCodes);
         await usersContext.SaveChangesAsync();
 
         _factory.PlexAuthService.RequestPin(Arg.Any<string?>())
@@ -376,6 +377,167 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     }
 
     [Fact]
+    public async Task WrongPasswordsOnBodyActions_CountForEachOther()
+    {
+        using (HttpResponseMessage passwordResponse = await ChangePasswordAsync("wrong-password", "NewPassword123!"))
+        {
+            passwordResponse.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            JsonElement body = await passwordResponse.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("detail").GetString().ShouldBe("Current password is incorrect");
+            body.GetProperty("retryAfterSeconds").GetInt32().ShouldBe(2);
+        }
+
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+        using (HttpResponseMessage enableResponse = await StartEnable2faAsync("wrong-password"))
+        {
+            enableResponse.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            JsonElement body = await enableResponse.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("detail").GetString().ShouldBe("Incorrect password");
+            body.GetProperty("retryAfterSeconds").GetInt32().ShouldBe(4);
+        }
+
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(2);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        using (HttpResponseMessage usernameResponse = await ChangeUsernameAsync("wrong-password", "renamedadmin"))
+        {
+            usernameResponse.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            JsonElement body = await usernameResponse.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("detail").GetString().ShouldBe("Current password is incorrect");
+            body.GetProperty("retryAfterSeconds").GetInt32().ShouldBe(6);
+        }
+
+        User user = await GetUserAsync();
+        user.FailedLoginAttempts.ShouldBe(3);
+        user.Username.ShouldBe(Username);
+    }
+
+    [Fact]
+    public async Task LockedOutActions_WithRightPassword_AreRefusedAndChangeNothing()
+    {
+        User before = await GetUserAsync();
+
+        using (HttpResponseMessage wrong = await ChangePasswordAsync("wrong-password", "NewPassword123!"))
+        {
+            wrong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        User locked = await GetUserAsync();
+        locked.FailedLoginAttempts.ShouldBe(1);
+        DateTimeOffset lockoutEnd = locked.LockoutEnd!.Value;
+
+        foreach (HttpResponseMessage response in new[]
+                 {
+                     await ChangePasswordAsync(Password, "NewPassword123!"),
+                     await ChangeUsernameAsync(Password, "renamedadmin"),
+                     await StartEnable2faAsync(Password)
+                 })
+        {
+            using (response)
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+                JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                body.GetProperty("detail").GetString().ShouldBe("Account is locked");
+                body.GetProperty("retryAfterSeconds").GetInt32().ShouldBeGreaterThan(0);
+            }
+        }
+
+        User unchanged = await GetUserAsync();
+        unchanged.Username.ShouldBe(before.Username);
+        unchanged.PasswordHash.ShouldBe(before.PasswordHash);
+        unchanged.TotpSecret.ShouldBe(before.TotpSecret);
+        unchanged.TotpEnabled.ShouldBeFalse();
+        unchanged.FailedLoginAttempts.ShouldBe(1);
+        unchanged.LockoutEnd.ShouldBe(lockoutEnd);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+        using (HttpResponseMessage accepted = await ChangePasswordAsync(Password, "NewPassword123!"))
+        {
+            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        User changed = await GetUserAsync();
+        new PasswordService().VerifyPassword("NewPassword123!", changed.PasswordHash).ShouldBeTrue();
+        new PasswordService().VerifyPassword(Password, changed.PasswordHash).ShouldBeFalse();
+        changed.FailedLoginAttempts.ShouldBe(0);
+        changed.LockoutEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task PasswordChangeSuccess_KeepsFailuresWithTwoFactor()
+    {
+        await SetTotpAsync(enabled: true, secret: "JBSWY3DPEHPK3PXP");
+
+        using (HttpResponseMessage wrong = await ChangePasswordAsync("wrong-password", "NewPassword123!"))
+        {
+            wrong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        User locked = await GetUserAsync();
+        locked.FailedLoginAttempts.ShouldBe(1);
+        DateTimeOffset lockoutEnd = locked.LockoutEnd!.Value;
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+        using (HttpResponseMessage accepted = await ChangePasswordAsync(Password, "NewPassword123!"))
+        {
+            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        User user = await GetUserAsync();
+        new PasswordService().VerifyPassword("NewPassword123!", user.PasswordHash).ShouldBeTrue();
+        user.FailedLoginAttempts.ShouldBe(1);
+        user.LockoutEnd.ShouldBe(lockoutEnd);
+    }
+
+    [Fact]
+    public async Task UsernameChangeSuccess_ResetsFailuresWithoutTwoFactor()
+    {
+        using (HttpResponseMessage wrong = await ChangePasswordAsync("wrong-password", "NewPassword123!"))
+        {
+            wrong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+        using (HttpResponseMessage accepted = await ChangeUsernameAsync(Password, "renamedadmin"))
+        {
+            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        User user = await GetUserAsync();
+        user.Username.ShouldBe("renamedadmin");
+        user.FailedLoginAttempts.ShouldBe(0);
+        user.LockoutEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Enable2faSuccess_ResetsFailures()
+    {
+        using (HttpResponseMessage wrong = await ChangePasswordAsync("wrong-password", "NewPassword123!"))
+        {
+            wrong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+        using (HttpResponseMessage accepted = await StartEnable2faAsync(Password))
+        {
+            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        User user = await GetUserAsync();
+        user.TotpSecret.ShouldNotBeNullOrEmpty();
+        user.FailedLoginAttempts.ShouldBe(0);
+        user.LockoutEnd.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task UnrelatedGeneralSettingChange_NeedsNoPassword()
     {
         JsonObject config = await GetGeneralConfigJsonAsync();
@@ -595,6 +757,36 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
             default:
                 throw new ArgumentOutOfRangeException(nameof(field), field, null);
         }
+    }
+
+    private async Task<HttpResponseMessage> ChangePasswordAsync(string currentPassword, string newPassword)
+    {
+        HttpRequestMessage request = new(HttpMethod.Put, "/api/account/password")
+        {
+            Content = JsonContent.Create(new { currentPassword, newPassword })
+        };
+        await AddJwtAsync(request);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> ChangeUsernameAsync(string currentPassword, string newUsername)
+    {
+        HttpRequestMessage request = new(HttpMethod.Put, "/api/account/username")
+        {
+            Content = JsonContent.Create(new { currentPassword, newUsername })
+        };
+        await AddJwtAsync(request);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> StartEnable2faAsync(string password)
+    {
+        HttpRequestMessage request = new(HttpMethod.Post, "/api/account/2fa/enable")
+        {
+            Content = JsonContent.Create(new { password })
+        };
+        await AddJwtAsync(request);
+        return await _client.SendAsync(request);
     }
 
     private async Task<JsonObject> GetGeneralConfigJsonAsync()

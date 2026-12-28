@@ -1,4 +1,5 @@
 using Cleanuparr.Api.Features.Auth;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Auth;
 using Microsoft.Data.Sqlite;
@@ -111,6 +112,24 @@ public sealed class LoginAttemptTrackerTests : IDisposable
         User user = CreateUser(_clock.GetUtcNow().AddSeconds(9.9));
 
         _sut.GetLockoutSecondsRemaining(user).ShouldBe(10);
+    }
+
+    [Fact]
+    public void ThrowIfLockedOut_WithActiveLockout_ThrowsRateLimitException()
+    {
+        User user = CreateUser(_clock.GetUtcNow().AddSeconds(9.9));
+
+        RateLimitException exception = Should.Throw<RateLimitException>(() => _sut.ThrowIfLockedOut(user));
+
+        exception.Message.ShouldBe("Account is locked");
+        exception.RetryAfterSeconds.ShouldBe(10);
+    }
+
+    [Fact]
+    public void ThrowIfLockedOut_WithoutActiveLockout_DoesNotThrow()
+    {
+        Should.NotThrow(() => _sut.ThrowIfLockedOut(CreateUser(lockoutEnd: null)));
+        Should.NotThrow(() => _sut.ThrowIfLockedOut(CreateUser(_clock.GetUtcNow().AddSeconds(-1))));
     }
 
     private static User CreateUser(DateTimeOffset? lockoutEnd)

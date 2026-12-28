@@ -67,10 +67,7 @@ public sealed class CurrentPasswordService
                     httpContext, StatusCodes.Status401Unauthorized, "Unauthorized");
             }
 
-            if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
-            {
-                throw new RateLimitException("Account is locked", remaining);
-            }
+            _loginAttemptTracker.ThrowIfLockedOut(user);
 
             if (!_passwordService.VerifyPassword(password, user.PasswordHash))
             {

@@ -5,7 +5,7 @@ import { ToastService } from '@core/services/toast.service';
 import { ChangePasswordCardComponent } from './change-password-card.component';
 
 describe('ChangePasswordCardComponent', () => {
-  function setup(options: { fails?: boolean; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
+  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
     const toasts: string[] = [];
     const requests: ChangePasswordRequest[] = [];
     const pending = new Subject<void>();
@@ -17,6 +17,12 @@ describe('ChangePasswordCardComponent', () => {
           useValue: {
             changePassword: (request: ChangePasswordRequest) => {
               requests.push(request);
+              if (options.rateLimitedSeconds) {
+                return throwError(() => ({
+                  message: 'Account is locked',
+                  retryAfterSeconds: options.rateLimitedSeconds,
+                }));
+              }
               if (options.fails) {
                 return throwError(() => ({ message: 'Current password is incorrect' }));
               }
@@ -62,6 +68,11 @@ describe('ChangePasswordCardComponent', () => {
 
   function submitButton(fixture: ComponentFixture<ChangePasswordCardComponent>): HTMLButtonElement {
     return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.btn')).at(-1)!;
+  }
+
+  function countdown(fixture: ComponentFixture<ChangePasswordCardComponent>): string | null {
+    const element = fixture.nativeElement.querySelector('.retry-countdown') as HTMLElement | null;
+    return element ? element.textContent!.trim() : null;
   }
 
   function errors(fixture: ComponentFixture<ChangePasswordCardComponent>): string[] {
@@ -179,6 +190,35 @@ describe('ChangePasswordCardComponent', () => {
     expect(fixture.componentInstance.passwordForm.newPassword().value()).toBe('');
     expect(fixture.componentInstance.passwordForm.confirmPassword().value()).toBe('');
     expect(submitButton(fixture).disabled).toBe(true);
+  });
+
+  it('reports the lockout and blocks the form until it expires', () => {
+    vi.useFakeTimers();
+
+    try {
+      const { fixture, toasts } = setup({ rateLimitedSeconds: 3 });
+
+      fill(fixture, { current: 'old-secret', next: 'Str0ng-passw0rd', confirm: 'Str0ng-passw0rd' });
+      submitButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(toasts).toEqual(['error:Too many failed attempts. Try again in 3s.']);
+      expect(countdown(fixture)).toBe('Try again in 3s');
+      expect(submitButton(fixture).disabled).toBe(true);
+
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBe('Try again in 1s');
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('locks the form and explains why under OIDC exclusive mode', () => {

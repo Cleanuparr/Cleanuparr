@@ -43,7 +43,7 @@ export class TwoFactorCardComponent {
   // Disable flow
   readonly disabling2fa = signal(false);
 
-  // Retry countdown, shared by the regenerate and disable forms
+  // Retry countdown, shared by the enable, regenerate and disable forms
   private readonly countdown = createRetryCountdown(inject(DestroyRef));
   readonly retryCountdown = this.countdown.seconds;
 
@@ -102,7 +102,7 @@ export class TwoFactorCardComponent {
         this.enabling2fa.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        this.toast.error(this.rateLimitMessage(err) ?? err.message);
         this.enabling2fa.set(false);
       },
     });

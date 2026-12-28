@@ -18,11 +18,14 @@
       [formField]="usernameForm.currentPassword"
       [error]="usernameForm.currentPassword().touched() ? usernameForm.currentPassword().errors()[0]?.message : undefined"
     />
+    @if (retryCountdown() > 0) {
+      <output class="retry-countdown">Try again in {{ retryCountdown() }}s</output>
+    }
     <div class="form-actions">
       <app-button
         variant="primary"
         [glowing]="!usernameForm().invalid() && !oidcExclusiveMode()"
-        [disabled]="usernameForm().invalid() || changingUsername() || oidcExclusiveMode()"
+        [disabled]="usernameForm().invalid() || changingUsername() || retryCountdown() > 0 || oidcExclusiveMode()"
         (clicked)="changeUsername()"
       >
         @if (changingUsername()) {

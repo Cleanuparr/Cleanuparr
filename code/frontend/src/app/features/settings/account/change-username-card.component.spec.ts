@@ -24,7 +24,7 @@ const REJECTED_USERNAMES = [
 ];
 
 describe('ChangeUsernameCardComponent', () => {
-  function setup(options: { fails?: boolean; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
+  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
     const toasts: string[] = [];
     const requests: ChangeUsernameRequest[] = [];
     const pending = new Subject<void>();
@@ -37,6 +37,12 @@ describe('ChangeUsernameCardComponent', () => {
           useValue: {
             changeUsername: (request: ChangeUsernameRequest) => {
               requests.push(request);
+              if (options.rateLimitedSeconds) {
+                return throwError(() => ({
+                  message: 'Account is locked',
+                  retryAfterSeconds: options.rateLimitedSeconds,
+                }));
+              }
               if (options.fails) {
                 return throwError(() => ({ message: 'boom' }));
               }
@@ -86,6 +92,11 @@ describe('ChangeUsernameCardComponent', () => {
 
   function submitButton(fixture: ComponentFixture<ChangeUsernameCardComponent>): HTMLButtonElement {
     return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.btn')).at(-1)!;
+  }
+
+  function countdown(fixture: ComponentFixture<ChangeUsernameCardComponent>): string | null {
+    const element = fixture.nativeElement.querySelector('.retry-countdown') as HTMLElement | null;
+    return element ? element.textContent!.trim() : null;
   }
 
   function errors(fixture: ComponentFixture<ChangeUsernameCardComponent>): string[] {
@@ -166,6 +177,31 @@ describe('ChangeUsernameCardComponent', () => {
     expect(fixture.componentInstance.usernameForm.newUsername().value()).toBe('renamed');
     expect(fixture.componentInstance.changingUsername()).toBe(false);
     expect(logoutCount()).toBe(0);
+  });
+
+  it('reports the lockout and blocks the form until it expires', () => {
+    vi.useFakeTimers();
+
+    try {
+      const { fixture, toasts, logoutCount } = setup({ rateLimitedSeconds: 4 });
+
+      fill(fixture, { username: 'renamed', password: 'old-secret' });
+      submitButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(toasts).toEqual(['error:Too many failed attempts. Try again in 4s.']);
+      expect(countdown(fixture)).toBe('Try again in 4s');
+      expect(submitButton(fixture).disabled).toBe(true);
+      expect(logoutCount()).toBe(0);
+
+      vi.advanceTimersByTime(4000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('locks the form and explains why under OIDC exclusive mode', () => {

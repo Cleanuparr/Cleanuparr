@@ -300,6 +300,7 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
         });
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
 
         var login = await _factory.CreateClient().PostAsJsonAsync("/api/auth/login", new
         {

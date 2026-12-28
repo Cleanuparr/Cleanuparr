@@ -89,9 +89,11 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.CurrentPassword, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Current password is incorrect");
+                return await CredentialFailureAsync(user, "Current password is incorrect");
             }
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -101,6 +103,7 @@ public sealed class AccountController : ControllerBase
 
             await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("Password changed for user {Username}", user.Username);
 
@@ -130,9 +133,11 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.CurrentPassword, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Current password is incorrect");
+                return await CredentialFailureAsync(user, "Current password is incorrect");
             }
 
             // Login compares the stored value, so surrounding whitespace would lock the user out
@@ -156,6 +161,7 @@ public sealed class AccountController : ControllerBase
 
             await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("Username changed from {PreviousUsername} to {Username}",
                 previousUsername.SanitizeForLog(), newUsername.SanitizeForLog());
@@ -173,8 +179,8 @@ public sealed class AccountController : ControllerBase
     {
         User user;
         string? failureMessage = null;
-        int retryAfterSeconds = 0;
         TotpSetupResponse? setup = null;
+        IActionResult? failure = null;
 
         await UsersContext.Lock.WaitAsync();
 
@@ -188,10 +194,7 @@ public sealed class AccountController : ControllerBase
 
             user = currentUser;
 
-            if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
-            {
-                throw new RateLimitException("Account is locked", remaining);
-            }
+            _loginAttemptTracker.ThrowIfLockedOut(user);
 
             // Verify current credentials
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
@@ -211,11 +214,11 @@ public sealed class AccountController : ControllerBase
 
             if (failureMessage is not null)
             {
-                retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+                failure = await CredentialFailureAsync(user, failureMessage);
             }
             else
             {
-                await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+                await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: true);
             }
         }
         finally
@@ -223,10 +226,9 @@ public sealed class AccountController : ControllerBase
             UsersContext.Lock.Release();
         }
 
-        if (failureMessage is not null)
+        if (failure is not null)
         {
-            return this.ProblemResult(StatusCodes.Status400BadRequest, failureMessage,
-                extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+            return failure;
         }
 
         _logger.LogInformation("2FA regenerated for user {Username}", user.Username);
@@ -252,14 +254,17 @@ public sealed class AccountController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status409Conflict, "2FA is already enabled");
             }
 
+            _loginAttemptTracker.ThrowIfLockedOut(user);
+
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
             {
-                return this.ProblemResult(StatusCodes.Status400BadRequest, "Incorrect password");
+                return await CredentialFailureAsync(user, "Incorrect password");
             }
 
             TotpSetupResponse setup = TwoFactorSecretRotation.Rotate(_totpService, _usersContext, user, _timeProvider);
 
             await _usersContext.SaveChangesAsync();
+            await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: false);
 
             _logger.LogInformation("2FA setup generated for user {Username}", user.Username);
 
@@ -318,7 +323,7 @@ public sealed class AccountController : ControllerBase
     {
         User user;
         string? failureMessage = null;
-        int retryAfterSeconds = 0;
+        IActionResult? failure = null;
 
         await UsersContext.Lock.WaitAsync();
 
@@ -337,10 +342,7 @@ public sealed class AccountController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status400BadRequest, "2FA is not enabled");
             }
 
-            if (_loginAttemptTracker.GetLockoutSecondsRemaining(user) is { } remaining)
-            {
-                throw new RateLimitException("Account is locked", remaining);
-            }
+            _loginAttemptTracker.ThrowIfLockedOut(user);
 
             if (!_passwordService.VerifyPassword(request.Password, user.PasswordHash))
             {
@@ -364,11 +366,11 @@ public sealed class AccountController : ControllerBase
 
             if (failureMessage is not null)
             {
-                retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+                failure = await CredentialFailureAsync(user, failureMessage);
             }
             else
             {
-                await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+                await ResetAttemptsAfterSuccessAsync(user, secondFactorVerified: true);
             }
         }
         finally
@@ -376,10 +378,9 @@ public sealed class AccountController : ControllerBase
             UsersContext.Lock.Release();
         }
 
-        if (failureMessage is not null)
+        if (failure is not null)
         {
-            return this.ProblemResult(StatusCodes.Status400BadRequest, failureMessage,
-                extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+            return failure;
         }
 
         _logger.LogInformation("2FA disabled for user {Username}", user.Username);
@@ -732,6 +733,24 @@ public sealed class AccountController : ControllerBase
         finally
         {
             UsersContext.Lock.Release();
+        }
+    }
+
+    private async Task<IActionResult> CredentialFailureAsync(User user, string detail)
+    {
+        int retryAfterSeconds = await _loginAttemptTracker.IncrementFailedAttempts(user.Id);
+        return this.ProblemResult(
+            StatusCodes.Status400BadRequest,
+            detail,
+            extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
+    }
+
+    private async Task ResetAttemptsAfterSuccessAsync(User user, bool secondFactorVerified)
+    {
+        // Password-only confirmation leaves a 2FA-enabled login incomplete.
+        if (secondFactorVerified || !user.TotpEnabled)
+        {
+            await _loginAttemptTracker.ResetFailedAttempts(user.Id);
         }
     }
 
