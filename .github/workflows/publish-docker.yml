@@ -47,10 +47,13 @@ jobs:
       - name: Create manifest list and push
         timeout-minutes: 5
         working-directory: ${{ runner.temp }}/digests
+        env:
+          TAGS: ${{ inputs.tags }}
+          VERSION_DOCKER_TAG: ${{ inputs.version_docker_tag }}
+          REVISION: ${{ inputs.revision }}
         run: |
-          tags="${{ inputs.tags }}"
           tag_args=()
-          IFS=',' read -ra TAG_ARRAY <<< "$tags"
+          IFS=',' read -ra TAG_ARRAY <<< "$TAGS"
           for tag in "${TAG_ARRAY[@]}"; do
             tag=$(echo "$tag" | xargs)
             if [ -n "$tag" ]; then
@@ -64,12 +67,13 @@ jobs:
           done
 
           docker buildx imagetools create "${tag_args[@]}" \
-            --annotation "index:org.opencontainers.image.version=${{ inputs.version_docker_tag }}" \
-            --annotation "index:org.opencontainers.image.revision=${{ inputs.revision }}" \
+            --annotation "index:org.opencontainers.image.version=$VERSION_DOCKER_TAG" \
+            --annotation "index:org.opencontainers.image.revision=$REVISION" \
             "${digests[@]}"
 
       - name: Inspect image
+        env:
+          TAGS: ${{ inputs.tags }}
         run: |
-          tags="${{ inputs.tags }}"
-          first_tag=$(echo "$tags" | tr ',' '\n' | grep -v '^$' | head -1 | xargs)
+          first_tag=$(echo "$TAGS" | tr ',' '\n' | grep -v '^$' | head -1 | xargs)
           docker buildx imagetools inspect "$first_tag"
