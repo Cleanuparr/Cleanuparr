@@ -1,5 +1,6 @@
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { currentPasswordHeaders } from '../helpers/current-password';
+import { fillPasswordPrompt } from '../helpers/ui';
 
 const APP = TEST_CONFIG.appUrl;
 
@@ -87,12 +88,8 @@ test.describe.serial('Sensitive actions and the current password', () => {
     await expect(card.getByRole('button', { name: 'Reveal' })).toBeVisible();
 
     await card.getByRole('button', { name: 'Reveal' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Password Required' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel('Password').fill(TEST_CONFIG.adminPassword);
-    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await fillPasswordPrompt(page);
 
-    await expect(dialog).toBeHidden();
     await expect(card.getByRole('button', { name: 'Hide' })).toBeVisible();
     await expect(card.locator('.api-key-value--masked')).toHaveCount(0);
   });
