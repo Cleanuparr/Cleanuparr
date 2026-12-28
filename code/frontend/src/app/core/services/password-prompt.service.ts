@@ -17,6 +17,8 @@ export class PasswordPromptService {
 
   prompt(options: PasswordPromptOptions = {}): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
+      const previous = this.state();
+      previous?.resolve(null);
       this.state.set({
         title: options.title ?? 'Password Required',
         message: options.message ?? 'Enter your account password to continue.',
