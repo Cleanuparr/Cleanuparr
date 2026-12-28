@@ -58,7 +58,7 @@ test.describe('Notifications: Apprise URL password', () => {
         name,
         mode: 'Api',
         url: `http://${USER}:••••••••@localhost:9301`,
-        key: '••••••••',
+        key: 'apprise-config-key',
         isEnabled: true,
       });
       expect(changedAddress.status).toBe(400);
