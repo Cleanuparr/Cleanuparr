@@ -11,6 +11,12 @@ internal sealed class ResponseTimeoutContent : HttpContent
     private readonly TimeSpan _timeout;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Wraps response content with a silence timeout.
+    /// </summary>
+    /// <param name="inner">The content carrying the response body.</param>
+    /// <param name="timeout">How long a body read may wait for data.</param>
+    /// <param name="timeProvider">Clock that measures silence, or system time when null.</param>
     public ResponseTimeoutContent(HttpContent inner, TimeSpan timeout, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(inner);

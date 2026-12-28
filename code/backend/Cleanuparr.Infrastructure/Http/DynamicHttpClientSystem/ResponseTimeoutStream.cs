@@ -10,6 +10,12 @@ internal sealed class ResponseTimeoutStream : Stream
     private readonly TimeSpan _timeout;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Wraps a stream with a silence timeout.
+    /// </summary>
+    /// <param name="inner">The stream carrying the response body.</param>
+    /// <param name="timeout">How long a read may wait for data.</param>
+    /// <param name="timeProvider">Clock that measures silence, or system time when null.</param>
     public ResponseTimeoutStream(Stream inner, TimeSpan timeout, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(inner);

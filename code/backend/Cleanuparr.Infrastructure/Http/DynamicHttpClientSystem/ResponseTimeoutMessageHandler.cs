@@ -7,6 +7,10 @@ public sealed class ResponseTimeoutMessageHandler : DelegatingHandler
 {
     private readonly Func<TimeSpan> _timeout;
 
+    /// <summary>
+    /// Creates the handler with a timeout source.
+    /// </summary>
+    /// <param name="timeout">Returns the silence timeout for each response.</param>
     public ResponseTimeoutMessageHandler(Func<TimeSpan> timeout)
     {
         ArgumentNullException.ThrowIfNull(timeout);

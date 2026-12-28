@@ -7,6 +7,10 @@ namespace Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 /// </summary>
 public sealed class ResponseBodyTimeoutException : HttpRequestException
 {
+    /// <summary>
+    /// Creates the exception for the timeout that elapsed.
+    /// </summary>
+    /// <param name="timeout">The silence window that passed before the read failed.</param>
     public ResponseBodyTimeoutException(TimeSpan timeout)
         : base($"no data received for {FormatSeconds(timeout)} seconds", null, null)
     {
