@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap, of, catchError, finalize, shareReplay } from 'rxjs';
 import { Router } from '@angular/router';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ROUTES } from '@shared/routes';
 export const ACCESS_TOKEN_KEY = 'access_token';
 export const REFRESH_TOKEN_KEY = 'refresh_token';
@@ -53,6 +54,7 @@ export interface PlexVerifyResponse {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly passwordPrompt = inject(PasswordPromptService);
 
   private readonly _isAuthenticated = signal(false);
   private readonly _isSetupComplete = signal(false);
@@ -317,6 +319,7 @@ export class AuthService {
   }
 
   private clearAuth(): void {
+    this.passwordPrompt.cancel();
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     this._isAuthenticated.set(false);
