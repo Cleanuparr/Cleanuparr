@@ -4,8 +4,8 @@ import { createServer } from 'node:net';
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { ensureAdminAccount, waitForApp } from '../helpers/api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
+import { appImage } from '../helpers/test-lifecycle';
 
-const COMPOSE_FILE = 'docker-compose.e2e.yml';
 const STOP_TIMEOUT_SECONDS = 10;
 const SHUTDOWN_MESSAGE = 'Stopped because Cleanuparr is shutting down';
 
@@ -15,18 +15,6 @@ function docker(args: string[]): string {
     env: process.env,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
-}
-
-function resolveAppImage(): string {
-  try {
-    const containerId = docker(['compose', '-f', COMPOSE_FILE, 'ps', '-q', 'app']);
-    if (containerId) {
-      return docker(['inspect', '--format', '{{.Config.Image}}', containerId]);
-    }
-  } catch {
-    // Fall back to the compose image name.
-  }
-  return process.env.APP_IMAGE ?? 'cleanuparr-e2e-app';
 }
 
 async function freePort(): Promise<number> {
@@ -59,7 +47,7 @@ function startContainer(name: string, volume: string, port: number): void {
     'PUID=0',
     '-e',
     'PGID=0',
-    resolveAppImage(),
+    appImage(),
   ]);
 }
 
