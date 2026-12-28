@@ -76,32 +76,27 @@ public static class HostExtensions
         ILogger logger = loggerFactory.CreateLogger(nameof(HostExtensions));
         Action<string> warn = message => logger.LogWarning("{Message}", message);
 
-        IUpgradeLock upgradeLock = await provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
+        using IUpgradeLock upgradeLock = await provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
         await using DataContext configContext = DataContext.CreateStaticInstance();
         await using EventsContext eventsContext = EventsContext.CreateStaticInstance();
         await using UsersContext usersContext = UsersContext.CreateStaticInstance();
 
-        try
-        {
-            // Opening a 0 byte file creates a fresh database, so check before any context opens one.
-            provider.ValidateStartupFiles();
+        // Opening a 0 byte file creates a fresh database, so check before any context opens one.
+        provider.ValidateStartupFiles();
 
-            // Apply data db migrations first: events migrations may ATTACH cleanuparr.db
-            // and reference its schema, so it must be up to date before events migrate.
-            await DatabaseMigrationRunner.MigrateAsync(provider, configContext.Database, DbContextKind.Data, upgradeLock, warn, CancellationToken.None);
-            await provider.OnPostMigrateAsync(configContext.Database, DbContextKind.Data, CancellationToken.None);
-            await MigrateDownloadClientUserInfoAsync(configContext);
+        // Apply data db migrations first: events migrations may ATTACH cleanuparr.db
+        // and reference its schema, so it must be up to date before events migrate.
+        await DatabaseMigrationRunner.MigrateAsync(provider, configContext.Database, DbContextKind.Data, upgradeLock, warn, CancellationToken.None);
+        await provider.OnPostMigrateAsync(configContext.Database, DbContextKind.Data, CancellationToken.None);
+        await MigrateDownloadClientUserInfoAsync(configContext);
 
-            await DatabaseMigrationRunner.MigrateAsync(provider, eventsContext.Database, DbContextKind.Events, upgradeLock, warn, CancellationToken.None);
-            await provider.OnPostMigrateAsync(eventsContext.Database, DbContextKind.Events, CancellationToken.None);
+        await DatabaseMigrationRunner.MigrateAsync(provider, eventsContext.Database, DbContextKind.Events, upgradeLock, warn, CancellationToken.None);
+        await provider.OnPostMigrateAsync(eventsContext.Database, DbContextKind.Events, CancellationToken.None);
 
-            await DatabaseMigrationRunner.MigrateAsync(provider, usersContext.Database, DbContextKind.Users, upgradeLock, warn, CancellationToken.None);
-            await provider.OnPostMigrateAsync(usersContext.Database, DbContextKind.Users, CancellationToken.None);
-        }
-        finally
-        {
-            upgradeLock.Dispose();
-        }
+        await DatabaseMigrationRunner.MigrateAsync(provider, usersContext.Database, DbContextKind.Users, upgradeLock, warn, CancellationToken.None);
+        await provider.OnPostMigrateAsync(usersContext.Database, DbContextKind.Users, CancellationToken.None);
+
+        upgradeLock.Dispose();
 
         await ApplyConfiguredApiKeyAsync(usersContext);
         RestrictConfigFilePermissions();
