@@ -13,6 +13,7 @@ import {
 } from '../helpers/app-api';
 import { AmuleDriver } from '../helpers/torrent-clients/amule';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 
 const HOST_DOWNLOADS = join(__dirname, '..', '..', 'test-data', 'downloads');
 const HOST_AMULE = join(HOST_DOWNLOADS, 'amule');
@@ -70,7 +71,7 @@ test.describe.serial('aMule orphaned files claims its temp and incoming director
 
     writeFileShared(tempFile, 'partial');
     writeFileShared(incomingFile, 'finished');
-    writeFileShared(orphanFile, 'orphan');
+    takeAgedFile(ORPHAN_FILES_VOLUME, orphanFile, 'orphan');
 
     const createRes = await createDownloadClient(token, {
       enabled: true,

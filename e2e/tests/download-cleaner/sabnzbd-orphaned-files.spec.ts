@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   loginAndGetToken,
@@ -13,6 +13,7 @@ import {
 } from '../helpers/app-api';
 import { SabnzbdDriver } from '../helpers/usenet-clients/sabnzbd';
 import { mkdirShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedDirectory } from '../helpers/orphan-pool';
 
 /**
  * SABnzbd only has the OrphanClaims capability for DownloadCleaner: no seeding
@@ -111,7 +112,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     await driver.waitForHistoryStatus(nzoId, 'Completed', 60_000);
 
     // A loose folder with no SABnzbd job behind it at all.
-    mkdirSync(join(completeDir, 'leftover-unrelated'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(completeDir, 'leftover-unrelated'));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -143,7 +144,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     // not the folder itself: the bug GetClaimedPathsAsync must work around.
     expect(history.storage, 'the live quirk this test guards against').toMatch(/\.bin$/);
 
-    mkdirSync(join(completeDir, 'leftover-unrelated'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(completeDir, 'leftover-unrelated'));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -170,8 +171,8 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     expect(ofc.status).toBe(200);
 
     // A leftover with no live job, placed directly under the incomplete dir.
-    mkdirSync(join(incompleteDir, 'leftover-incomplete'), { recursive: true });
-    mkdirSync(join(sentinelDir, 'leftover-unrelated'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(incompleteDir, 'leftover-incomplete'));
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(sentinelDir, 'leftover-unrelated'));
 
     // Pausing the whole queue before adding keeps one job permanently non-history,
     // which is what makes GetClaimedPathsAsync treat the queue as "busy".
@@ -226,7 +227,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     await driver.waitForHistoryStatus(nzoId, 'Completed', 60_000);
 
     // A loose folder with no SABnzbd job behind it, sitting next to the job folder.
-    mkdirSync(join(nestedDir, 'leftover-unrelated'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(nestedDir, 'leftover-unrelated'));
 
     try {
       const trig = await triggerJob(token, 'DownloadCleaner');
@@ -264,7 +265,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     await driver.waitForHistoryStatus(nzoId, 'Completed', 60_000);
 
     // A loose folder with no SABnzbd job behind it, sitting next to the job folder.
-    mkdirSync(join(absDir, 'leftover-unrelated'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(absDir, 'leftover-unrelated'));
 
     try {
       const trig = await triggerJob(token, 'DownloadCleaner');
@@ -301,7 +302,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     await driver.waitForHistoryStatus(nzoId, 'Completed', 60_000);
 
     // An unrelated top-level entry with no SABnzbd job or config directory behind it.
-    mkdirSync(join(HOST_DOWNLOADS, 'leftover-root'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_DOWNLOADS, 'leftover-root'));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -331,7 +332,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     });
     expect(ofc.status).toBe(200);
 
-    mkdirSync(join(HOST_DOWNLOADS, 'leftover-root'), { recursive: true });
+    takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_DOWNLOADS, 'leftover-root'));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);

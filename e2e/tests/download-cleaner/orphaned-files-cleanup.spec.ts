@@ -20,6 +20,7 @@ import {
   GeneratedTorrent,
 } from '../helpers/torrent-fixtures';
 import { mkdirShared } from '../helpers/shared-volume';
+import { agePoolEntry, ORPHAN_FILES_VOLUME, takeAgedDirectory, takeAgedFile } from '../helpers/orphan-pool';
 
 async function waitForTorrents(
   driver: { listTorrents(): Promise<Array<{ hash: string }>> },
@@ -212,8 +213,20 @@ function runClientScenario(fixture: TorrentClientFixture, getToken: () => string
         // otherwise reject re-adding a torrent or leave stale claims.
         await driver.clearAllTorrents();
 
-        const keep = layout.build(dirs.hostScanDir, `keep-${slug}-${layout.key}`);
-        const orphan = layout.build(dirs.hostScanDir, `orphan-${slug}-${layout.key}`);
+        const keepBase = `keep-${slug}-${layout.key}`;
+        const orphanBase = `orphan-${slug}-${layout.key}`;
+        for (const base of [keepBase, orphanBase]) {
+          if (layout.key === 'single-file') {
+            takeAgedFile(ORPHAN_FILES_VOLUME, join(dirs.hostScanDir, `${base}.bin`));
+          } else {
+            takeAgedDirectory(ORPHAN_FILES_VOLUME, join(dirs.hostScanDir, base));
+          }
+        }
+
+        const keep = layout.build(dirs.hostScanDir, keepBase);
+        const orphan = layout.build(dirs.hostScanDir, orphanBase);
+        agePoolEntry(ORPHAN_FILES_VOLUME, join(dirs.hostScanDir, keep.entryName));
+        agePoolEntry(ORPHAN_FILES_VOLUME, join(dirs.hostScanDir, orphan.entryName));
 
         await driver.addTorrent({
           metainfo: keep.fx.metainfo,

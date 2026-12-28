@@ -13,7 +13,8 @@ import {
 } from '../helpers/app-api';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildFolderTorrent, resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { mkdirShared } from '../helpers/shared-volume';
+import { agePoolEntry, ORPHAN_FILES_VOLUME, takeAgedDirectory, takeAgedFile } from '../helpers/orphan-pool';
 
 /**
  * An actively-seeding torrent whose display name
@@ -88,10 +89,12 @@ test.describe.serial('Orphaned files cleanup — content path vs display name', 
     resetDirectory(HOST_CONTROL_DIR);
     mkdirShared(HOST_ORPHANED_DIR);
     const controlName = `control-orphan-${Date.now().toString(36)}.mkv`;
-    writeFileShared(join(HOST_CONTROL_DIR, controlName), 'orphan');
+    takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_CONTROL_DIR, controlName), 'orphan');
 
     const diskName = 'keep-renamed';
+    const keepDir = takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, diskName));
     const fx = buildFolderTorrent(HOST_SCAN_DIR, diskName);
+    agePoolEntry(ORPHAN_FILES_VOLUME, keepDir);
 
     const createRes = await createDownloadClient(token, {
       enabled: true,

@@ -123,6 +123,26 @@ export function sabQueueStub(slots: SabQueueSlotStub[] = [], kbpersec = '0.00', 
   };
 }
 
+export function sabQueueWithoutSlotsStub(): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api', queryParameters: { mode: { equalTo: 'queue' } } },
+    response: {
+      status: 200,
+      jsonBody: { queue: { paused: false, kbpersec: '0.00' } },
+    },
+  };
+}
+
+export function sabHistoryWithoutSlotsStub(): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api', queryParameters: { mode: { equalTo: 'history' } } },
+    response: {
+      status: 200,
+      jsonBody: { history: {} },
+    },
+  };
+}
+
 export interface SabHistorySlotStub {
   nzo_id: string;
   name?: string;

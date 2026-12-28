@@ -15,6 +15,7 @@ import {
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { resetDirectory } from '../helpers/torrent-fixtures';
 import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 
 /**
  * Regression guard for issue #746.
@@ -27,11 +28,7 @@ import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
  * A client whose list call throws is the opposite case and still bails. See
  * `orphaned-files-unreachable-client.spec.ts`.
  *
- * `utimesSync` backdates mtime for the purge path, which reads only
- * `GetLastWriteTimeUtc`. It cannot fake the move path's MinFileAgeHours
- * check, which takes `MAX(lastWrite, created)`, and Linux birthtime resists
- * portable backdating. Unit tests cover that combination.
- */
+ * `utimesSync` backdates purge mtime only; move-path entries come from the orphan pool. */
 
 const HOST_DOWNLOADS = resolve(__dirname, '..', '..', 'test-data', 'downloads');
 const APP_DOWNLOADS = '/e2e-downloads';
@@ -170,7 +167,7 @@ test.describe.serial('Orphaned files cleanup — client with no torrents', () =>
   test('Empty client → the orphan is moved to the orphaned directory', async () => {
     test.setTimeout(60_000);
 
-    const orphan = writeOrphanFile(HOST_SCAN_DIR, 'orphan.mkv');
+    const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'orphan.mkv'), 'orphan');
     await configureOrphanedFiles(clientId);
 
     await triggerAndSettle(token);
@@ -196,7 +193,7 @@ test.describe.serial('Orphaned files cleanup — client with no torrents', () =>
   test('Empty client → MinFileAgeHours still protects a fresh entry', async () => {
     test.setTimeout(60_000);
 
-    const fresh = writeOrphanFile(HOST_SCAN_DIR, 'fresh.bin');
+    const fresh = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'fresh.bin'), 'orphan');
     await configureOrphanedFiles(clientId, { minFileAgeHours: 1 });
 
     const res = await triggerJob(token, 'DownloadCleaner');
@@ -215,8 +212,8 @@ test.describe.serial('Orphaned files cleanup — client with no torrents', () =>
     resetDirectory(HOST_SIBLING_SCAN_DIR);
     mkdirShared(HOST_SIBLING_ORPHANED_DIR);
 
-    const orphan = writeOrphanFile(HOST_SCAN_DIR, 'orphan.mkv');
-    const realDownload = writeOrphanFile(HOST_SIBLING_SCAN_DIR, 'real-download.mkv', 'real');
+    const orphan = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'orphan.mkv'), 'orphan');
+    const realDownload = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SIBLING_SCAN_DIR, 'real-download.mkv'), 'real');
 
     await configureOrphanedFiles(clientId);
 

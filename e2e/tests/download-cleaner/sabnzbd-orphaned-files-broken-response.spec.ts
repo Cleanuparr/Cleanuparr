@@ -15,7 +15,8 @@ import { WireMockClient, DownloadClientStubs } from '../helpers/mocks';
 import { TEST_CONFIG } from '../helpers/test-config';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { resetDirectory } from '../helpers/torrent-fixtures';
-import { mkdirShared, writeFileShared } from '../helpers/shared-volume';
+import { mkdirShared } from '../helpers/shared-volume';
+import { ORPHAN_FILES_VOLUME, takeAgedFile } from '../helpers/orphan-pool';
 
 /**
  * Regression guard for a class of bugs where SABnzbd answers with a broken
@@ -46,10 +47,7 @@ const APP_SIBLING_SCAN_DIR = `/e2e-downloads/${SIBLING_SLUG}`;
 const APP_SIBLING_ORPHANED_DIR = `/e2e-downloads/${SIBLING_SLUG}/orphaned`;
 
 function writeOrphanFile(dir: string, name: string): string {
-  mkdirShared(dir);
-  const path = join(dir, name);
-  writeFileShared(path, 'orphan');
-  return path;
+  return takeAgedFile(ORPHAN_FILES_VOLUME, join(dir, name), 'orphan');
 }
 
 async function triggerAndWaitForSentinel(token: string): Promise<void> {
