@@ -251,7 +251,7 @@ test.describe('Core: interrupted upgrade recovery', () => {
 
       copyDatabasesOut(name, directory);
       const removed = plantInterruptedUpgrade(directory);
-      expect(removed).toHaveLength(1);
+      expect(removed.map((row) => row.file)).toEqual([...DATABASES]);
       restoreDatabases(name, volume, directory);
 
       docker('start', name);
@@ -265,7 +265,7 @@ test.describe('Core: interrupted upgrade recovery', () => {
       const afterDirectory = path.join(directory, 'after');
       fs.mkdirSync(afterDirectory);
       copyDatabasesOut(name, afterDirectory);
-      expect(readAppliedMigrations(afterDirectory)).toContainEqual(removed[0]);
+      expect(readAppliedMigrations(afterDirectory)).toEqual(expect.arrayContaining(removed));
     } finally {
       removeContainer(name, volume);
       fs.rmSync(directory, { recursive: true, force: true });
