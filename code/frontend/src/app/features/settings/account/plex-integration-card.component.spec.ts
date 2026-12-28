@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
+import { ApiError } from '@core/interceptors/error.interceptor';
+import { PASSWORD_PROMPT_CANCELLED_CODE } from '@core/interceptors/password-required.interceptor';
 import { AccountApi, PlexPinResponse, PlexPinStatus } from '@core/api/account.api';
 import { ConfirmOptions, ConfirmService } from '@core/services/confirm.service';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
@@ -43,6 +45,7 @@ describe('PlexIntegrationCardComponent', () => {
     deferPrompt?: boolean;
     verify?: () => Observable<PlexPinStatus>;
     unlinkFails?: boolean;
+    unlinkError?: ApiError;
     confirmAnswer?: boolean;
   } = {}) {
     const toasts: string[] = [];
@@ -78,7 +81,12 @@ describe('PlexIntegrationCardComponent', () => {
               verifiedPasswords.push(password);
               return options.verify ? options.verify() : of({ completed: false } as PlexPinStatus);
             },
-            unlinkPlex: () => (options.unlinkFails ? throwError(() => ({ message: 'boom' })) : of(undefined)),
+            unlinkPlex: () =>
+              options.unlinkError
+                ? throwError(() => options.unlinkError)
+                : options.unlinkFails
+                  ? throwError(() => ({ message: 'boom' }))
+                  : of(undefined),
           },
         },
         {
@@ -320,6 +328,20 @@ describe('PlexIntegrationCardComponent', () => {
       },
     ]);
     expect(toasts).toEqual([]);
+    expect(fixture.componentInstance.changes).toEqual([]);
+  });
+
+  it('clears the unlinking state without a toast when the prompt is cancelled', async () => {
+    const cancelled = new ApiError('Password prompt cancelled');
+    cancelled.statusCode = 403;
+    cancelled.code = PASSWORD_PROMPT_CANCELLED_CODE;
+    const { fixture, toasts } = setup({ linked: true, unlinkError: cancelled });
+
+    await card(fixture).confirmUnlinkPlex();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([]);
+    expect(card(fixture).plexUnlinking()).toBe(false);
     expect(fixture.componentInstance.changes).toEqual([]);
   });
 

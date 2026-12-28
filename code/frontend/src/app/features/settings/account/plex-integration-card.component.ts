@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, input, output, signal, Dest
 import { CardComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
+import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
@@ -106,7 +107,9 @@ export class PlexIntegrationCardComponent {
         this.changed.emit();
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.plexUnlinking.set(false);
       },
     });

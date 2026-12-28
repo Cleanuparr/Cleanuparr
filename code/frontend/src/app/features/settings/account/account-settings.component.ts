@@ -234,7 +234,9 @@ export class AccountSettingsComponent implements OnInit {
         this.oidcUnlinking.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(err.message);
+        if (!isPasswordPromptCancelled(err)) {
+          this.toast.error(err.message);
+        }
         this.oidcUnlinking.set(false);
       },
     });

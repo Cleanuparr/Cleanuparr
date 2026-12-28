@@ -482,6 +482,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpDelete("plex/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UnlinkPlex()
     {
         if (await IsOidcExclusiveModeActive())
@@ -634,6 +635,7 @@ public sealed class AccountController : ControllerBase
     }
 
     [HttpDelete("oidc/link")]
+    [RequireCurrentPassword]
     public async Task<IActionResult> UnlinkOidc()
     {
         await UsersContext.Lock.WaitAsync();

@@ -67,6 +67,7 @@ describe('AccountSettingsComponent', () => {
     saveError?: ApiError;
     linkError?: ApiError;
     unlinkFails?: boolean;
+    unlinkError?: ApiError;
     confirmAnswer?: boolean;
     queryParams?: Record<string, string>;
   } = {}) {
@@ -103,6 +104,9 @@ describe('AccountSettingsComponent', () => {
             },
             unlinkOidc: () => {
               unlinkCalls++;
+              if (options.unlinkError) {
+                return throwError(() => options.unlinkError);
+              }
               return options.unlinkFails ? throwError(() => ({ message: 'Unlink failed' })) : of(undefined);
             },
             getApiKey: () => of({ apiKey: 'live-key-1234' }),
@@ -449,6 +453,17 @@ describe('AccountSettingsComponent', () => {
 
     expect(toasts).toEqual(['error:OIDC configuration invalid']);
     expect(fixture.componentInstance.oidcLinking()).toBe(false);
+  });
+
+  it('clears the unlinking state without a toast when the prompt is cancelled', async () => {
+    const { fixture, toasts } = setup({ oidc: ENABLED_OIDC, unlinkError: promptCancelledError() });
+
+    await fixture.componentInstance.confirmUnlinkOidc();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([]);
+    expect(fixture.componentInstance.oidcUnlinking()).toBe(false);
+    expect(fixture.componentInstance.oidcAuthorizedSubject()).toBe('subject-123');
   });
 
   it('reports a failed unlink of OIDC account', async () => {

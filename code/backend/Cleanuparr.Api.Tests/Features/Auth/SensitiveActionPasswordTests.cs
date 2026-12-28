@@ -113,6 +113,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithoutPassword_IsRefused(string action)
     {
         using HttpResponseMessage response = await _client.SendAsync(BuildRequest(action));
@@ -129,6 +131,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithWrongPassword_IsRefusedAsInvalidPassword(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -150,6 +154,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithRightPassword_Succeeds(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -167,6 +173,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithNonAsciiPassword_Succeeds(string action)
     {
         await SetPasswordHashAsync(NonAsciiPasswordHash);
@@ -186,6 +194,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithJwt_WithoutPassword_IsRefused(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -205,6 +215,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithJwt_WithRightPassword_Succeeds(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -224,6 +236,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithApiKey_WithoutPassword_IsRefused(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -243,6 +257,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
     [InlineData("plex-link-verify")]
     [InlineData("update-oidc")]
     [InlineData("oidc-link")]
+    [InlineData("plex-unlink")]
+    [InlineData("oidc-unlink")]
     public async Task WithApiKey_WithRightPassword_Succeeds(string action)
     {
         HttpRequestMessage request = BuildRequest(action);
@@ -556,6 +572,8 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
                 Content = JsonContent.Create(new { enabled = false })
             },
             "oidc-link" => new HttpRequestMessage(HttpMethod.Post, "/api/account/oidc/link"),
+            "plex-unlink" => new HttpRequestMessage(HttpMethod.Delete, "/api/account/plex/link"),
+            "oidc-unlink" => new HttpRequestMessage(HttpMethod.Delete, "/api/account/oidc/link"),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
         };
     }
