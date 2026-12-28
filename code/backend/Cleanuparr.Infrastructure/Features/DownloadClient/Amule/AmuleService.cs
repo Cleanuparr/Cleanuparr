@@ -11,9 +11,16 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 public partial class AmuleService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, ISeedingCleanupCapable, IErrorRecoveryCapable, IFileListingCapable, IClientClaimedPathsCapable
 {
     private static readonly Version MinimumVersion = new(3, 2, 0);
+    private static readonly TimeSpan ListLifetime = TimeSpan.FromSeconds(10);
 
     private readonly IAmuleClientWrapper _client;
     private readonly TimeProvider _timeProvider;
+    private List<AmuleDownload>? _downloads;
+    private DateTimeOffset? _downloadsLoadedAt;
+    private List<AmuleCategory>? _categories;
+    private DateTimeOffset? _categoriesLoadedAt;
+    private List<AmuleSharedFile>? _sharedFiles;
+    private DateTimeOffset? _sharedFilesLoadedAt;
 
     public AmuleService(
         ILogger<AmuleService> logger,
@@ -132,23 +139,88 @@ public partial class AmuleService : DownloadService, IOrphanClaimsCapable, IQueu
     private async Task<List<AmuleDownload>> GetDownloadListAsync() =>
         await _client.GetDownloadsAsync() ?? throw new AmuleClientException("aMule returned no download list");
 
+    private async Task<List<AmuleDownload>> GetCachedDownloadListAsync()
+    {
+        if (_downloads is not null
+            && _downloadsLoadedAt is DateTimeOffset loadedAt
+            && _timeProvider.GetUtcNow() - loadedAt < ListLifetime)
+        {
+            return _downloads;
+        }
+
+        List<AmuleDownload> downloads = await GetDownloadListAsync();
+        _downloads = downloads;
+        _downloadsLoadedAt = _timeProvider.GetUtcNow();
+        return downloads;
+    }
+
+    private async Task<List<AmuleCategory>> GetCachedCategoriesAsync()
+    {
+        if (_categories is not null
+            && _categoriesLoadedAt is DateTimeOffset loadedAt
+            && _timeProvider.GetUtcNow() - loadedAt < ListLifetime)
+        {
+            return _categories;
+        }
+
+        List<AmuleCategory>? categories = await _client.GetCategoriesAsync();
+        if (categories is null)
+        {
+            return [];
+        }
+
+        _categories = categories;
+        _categoriesLoadedAt = _timeProvider.GetUtcNow();
+        return categories;
+    }
+
+    private async Task<List<AmuleSharedFile>?> GetCachedSharedFilesAsync()
+    {
+        if (_sharedFiles is not null
+            && _sharedFilesLoadedAt is DateTimeOffset loadedAt
+            && _timeProvider.GetUtcNow() - loadedAt < ListLifetime)
+        {
+            return _sharedFiles;
+        }
+
+        List<AmuleSharedFile>? shared = await _client.GetSharedAsync();
+        if (shared is null)
+        {
+            return null;
+        }
+
+        _sharedFiles = shared;
+        _sharedFilesLoadedAt = _timeProvider.GetUtcNow();
+        return shared;
+    }
+
+    private void ClearLists()
+    {
+        _downloads = null;
+        _downloadsLoadedAt = null;
+        _categories = null;
+        _categoriesLoadedAt = null;
+        _sharedFiles = null;
+        _sharedFilesLoadedAt = null;
+    }
+
     /// <summary>
     /// Finds the download an *arr id points at, in the queue or among the finished shared files, or null when aMule has neither.
     /// </summary>
     private async Task<AmuleItemWrapper?> FindDownloadAsync(string downloadId)
     {
-        List<AmuleDownload> downloads = await GetDownloadListAsync();
+        List<AmuleDownload> downloads = await GetCachedDownloadListAsync();
         AmuleDownload? match = downloads.FirstOrDefault(x => AmuleDownloadIdMatcher.IsMatch(downloadId, x.Hash ?? string.Empty));
 
         if (match is not null)
         {
-            List<AmuleCategory> categories = await GetCategoriesAsync();
+            List<AmuleCategory> categories = await GetCachedCategoriesAsync();
             AmuleCategory? category = categories.FirstOrDefault(x => x.Index == match.CategoryIndex);
 
             return new AmuleItemWrapper(match, category?.Name ?? string.Empty, category?.SavePath ?? string.Empty, downloadId.ToLowerInvariant());
         }
 
-        List<AmuleSharedFile>? shared = await _client.GetSharedAsync();
+        List<AmuleSharedFile>? shared = await GetCachedSharedFilesAsync();
         AmuleSharedFile? finished = shared?.FirstOrDefault(x => !x.Incomplete && AmuleDownloadIdMatcher.IsMatch(downloadId, x.Hash ?? string.Empty));
 
         if (finished is null)
@@ -165,7 +237,7 @@ public partial class AmuleService : DownloadService, IOrphanClaimsCapable, IQueu
 
         return new AmuleItemWrapper(
             detail,
-            ResolveCategoryName(detail.Directory, await GetCategoriesAsync()),
+            ResolveCategoryName(detail.Directory, await GetCachedCategoriesAsync()),
             _timeProvider.GetUtcNow(),
             downloadId.ToLowerInvariant());
     }
