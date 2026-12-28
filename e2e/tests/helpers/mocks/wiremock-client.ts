@@ -35,6 +35,9 @@ export interface Mapping {
   response: MappingResponse;
   priority?: number;
   metadata?: Record<string, unknown>;
+  scenarioName?: string;
+  requiredScenarioState?: string;
+  newScenarioState?: string;
 }
 
 export interface LoggedRequest {

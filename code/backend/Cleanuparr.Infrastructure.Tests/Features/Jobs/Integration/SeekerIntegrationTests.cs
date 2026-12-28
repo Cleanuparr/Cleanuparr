@@ -4,6 +4,7 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Features.Seeker;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.State;
 using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -224,5 +225,195 @@ public class SeekerIntegrationTests : IDisposable
         // Assert: No command tracker saved (dry run)
         var trackers = await _fixture.EventsContext.SeekerCommandTrackers.ToListAsync();
         trackers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReplacementSearch_RowAddedDuringSearch_SurvivesAndIsSearchedOnNextRun()
+    {
+        ArrInstance instance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = instance.Id,
+            ItemId = 42,
+            Title = "Original Movie",
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        bool added = false;
+        _fixture.ArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(_ =>
+            {
+                if (!added)
+                {
+                    added = true;
+                    _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+                    {
+                        ArrInstanceId = instance.Id,
+                        ItemId = 42,
+                        Title = "Late Movie",
+                    });
+                    _fixture.EventsContext.SaveChanges();
+                }
+
+                return Task.FromResult<long?>(100L);
+            });
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.ToListAsync();
+        remaining.Count.ShouldBe(1);
+        remaining[0].Title.ShouldBe("Late Movie");
+
+        await sut.ExecuteAsync();
+
+        await _fixture.ArrClient.Received(2)
+            .SearchItemAsync(instance, Arg.Any<SearchItem>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReplacementSearch_RemovesWaitingDuplicatesAndKeepsRowAddedDuringSearch()
+    {
+        ArrInstance instance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = instance.Id,
+            ItemId = 42,
+            Title = "Original Movie",
+        });
+        _fixture.EventsContext.SearchQueue.AddRange(
+            Enumerable.Range(0, 250).Select(index => new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = $"Duplicate {index}",
+            }));
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        _fixture.ArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(_ =>
+            {
+                _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+                {
+                    ArrInstanceId = instance.Id,
+                    ItemId = 42,
+                    Title = "Late Movie",
+                });
+                _fixture.EventsContext.SaveChanges();
+                return Task.FromResult<long?>(100L);
+            });
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.ToListAsync();
+        remaining.Count.ShouldBe(1);
+        remaining[0].Title.ShouldBe("Late Movie");
+    }
+
+    [Fact]
+    public async Task ReplacementSearch_WhenSearchFails_RemovesWaitingDuplicatesAndKeepsRowAddedDuringSearch()
+    {
+        ArrInstance instance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.EventsContext.SearchQueue.AddRange(
+            new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = "Original Movie",
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = "Waiting Movie",
+            });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        _fixture.ArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(_ =>
+            {
+                _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+                {
+                    ArrInstanceId = instance.Id,
+                    ItemId = 42,
+                    Title = "Late Movie",
+                });
+                _fixture.EventsContext.SaveChanges();
+                return Task.FromException<long?>(new HttpRequestException("arr down"));
+            });
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.ToListAsync();
+        remaining.Count.ShouldBe(1);
+        remaining[0].Title.ShouldBe("Late Movie");
+        (await _fixture.EventsContext.Events.CountAsync(e => e.EventType == EventType.SearchTriggered)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReplacementSearch_DryRun_RemovesOnlyDryRunRowsAndKeepsRowAddedDuringSearch()
+    {
+        _fixture.DryRunInterceptor.IsDryRunEnabled().Returns(true);
+
+        ArrInstance instance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.EventsContext.SearchQueue.AddRange(
+            new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = "Dry Run Movie",
+                IsDryRun = true,
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = "Dry Run Waiting Movie",
+                IsDryRun = true,
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = instance.Id,
+                ItemId = 42,
+                Title = "Normal Movie",
+            });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        _fixture.ArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(_ =>
+            {
+                _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+                {
+                    ArrInstanceId = instance.Id,
+                    ItemId = 42,
+                    Title = "Late Dry Run Movie",
+                    IsDryRun = true,
+                });
+                _fixture.EventsContext.SaveChanges();
+                return Task.FromResult<long?>(100L);
+            });
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.ToListAsync();
+        remaining.Count.ShouldBe(2);
+        remaining.ShouldContain(item => item.Title == "Normal Movie");
+        remaining.ShouldContain(item => item.Title == "Late Dry Run Movie");
     }
 }
