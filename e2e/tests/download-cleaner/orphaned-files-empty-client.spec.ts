@@ -194,6 +194,8 @@ test.describe.serial('Orphaned files cleanup — client with no torrents', () =>
     test.setTimeout(60_000);
 
     const fresh = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'fresh.bin'), 'orphan');
+    const twoMinutesAgo = (Date.now() - 120_000) / 1000;
+    utimesSync(fresh, twoMinutesAgo, twoMinutesAgo);
     await configureOrphanedFiles(clientId, { minFileAgeHours: 1 });
 
     const res = await triggerJob(token, 'DownloadCleaner');

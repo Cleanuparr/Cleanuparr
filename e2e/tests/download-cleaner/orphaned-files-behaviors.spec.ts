@@ -287,6 +287,8 @@ test.describe.serial('Orphaned files cleanup — behaviors', () => {
     test.setTimeout(60_000);
 
     const fresh = takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_SCAN_DIR, 'too-fresh.bin'));
+    const twoMinutesAgo = (Date.now() - 120_000) / 1000;
+    utimesSync(fresh, twoMinutesAgo, twoMinutesAgo);
     await createControlClient({ minFileAgeHours: 0 });
     takeAgedFile(ORPHAN_FILES_VOLUME, join(HOST_CONTROL_SCAN_DIR, 'control-move.bin'));
     await configureOrphanedFiles({ minFileAgeHours: 1 });
