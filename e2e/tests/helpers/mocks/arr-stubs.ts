@@ -143,12 +143,13 @@ export async function readDeletes(arr: WireMockClient): Promise<DeleteCall[]> {
   });
 }
 
-export function arrCommandTriggerStub(commandId = 1): Mapping {
+export function arrCommandTriggerStub(commandId = 1, delayMs = 0): Mapping {
   return {
     request: { method: 'POST', urlPath: '/api/v3/command' },
     response: {
       status: 201,
       jsonBody: { id: commandId, name: 'AutomaticSearch', status: 'queued' },
+      ...(delayMs > 0 ? { fixedDelayMilliseconds: delayMs } : {}),
     },
   };
 }
