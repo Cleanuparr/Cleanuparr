@@ -8,6 +8,7 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
+using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -25,6 +26,7 @@ using Cleanuparr.Persistence.Models.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using QBittorrent.Client;
 using Shouldly;
 using Xunit;
 
@@ -443,6 +445,46 @@ public class DownloadCleanerIntegrationTests : IDisposable
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(downloadService);
         _fixture.SetupArrQueueReader();
+
+        DownloadCleaner sut = CreateSut();
+
+        // Act
+        Task executeTask = sut.ExecuteAsync();
+        await _fixture.TimeProvider.AdvanceUntilCompleted(executeTask);
+
+        // Assert
+        downloadService.DeletedHashes.ShouldBe([normalHash]);
+    }
+
+    [Fact]
+    public async Task ClientReplyWithNaNRatio_CleanupKeepsItAndRemovesTheNormalTorrent()
+    {
+        // Arrange
+        const string badHash = "cccccccccccccccccccccccccccccccc";
+        const string normalHash = "dddddddddddddddddddddddddddddddd";
+        ITorrentItemWrapper bad = new QBitItemWrapper(
+            new TorrentInfo
+            {
+                Hash = badHash,
+                Name = "Bad ratio",
+                Category = "completed",
+                Ratio = double.NaN,
+                SeedingTime = TimeSpan.FromHours(10),
+            },
+            new List<TorrentTracker>(),
+            isPrivate: false);
+        ITorrentItemWrapper normal = new QBitItemWrapper(
+            new TorrentInfo
+            {
+                Hash = normalHash,
+                Name = "Normal ratio",
+                Category = "completed",
+                Ratio = 2.0,
+                SeedingTime = TimeSpan.FromHours(10),
+            },
+            new List<TorrentTracker>(),
+            isPrivate: false);
+        RecordingDownloadService downloadService = SetupSeedingRuleRun(SeedingRuleAction.Delete, bad, normal);
 
         DownloadCleaner sut = CreateSut();
 

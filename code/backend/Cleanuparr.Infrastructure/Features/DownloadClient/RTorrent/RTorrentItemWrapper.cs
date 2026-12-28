@@ -53,7 +53,7 @@ public sealed class RTorrentItemWrapper : ITorrentItemWrapper
     /// <summary>
     /// Ratio from rTorrent (returned as ratio * 1000, so divide by 1000)
     /// </summary>
-    public double Ratio => Info.Ratio / 1000.0;
+    public double Ratio => FiniteNumber.OrZero(Info.Ratio / 1000.0);
 
     /// <inheritdoc/>
     /// <remarks>rTorrent does not expose seeder counts; always returns <see langword="null"/>.</remarks>

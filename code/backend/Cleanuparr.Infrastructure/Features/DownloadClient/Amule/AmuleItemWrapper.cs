@@ -60,7 +60,9 @@ public sealed class AmuleItemWrapper : ITorrentItemWrapper
         Size = sharedFile.SizeBytes;
         DownloadedBytes = sharedFile.SizeBytes;
         CompletionPercentage = 100.0;
-        Ratio = sharedFile.SizeBytes > 0 ? sharedFile.UploadedBytesTotal / (double)sharedFile.SizeBytes : 0.0;
+        Ratio = sharedFile.SizeBytes > 0
+            ? FiniteNumber.OrZero(sharedFile.UploadedBytesTotal / (double)sharedFile.SizeBytes)
+            : 0.0;
         DateTimeOffset? sharedSince = UnixTime.FromUnixTimeSecondsOrNull(sharedFile.SharedSinceAt);
         SeedingTimeSeconds = sharedSince is { } since
             ? Math.Max(0, (long)(now - since).TotalSeconds)

@@ -202,6 +202,23 @@ public class DelugeItemWrapperTests
     }
 
     [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void Ratio_NotFiniteValue_ReturnsZero(float ratio)
+    {
+        DownloadStatus downloadStatus = new()
+        {
+            Ratio = ratio,
+            Trackers = new List<Tracker>(),
+            DownloadLocation = "/test/path"
+        };
+        DelugeItemWrapper wrapper = new(downloadStatus);
+
+        wrapper.Ratio.ShouldBe(0.0);
+    }
+
+    [Theory]
     [InlineData(3600UL, 3600L)] // 1 hour
     [InlineData(0UL, 0L)]
     [InlineData(86400UL, 86400L)] // 1 day

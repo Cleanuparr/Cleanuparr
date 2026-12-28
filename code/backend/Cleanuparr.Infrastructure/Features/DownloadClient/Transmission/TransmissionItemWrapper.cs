@@ -43,7 +43,7 @@ public sealed class TransmissionItemWrapper : ITorrentItemWrapper
 
     public long DownloadSpeed => Info.RateDownload ?? 0;
     
-    public double Ratio => Info.uploadRatio ?? 0.0;
+    public double Ratio => FiniteNumber.OrZero(Info.uploadRatio ?? 0.0);
 
     /// <inheritdoc/>
     /// <remarks>Returns the maximum <c>SeederCount</c> across all tracker stats, or <see langword="null"/> when tracker stats are missing/unscraped.</remarks>

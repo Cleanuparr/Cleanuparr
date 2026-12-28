@@ -172,6 +172,18 @@ public class TransmissionItemWrapperTests
     }
 
     [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Ratio_NotFiniteValue_ReturnsZero(double uploadRatio)
+    {
+        TorrentInfo torrentInfo = new() { uploadRatio = uploadRatio };
+        TransmissionItemWrapper wrapper = new(torrentInfo);
+
+        wrapper.Ratio.ShouldBe(0.0);
+    }
+
+    [Theory]
     [InlineData(3600L, 3600L)] // 1 hour
     [InlineData(0L, 0L)]
     [InlineData(-1L, -1L)] // Unknown/infinite

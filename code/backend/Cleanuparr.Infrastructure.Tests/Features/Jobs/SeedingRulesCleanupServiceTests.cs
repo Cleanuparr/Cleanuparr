@@ -666,6 +666,43 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task SkipsTorrent_WhenRatioIsNotFinite(double ratio)
+    {
+        AddRule("movies", maxRatio: 5);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenMaxSeedTimeIsInfinite()
+    {
+        AddRule("movies", maxRatio: -1, maxSeedTime: double.PositiveInfinity);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Error, "Failed to clean downloads for").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SkipsTorrent_WhenMinSeedTimeIsInfinite()
+    {
+        AddRule("movies", maxRatio: 0, minSeedTime: double.PositiveInfinity);
+        IPlainSeedingClient client = CreateClient();
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        DeletedHashes(client).ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Error, "Failed to clean downloads for").ShouldBeFalse();
+    }
+
+    [Theory]
     [InlineData(DownloadClientTypeName.Deluge)]
     [InlineData(DownloadClientTypeName.Transmission)]
     [InlineData(DownloadClientTypeName.uTorrent)]

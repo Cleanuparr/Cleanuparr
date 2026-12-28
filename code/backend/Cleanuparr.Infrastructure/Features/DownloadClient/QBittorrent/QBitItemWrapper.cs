@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent.Extensions;
 using Cleanuparr.Infrastructure.Services;
@@ -44,7 +45,7 @@ public sealed class QBitItemWrapper : ITorrentItemWrapper
 
     public long DownloadSpeed => Info.DownloadSpeed;
     
-    public double Ratio => Info.Ratio;
+    public double Ratio => FiniteNumber.OrZero(Info.Ratio);
 
     /// <inheritdoc/>
     public int? SeederCount => Info.TotalSeeds;

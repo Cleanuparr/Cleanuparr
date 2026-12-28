@@ -313,18 +313,27 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     private bool DownloadReachedRatio(double ratio, TimeSpan seedingTime, ISeedingRule seedingRule)
     {
-        if (seedingRule.MaxRatio < 0)
+        if (!double.IsFinite(ratio) || !double.IsFinite(seedingRule.MaxRatio) || seedingRule.MaxRatio < 0)
+        {
+            return false;
+        }
+
+        if (!double.IsFinite(seedingRule.MinSeedTime))
         {
             return false;
         }
 
         string downloadName = ContextProvider.Get<string>(ContextProvider.Keys.ItemName);
-        TimeSpan minSeedingTime = TimeSpan.FromHours(seedingRule.MinSeedTime);
 
-        if (seedingRule.MinSeedTime > 0 && seedingTime < minSeedingTime)
+        if (seedingRule.MinSeedTime > 0)
         {
-            _logger.LogDebug("skip | download has not reached MIN_SEED_TIME | {Name}", downloadName);
-            return false;
+            TimeSpan minSeedingTime = TimeSpan.FromHours(seedingRule.MinSeedTime);
+
+            if (seedingTime < minSeedingTime)
+            {
+                _logger.LogDebug("skip | download has not reached MIN_SEED_TIME | {Name}", downloadName);
+                return false;
+            }
         }
 
         if (ratio < seedingRule.MaxRatio)
@@ -394,7 +403,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     private bool DownloadReachedMaxSeedTime(TimeSpan seedingTime, ISeedingRule seedingRule)
     {
-        if (seedingRule.MaxSeedTime < 0)
+        if (!double.IsFinite(seedingRule.MaxSeedTime) || seedingRule.MaxSeedTime < 0)
         {
             return false;
         }

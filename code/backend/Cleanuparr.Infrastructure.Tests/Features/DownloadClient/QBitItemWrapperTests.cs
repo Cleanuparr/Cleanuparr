@@ -221,6 +221,18 @@ public class QBitItemWrapperTests
         result.ShouldBe(expectedRatio);
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Ratio_NotFiniteValue_ReturnsZero(double ratio)
+    {
+        TorrentInfo torrentInfo = new() { Ratio = ratio };
+        QBitItemWrapper wrapper = new(torrentInfo, new List<TorrentTracker>(), false);
+
+        wrapper.Ratio.ShouldBe(0.0);
+    }
+
     [Fact]
     public void SeederCount_ReturnsTotalSeeds()
     {

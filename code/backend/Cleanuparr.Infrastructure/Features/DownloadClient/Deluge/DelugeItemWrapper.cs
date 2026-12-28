@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Services;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
@@ -41,7 +42,7 @@ public sealed class DelugeItemWrapper : ITorrentItemWrapper
 
     public long DownloadSpeed => Info.DownloadSpeed;
     
-    public double Ratio => Info.Ratio;
+    public double Ratio => FiniteNumber.OrZero(Info.Ratio);
 
     /// <inheritdoc/>
     public int? SeederCount => Info.TotalSeeds;

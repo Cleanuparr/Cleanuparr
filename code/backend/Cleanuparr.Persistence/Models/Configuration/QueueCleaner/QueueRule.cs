@@ -110,7 +110,7 @@ public abstract record QueueRule : IConfig
     
     protected bool MatchesCompletionPercentage(double completionPercentage)
     {
-        if (MaxCompletionPercentage < MinCompletionPercentage)
+        if (!double.IsFinite(completionPercentage) || MaxCompletionPercentage < MinCompletionPercentage)
         {
             return false;
         }
