@@ -46,7 +46,6 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   REGISTRY_IMAGE: ghcr.io/cleanuparr/cleanuparr
@@ -55,6 +54,7 @@ jobs:
   # Compute tags, version, and push decision for downstream jobs
   prepare:
     runs-on: ubuntu-latest
+    permissions: {}
     outputs:
       tags: ${{ steps.build-info.outputs.tags }}
       version: ${{ steps.build-info.outputs.version }}
@@ -147,6 +147,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     needs: [prepare]
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
