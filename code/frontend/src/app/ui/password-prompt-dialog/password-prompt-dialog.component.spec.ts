@@ -26,6 +26,13 @@ describe('PasswordPromptDialogComponent', () => {
     return Array.from(fixture.nativeElement.querySelectorAll('.password-prompt__footer button'));
   }
 
+  function typedPassword(): string {
+    const component = fixture.componentInstance as unknown as {
+      passwordForm: { password: () => { value: () => string } };
+    };
+    return component.passwordForm.password().value();
+  }
+
   function type(value: string): void {
     const field = input();
     field.value = value;
@@ -60,6 +67,7 @@ describe('PasswordPromptDialogComponent', () => {
 
     await expect(result).resolves.toBe('s3cret');
     expect(fixture.nativeElement.querySelector('.password-prompt-backdrop')).toBeNull();
+    expect(typedPassword()).toBe('');
   });
 
   it('shows the error from a wrong password', async () => {
@@ -83,32 +91,51 @@ describe('PasswordPromptDialogComponent', () => {
     await expect(result).resolves.toBe('s3cret');
   });
 
-  it('cancels on Escape', async () => {
+  it('cancels on Escape and clears the typed password', async () => {
     const result = prompt.prompt();
     fixture.detectChanges();
     await fixture.whenStable();
+    type('s3cret');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
 
     await expect(result).resolves.toBeNull();
     expect(fixture.nativeElement.querySelector('.password-prompt-backdrop')).toBeNull();
+    expect(typedPassword()).toBe('');
   });
 
   it('cancels on backdrop click and leaves the footer Cancel button working', async () => {
     const first = prompt.prompt();
     fixture.detectChanges();
     await fixture.whenStable();
+    type('backdrop-secret');
     (fixture.nativeElement.querySelector('.password-prompt-backdrop') as HTMLElement).click();
     fixture.detectChanges();
     await expect(first).resolves.toBeNull();
+    expect(typedPassword()).toBe('');
 
     const second = prompt.prompt();
     fixture.detectChanges();
     await fixture.whenStable();
+    type('button-secret');
     buttons()[0].click();
     fixture.detectChanges();
     await expect(second).resolves.toBeNull();
+    expect(typedPassword()).toBe('');
+  });
+
+  it('clears the typed password when the prompt is cancelled externally', async () => {
+    const result = prompt.prompt();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    type('s3cret');
+
+    prompt.cancel();
+    fixture.detectChanges();
+
+    await expect(result).resolves.toBeNull();
+    expect(typedPassword()).toBe('');
   });
 
   it('clears the previous password when prompted again', async () => {

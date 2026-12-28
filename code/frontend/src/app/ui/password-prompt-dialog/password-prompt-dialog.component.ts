@@ -32,9 +32,8 @@ export class PasswordPromptDialogComponent {
 
   constructor() {
     effect(() => {
-      if (this.prompt.state()) {
-        untracked(() => this.model.set({ password: '' }));
-      }
+      this.prompt.state();
+      untracked(() => this.model.set({ password: '' }));
     });
   }
 
