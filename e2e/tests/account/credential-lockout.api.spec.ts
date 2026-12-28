@@ -10,7 +10,7 @@ async function waitOutLockout(response: Response): Promise<void> {
   await sleep(seconds * 1000 + 300);
 }
 
-test.describe.serial('Account — credential lockout across actions', () => {
+test.describe.serial('Account: credential lockout across actions', () => {
   test('wrong password attempts count across password, username and 2FA setup', async ({
     api,
     anonymousApi,
