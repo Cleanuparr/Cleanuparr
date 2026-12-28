@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
 import { ensureAdminAccount, waitForApp } from '../helpers/api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
+import { qbitLoginOkStub } from '../helpers/mocks/download-client-stubs';
 import { appImage } from '../helpers/test-lifecycle';
 
 const STOP_TIMEOUT_SECONDS = 10;
@@ -243,6 +244,73 @@ test.describe('Core: shutdown', () => {
       await loginAdmin(restartedApi);
 
       const jobRes = await restartedApi.jobs.get('CustomFormatScoreSyncer');
+      expect(jobRes.status).toBe(200);
+      const job = (await jobRes.json()) as { lastRunStatus?: string | null; lastRunError?: string | null };
+      expect(job.lastRunStatus).toBe('Failed');
+      expect(job.lastRunError).toBe(SHUTDOWN_MESSAGE);
+    } finally {
+      removeThrowaway(name, volume);
+    }
+  });
+
+  test('stops within the docker timeout while the download cleaner waits on a slow torrent list', async ({ mocks }) => {
+    test.setTimeout(120_000);
+
+    const suffix = randomUUID().slice(0, 8);
+    const name = `cleanuparr-shutdown-cleaner-${suffix}`;
+    const volume = `cleanuparr-shutdown-cleaner-${suffix}`;
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    docker(['volume', 'create', volume]);
+
+    try {
+      startContainer(name, volume, port);
+      const api = await createAdmin(baseUrl);
+
+      await mocks.downloadClient.stubMany([
+        qbitLoginOkStub(),
+        {
+          request: { method: 'GET', urlPath: '/api/v2/app/webapiVersion' },
+          response: { status: 200, body: '2.11.4', headers: { 'Content-Type': 'text/plain' } },
+        },
+        {
+          request: { method: 'GET', urlPath: '/api/v2/torrents/info' },
+          response: { status: 200, jsonBody: [], fixedDelayMilliseconds: 30_000 },
+        },
+      ]);
+
+      const created = await api.downloadClient.create(
+        buildDownloadClientPayload('qbittorrent', {
+          name: `slow-list-${suffix}`,
+          host: TEST_CONFIG.mocks.downloadClientUrl,
+          username: 'admin',
+          password: 'admin',
+        }),
+      );
+      expect(created.status).toBeLessThan(300);
+
+      const cleanerConfig = await (await api.downloadCleaner.getConfig()).json();
+      const updated = await api.downloadCleaner.updateConfig({ ...cleanerConfig, enabled: true });
+      expect(updated.ok, `download cleaner config update: ${updated.status} ${await updated.text()}`).toBe(true);
+
+      const findLists = () => mocks.downloadClient.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/info' });
+      const baseline = (await findLists()).length;
+
+      const trigger = await api.jobs.trigger('DownloadCleaner');
+      expect(trigger.status).toBe(200);
+
+      await waitForWireMockRequests(findLists, baseline + 1);
+
+      const { elapsedMs, exitCode } = stopContainer(name);
+      expect(elapsedMs, `docker stop took ${elapsedMs}ms`).toBeLessThan(10_000);
+      expect(exitCode).not.toBe(137);
+
+      docker(['start', name]);
+      const restartedApi = new CleanuparrApi({ baseUrl });
+      await waitForApp(restartedApi.client);
+      await loginAdmin(restartedApi);
+
+      const jobRes = await restartedApi.jobs.get('DownloadCleaner');
       expect(jobRes.status).toBe(200);
       const job = (await jobRes.json()) as { lastRunStatus?: string | null; lastRunError?: string | null };
       expect(job.lastRunStatus).toBe('Failed');
