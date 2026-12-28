@@ -60,11 +60,17 @@ public sealed record ArrInstanceRequest
         instance.Version = Version;
     }
 
-    private static Uri ParseUrl(string value, string fieldName)
+    internal static Uri ParseUrl(string value, string fieldName)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
             throw new CustomValidationException($"{fieldName} is not a valid URL");
+        }
+
+        if (uri.UserInfo.Length > 0)
+        {
+            throw new CustomValidationException(
+                $"Credentials in the {fieldName} are not supported. Use the API key field instead.");
         }
 
         return uri;
