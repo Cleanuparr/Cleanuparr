@@ -381,15 +381,15 @@ describe('AccountSettingsComponent', () => {
     expect(fixture.componentInstance.oidcSaved()).toBe(false);
   });
 
-  it('keeps the OIDC settings unsaved without a toast when the prompt is cancelled', async () => {
+  it('keeps the OIDC settings unsaved without a toast when the prompt is cancelled', () => {
     const { fixture, toasts } = setup({ oidc: ENABLED_OIDC, saveError: promptCancelledError() });
 
-    await fixture.componentInstance.saveOidcConfig();
+    button(fixture, 'Save OIDC Settings').click();
     fixture.detectChanges();
 
     expect(toasts).toEqual([]);
-    expect(fixture.componentInstance.oidcSaving()).toBe(false);
-    expect(fixture.componentInstance.oidcSaved()).toBe(false);
+    expect(button(fixture, 'Save OIDC Settings').disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Saved!');
   });
 
   it('clears the linking state without a toast when the prompt is cancelled', () => {
@@ -458,12 +458,15 @@ describe('AccountSettingsComponent', () => {
   it('clears the unlinking state without a toast when the prompt is cancelled', async () => {
     const { fixture, toasts } = setup({ oidc: ENABLED_OIDC, unlinkError: promptCancelledError() });
 
-    await fixture.componentInstance.confirmUnlinkOidc();
+    button(fixture, 'Unlink').click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(toasts).toEqual([]);
-    expect(fixture.componentInstance.oidcUnlinking()).toBe(false);
-    expect(fixture.componentInstance.oidcAuthorizedSubject()).toBe('subject-123');
+    expect(button(fixture, 'Unlink').disabled).toBe(false);
+    expect(
+      fixture.nativeElement.querySelector('.oidc-link-section__subject')!.textContent!.trim(),
+    ).toBe('subject-123');
   });
 
   it('reports a failed unlink of OIDC account', async () => {
