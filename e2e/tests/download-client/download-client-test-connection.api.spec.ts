@@ -125,6 +125,26 @@ test.describe('DownloadClient — test connection', () => {
     expect(res.ok).toBe(false);
   });
 
+  test('sabnzbd: proxy error page echoing the api key is masked in the reply', async ({ api, mocks }) => {
+    const apiKey = 's3cr3t+key/1=';
+    const encodedApiKey = encodeURIComponent(apiKey);
+    await mocks.downloadClient.stub(DownloadClientStubs.sabErrorPageEchoingApiKeyStub(encodedApiKey));
+
+    const res = await api.downloadClient.test(
+      buildDownloadClientPayload('sabnzbd', {
+        name: 'sab-conn-error-page',
+        host: TEST_CONFIG.mocks.downloadClientUrl,
+        apiKey,
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(text).toContain('apikey=***');
+    expect(text).not.toContain(apiKey);
+    expect(text).not.toContain(encodedApiKey);
+  });
+
   // Reproduces #6: a new api key paired with the masked password placeholder must
   // use the new key, not the stored one WireMock has already been told to reject.
   test('sabnzbd: a new api key with a placeholder password succeeds', async ({ api, mocks }) => {

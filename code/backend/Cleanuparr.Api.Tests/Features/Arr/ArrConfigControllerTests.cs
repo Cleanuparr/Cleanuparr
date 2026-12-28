@@ -232,6 +232,29 @@ public class ArrConfigControllerTests : IDisposable
         (await _dataContext.ArrInstances.CountAsync()).ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("http://user:secret@sonarr.test:8989", null, "Credentials in the URL are not supported. Use the API key field instead.")]
+    [InlineData("http://sonarr.test:8989", "https://user:secret@sonarr.example.com", "Credentials in the External URL are not supported. Use the API key field instead.")]
+    [InlineData("http://user:secret@sonarr.test:8989", "https://user:secret@sonarr.example.com", "Credentials in the URL are not supported. Use the API key field instead.")]
+    public async Task CreateSonarrInstance_UrlWithCredentials_ThrowsValidationException(string url, string? externalUrl, string message)
+    {
+        ArrInstanceRequest request = new()
+        {
+            Name = "test",
+            Url = url,
+            ExternalUrl = externalUrl,
+            ApiKey = "k",
+            Version = 4f,
+        };
+
+        Cleanuparr.Domain.Exceptions.CustomValidationException exception =
+            await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+                () => _controller.CreateSonarrInstance(request));
+
+        exception.Message.ShouldBe(message);
+        (await _dataContext.ArrInstances.CountAsync()).ShouldBe(0);
+    }
+
     #endregion
 
     #region Update instance
@@ -353,6 +376,91 @@ public class ArrConfigControllerTests : IDisposable
         ArrInstance saved = await _dataContext.ArrInstances.AsNoTracking().FirstAsync(i => i.Id == instance.Id);
         saved.Url.ShouldBe(new Uri("http://orig:8989/new"));
         saved.ApiKey.ShouldBe("stored-key");
+    }
+
+    [Theory]
+    [InlineData("http://user:secret@sonarr.test:8989", null, "Credentials in the URL are not supported. Use the API key field instead.")]
+    [InlineData("http://sonarr.test:8989", "https://user:secret@sonarr.example.com", "Credentials in the External URL are not supported. Use the API key field instead.")]
+    public async Task UpdateSonarrInstance_UrlWithCredentials_ThrowsValidationExceptionWithoutSaving(string url, string? externalUrl, string message)
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance instance = new()
+        {
+            Name = "orig",
+            Url = new Uri("http://orig:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(instance);
+        await _dataContext.SaveChangesAsync();
+
+        ArrInstanceRequest request = new()
+        {
+            Name = "renamed",
+            Url = url,
+            ExternalUrl = externalUrl,
+            ApiKey = "stored-key",
+            Version = 4f,
+        };
+
+        Cleanuparr.Domain.Exceptions.CustomValidationException exception =
+            await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+                () => _controller.UpdateSonarrInstance(instance.Id, request));
+
+        exception.Message.ShouldBe(message);
+        ArrInstance saved = await _dataContext.ArrInstances.AsNoTracking().FirstAsync(i => i.Id == instance.Id);
+        saved.Name.ShouldBe("orig");
+        saved.Url.ShouldBe(new Uri("http://orig:8989"));
+    }
+
+    [Fact]
+    public async Task UpdateSonarrInstance_SavedInstanceWithCredentialsInUrl_CanBeReadButEditIsRefused()
+    {
+        ArrConfig sonarr = await _dataContext.ArrConfigs.FirstAsync(c => c.Type == InstanceType.Sonarr);
+        ArrInstance legacy = new()
+        {
+            Name = "legacy",
+            Url = new Uri("http://user:secret@orig:8989"),
+            ApiKey = "stored-key",
+            ArrConfigId = sonarr.Id,
+            Enabled = true,
+        };
+        _dataContext.ArrInstances.Add(legacy);
+        await _dataContext.SaveChangesAsync();
+
+        IActionResult read = await _controller.GetSonarrConfig();
+        read.ShouldBeOfType<OkObjectResult>();
+
+        ArrInstanceRequest edit = new()
+        {
+            Name = "legacy-renamed",
+            Url = legacy.Url.ToString(),
+            ApiKey = "stored-key",
+            Version = 4f,
+        };
+
+        await Should.ThrowAsync<Cleanuparr.Domain.Exceptions.CustomValidationException>(
+            () => _controller.UpdateSonarrInstance(legacy.Id, edit));
+    }
+
+    [Fact]
+    public async Task TestSonarrInstance_UrlWithCredentials_ReturnsBadRequestWithoutCheck()
+    {
+        TestArrInstanceRequest request = new()
+        {
+            Url = "http://user:secret@sonarr.test:8989",
+            ApiKey = "k",
+            Version = 4f,
+        };
+
+        IActionResult result = await _controller.TestSonarrInstance(request);
+
+        ObjectResult problem = result.ShouldBeOfType<ObjectResult>();
+        problem.StatusCode.ShouldBe(400);
+        problem.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe("Credentials in the URL are not supported. Use the API key field instead.");
+        await _healthChecker.DidNotReceive().CheckAsync(Arg.Any<InstanceType>(), Arg.Any<ArrInstance>());
     }
 
     [Theory]

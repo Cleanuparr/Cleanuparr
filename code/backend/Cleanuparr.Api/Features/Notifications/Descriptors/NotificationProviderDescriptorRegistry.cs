@@ -109,7 +109,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             AppriseConfig config = new()
             {
                 Mode = typedRequest.Mode,
-                Url = typedRequest.Url,
+                Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
                 ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
@@ -127,7 +127,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             return new AppriseConfig
             {
                 Mode = typedRequest.Mode,
-                Url = typedRequest.Url,
+                Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
                 ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
@@ -141,10 +141,10 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             switch (request)
             {
                 case UpdateAppriseProviderRequest update:
-                    ValidateAppriseServerChange(existingConfig, update.Mode, update.Url, update.Key);
+                    ValidateAppriseServerChange(existingConfig, update.Url, update.Key);
                     break;
                 case TestAppriseProviderRequest test:
-                    ValidateAppriseServerChange(existingConfig, test.Mode, test.Url, test.Key);
+                    ValidateAppriseServerChange(existingConfig, test.Url, test.Key);
                     break;
             }
         },
@@ -159,6 +159,11 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             {
                 Name = nameof(AppriseConfig.ServiceUrls),
                 PlaceholderErrorMessage = "Service URLs cannot be a placeholder value"
+            },
+            new NotificationProviderSensitiveField
+            {
+                Name = nameof(AppriseConfig.Url),
+                PlaceholderErrorMessage = "URL cannot be a placeholder value"
             }
         ]
     };
@@ -672,17 +677,15 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
 
     private static void ValidateAppriseServerChange(
         AppriseConfig? existing,
-        AppriseMode mode,
         string url,
         string key)
     {
-        if (mode != AppriseMode.Api)
-        {
-            return;
-        }
-
+        ServerSecretGuard.EnsureUrlPasswordEntered(url, existing?.Url, "password");
         ServerSecretGuard.EnsureSecretEntered(key, existing?.Key, existing?.Url, url, "key");
     }
+
+    private static string ResolveAppriseUrl(string requestedUrl, AppriseConfig? existing)
+        => existing is null ? requestedUrl : SensitiveDataHelper.RestoreUrlPassword(requestedUrl, existing.Url);
 
     private static void ValidateNtfyServerChange(
         NtfyConfig? existing,

@@ -35,7 +35,8 @@ public sealed class AppriseProxy : IAppriseProxy
 
         if (!string.IsNullOrEmpty(parsedUrl.UserInfo))
         {
-            var byteArray = Encoding.ASCII.GetBytes(parsedUrl.UserInfo);
+            string credentials = DecodeUserInfo(parsedUrl.UserInfo);
+            byte[] byteArray = Encoding.UTF8.GetBytes(credentials);
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(byteArray));
         }
 
@@ -47,5 +48,18 @@ public sealed class AppriseProxy : IAppriseProxy
             logTrace: null,
             (message, exception) => exception is null ? new AppriseException(message) : new AppriseException(message, exception),
             StatusCodeMessages);
+    }
+
+    private static string DecodeUserInfo(string userInfo)
+    {
+        int separator = userInfo.IndexOf(':');
+        if (separator < 0)
+        {
+            return Uri.UnescapeDataString(userInfo);
+        }
+
+        string user = Uri.UnescapeDataString(userInfo[..separator]);
+        string password = Uri.UnescapeDataString(userInfo[(separator + 1)..]);
+        return $"{user}:{password}";
     }
 }

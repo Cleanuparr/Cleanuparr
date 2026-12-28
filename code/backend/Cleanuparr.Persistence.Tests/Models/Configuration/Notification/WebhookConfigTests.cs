@@ -76,6 +76,29 @@ public sealed class WebhookConfigTests
     }
 
     [Fact]
+    public void Validate_WithHeaderMissingColon_ReportsPositionWithoutHeaderText()
+    {
+        const string secretText = "secret-token-without-colon";
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(() =>
+            CreateConfig(headers: ["X-Good: value", secretText]).Validate());
+
+        exception.Message.ShouldBe("Header 2 must use the format 'Name: Value'");
+        exception.Message.ShouldNotContain(secretText);
+    }
+
+    [Fact]
+    public void Validate_WithMalformedHeaders_DoesNotEchoHeaderValues()
+    {
+        const string secretValue = "super-secret-value";
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(() =>
+            CreateConfig(headers: [$"Bad Name: {secretValue}"]).Validate());
+
+        exception.Message.ShouldNotContain(secretValue);
+    }
+
+    [Fact]
     public void Validate_WithValueContainingLineBreak_ThrowsValidationException()
     {
         Should.Throw<CustomValidationException>(() => CreateConfig(headers: "X-Api-Key: a\r\nX-Evil: b").Validate());

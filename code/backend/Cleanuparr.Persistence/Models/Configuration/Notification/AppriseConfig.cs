@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -27,6 +28,7 @@ public sealed record AppriseConfig : IConfig
 
     // API mode fields
     [MaxLength(500)]
+    [SensitiveData(SensitiveDataType.UrlPassword)]
     public string Url { get; init; } = string.Empty;
 
     [MaxLength(255)]
@@ -46,6 +48,7 @@ public sealed record AppriseConfig : IConfig
     public string? ServiceUrls { get; init; }
 
     [NotMapped]
+    [JsonIgnore]
     public Uri? Uri
     {
         get

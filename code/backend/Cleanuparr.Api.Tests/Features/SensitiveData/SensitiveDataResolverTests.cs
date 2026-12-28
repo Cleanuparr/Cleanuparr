@@ -426,6 +426,26 @@ public class SensitiveDataResolverTests
     }
 
     [Fact]
+    public void AppriseConfig_UrlPassword_IsMaskedKeepingUserAndAddress()
+    {
+        var config = new AppriseConfig
+        {
+            Mode = AppriseMode.Api,
+            Url = "http://user:p%40ss%3Aword@apprise.example.com:8000/base?x=1",
+            Key = "apprise-config-key",
+        };
+
+        var json = JsonSerializer.Serialize(config, _options);
+        var doc = JsonDocument.Parse(json);
+
+        doc.RootElement.GetProperty("url").GetString()
+            .ShouldBe("http://user:••••••••@apprise.example.com:8000/base?x=1");
+        doc.RootElement.TryGetProperty("uri", out _).ShouldBeFalse();
+        json.ShouldNotContain("p%40ss");
+        json.ShouldNotContain("word");
+    }
+
+    [Fact]
     public void AppriseConfig_ServiceUrls_IsMasked_WithAppriseUrlMask()
     {
         var config = new AppriseConfig

@@ -66,5 +66,46 @@ test.describe('Arr — instance CRUD', () => {
       const config = await (await api.arr.getConfig(type)).json();
       expect(config.instances.some((i: { name: string }) => i.name === `${type}-bad-url`)).toBe(false);
     });
+
+    test(`${type}: rejects credentials in url and externalUrl`, async ({ api }) => {
+      const secret = 'very-secret-pass';
+      const internal = await api.arr.createInstance(type, {
+        name: `${type}-cred-url`,
+        url: `http://user:${secret}@localhost:9100`,
+        apiKey: 'k',
+        version: 3,
+      });
+      expect(internal.status).toBe(400);
+      const internalText = await internal.text();
+      expect(internalText).toContain('Credentials in the URL are not supported');
+      expect(internalText).not.toContain(secret);
+
+      const external = await api.arr.createInstance(type, {
+        name: `${type}-cred-external`,
+        url: TEST_CONFIG.mocks.arrUrl,
+        externalUrl: `http://user:${secret}@arr.example.com`,
+        apiKey: 'k',
+        version: 3,
+      });
+      expect(external.status).toBe(400);
+      const externalText = await external.text();
+      expect(externalText).toContain('Credentials in the External URL are not supported');
+      expect(externalText).not.toContain(secret);
+
+      const tested = await api.arr.testInstance(type, {
+        name: `${type}-cred-test`,
+        url: `http://user:${secret}@localhost:9100`,
+        apiKey: 'k',
+        version: 3,
+      });
+      expect(tested.status).toBe(400);
+      expect(await tested.text()).toContain('Credentials in the URL are not supported');
+
+      const config = await (await api.arr.getConfig(type)).json();
+      expect(
+        config.instances.some((i: { name: string }) =>
+          i.name === `${type}-cred-url` || i.name === `${type}-cred-external`),
+      ).toBe(false);
+    });
   }
 });

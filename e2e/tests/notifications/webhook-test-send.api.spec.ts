@@ -76,6 +76,25 @@ test.describe('Notifications: Webhook test send', () => {
     expect(await mocks.notify.findRequests({ urlPath: '/hook-rejected' })).toHaveLength(0);
   });
 
+  test('header without colon reports its position without echoing the text', async ({ api, mocks }) => {
+    const secret = 'secret-header-without-colon';
+    const res = await api.notifications.create('webhook', {
+      name: 'webhook-invalid-header',
+      url: WEBHOOK_URL,
+      method: 'Post',
+      headers: ['X-Good: value', secret],
+      isEnabled: true,
+    });
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(text).toContain("Header 2 must use the format 'Name: Value'");
+    expect(text).not.toContain(secret);
+
+    const list = await (await api.notifications.list()).json();
+    expect(list.providers.some((p: { name: string }) => p.name === 'webhook-invalid-header')).toBe(false);
+    expect(await mocks.notify.findRequests({ urlPath: '/hook' })).toHaveLength(0);
+  });
+
   test('header value a typed parser rejects is sent unchanged', async ({ api, mocks }) => {
     await mocks.notify.stub(NotificationStubs.webhookStub());
 

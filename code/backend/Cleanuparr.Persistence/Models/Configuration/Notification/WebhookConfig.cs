@@ -74,11 +74,13 @@ public sealed partial record WebhookConfig : IConfig
         HashSet<string> seenNames = new(StringComparer.OrdinalIgnoreCase);
         using HttpRequestMessage probe = new();
 
-        foreach (string header in Headers)
+        for (int index = 0; index < Headers.Count; index++)
         {
+            string header = Headers[index];
+
             if (!TrySplitHeader(header, out string name, out string value))
             {
-                throw new CustomValidationException($"Webhook header '{header}' must use the format 'Name: Value'");
+                throw new CustomValidationException($"Header {index + 1} must use the format 'Name: Value'");
             }
 
             if (!HeaderNamePattern().IsMatch(name))

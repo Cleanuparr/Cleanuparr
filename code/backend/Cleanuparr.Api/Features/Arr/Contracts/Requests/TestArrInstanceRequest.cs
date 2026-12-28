@@ -32,7 +32,7 @@ public sealed record TestArrInstanceRequest
         {
             Enabled = true,
             Name = "Test Instance",
-            Url = new Uri(Url),
+            Url = ArrInstanceRequest.ParseUrl(Url, "URL"),
             ApiKey = apiKey,
             ArrConfigId = Guid.Empty,
             Version = Version,

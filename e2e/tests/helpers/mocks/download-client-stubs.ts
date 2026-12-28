@@ -204,6 +204,19 @@ export function sabRejectedApiKeyStub(apiKey: string): Mapping {
   };
 }
 
+/** A proxy error page that echoes the request URL, including the api key. */
+export function sabErrorPageEchoingApiKeyStub(echoedApiKey: string): Mapping {
+  return {
+    request: { method: 'GET', urlPath: '/api', queryParameters: { mode: { equalTo: 'queue' } } },
+    response: {
+      status: 403,
+      body: `Request failed: /api?mode=queue&output=json&apikey=${echoedApiKey}`,
+      headers: { 'Content-Type': 'text/plain' },
+    },
+    priority: 1,
+  };
+}
+
 /**
  * Transmission CSRF handshake: 409 with a session id, then success on a retry carrying it.
  */

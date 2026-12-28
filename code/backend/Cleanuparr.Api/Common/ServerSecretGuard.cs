@@ -46,6 +46,30 @@ public static class ServerSecretGuard
     }
 
     /// <summary>
+    /// Throws when the request keeps a stored URL password behind the placeholder for a changed address or user.
+    /// </summary>
+    public static void EnsureUrlPasswordEntered(
+        string? requestedUrl,
+        string? savedUrl,
+        string fieldName)
+    {
+        if (!SensitiveDataHelper.HasUrlPasswordPlaceholder(requestedUrl))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(savedUrl) || !SensitiveDataHelper.HasUrlPassword(savedUrl))
+        {
+            throw new CustomValidationException("URL password cannot be a placeholder value");
+        }
+
+        if (SensitiveDataHelper.IsUrlPasswordRetainedForAnotherServer(requestedUrl, savedUrl))
+        {
+            throw new CustomValidationException(SensitiveDataHelper.ServerAddressChangedMessage(fieldName));
+        }
+    }
+
+    /// <summary>
     /// Throws when masked webhook header values are kept for a changed webhook URL.
     /// A masked URL keeps the stored one, so it counts as unchanged.
     /// </summary>
