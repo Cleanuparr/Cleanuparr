@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
+import { appLogsSince } from '../helpers/test-lifecycle';
 
 const SINK_PATH = '/apprise-cli';
 
@@ -30,5 +31,25 @@ test.describe('Notifications — Apprise CLI test send', () => {
   test('POST returns failure when the CLI cannot reach the service', async ({ api }) => {
     const res = await api.notifications.test('apprise', cliRequest('json://localhost:1/unreachable'));
     expect(res.ok).toBe(false);
+  });
+
+  test('POST masks the service address in the error and the app log', async ({ api }) => {
+    const token = `zk${Date.now().toString(36).slice(-6)}`;
+    const serviceUrl = `dcord://${token}`;
+    const startedAt = new Date().toISOString();
+
+    const res = await api.notifications.test('apprise', cliRequest(serviceUrl));
+    expect(res.ok).toBe(false);
+
+    const body = await res.text();
+    expect(body).not.toContain(token);
+    expect(body).toContain('dcord://***');
+
+    await expect
+      .poll(() => appLogsSince(startedAt), { timeout: 15_000 })
+      .toContain('Failed to send test notification');
+    const logs = appLogsSince(startedAt);
+    expect(logs).not.toContain(token);
+    expect(logs).toContain('dcord://***');
   });
 });
