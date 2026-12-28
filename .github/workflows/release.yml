@@ -275,7 +275,7 @@ jobs:
       ) &&
       (
         needs.publish-docker.result == 'success' ||
-        (needs.validate.outputs.is_tag != 'true' && github.event.inputs.pushDocker != 'true')
+        (needs.validate.outputs.is_tag != 'true' && (github.event.inputs.pushDocker != 'true' || github.event.inputs.buildDocker != 'true'))
       )
     
     steps:
