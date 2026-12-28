@@ -17,9 +17,17 @@ public partial class SabnzbdService
             throw new InvalidOperationException("SABnzbd returned no queue/history");
         }
 
+        IReadOnlyList<SabnzbdQueueSlot>? queueSlots = queue.Slots;
+        IReadOnlyList<SabnzbdHistorySlot>? historySlots = history.Slots;
+
+        if (queueSlots is null || historySlots is null)
+        {
+            throw new InvalidOperationException("SABnzbd returned no queue/history slots");
+        }
+
         List<IDownloadItem> items = [];
 
-        foreach (SabnzbdQueueSlot slot in queue.Slots)
+        foreach (SabnzbdQueueSlot slot in queueSlots)
         {
             if (string.IsNullOrEmpty(slot.NzoId))
             {
@@ -29,7 +37,7 @@ public partial class SabnzbdService
             items.Add(new SabnzbdItemWrapper(slot));
         }
 
-        foreach (SabnzbdHistorySlot slot in history.Slots)
+        foreach (SabnzbdHistorySlot slot in historySlots)
         {
             if (string.IsNullOrEmpty(slot.NzoId))
             {
@@ -39,7 +47,7 @@ public partial class SabnzbdService
             items.Add(new SabnzbdItemWrapper(slot));
         }
 
-        ThrowIfTorrentListCollapsed(queue.Slots.Count + history.Slots.Count, items.Count);
+        ThrowIfTorrentListCollapsed(queueSlots.Count + historySlots.Count, items.Count);
 
         return items;
     }

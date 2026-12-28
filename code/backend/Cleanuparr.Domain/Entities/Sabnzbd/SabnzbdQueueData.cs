@@ -14,5 +14,5 @@ public sealed record SabnzbdQueueData
     public bool Paused { get; init; }
 
     [JsonPropertyName("slots")]
-    public IReadOnlyList<SabnzbdQueueSlot> Slots { get; init; } = [];
+    public IReadOnlyList<SabnzbdQueueSlot>? Slots { get; init; }
 }

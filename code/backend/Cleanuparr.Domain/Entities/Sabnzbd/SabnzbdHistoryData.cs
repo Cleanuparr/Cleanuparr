@@ -5,5 +5,5 @@ namespace Cleanuparr.Domain.Entities.Sabnzbd;
 public sealed record SabnzbdHistoryData
 {
     [JsonPropertyName("slots")]
-    public IReadOnlyList<SabnzbdHistorySlot> Slots { get; init; } = [];
+    public IReadOnlyList<SabnzbdHistorySlot>? Slots { get; init; }
 }

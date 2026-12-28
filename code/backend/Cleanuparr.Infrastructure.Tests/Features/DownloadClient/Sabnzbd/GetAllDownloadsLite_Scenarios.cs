@@ -33,6 +33,36 @@ public class GetAllDownloadsLite_Scenarios : SabnzbdServiceTests
     }
 
     [Fact]
+    public async Task QueueWithoutSlots_Throws()
+    {
+        var sut = _fixture.CreateSut();
+        _fixture.ClientWrapper.GetQueueAsync().Returns(new SabnzbdQueueData());
+        _fixture.ClientWrapper.GetHistoryAsync().Returns(new SabnzbdHistoryData { Slots = [] });
+
+        await Should.ThrowAsync<InvalidOperationException>(() => sut.GetAllDownloadsLite());
+    }
+
+    [Fact]
+    public async Task HistoryWithoutSlots_Throws()
+    {
+        var sut = _fixture.CreateSut();
+        _fixture.ClientWrapper.GetQueueAsync().Returns(new SabnzbdQueueData { Slots = [] });
+        _fixture.ClientWrapper.GetHistoryAsync().Returns(new SabnzbdHistoryData());
+
+        await Should.ThrowAsync<InvalidOperationException>(() => sut.GetAllDownloadsLite());
+    }
+
+    [Fact]
+    public async Task EmptyQueueAndHistorySlots_ReturnsEmpty()
+    {
+        var sut = _fixture.CreateSut();
+        _fixture.ClientWrapper.GetQueueAsync().Returns(new SabnzbdQueueData { Slots = [] });
+        _fixture.ClientWrapper.GetHistoryAsync().Returns(new SabnzbdHistoryData { Slots = [] });
+
+        (await sut.GetAllDownloadsLite()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task BlankNzoId_Throws()
     {
         var sut = _fixture.CreateSut();
