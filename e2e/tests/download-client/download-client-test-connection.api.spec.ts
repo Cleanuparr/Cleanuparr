@@ -73,7 +73,7 @@ test.describe('DownloadClient — test connection', () => {
     expect(res.ok).toBe(true);
   });
 
-  test('utorrent: success on token.html + list', async ({ api, mocks }) => {
+  test('utorrent: success without loading the torrent list', async ({ api, mocks }) => {
     await mocks.downloadClient.stubMany(DownloadClientStubs.utorrentStubs());
     const res = await api.downloadClient.test(
       buildDownloadClientPayload('utorrent', {
@@ -84,6 +84,10 @@ test.describe('DownloadClient — test connection', () => {
       }),
     );
     expect(res.ok).toBe(true);
+
+    const requests = await mocks.downloadClient.findRequests({ method: 'GET', urlPath: '/gui/' });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).not.toContain('list=1');
   });
 
   test('rtorrent: success on XML-RPC', async ({ api, mocks }) => {
