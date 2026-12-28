@@ -1336,10 +1336,16 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.CreateDirectory(dir);
 
         DateTimeOffset created = File.GetCreationTimeUtc(file);
-        DateTimeOffset listLoadAt = created.AddSeconds(30);
-        DateTimeOffset oldWrite = created.AddDays(-1);
-        WriteFileTime(file, oldWrite);
-        WriteDirectoryTime(dir, oldWrite);
+        DateTimeOffset dirCreated = Directory.GetCreationTimeUtc(dir);
+        DateTimeOffset latestCreated = dirCreated > created ? dirCreated : created;
+        DateTimeOffset listLoadAt = latestCreated.AddSeconds(30);
+        if (!OperatingSystem.IsLinux())
+        {
+            // Linux has no creation time, so an old write time would also age the entry.
+            DateTimeOffset oldWrite = latestCreated.AddDays(-1);
+            WriteFileTime(file, oldWrite);
+            WriteDirectoryTime(dir, oldWrite);
+        }
 
         await RunOrphanedFilesScanAsync([scanDir], orphanedDir, listLoadAt);
 
