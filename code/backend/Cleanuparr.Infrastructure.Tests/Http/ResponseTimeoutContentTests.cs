@@ -10,6 +10,8 @@ namespace Cleanuparr.Infrastructure.Tests.Http;
 
 public sealed class ResponseTimeoutContentTests
 {
+    private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(30);
+
     private sealed class BlockingContent : HttpContent
     {
         private readonly Stream _stream;
@@ -93,7 +95,7 @@ public sealed class ResponseTimeoutContentTests
         time.Advance(TimeSpan.FromSeconds(5));
 
         ResponseBodyTimeoutException exception =
-            await Should.ThrowAsync<ResponseBodyTimeoutException>(async () => await read);
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read.AsTask().WaitAsync(ReadDeadline));
         exception.Message.ShouldBe("no data received for 5 seconds");
     }
 }

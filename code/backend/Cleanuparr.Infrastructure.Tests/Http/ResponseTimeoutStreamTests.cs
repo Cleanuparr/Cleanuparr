@@ -8,6 +8,8 @@ namespace Cleanuparr.Infrastructure.Tests.Http;
 
 public sealed class ResponseTimeoutStreamTests
 {
+    private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(30);
+
     private sealed class BlockingStream : Stream
     {
         private readonly TaskCompletionSource _readStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -121,7 +123,7 @@ public sealed class ResponseTimeoutStreamTests
         time.Advance(TimeSpan.FromSeconds(5));
 
         ResponseBodyTimeoutException exception =
-            await Should.ThrowAsync<ResponseBodyTimeoutException>(async () => await read);
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read.AsTask().WaitAsync(ReadDeadline));
         exception.Message.ShouldBe("no data received for 5 seconds");
         exception.Timeout.ShouldBe(TimeSpan.FromSeconds(5));
     }
@@ -180,7 +182,7 @@ public sealed class ResponseTimeoutStreamTests
         ValueTask<int> read = stream.ReadAsync(new byte[16], cancellation.Token);
         cancellation.Cancel();
 
-        await Should.ThrowAsync<OperationCanceledException>(async () => await read);
+        await Should.ThrowAsync<OperationCanceledException>(() => read.AsTask().WaitAsync(ReadDeadline));
     }
 
     [Fact]
@@ -208,7 +210,7 @@ public sealed class ResponseTimeoutStreamTests
         Task<int> read = stream.ReadAsync(buffer, 0, buffer.Length, CancellationToken.None);
         time.Advance(TimeSpan.FromSeconds(5));
 
-        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read);
+        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read.WaitAsync(ReadDeadline));
     }
 
     [Fact]
@@ -220,10 +222,10 @@ public sealed class ResponseTimeoutStreamTests
         byte[] buffer = new byte[16];
 
         Task<int> read = Task.Run(() => stream.Read(buffer, 0, buffer.Length));
-        await inner.ReadStarted.WaitAsync(TimeSpan.FromSeconds(5));
+        await inner.ReadStarted.WaitAsync(ReadDeadline);
         time.Advance(TimeSpan.FromSeconds(5));
 
-        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read);
+        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => read.WaitAsync(ReadDeadline));
     }
 
     [Fact]
@@ -267,10 +269,10 @@ public sealed class ResponseTimeoutStreamTests
         using MemoryStream destination = new();
 
         Task copy = stream.CopyToAsync(destination);
-        await inner.ReadStarted.WaitAsync(TimeSpan.FromSeconds(5));
+        await inner.ReadStarted.WaitAsync(ReadDeadline);
         time.Advance(TimeSpan.FromSeconds(5));
 
-        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => copy);
+        await Should.ThrowAsync<ResponseBodyTimeoutException>(() => copy.WaitAsync(ReadDeadline));
     }
 
     [Fact]

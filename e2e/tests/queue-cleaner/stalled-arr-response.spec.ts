@@ -150,7 +150,7 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
       slowTorrent(healthyHash, 'healthy-slow'),
     ]);
     await createSlowRule();
-    await admin.general.patch({ httpTimeout: 1 });
+    await admin.general.patch({ httpTimeout: 5 });
 
     const stalledUrl = await startStalledArr(queueBody(stalledId, stalledHash, 'stalled-slow'));
     for (const [name, url] of [['stalled', stalledUrl], ['healthy', `${TEST_CONFIG.mocks.arrUrl}/healthy`]]) {

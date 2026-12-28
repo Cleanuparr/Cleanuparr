@@ -30,6 +30,8 @@ public sealed class ResponseBodyTimeoutIntegrationTests
     private const string QueuePartialBody = "{\"page\":1,\"pageSize\":200,\"totalRecords\":1,\"records\":[{\"id\":1,";
     private const string SeriesPartialBody =
         "[{\"id\":1,\"title\":\"Half\",\"qualityProfileId\":1,\"monitored\":true,\"tags\":[],\"status\":\"continuing\",\"seriesType\":\"standard\"},{\"id\":2,\"tit";
+    private const int TimeoutSeconds = 5;
+    private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(30);
 
     private sealed class StallingServer : IAsyncDisposable
     {
@@ -225,16 +227,16 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         await using StallingServer server = new();
         using ServiceProvider provider = BuildProvider();
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
-        RegisterRetryClient(factory, timeout: 1);
+        RegisterRetryClient(factory, timeout: TimeoutSeconds);
 
         using HttpClient client = factory.CreateClient(Constants.HttpClientWithRetryName);
-        using HttpResponseMessage response = await client.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead);
-        await using Stream stream = await response.Content.ReadAsStreamAsync();
+        using HttpResponseMessage response = await client.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline);
+        await using Stream stream = await response.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
 
         ResponseBodyTimeoutException exception =
-            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(stream));
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(stream).WaitAsync(ReadDeadline));
 
-        exception.Message.ShouldBe("no data received for 1 seconds");
+        exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
         server.RequestCount.ShouldBe(1);
     }
 
@@ -244,13 +246,13 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         await using StallingServer server = new();
         using ServiceProvider provider = BuildProvider();
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
-        RegisterRetryClient(factory, timeout: 1);
+        RegisterRetryClient(factory, timeout: TimeoutSeconds);
         SonarrClient client = CreateSonarrClient(provider);
 
         ResponseBodyTimeoutException exception = await Should.ThrowAsync<ResponseBodyTimeoutException>(
-            () => client.GetQueueItemsAsync(CreateInstance(server.BaseUri), 1));
+            () => client.GetQueueItemsAsync(CreateInstance(server.BaseUri), 1).WaitAsync(ReadDeadline));
 
-        exception.Message.ShouldBe("no data received for 1 seconds");
+        exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
         server.RequestCount.ShouldBe(1);
     }
 
@@ -260,19 +262,22 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         await using StallingServer server = new();
         using ServiceProvider provider = BuildProvider();
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
-        RegisterRetryClient(factory, timeout: 1);
+        RegisterRetryClient(factory, timeout: TimeoutSeconds);
         SonarrClient client = CreateSonarrClient(provider);
         int yielded = 0;
 
-        ResponseBodyTimeoutException exception = await Should.ThrowAsync<ResponseBodyTimeoutException>(async () =>
+        async Task ReadAllSeriesAsync()
         {
             await foreach (SearchableSeries series in client.StreamAllSeriesAsync(CreateInstance(server.BaseUri)))
             {
                 yielded++;
             }
-        });
+        }
 
-        exception.Message.ShouldBe("no data received for 1 seconds");
+        ResponseBodyTimeoutException exception =
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadAllSeriesAsync().WaitAsync(ReadDeadline));
+
+        exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
         yielded.ShouldBe(1);
     }
 
@@ -282,35 +287,35 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         await using StallingServer server = new();
         using ServiceProvider provider = BuildProvider();
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
-        RegisterRetryClient(factory, timeout: 1);
+        RegisterRetryClient(factory, timeout: TimeoutSeconds);
 
         using HttpClient firstClient = factory.CreateClient(Constants.HttpClientWithRetryName);
-        firstClient.Timeout.ShouldBe(TimeSpan.FromSeconds(1));
-        using (HttpResponseMessage firstResponse = await firstClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead))
+        firstClient.Timeout.ShouldBe(TimeSpan.FromSeconds(TimeoutSeconds));
+        using (HttpResponseMessage firstResponse = await firstClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline))
         {
-            await using Stream firstStream = await firstResponse.Content.ReadAsStreamAsync();
-            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(firstStream));
+            await using Stream firstStream = await firstResponse.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(firstStream).WaitAsync(ReadDeadline));
         }
 
         factory.UpdateAllClientsFromGeneralConfig(new GeneralConfig
         {
-            HttpTimeout = 2,
+            HttpTimeout = 7,
             HttpMaxRetries = 1,
             HttpCertificateValidation = CertificateValidationType.Enabled,
             HttpSendUserAgent = false,
         });
 
         using HttpClient secondClient = factory.CreateClient(Constants.HttpClientWithRetryName);
-        secondClient.Timeout.ShouldBe(TimeSpan.FromSeconds(2));
-        using HttpResponseMessage secondResponse = await secondClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead);
-        await using Stream secondStream = await secondResponse.Content.ReadAsStreamAsync();
+        secondClient.Timeout.ShouldBe(TimeSpan.FromSeconds(7));
+        using HttpResponseMessage secondResponse = await secondClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline);
+        await using Stream secondStream = await secondResponse.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
 
         Stopwatch stopwatch = Stopwatch.StartNew();
         ResponseBodyTimeoutException exception =
-            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(secondStream));
+            await Should.ThrowAsync<ResponseBodyTimeoutException>(() => ReadUntilTimeoutAsync(secondStream).WaitAsync(ReadDeadline));
 
-        exception.Message.ShouldBe("no data received for 2 seconds");
-        stopwatch.Elapsed.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(1.5));
+        exception.Message.ShouldBe("no data received for 7 seconds");
+        stopwatch.Elapsed.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(6.5));
     }
 
     [Fact]
@@ -324,7 +329,7 @@ public sealed class ResponseBodyTimeoutIntegrationTests
 
         factory.UpdateAllClientsFromGeneralConfig(new GeneralConfig
         {
-            HttpTimeout = 1,
+            HttpTimeout = TimeoutSeconds,
             HttpMaxRetries = 1,
             HttpCertificateValidation = CertificateValidationType.Enabled,
             HttpSendUserAgent = false,
@@ -332,8 +337,8 @@ public sealed class ResponseBodyTimeoutIntegrationTests
 
         SonarrClient client = CreateSonarrClient(provider);
         ResponseBodyTimeoutException exception = await Should.ThrowAsync<ResponseBodyTimeoutException>(
-            () => client.GetQueueItemsAsync(CreateInstance(server.BaseUri), 1).WaitAsync(TimeSpan.FromSeconds(10)));
+            () => client.GetQueueItemsAsync(CreateInstance(server.BaseUri), 1).WaitAsync(ReadDeadline));
 
-        exception.Message.ShouldBe("no data received for 1 seconds");
+        exception.Message.ShouldBe($"no data received for {TimeoutSeconds} seconds");
     }
 }
