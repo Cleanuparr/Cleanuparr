@@ -1,6 +1,6 @@
 import { Component, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { PASSWORD_PROMPT_CANCELLED_CODE } from '@core/interceptors/password-required.interceptor';
 import { AccountApi, PlexPinResponse, PlexPinStatus } from '@core/api/account.api';
@@ -40,6 +40,7 @@ describe('PlexIntegrationCardComponent', () => {
   function setup(options: {
     linked?: boolean;
     linkFails?: boolean;
+    link$?: Observable<PlexPinResponse>;
     popupBlocked?: boolean;
     promptAnswer?: string | null;
     deferPrompt?: boolean;
@@ -79,6 +80,9 @@ describe('PlexIntegrationCardComponent', () => {
         useValue: {
           linkPlex: (password: string) => {
             linkPasswords.push(password);
+            if (options.link$) {
+              return options.link$;
+            }
             return options.linkFails ? throwError(() => ({ message: 'boom' })) : of(PIN);
           },
           verifyPlexLink: (pinId: number, password: string) => {
@@ -339,6 +343,45 @@ describe('PlexIntegrationCardComponent', () => {
     vi.advanceTimersByTime(20000);
 
     expect(verifiedPins).toHaveLength(2);
+  });
+
+  it('closes the popup and stops linking when destroyed while the link request succeeds', async () => {
+    const link$ = new Subject<PlexPinResponse>();
+    const { fixture, authWindow, opened, toasts, verifiedPins } = setup({ link$ });
+
+    await click(fixture);
+    expect(opened).toEqual(['']);
+
+    fixture.destroy();
+    link$.next(PIN);
+    link$.complete();
+    await Promise.resolve();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(20000);
+
+    expect(authWindow.close).toHaveBeenCalledTimes(1);
+    expect(authWindow.location.href).toBe('');
+    expect(opened).toEqual(['']);
+    expect(verifiedPins).toEqual([]);
+    expect(toasts).toEqual([]);
+  });
+
+  it('closes the popup and skips the error toast when destroyed while the link request fails', async () => {
+    const link$ = new Subject<PlexPinResponse>();
+    const { fixture, authWindow, opened, toasts } = setup({ link$ });
+
+    await click(fixture);
+    expect(opened).toEqual(['']);
+
+    fixture.destroy();
+    link$.error({ message: 'boom' });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(authWindow.close).toHaveBeenCalledTimes(1);
+    expect(authWindow.location.href).toBe('');
+    expect(opened).toEqual(['']);
+    expect(toasts).toEqual([]);
   });
 
   it('keeps the link when the unlink confirmation is declined', async () => {

@@ -54,6 +54,10 @@ export class PlexIntegrationCardComponent {
     this.plexLinking.set(true);
     this.api.linkPlex(password).subscribe({
       next: (result) => {
+        if (this.destroyed) {
+          authWindow?.close();
+          return;
+        }
         if (authWindow) {
           authWindow.location.href = result.authUrl;
         } else {
@@ -62,6 +66,10 @@ export class PlexIntegrationCardComponent {
         this.pollPlexLink(result.pinId, password, authWindow);
       },
       error: (err: ApiError) => {
+        if (this.destroyed) {
+          authWindow?.close();
+          return;
+        }
         authWindow?.close();
         this.toast.error(err.message);
         this.plexLinking.set(false);
