@@ -44,6 +44,51 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
             .HaveConversion<UtcDateTimeOffsetConverter>();
     }
 
+    /// <summary>
+    /// Throws when a database file exists with zero bytes while another holds data.
+    /// </summary>
+    public void ValidateStartupFiles()
+    {
+        string configPath = ConfigurationPathProvider.GetConfigPath();
+        bool anyPopulated = false;
+        string? emptyPath = null;
+        DbContextKind? emptyKind = null;
+
+        foreach (DbContextKind kind in FileNames.Keys)
+        {
+            string path = Path.GetFullPath(Path.Combine(configPath, FileNames[kind]));
+            FileInfo file = new(path);
+            if (!file.Exists)
+            {
+                continue;
+            }
+
+            if (file.Length > 0)
+            {
+                anyPopulated = true;
+                continue;
+            }
+
+            emptyPath ??= path;
+            emptyKind ??= kind;
+        }
+
+        if (anyPopulated && emptyPath is not null && emptyKind is not null)
+        {
+            throw new EmptyDatabaseFileException(BuildEmptyFileMessage(emptyKind.Value, emptyPath));
+        }
+    }
+
+    private static string BuildEmptyFileMessage(DbContextKind kind, string path)
+    {
+        string message = $"The database file '{path}' exists but is empty (0 bytes), which usually means an interrupted restore. "
+            + "Restore a backup of it, or delete it to start with a new one.";
+
+        return kind == DbContextKind.Users
+            ? $"{message} Deleting it opens the account setup again."
+            : message;
+    }
+
     public string GetUnresolvedEventFilter() => "\"is_resolved\" = 0";
 
     public async Task<IUpgradeLock> AcquireUpgradeLockAsync(TimeProvider timeProvider, CancellationToken cancellationToken)

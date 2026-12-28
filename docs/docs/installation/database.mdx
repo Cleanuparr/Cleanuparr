@@ -16,6 +16,10 @@ Cleanuparr stores its data in either SQLite (default) or PostgreSQL. This page c
 
 Cleanuparr uses SQLite by default, with the database files stored under `/config`. No configuration is needed for this.
 
+<Note>
+If `cleanuparr.db`, `events.db` or `users.db` exists with 0 bytes while another of the three holds data, Cleanuparr refuses to start. A 0 byte file usually means an interrupted restore. Restore a backup of it, or delete it to start with a new empty database. Deleting `users.db` opens the account setup again.
+</Note>
+
 ## PostgreSQL
 
 PostgreSQL can be used instead by setting `DATABASE_PROVIDER=postgres` plus the connection variables below:
@@ -56,7 +60,7 @@ docker run -d --name cleanuparr \
 A ready-to-use example is also available as [`docker-compose.postgres.yml`](https://github.com/Cleanuparr/Cleanuparr/blob/main/code/docker-compose.postgres.yml) in the repository.
 
 <Note>
-`/config` is still required when using PostgreSQL. It holds DataProtection keys, `cleanuparr.json` and log files. Only the `.db` files are no longer used.
+`/config` is still required when using PostgreSQL. It holds encryption and login keys, `cleanuparr.json` and log files. Only the `.db` files are no longer used.
 </Note>
 
 Existing SQLite installs are unaffected and can keep using SQLite indefinitely: switching to PostgreSQL is optional.
@@ -100,8 +104,30 @@ The migration refuses to run if the target PostgreSQL database already contains 
 </Important>
 
 <Note>
-The SQLite files under `/config` are only read, never modified or deleted, so they remain in place as a backup after the migration completes.
+The migration first updates the SQLite files to the current version, like a normal start. It doesn't delete them, so you can go back to SQLite with the same Cleanuparr version.
 </Note>
+
+## Backup and restore
+
+Create a backup before you update Cleanuparr. A newer version can change the database in a way that older versions can't read.
+
+### Back up
+
+1. Stop Cleanuparr.
+2. Copy the whole `/config` folder. Outside Docker, copy the `config` folder (see [Port and Base Path (Non-Docker)](/docs/installation/detailed#port-and-base-path-non-docker) for its location).
+3. PostgreSQL only: also back up the database, for example with `pg_dump -Fc -f cleanuparr.dump cleanuparr`.
+4. Start Cleanuparr.
+
+### Restore
+
+1. Stop Cleanuparr.
+2. Replace the whole folder with your copy. Don't mix old and new files: SQLite can keep recent changes in `.db-wal` files next to the databases.
+3. PostgreSQL only: restore the dump into an empty database, for example with `pg_restore -d cleanuparr cleanuparr.dump`.
+4. Start the version that made the backup, or a newer one.
+
+<Important>
+The backup contains your logins, API keys and passwords. Store it in a safe place.
+</Important>
 
 </div>
 

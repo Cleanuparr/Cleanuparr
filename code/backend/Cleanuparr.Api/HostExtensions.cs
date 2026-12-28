@@ -83,6 +83,9 @@ public static class HostExtensions
 
         try
         {
+            // Opening a 0 byte file creates a fresh database, so check before any context opens one.
+            provider.ValidateStartupFiles();
+
             // Apply data db migrations first: events migrations may ATTACH cleanuparr.db
             // and reference its schema, so it must be up to date before events migrate.
             await DatabaseMigrationRunner.MigrateAsync(provider, configContext.Database, DbContextKind.Data, upgradeLock, warn, CancellationToken.None);
