@@ -26,6 +26,12 @@ public class PostgresDatabaseProviderTests
     }
 
     [Fact]
+    public void ValidateStartupFiles_does_nothing_for_postgres()
+    {
+        Should.NotThrow(() => _provider.ValidateStartupFiles());
+    }
+
+    [Fact]
     public void GetUnresolvedEventFilter_uses_false()
     {
         _provider.GetUnresolvedEventFilter().ShouldBe("is_resolved = false");
