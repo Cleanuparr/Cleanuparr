@@ -16,6 +16,10 @@ Cleanuparr stores its data in either SQLite (default) or PostgreSQL. This page c
 
 Cleanuparr uses SQLite by default, with the database files stored under `/config`. No configuration is needed for this.
 
+<Note>
+If `cleanuparr.db`, `events.db` or `users.db` exists with 0 bytes while another of the three holds data, Cleanuparr refuses to start. A 0 byte file usually means an interrupted restore. Restore a backup of it, or delete it to start with a new empty database. Deleting `users.db` opens the account setup again.
+</Note>
+
 ## PostgreSQL
 
 PostgreSQL can be used instead by setting `DATABASE_PROVIDER=postgres` plus the connection variables below:
