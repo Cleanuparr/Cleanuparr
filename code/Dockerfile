@@ -32,11 +32,12 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     -o /app/publish \
     --no-restore \
     /p:Version=${VERSION} \
+    --self-contained \
     /p:PublishSingleFile=true \
     /p:DebugSymbols=false
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0
 
 # Install required packages for user management, timezone support, and Python for Apprise CLI
 RUN apt-get update && apt-get install -y --no-install-recommends \
