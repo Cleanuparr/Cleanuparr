@@ -121,11 +121,12 @@ public class QueueWorkerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task StopAsync_FinishesTheMessageInFlight()
+    public async Task StopAsync_FinishesTheMessagesAlreadyQueued()
     {
         _recorder.Gate = new TaskCompletionSource();
         await _worker.StartAsync(CancellationToken.None);
         await _channel.Writer.WriteAsync(new TestMessage(1));
+        await _channel.Writer.WriteAsync(new TestMessage(2));
         await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
 
         Task stop = _worker.StopAsync(CancellationToken.None);
@@ -135,7 +136,7 @@ public class QueueWorkerTests : IAsyncDisposable
         _recorder.Gate.SetResult();
         await stop.WaitAsync(TimeSpan.FromSeconds(5));
 
-        _recorder.HandledOrder.ShouldBe([1]);
+        _recorder.HandledOrder.ShouldBe([1, 2]);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)
