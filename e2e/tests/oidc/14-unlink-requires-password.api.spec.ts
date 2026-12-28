@@ -48,5 +48,7 @@ test.describe.serial('OIDC: unlinking requires the current password', () => {
     expect(wrongBody.code).toBe('password_required');
     expect(wrongBody.detail).toBe('Invalid password');
     expect((await (await api.account.getOidcConfig()).json()).authorizedSubject).toBe(linkedSubject);
+
+    await new Promise((resolve) => setTimeout(resolve, (wrongBody.retryAfterSeconds ?? 2) * 1000 + 300));
   });
 });
