@@ -25,7 +25,7 @@ const CATEGORY = 'vanish-race';
  * Enough torrents that the enumeration loop stays busy while the deleter runs.
  * The loop issues two requests per torrent, the deleter one.
  */
-const TORRENT_COUNT = 200;
+const TORRENT_COUNT = 600;
 
 /**
  * Head of the list, never deleted.
@@ -35,10 +35,10 @@ const SURVIVOR_COUNT = 40;
 
 /**
  * Spreads the deletions over seconds.
- * Enumeration lasts under 100ms and starts whenever Quartz gets to it, so the
+ * Enumeration lasts a fraction of a second and starts whenever Quartz gets to it, so the
  * deleter has to still be working wherever in that span the pass lands.
  */
-const DELETE_INTERVAL_MS = 30;
+const DELETE_INTERVAL_MS = 10;
 
 /** Logged once per run, after every client has been enumerated. */
 const ENUMERATION_FINISHED = /Found (\d+) seeding downloads across \d+ clients/;
