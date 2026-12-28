@@ -29,7 +29,10 @@ test.describe('Account — change password', () => {
   test('changing password with wrong current password returns 400 and leaves credentials unchanged', async ({ api, anonymousApi }) => {
     const res = await api.account.changePassword('definitely-not-the-password', 'whatever-new');
     expect(res.status).toBe(400);
-    expect((await res.json()).detail).toBe('Current password is incorrect');
+    const body = await res.json();
+    expect(body.detail).toBe('Current password is incorrect');
+    expect(body.retryAfterSeconds).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, body.retryAfterSeconds * 1000 + 300));
 
     const oldLogin = await anonymousApi.auth.login(
       TEST_CONFIG.adminUsername,
