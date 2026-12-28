@@ -27,6 +27,17 @@ interface GotifyBody {
   extras: { 'client::display': { contentType: string } };
 }
 
+interface DiscordBody {
+  username: string;
+  avatar_url: string;
+  embeds: {
+    title: string;
+    description: string;
+    color: number;
+    footer: { text: string };
+  }[];
+}
+
 interface NtfyCase {
   label: string;
   authenticationType: string;
@@ -147,6 +158,36 @@ test.describe('Notifications: provider request payloads', () => {
       ).toHaveLength(1);
     });
   }
+
+  test('Discord sends its test notification to a self-hosted Fluxer webhook', async ({ api, mocks }) => {
+    await mocks.notify.stub(NotificationStubs.discordWebhookStub());
+    const path = '/webhooks/123456789/abcdefghij';
+
+    const res = await api.notifications.test('discord', {
+      name: 'discord-fluxer-e2e',
+      webhookUrl: `${TEST_CONFIG.mocks.notifyUrl}${path}`,
+      username: 'Fluxer Bot',
+      avatarUrl: 'https://example.com/avatar.png',
+    });
+    const text = await res.text();
+    expect(res.status, text).toBe(200);
+
+    const request = await mocks.notify.waitForRequest({ method: 'POST', urlPath: path });
+    expect(new URL(request.absoluteUrl).pathname).toBe(path);
+    expect(headerValue(request, 'Content-Type')).toContain('application/json');
+
+    const body: DiscordBody = JSON.parse(request.body ?? '{}');
+    expect(body.username).toBe('Fluxer Bot');
+    expect(body.avatar_url).toBe('https://example.com/avatar.png');
+    expect(body.embeds).toHaveLength(1);
+    expect(body.embeds[0].title).toBe('Test Notification from Cleanuparr');
+    expect(body.embeds[0].description).toBe(
+      'This is a test notification to verify your configuration is working correctly.',
+    );
+    expect(body.embeds[0].color).toBe(0x28a745);
+    expect(body.embeds[0].footer.text).toBe('Cleanuparr');
+    expect(await mocks.notify.findRequests({ method: 'POST', urlPath: path })).toHaveLength(1);
+  });
 
   test('Gotify sends its exact payload and token query', async ({ api, mocks }) => {
     await mocks.notify.stub(NotificationStubs.gotifyMessageStub());
