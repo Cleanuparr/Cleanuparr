@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
-import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
+import { test, expect, TEST_CONFIG, CleanuparrApi, farFutureCron } from '../fixtures/base';
 import { ensureAdminAccount, waitForApp } from '../helpers/api';
 import { buildDownloadClientPayload } from '../helpers/api/download-client';
 import { qbitLoginOkStub } from '../helpers/mocks/download-client-stubs';
@@ -311,6 +311,160 @@ test.describe('Core: shutdown', () => {
       await loginAdmin(restartedApi);
 
       const jobRes = await restartedApi.jobs.get('DownloadCleaner');
+      expect(jobRes.status).toBe(200);
+      const job = (await jobRes.json()) as { lastRunStatus?: string | null; lastRunError?: string | null };
+      expect(job.lastRunStatus).toBe('Failed');
+      expect(job.lastRunError).toBe(SHUTDOWN_MESSAGE);
+    } finally {
+      removeThrowaway(name, volume);
+    }
+  });
+
+  test('stops within the docker timeout while the malware blocker waits on a slow blocklist', async ({ mocks }) => {
+    test.setTimeout(120_000);
+
+    const suffix = randomUUID().slice(0, 8);
+    const name = `cleanuparr-shutdown-malware-${suffix}`;
+    const volume = `cleanuparr-shutdown-malware-${suffix}`;
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    docker(['volume', 'create', volume]);
+
+    try {
+      startContainer(name, volume, port);
+      const api = await createAdmin(baseUrl);
+
+      await mocks.downloadClient.stubMany([
+        qbitLoginOkStub(),
+        {
+          request: { method: 'GET', urlPath: '/api/v2/app/webapiVersion' },
+          response: { status: 200, body: '2.11.4', headers: { 'Content-Type': 'text/plain' } },
+        },
+      ]);
+
+      const created = await api.downloadClient.create(
+        buildDownloadClientPayload('qbittorrent', {
+          name: `slow-blocklist-${suffix}`,
+          host: TEST_CONFIG.mocks.downloadClientUrl,
+          username: 'admin',
+          password: 'admin',
+        }),
+      );
+      expect(created.status).toBeLessThan(300);
+
+      const blocklistPath = `/slow-blocklist-${suffix}`;
+      await mocks.blocklist.stub({
+        request: { method: 'GET', urlPath: blocklistPath },
+        response: {
+          status: 200,
+          body: '*.exe\n',
+          headers: { 'Content-Type': 'text/plain' },
+          fixedDelayMilliseconds: 30_000,
+        },
+      });
+
+      const config = (await (await api.malwareBlocker.getConfig()).json()) as Record<string, unknown>;
+      const disabled = (key: string) => ({
+        ...((config[key] as Record<string, unknown>) ?? {}),
+        enabled: false,
+      });
+      const updated = await api.malwareBlocker.updateConfig({
+        ...config,
+        enabled: true,
+        useAdvancedScheduling: true,
+        cronExpression: farFutureCron(),
+        sonarr: {
+          ...((config.sonarr as Record<string, unknown>) ?? {}),
+          enabled: true,
+          blocklistPath: `${TEST_CONFIG.mocks.blocklistUrl}${blocklistPath}`,
+          blocklistType: 'Blacklist',
+        },
+        radarr: disabled('radarr'),
+        lidarr: disabled('lidarr'),
+        readarr: disabled('readarr'),
+        whisparr: disabled('whisparr'),
+        sportarr: disabled('sportarr'),
+        lazyLibrarian: disabled('lazyLibrarian'),
+        chaptarr: disabled('chaptarr'),
+      });
+      expect(updated.ok, `malware blocker config update: ${updated.status} ${await updated.text()}`).toBe(true);
+
+      const findBlocklist = () => mocks.blocklist.findRequests({ method: 'GET', urlPath: blocklistPath });
+      const baseline = (await findBlocklist()).length;
+
+      const trigger = await api.jobs.trigger('MalwareBlocker');
+      expect(trigger.status).toBe(200);
+
+      await waitForWireMockRequests(findBlocklist, baseline + 1);
+
+      const { elapsedMs, exitCode } = stopContainer(name);
+      expect(elapsedMs, `docker stop took ${elapsedMs}ms`).toBeLessThan(10_000);
+      expect(exitCode).not.toBe(137);
+
+      docker(['start', name]);
+      const restartedApi = new CleanuparrApi({ baseUrl });
+      await waitForApp(restartedApi.client);
+      await loginAdmin(restartedApi);
+
+      const jobRes = await restartedApi.jobs.get('MalwareBlocker');
+      expect(jobRes.status).toBe(200);
+      const job = (await jobRes.json()) as { lastRunStatus?: string | null; lastRunError?: string | null };
+      expect(job.lastRunStatus).toBe('Failed');
+      expect(job.lastRunError).toBe(SHUTDOWN_MESSAGE);
+    } finally {
+      removeThrowaway(name, volume);
+    }
+  });
+
+  test('stops within the docker timeout while blacklist sync waits on a slow blacklist', async ({ mocks }) => {
+    test.setTimeout(120_000);
+
+    const suffix = randomUUID().slice(0, 8);
+    const name = `cleanuparr-shutdown-blacklist-${suffix}`;
+    const volume = `cleanuparr-shutdown-blacklist-${suffix}`;
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    docker(['volume', 'create', volume]);
+
+    try {
+      startContainer(name, volume, port);
+      const api = await createAdmin(baseUrl);
+
+      const blocklistPath = `/slow-blacklist-${suffix}`;
+      await mocks.blocklist.stub({
+        request: { method: 'GET', urlPath: blocklistPath },
+        response: {
+          status: 200,
+          body: '*.exe\n',
+          headers: { 'Content-Type': 'text/plain' },
+          fixedDelayMilliseconds: 30_000,
+        },
+      });
+
+      const findBlocklist = () => mocks.blocklist.findRequests({ method: 'GET', urlPath: blocklistPath });
+      const baseline = (await findBlocklist()).length;
+
+      const config = (await (await api.blacklistSync.getConfig()).json()) as Record<string, unknown>;
+      const updated = await api.blacklistSync.updateConfig({
+        ...config,
+        enabled: true,
+        cronExpression: farFutureCron(),
+        blacklistPath: `${TEST_CONFIG.mocks.blocklistUrl}${blocklistPath}`,
+      });
+      expect(updated.ok, `blacklist sync config update: ${updated.status} ${await updated.text()}`).toBe(true);
+
+      await waitForWireMockRequests(findBlocklist, baseline + 1);
+
+      const { elapsedMs, exitCode } = stopContainer(name);
+      expect(elapsedMs, `docker stop took ${elapsedMs}ms`).toBeLessThan(10_000);
+      expect(exitCode).not.toBe(137);
+
+      docker(['start', name]);
+      const restartedApi = new CleanuparrApi({ baseUrl });
+      await waitForApp(restartedApi.client);
+      await loginAdmin(restartedApi);
+
+      const jobRes = await restartedApi.jobs.get('BlacklistSynchronizer');
       expect(jobRes.status).toBe(200);
       const job = (await jobRes.json()) as { lastRunStatus?: string | null; lastRunError?: string | null };
       expect(job.lastRunStatus).toBe('Failed');
