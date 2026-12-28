@@ -56,19 +56,26 @@ public class QueueWorkerTests : IAsyncDisposable
     public async Task NeverRunsTwoHandlersAtOnce()
     {
         _recorder.Gate = new TaskCompletionSource();
-        await _worker.StartAsync(CancellationToken.None);
+        try
+        {
+            await _worker.StartAsync(CancellationToken.None);
 
-        await _channel.Writer.WriteAsync(new TestMessage(1));
-        await _channel.Writer.WriteAsync(new TestMessage(2));
+            await _channel.Writer.WriteAsync(new TestMessage(1));
+            await _channel.Writer.WriteAsync(new TestMessage(2));
 
-        await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
-        // The second message must still be waiting behind the first.
-        _recorder.HandledOrder.ShouldBeEmpty();
+            await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
+            // The second message must still be waiting behind the first.
+            _recorder.HandledOrder.ShouldBeEmpty();
 
-        _recorder.Gate.SetResult();
-        await WaitUntilAsync(() => _recorder.HandledOrder.Count == 2);
+            _recorder.Gate.TrySetResult();
+            await WaitUntilAsync(() => _recorder.HandledOrder.Count == 2);
 
-        _recorder.MaxConcurrent.ShouldBe(1);
+            _recorder.MaxConcurrent.ShouldBe(1);
+        }
+        finally
+        {
+            _recorder.Gate.TrySetResult();
+        }
     }
 
     [Fact]
@@ -124,19 +131,26 @@ public class QueueWorkerTests : IAsyncDisposable
     public async Task StopAsync_FinishesTheMessagesAlreadyQueued()
     {
         _recorder.Gate = new TaskCompletionSource();
-        await _worker.StartAsync(CancellationToken.None);
-        await _channel.Writer.WriteAsync(new TestMessage(1));
-        await _channel.Writer.WriteAsync(new TestMessage(2));
-        await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
+        try
+        {
+            await _worker.StartAsync(CancellationToken.None);
+            await _channel.Writer.WriteAsync(new TestMessage(1));
+            await _channel.Writer.WriteAsync(new TestMessage(2));
+            await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
 
-        Task stop = _worker.StopAsync(CancellationToken.None);
-        await Task.Delay(50);
-        stop.IsCompleted.ShouldBeFalse();
+            Task stop = _worker.StopAsync(CancellationToken.None);
+            await Task.Delay(50);
+            stop.IsCompleted.ShouldBeFalse();
 
-        _recorder.Gate.SetResult();
-        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+            _recorder.Gate.TrySetResult();
+            await stop.WaitAsync(TimeSpan.FromSeconds(5));
 
-        _recorder.HandledOrder.ShouldBe([1, 2]);
+            _recorder.HandledOrder.ShouldBe([1, 2]);
+        }
+        finally
+        {
+            _recorder.Gate.TrySetResult();
+        }
     }
 
     [Fact]
@@ -155,19 +169,26 @@ public class QueueWorkerTests : IAsyncDisposable
     public async Task StopAsync_ReturnsAtTheStopLimit_WhenARemainingMessageHangs()
     {
         _recorder.Gate = new TaskCompletionSource();
-        await _channel.Writer.WriteAsync(new TestMessage(1));
-        await _channel.Writer.WriteAsync(new TestMessage(2));
-        await StartWithEndedReadLoopAsync();
-        using CancellationTokenSource limit = new();
+        try
+        {
+            await _channel.Writer.WriteAsync(new TestMessage(1));
+            await _channel.Writer.WriteAsync(new TestMessage(2));
+            await StartWithEndedReadLoopAsync();
+            using CancellationTokenSource limit = new();
 
-        Task stop = _worker.StopAsync(limit.Token);
-        await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
-        await limit.CancelAsync();
-        await stop.WaitAsync(TimeSpan.FromSeconds(30));
+            Task stop = _worker.StopAsync(limit.Token);
+            await WaitUntilAsync(() => Volatile.Read(ref _recorder.Concurrent) == 1);
+            await limit.CancelAsync();
+            await stop.WaitAsync(TimeSpan.FromSeconds(30));
 
-        _recorder.HandledOrder.ShouldBeEmpty();
-        _recorder.Gate.SetResult();
-        await WaitUntilAsync(() => _recorder.HandledOrder.Count == 1);
+            _recorder.HandledOrder.ShouldBeEmpty();
+            _recorder.Gate.TrySetResult();
+            await WaitUntilAsync(() => _recorder.HandledOrder.Count == 1);
+        }
+        finally
+        {
+            _recorder.Gate.TrySetResult();
+        }
     }
 
     private async Task StartWithEndedReadLoopAsync()
