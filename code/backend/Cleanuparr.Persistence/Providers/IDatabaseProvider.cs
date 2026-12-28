@@ -24,6 +24,17 @@ public interface IDatabaseProvider
 
     string GetUnresolvedEventFilter();
 
+    /// <summary>
+    /// Acquires the lock that serializes upgrades of the databases behind this provider.
+    /// </summary>
+    Task<IUpgradeLock> AcquireUpgradeLockAsync(TimeProvider timeProvider, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs before migrations are applied and returns true when an interrupted migration left state that was cleared.
+    /// Requires the lock acquired from <see cref="AcquireUpgradeLockAsync"/>.
+    /// </summary>
+    Task<bool> OnPreMigrateAsync(DatabaseFacade database, DbContextKind kind, IUpgradeLock upgradeLock, CancellationToken cancellationToken);
+
     Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken);
 
     Task PrepareBulkWriteAsync(DatabaseFacade database, CancellationToken cancellationToken);

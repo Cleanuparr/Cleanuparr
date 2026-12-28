@@ -50,6 +50,11 @@ public sealed class PostgresDatabaseProvider : IDatabaseProvider
 
     public string GetUnresolvedEventFilter() => "is_resolved = false";
 
+    public Task<IUpgradeLock> AcquireUpgradeLockAsync(TimeProvider timeProvider, CancellationToken cancellationToken) =>
+        Task.FromResult<IUpgradeLock>(NoOpUpgradeLock.Instance);
+
+    public Task<bool> OnPreMigrateAsync(DatabaseFacade database, DbContextKind kind, IUpgradeLock upgradeLock, CancellationToken cancellationToken) => Task.FromResult(false);
+
     public Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task PrepareBulkWriteAsync(DatabaseFacade database, CancellationToken cancellationToken) => Task.CompletedTask;
