@@ -198,6 +198,8 @@ curl -H "X-Api-Key: YOUR_API_KEY" http://localhost:11011/api/v2/stats
 curl "http://localhost:11011/api/v2/stats?apikey=YOUR_API_KEY"
 ```
 
+Reading the key through the API (`GET /api/account/api-key`) requires your account password in the `X-Current-Password` header, URL-encoded.
+
 </ConfigSection>
 
 <ConfigSection
@@ -205,6 +207,8 @@ curl "http://localhost:11011/api/v2/stats?apikey=YOUR_API_KEY"
 >
 
 Generates a new key and invalidates the old one.
+
+Regenerating through the API (`POST /api/account/api-key/regenerate`) requires your account password in the `X-Current-Password` header, URL-encoded.
 
 </ConfigSection>
 
