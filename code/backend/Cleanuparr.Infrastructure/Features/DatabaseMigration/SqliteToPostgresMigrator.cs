@@ -132,20 +132,21 @@ public sealed class SqliteToPostgresMigrator
 
         SqliteDatabaseProvider provider = new();
         Action<string> warn = message => progress?.Report($"Warning: {message}");
+        using IUpgradeLock upgradeLock = await provider.AcquireUpgradeLockAsync(TimeProvider.System, cancellationToken);
 
         await using (DataContext data = BuildSourceContext<DataContext>(DbContextKind.Data))
         {
-            await DatabaseMigrationRunner.MigrateAsync(provider, data.Database, DbContextKind.Data, warn, cancellationToken);
+            await DatabaseMigrationRunner.MigrateAsync(provider, data.Database, DbContextKind.Data, upgradeLock, warn, cancellationToken);
         }
 
         await using (EventsContext events = BuildSourceContext<EventsContext>(DbContextKind.Events))
         {
-            await DatabaseMigrationRunner.MigrateAsync(provider, events.Database, DbContextKind.Events, warn, cancellationToken);
+            await DatabaseMigrationRunner.MigrateAsync(provider, events.Database, DbContextKind.Events, upgradeLock, warn, cancellationToken);
         }
 
         await using (UsersContext users = BuildSourceContext<UsersContext>(DbContextKind.Users))
         {
-            await DatabaseMigrationRunner.MigrateAsync(provider, users.Database, DbContextKind.Users, warn, cancellationToken);
+            await DatabaseMigrationRunner.MigrateAsync(provider, users.Database, DbContextKind.Users, upgradeLock, warn, cancellationToken);
         }
     }
 

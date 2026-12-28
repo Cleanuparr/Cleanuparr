@@ -7,7 +7,6 @@ using Cleanuparr.Shared.Configuration;
 using Cleanuparr.Shared.Helpers;
 using DotNet.Testcontainers.Builders;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NSubstitute;
@@ -18,11 +17,29 @@ using Xunit;
 namespace Cleanuparr.Infrastructure.Tests.Persistence;
 
 [Collection("SeedParity")]
-public sealed class InterruptedMigrationRecoveryTests
+public sealed class InterruptedMigrationRecoveryTests : IDisposable
 {
     private const string StaleEventsMigration = "20260706084236_EventStreamRework";
 
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
+
+    private readonly string _configDir = Path.Combine(Path.GetTempPath(), $"cleanuparr-interrupted-config-{Guid.NewGuid():N}");
+    private readonly string _previousConfigPath = ConfigurationPathProvider.GetConfigPath();
+
+    public InterruptedMigrationRecoveryTests()
+    {
+        ConfigurationPathProvider.SetConfigPath(_configDir);
+    }
+
+    public void Dispose()
+    {
+        ConfigurationPathProvider.SetConfigPath(_previousConfigPath);
+
+        if (Directory.Exists(_configDir))
+        {
+            Directory.Delete(_configDir, recursive: true);
+        }
+    }
 
     [Fact]
     public async Task Leftover_lock_with_pending_migrations_finishes_and_removes_the_row()
@@ -31,14 +48,15 @@ public sealed class InterruptedMigrationRecoveryTests
         await using (DataContext seed = sqlite.CreateContext<DataContext>())
         {
             await seed.Database.MigrateAsync(seed.Database.GetMigrations().First()).WaitAsync(TestTimeout);
-            await PlantLockRowAsync(seed.Database);
+            await MigrationLockTestHelper.PlantLockRowAsync(seed.Database);
         }
 
         List<string> warnings = new();
+        using IUpgradeLock upgradeLock = await sqlite.Provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
         await using (DataContext context = sqlite.CreateContext<DataContext>())
         {
             await DatabaseMigrationRunner
-                .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, warnings.Add, CancellationToken.None)
+                .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, upgradeLock, warnings.Add, CancellationToken.None)
                 .WaitAsync(TestTimeout);
         }
 
@@ -47,7 +65,7 @@ public sealed class InterruptedMigrationRecoveryTests
 
         await using DataContext assert = sqlite.CreateContext<DataContext>();
         (await assert.Database.GetPendingMigrationsAsync().WaitAsync(TestTimeout)).ShouldBeEmpty();
-        (await CountLockRowsAsync(assert.Database).WaitAsync(TestTimeout)).ShouldBe(0);
+        (await MigrationLockTestHelper.CountLockRowsAsync(assert.Database).WaitAsync(TestTimeout)).ShouldBe(0);
     }
 
     [Fact]
@@ -56,9 +74,10 @@ public sealed class InterruptedMigrationRecoveryTests
         using SqliteTestDatabase sqlite = SqliteTestDatabase.Create("interrupted-fresh");
         List<string> warnings = new();
 
+        using IUpgradeLock upgradeLock = await sqlite.Provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
         await using DataContext context = sqlite.CreateContext<DataContext>();
         await DatabaseMigrationRunner
-            .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, warnings.Add, CancellationToken.None)
+            .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, upgradeLock, warnings.Add, CancellationToken.None)
             .WaitAsync(TestTimeout);
 
         warnings.ShouldBeEmpty();
@@ -72,14 +91,15 @@ public sealed class InterruptedMigrationRecoveryTests
         await using (DataContext seed = sqlite.CreateContext<DataContext>())
         {
             await seed.Database.MigrateAsync().WaitAsync(TestTimeout);
-            await PlantLockRowAsync(seed.Database);
+            await MigrationLockTestHelper.PlantLockRowAsync(seed.Database);
         }
 
         List<string> warnings = new();
+        using IUpgradeLock upgradeLock = await sqlite.Provider.AcquireUpgradeLockAsync(TimeProvider.System, CancellationToken.None);
         await using (DataContext context = sqlite.CreateContext<DataContext>())
         {
             await DatabaseMigrationRunner
-                .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, warnings.Add, CancellationToken.None)
+                .MigrateAsync(sqlite.Provider, context.Database, DbContextKind.Data, upgradeLock, warnings.Add, CancellationToken.None)
                 .WaitAsync(TestTimeout);
         }
 
@@ -87,7 +107,7 @@ public sealed class InterruptedMigrationRecoveryTests
         warnings[0].ShouldContain("interrupted");
 
         await using DataContext assert = sqlite.CreateContext<DataContext>();
-        (await CountLockRowsAsync(assert.Database).WaitAsync(TestTimeout)).ShouldBe(0);
+        (await MigrationLockTestHelper.CountLockRowsAsync(assert.Database).WaitAsync(TestTimeout)).ShouldBe(0);
     }
 
     [SkippableFact]
@@ -115,7 +135,7 @@ public sealed class InterruptedMigrationRecoveryTests
 
             await using EventsContext events = EventsContext.CreateStaticInstance();
             (await events.Database.GetPendingMigrationsAsync().WaitAsync(TestTimeout)).ShouldBeEmpty();
-            (await CountLockRowsAsync(events.Database).WaitAsync(TestTimeout)).ShouldBe(0);
+            (await MigrationLockTestHelper.CountLockRowsAsync(events.Database).WaitAsync(TestTimeout)).ShouldBe(0);
         }
         finally
         {
@@ -130,30 +150,11 @@ public sealed class InterruptedMigrationRecoveryTests
         }
     }
 
-    private static async Task PlantLockRowAsync(DatabaseFacade database)
-    {
-        await database.ExecuteSqlRawAsync(
-            """
-            CREATE TABLE IF NOT EXISTS "__EFMigrationsLock" (
-                "Id" INTEGER NOT NULL CONSTRAINT "PK___EFMigrationsLock" PRIMARY KEY,
-                "Timestamp" TEXT NOT NULL
-            );
-            INSERT OR REPLACE INTO "__EFMigrationsLock" ("Id", "Timestamp") VALUES (1, '2026-01-01T00:00:00.0000000+00:00');
-            """);
-    }
-
-    private static async Task<int> CountLockRowsAsync(DatabaseFacade database)
-    {
-        return await database
-            .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM \"__EFMigrationsLock\"")
-            .SingleAsync();
-    }
-
     private static async Task SeedStaleEventsSourceAsync()
     {
         await using EventsContext events = EventsContext.CreateStaticInstance();
         await events.Database.MigrateAsync(StaleEventsMigration).WaitAsync(TestTimeout);
-        await PlantLockRowAsync(events.Database);
+        await MigrationLockTestHelper.PlantLockRowAsync(events.Database);
     }
 
     private static async Task<PostgreSqlContainer> StartPostgresOrSkipAsync()

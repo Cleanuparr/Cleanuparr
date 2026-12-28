@@ -16,10 +16,11 @@ public static class DatabaseMigrationRunner
         IDatabaseProvider provider,
         DatabaseFacade database,
         DbContextKind kind,
+        IUpgradeLock upgradeLock,
         Action<string> warn,
         CancellationToken cancellationToken)
     {
-        if (await provider.OnPreMigrateAsync(database, kind, cancellationToken))
+        if (await provider.OnPreMigrateAsync(database, kind, upgradeLock, cancellationToken))
         {
             warn($"The previous {kind.ToString().ToLowerInvariant()} upgrade was interrupted; cleared the leftover migration lock.");
         }

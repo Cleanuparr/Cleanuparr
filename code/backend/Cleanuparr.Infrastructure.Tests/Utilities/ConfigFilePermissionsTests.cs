@@ -51,6 +51,7 @@ public sealed class ConfigFilePermissionsTests : IDisposable
             "users.db-wal",
             "users.db-shm",
             "users.db-journal",
+            "upgrade.lock",
         ];
 
         foreach (string fileName in fileNames)

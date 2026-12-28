@@ -33,6 +33,7 @@ public static class ConfigFilePermissions
         "users.db-wal",
         "users.db-shm",
         "users.db-journal",
+        "upgrade.lock",
     ];
 
     /// <summary>
