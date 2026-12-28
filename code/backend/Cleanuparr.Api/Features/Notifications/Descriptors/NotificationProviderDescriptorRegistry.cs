@@ -141,10 +141,10 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             switch (request)
             {
                 case UpdateAppriseProviderRequest update:
-                    ValidateAppriseServerChange(existingConfig, update.Mode, update.Url, update.Key);
+                    ValidateAppriseServerChange(existingConfig, update.Url, update.Key);
                     break;
                 case TestAppriseProviderRequest test:
-                    ValidateAppriseServerChange(existingConfig, test.Mode, test.Url, test.Key);
+                    ValidateAppriseServerChange(existingConfig, test.Url, test.Key);
                     break;
             }
         },
@@ -677,17 +677,10 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
 
     private static void ValidateAppriseServerChange(
         AppriseConfig? existing,
-        AppriseMode mode,
         string url,
         string key)
     {
         ServerSecretGuard.EnsureUrlPasswordEntered(url, existing?.Url, "password");
-
-        if (mode != AppriseMode.Api)
-        {
-            return;
-        }
-
         ServerSecretGuard.EnsureSecretEntered(key, existing?.Key, existing?.Url, url, "key");
     }
 

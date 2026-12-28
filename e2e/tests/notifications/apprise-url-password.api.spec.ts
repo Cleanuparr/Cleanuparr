@@ -91,6 +91,17 @@ test.describe('Notifications: Apprise URL password', () => {
       );
       expectNotSecret(changedInCliModeText);
 
+      const keptKeyInCliMode = await api.notifications.update('apprise', created.id, {
+        name,
+        mode: 'Cli',
+        url: 'http://localhost:9301',
+        key: '••••••••',
+        serviceUrls: 'discord://webhook_id/webhook_token',
+        isEnabled: true,
+      });
+      expect(keptKeyInCliMode.status).toBe(400);
+      expect(await keptKeyInCliMode.text()).toContain('Enter the key again, because the server address changed');
+
       const after = await (await api.notifications.list()).json();
       const reloaded = after.providers.find((p: { id: string }) => p.id === created.id);
       expect(reloaded.configuration.url).toBe(MASKED_URL);

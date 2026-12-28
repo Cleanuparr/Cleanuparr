@@ -765,7 +765,7 @@ public class NotificationProvidersControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateAppriseProvider_InCliMode_WithNewUrlWithoutUserInfo_SavesNewUrlAndKeepsKey()
+    public async Task UpdateAppriseProvider_InCliMode_WithNewUrlWithoutUserInfo_AndNewKey_SavesBoth()
     {
         const string storedUrl = "http://user:p%40ss%3Aword@apprise.example.com:8000/old";
         Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
@@ -781,7 +781,7 @@ public class NotificationProvidersControllerTests : IDisposable
             Name = "Apprise",
             Mode = AppriseMode.Cli,
             Url = "http://other.example.com:8000/new",
-            Key = "••••••••",
+            Key = "new-key",
             ServiceUrls = "discord://webhook_id/webhook_token",
         }));
 
@@ -790,7 +790,58 @@ public class NotificationProvidersControllerTests : IDisposable
             .Include(p => p.AppriseConfiguration)
             .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
         stored.Url.ShouldBe("http://other.example.com:8000/new");
-        stored.Key.ShouldBe("config-key");
+        stored.Key.ShouldBe("new-key");
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_InCliMode_WithPlaceholderKeyForChangedHost_ThrowsWithoutSaving()
+    {
+        const string storedUrl = "http://apprise.example.com:8000/old";
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Api,
+            Url = storedUrl,
+            Key = "config-key",
+        }))).Id;
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+            {
+                Name = "Apprise",
+                Mode = AppriseMode.Cli,
+                Url = "http://other.example.com:8000/new",
+                Key = "••••••••",
+                ServiceUrls = "discord://webhook_id/webhook_token",
+            })));
+
+        exception.Message.ShouldBe("Enter the key again, because the server address changed");
+        AppriseConfig stored = (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!;
+        stored.Url.ShouldBe(storedUrl);
+        stored.Mode.ShouldBe(AppriseMode.Api);
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_WithoutUrlAndKey_InCliMode_Saves()
+    {
+        Guid id = Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            ServiceUrls = "discord://webhook_id/webhook_token",
+        }))).Id;
+
+        await _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise renamed",
+            Mode = AppriseMode.Cli,
+            ServiceUrls = "discord://webhook_id/webhook_token",
+        }));
+
+        (await _dataContext.NotificationConfigs.AsNoTracking().FirstAsync(p => p.Id == id)).Name.ShouldBe("Apprise renamed");
     }
 
     #endregion
