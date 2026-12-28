@@ -36,7 +36,7 @@ jobs:
         run: yarn build
 
       - name: Publish to org site
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           personal_token: ${{ secrets.DOCS_DEPLOY_TOKEN }}
           external_repository: Cleanuparr/Cleanuparr.github.io
