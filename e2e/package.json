@@ -5,7 +5,8 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
-    "test:regression": "playwright test --project=setup:regression --project=regression"
+    "test:regression": "playwright test --project=setup:regression --project=regression",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@microsoft/signalr": "^8.0.0"
