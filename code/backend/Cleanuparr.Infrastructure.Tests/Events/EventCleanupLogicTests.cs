@@ -259,4 +259,68 @@ public class EventCleanupLogicTests : IDisposable
         jobRuns.ShouldNotContain(staleRun.Id);
         jobRuns.ShouldContain(recentRun.Id);
     }
+
+    [Fact]
+    public async Task PerformCleanupAsync_RemovesStrikesAboveSqliteParameterLimitAndPrunesJobRuns()
+    {
+        const int inactiveCount = 33_000;
+        DateTimeOffset strikeTime = Now.AddHours(-48);
+        DateTimeOffset oldRunTime = Now.AddDays(-40);
+
+        JobRun strikeRun = new() { Id = Guid.NewGuid(), Type = JobType.QueueCleaner, StartedAt = Now.AddDays(-2), CompletedAt = Now };
+        JobRun staleRun = new() { Id = Guid.NewGuid(), Type = JobType.QueueCleaner, StartedAt = oldRunTime, CompletedAt = oldRunTime };
+        _context.JobRuns.AddRange(strikeRun, staleRun);
+
+        DownloadItem active = new() { DownloadId = "active", Title = "active" };
+        List<DownloadItem> inactiveItems = new(inactiveCount);
+        List<Strike> strikes = new(inactiveCount + 2);
+
+        for (int i = 0; i < inactiveCount; i++)
+        {
+            DownloadItem item = new() { DownloadId = $"inactive-{i}", Title = "inactive" };
+            inactiveItems.Add(item);
+            strikes.Add(new Strike
+            {
+                DownloadItemId = item.Id,
+                JobRunId = strikeRun.Id,
+                Type = StrikeType.Stalled,
+                CreatedAt = strikeTime,
+                IsDryRun = i == 0,
+            });
+        }
+
+        // The active item keeps every strike because its newest strike is inside the window.
+        strikes.Add(new Strike
+        {
+            DownloadItemId = active.Id,
+            JobRunId = strikeRun.Id,
+            Type = StrikeType.Stalled,
+            CreatedAt = strikeTime,
+        });
+        strikes.Add(new Strike
+        {
+            DownloadItemId = active.Id,
+            JobRunId = strikeRun.Id,
+            Type = StrikeType.Stalled,
+            CreatedAt = Now.AddHours(-1),
+        });
+
+        _context.DownloadItems.Add(active);
+        _context.DownloadItems.AddRange(inactiveItems);
+        _context.Strikes.AddRange(strikes);
+        await _context.SaveChangesAsync();
+
+        await _service.PerformCleanupAsync();
+
+        List<Guid> remainingStrikeItems = await _context.Strikes.Select(s => s.DownloadItemId).ToListAsync();
+        remainingStrikeItems.ShouldAllBe(id => id == active.Id);
+        remainingStrikeItems.Count.ShouldBe(2);
+
+        List<string> remainingDownloads = await _context.DownloadItems.Select(d => d.DownloadId).ToListAsync();
+        remainingDownloads.ShouldBe(["active"]);
+
+        List<Guid> jobRuns = await _context.JobRuns.Select(j => j.Id).ToListAsync();
+        jobRuns.ShouldNotContain(staleRun.Id);
+        jobRuns.ShouldContain(strikeRun.Id);
+    }
 }

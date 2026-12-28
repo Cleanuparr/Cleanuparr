@@ -22,6 +22,7 @@ public sealed class Seeker : IHandler
     private const double JitterFactor = 0.2;
     private const int MinJitterSeconds = 30;
     private const int MaxJitterSeconds = 120;
+    private const int ChunkSize = 200;
 
     /// <summary>
     /// Strike types that the Queue Cleaner records against a download.
@@ -701,7 +702,7 @@ public sealed class Seeker : IHandler
         await _eventsContext.SaveChangesAsync();
     }
 
-    private async Task CleanupStaleHistoryAsync(
+    internal async Task CleanupStaleHistoryAsync(
         Guid arrInstanceId,
         InstanceType instanceType,
         List<long> currentLibraryIds,
@@ -718,11 +719,15 @@ public sealed class Seeker : IHandler
             return;
         }
 
-        await _eventsContext.SeekerHistory
-            .Where(h => h.ArrInstanceId == arrInstanceId
-                && h.ItemType == instanceType
-                && staleIds.Contains(h.ExternalItemId))
-            .ExecuteDeleteAsync();
+        foreach (long[] chunk in staleIds.Chunk(ChunkSize))
+        {
+            List<long> chunkList = chunk.ToList();
+            await _eventsContext.SeekerHistory
+                .Where(h => h.ArrInstanceId == arrInstanceId
+                    && h.ItemType == instanceType
+                    && chunkList.Contains(h.ExternalItemId))
+                .ExecuteDeleteAsync();
+        }
 
         _logger.LogDebug(
             "Cleaned up {Count} stale Seeker history entries for instance {InstanceId}",
