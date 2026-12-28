@@ -1,3 +1,4 @@
+import { currentPasswordHeaders } from './current-password';
 import { TEST_CONFIG } from './test-config';
 
 const API = TEST_CONFIG.appUrl;
@@ -71,6 +72,7 @@ export async function updateOidcConfig(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
+      ...currentPasswordHeaders(),
     },
     body: JSON.stringify({ ...currentConfig, ...updates }),
   });
@@ -452,6 +454,7 @@ export async function updateGeneralConfig(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
+      ...currentPasswordHeaders(),
     },
     body: JSON.stringify(config),
   });
@@ -488,6 +491,7 @@ export async function configureOidc(accessToken: string): Promise<void> {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
+      ...currentPasswordHeaders(),
     },
     body: JSON.stringify({
       enabled: true,

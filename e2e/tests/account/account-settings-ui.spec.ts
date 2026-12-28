@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAndGotoSettings, textInput } from '../helpers/ui';
+import { fillPasswordPrompt, loginAndGotoSettings, textInput } from '../helpers/ui';
 import { TEST_CONFIG } from '../helpers/test-config';
 
 // Behavior-parity spec for the non-OIDC Account settings sections.
@@ -59,6 +59,7 @@ test.describe('Account Settings UI', () => {
     await expect(card.getByRole('button', { name: 'Copy' })).toHaveCount(0);
 
     await card.getByRole('button', { name: 'Reveal' }).click();
+    await fillPasswordPrompt(page);
     await expect(card.getByRole('button', { name: 'Hide' })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Copy' })).toBeVisible();
 

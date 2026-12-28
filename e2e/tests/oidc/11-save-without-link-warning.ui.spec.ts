@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG, CleanuparrApi } from '../fixtures/base';
+import { fillPasswordPrompt } from '../helpers/ui';
 import type { Page } from '@playwright/test';
 
 async function adminApi(): Promise<CleanuparrApi> {
@@ -95,6 +96,7 @@ test.describe.serial('OIDC — save without link warning', () => {
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await dialog.getByRole('button', { name: 'Enable anyway' }).click();
     await expect(dialog).not.toBeVisible({ timeout: 5_000 });
+    await fillPasswordPrompt(page);
 
     await expect(page.getByText('OIDC settings saved')).toBeVisible({ timeout: 5_000 });
   });
@@ -110,6 +112,7 @@ test.describe.serial('OIDC — save without link warning', () => {
     await expect(
       page.getByRole('alertdialog', { name: 'Enable OIDC without a linked account' }),
     ).not.toBeVisible({ timeout: 1_000 });
+    await fillPasswordPrompt(page);
 
     await expect(page.getByText('OIDC settings saved')).toBeVisible({ timeout: 5_000 });
 
@@ -134,6 +137,7 @@ test.describe.serial('OIDC — save without link warning', () => {
     const linkButton = page.getByRole('button', { name: 'Link Account' });
     await expect(linkButton).toBeVisible({ timeout: 5_000 });
     await linkButton.click();
+    await fillPasswordPrompt(page);
 
     await expect(page).toHaveURL(/localhost:8080/, { timeout: 10_000 });
     await page.locator('#username').waitFor({ state: 'visible', timeout: 5_000 });
@@ -148,6 +152,7 @@ test.describe.serial('OIDC — save without link warning', () => {
     await expect(
       page.getByRole('alertdialog', { name: 'Enable OIDC without a linked account' }),
     ).not.toBeVisible({ timeout: 1_000 });
+    await fillPasswordPrompt(page);
     await expect(page.getByText('OIDC settings saved')).toBeVisible({ timeout: 5_000 });
   });
 });

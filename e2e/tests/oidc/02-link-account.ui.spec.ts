@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
+import { fillPasswordPrompt } from '../helpers/ui';
 
 test.describe.serial('OIDC — account linking via settings', () => {
   test('authenticated user can link OIDC account', async ({ page }) => {
@@ -16,6 +17,7 @@ test.describe.serial('OIDC — account linking via settings', () => {
     const linkButton = page.getByRole('button', { name: /link account|re-link/i });
     await expect(linkButton).toBeVisible({ timeout: 5_000 });
     await linkButton.click();
+    await fillPasswordPrompt(page);
 
     await expect(page).toHaveURL(/localhost:8080/, { timeout: 10_000 });
 

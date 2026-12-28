@@ -100,6 +100,18 @@ export async function addChip(scope: Scope, label: string, value: string): Promi
   await input.press('Enter');
 }
 
+/** Fill the current-password dialog that sensitive actions open. */
+export async function fillPasswordPrompt(
+  page: Page,
+  password: string = TEST_CONFIG.adminPassword,
+): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: 'Password Required' });
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  await textInput(dialog, 'Password').fill(password);
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog).not.toBeVisible({ timeout: 5_000 });
+}
+
 /** Click Save Settings and assert the page's own config PUT succeeded. */
 export async function saveSettings(page: Page, configName: string): Promise<void> {
   const put = page.waitForResponse(
