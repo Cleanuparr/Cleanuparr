@@ -118,6 +118,31 @@ public abstract class QBittorrentContractTests<TFixture> : IClassFixture<TFixtur
     }
 
     [SkippableFact]
+    public async Task GetTorrentListAsync_PrivateFlagMatchesProperties()
+    {
+        string publicHash = await StartAsync();
+        ApiVersion apiVersion = await Client.GetApiVersionAsync();
+        Skip.If(apiVersion < new ApiVersion(2, 11, 0), $"qBittorrent API {apiVersion} does not report the private flag in the torrent list");
+        string privateHash = await _fixture.AddTorrentAsync("seed-private.torrent");
+
+        await AssertPrivateFlagMatchesPropertiesAsync(publicHash, false);
+        await AssertPrivateFlagMatchesPropertiesAsync(privateHash, true);
+    }
+
+    private async Task AssertPrivateFlagMatchesPropertiesAsync(string hash, bool expected)
+    {
+        TorrentInfo torrent = await GetTorrentAsync(hash);
+        TorrentProperties? properties = await Client.GetTorrentPropertiesAsync(hash);
+
+        properties.ShouldNotBeNull();
+        properties.AdditionalData["is_private"].Type.ShouldBe(JTokenType.Boolean);
+        properties.AdditionalData["is_private"].ToObject<bool>().ShouldBe(expected);
+        torrent.AdditionalData.ShouldContainKey("private");
+        torrent.AdditionalData["private"].Type.ShouldBe(JTokenType.Boolean);
+        torrent.AdditionalData["private"].ToObject<bool>().ShouldBe(expected);
+    }
+
+    [SkippableFact]
     public async Task GetTorrentContentsAsync_ReturnsFileIndexNameAndPriority()
     {
         string hash = await StartAsync();

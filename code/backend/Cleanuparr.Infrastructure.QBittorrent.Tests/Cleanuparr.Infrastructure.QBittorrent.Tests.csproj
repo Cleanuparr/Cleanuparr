@@ -9,7 +9,7 @@
     <ItemGroup>
         <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="data\*.json" />
-        <Content Include="Contract\qBittorrent.conf;Contract\seed.torrent" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="Contract\qBittorrent.conf;Contract\seed.torrent;Contract\seed-private.torrent" CopyToOutputDirectory="PreserveNewest" />
         <Using Include="Xunit" />
     </ItemGroup>
 

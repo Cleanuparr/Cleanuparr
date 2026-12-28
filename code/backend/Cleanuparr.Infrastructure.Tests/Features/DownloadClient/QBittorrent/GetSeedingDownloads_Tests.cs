@@ -130,6 +130,145 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
         result[0].IsPrivate.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadsPrivateFlagFromTorrentList_WithoutRequestingProperties(bool isPrivate)
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "List Flag Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
+                {
+                    { "private", Newtonsoft.Json.Linq.JToken.FromObject(isPrivate) }
+                }
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync("hash1")
+            .Returns(Array.Empty<TorrentTracker>());
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+
+        result.ShouldHaveSingleItem().IsPrivate.ShouldBe(isPrivate);
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task RequestsProperties_WhenPrivateFlagIsMissing()
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "Missing Flag Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>()
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync("hash1")
+            .Returns(Array.Empty<TorrentTracker>());
+
+        _fixture.ClientWrapper
+            .GetTorrentPropertiesAsync("hash1")
+            .Returns(PrivateProperties());
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+
+        result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
+    }
+
+    [Fact]
+    public async Task RequestsProperties_WhenPrivateFlagIsNull()
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "Null Flag Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
+                {
+                    { "private", Newtonsoft.Json.Linq.JValue.CreateNull() }
+                }
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync("hash1")
+            .Returns(Array.Empty<TorrentTracker>());
+
+        _fixture.ClientWrapper
+            .GetTorrentPropertiesAsync("hash1")
+            .Returns(PrivateProperties());
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+
+        result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
+    }
+
+    [Fact]
+    public async Task RequestsProperties_WhenPrivateFlagIsNotBoolean()
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "String Flag Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
+                {
+                    { "private", Newtonsoft.Json.Linq.JToken.FromObject("true") }
+                }
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync("hash1")
+            .Returns(Array.Empty<TorrentTracker>());
+
+        _fixture.ClientWrapper
+            .GetTorrentPropertiesAsync("hash1")
+            .Returns(PrivateProperties());
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+
+        result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
+    }
+
     [Fact]
     public async Task ReturnsEmptyList_WhenNoTorrents()
     {
@@ -328,6 +467,14 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
         AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
         {
             { "is_private", Newtonsoft.Json.Linq.JToken.FromObject(false) }
+        }
+    };
+
+    private static TorrentProperties PrivateProperties() => new()
+    {
+        AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
+        {
+            { "is_private", Newtonsoft.Json.Linq.JToken.FromObject(true) }
         }
     };
 }

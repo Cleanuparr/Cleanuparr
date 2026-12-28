@@ -92,8 +92,30 @@ public abstract class QBittorrentFixture : IAsyncLifetime
             await Client.DeleteAsync(existing.Select(torrent => torrent.Hash), true);
         }
 
+        for (int attempt = 0; attempt < 50 && existing.Count > 0; attempt++)
+        {
+            await Task.Delay(200);
+            existing = await Client.GetTorrentListAsync() ?? [];
+        }
+
+        if (existing.Count > 0)
+        {
+            throw new InvalidOperationException("The old torrents never left the torrent list.");
+        }
+
+        return await AddTorrentAsync("seed.torrent");
+    }
+
+    /// <summary>
+    /// Adds a torrent from the Contract folder, stopped, and returns its hash.
+    /// </summary>
+    public async Task<string> AddTorrentAsync(string fileName)
+    {
+        IReadOnlyList<TorrentInfo> existing = await Client.GetTorrentListAsync() ?? [];
+        HashSet<string> existingHashes = existing.Select(torrent => torrent.Hash).ToHashSet();
+
         using MultipartFormDataContent form = new();
-        form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Contract", "seed.torrent"))), "torrents", "seed.torrent");
+        form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Contract", fileName))), "torrents", fileName);
         // 4.x and 5.x name the field differently
         form.Add(new StringContent("true"), "paused");
         form.Add(new StringContent("true"), "stopped");
@@ -104,14 +126,16 @@ public abstract class QBittorrentFixture : IAsyncLifetime
         for (int attempt = 0; attempt < 50; attempt++)
         {
             IReadOnlyList<TorrentInfo> torrents = await Client.GetTorrentListAsync() ?? [];
-            if (torrents.Count == 1 && torrents[0].State is TorrentState.PausedDownload or TorrentState.PausedUpload)
+            TorrentInfo? added = torrents.FirstOrDefault(torrent => !existingHashes.Contains(torrent.Hash) &&
+                torrent.State is TorrentState.PausedDownload or TorrentState.PausedUpload);
+            if (added is not null)
             {
-                return torrents[0].Hash;
+                return added.Hash;
             }
 
             await Task.Delay(200);
         }
 
-        throw new InvalidOperationException("The seed torrent never appeared in the torrent list.");
+        throw new InvalidOperationException($"The {fileName} torrent never appeared in the torrent list.");
     }
 }

@@ -463,6 +463,45 @@ public class BlockUnwantedFilesAsyncScenarios : QBitServiceTests
     }
 
     [Fact]
+    public async Task UsesPrivateFlagFromList_WithoutRequestingProperties()
+    {
+        const string hash = "list-flag-hash";
+        QBitService sut = _fixture.CreateSut();
+        SetMalwareBlockerContext();
+
+        TorrentInfo torrentInfo = MakeTorrentInfo(hash);
+        torrentInfo.AdditionalData = new Dictionary<string, JToken>
+        {
+            { "private", JToken.FromObject(true) }
+        };
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+            .Returns(new[] { torrentInfo });
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync(hash)
+            .Returns(Array.Empty<TorrentTracker>());
+
+        _fixture.ClientWrapper
+            .GetTorrentContentsAsync(hash)
+            .Returns(new[]
+            {
+                new TorrentContent { Name = "video.mkv", Index = 0, Priority = TorrentContentPriority.Normal }
+            });
+
+        _fixture.FilenameEvaluator
+            .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
+            .Returns(true);
+
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+
+        result.Found.ShouldBeTrue();
+        result.IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task PropertiesNull_ReturnsNotFound()
     {
         const string hash = "no-properties-hash";

@@ -187,6 +187,46 @@ public class FindQueueItemAsync_BasicScenarios : QBitServiceTests
     }
 
     [Fact]
+    public async Task TorrentFound_UsesPrivateFlagFromList_WithoutRequestingProperties()
+    {
+        const string hash = "test-hash";
+        QBitService sut = _fixture.CreateSut();
+
+        TorrentInfo torrentInfo = new()
+        {
+            Hash = hash,
+            Name = "Test Torrent",
+            State = TorrentState.Downloading,
+            AdditionalData = new Dictionary<string, JToken>
+            {
+                { "private", JToken.FromObject(true) }
+            }
+        };
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+            .Returns(new[] { torrentInfo });
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync(hash)
+            .Returns(Array.Empty<TorrentTracker>());
+
+        _fixture.ClientWrapper
+            .GetTorrentContentsAsync(hash)
+            .Returns(new[]
+            {
+                new TorrentContent { Index = 0, Priority = TorrentContentPriority.Normal }
+            });
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+        DownloadCheckResult result = lookup.Result;
+
+        result.Found.ShouldBeTrue();
+        result.IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task TorrentPropertiesNotFound_ReturnsEmptyResult()
     {
         // Arrange
