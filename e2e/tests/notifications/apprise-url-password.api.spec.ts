@@ -17,7 +17,7 @@ test.describe('Notifications: Apprise URL password', () => {
       key: 'apprise-config-key',
       isEnabled: true,
     });
-    expect(create.status, await create.text()).toBeLessThan(300);
+    expect(create.status, await create.clone().text()).toBeLessThan(300);
     const created = await create.json();
     expect(created.configuration.url).toBe(MASKED_URL);
 
@@ -36,7 +36,7 @@ test.describe('Notifications: Apprise URL password', () => {
         key: '••••••••',
         isEnabled: true,
       });
-      expect(update.status, await update.text()).toBe(200);
+      expect(update.status, await update.clone().text()).toBe(200);
       const updated = await update.json();
       expect(updated.configuration.url).toBe(MASKED_URL);
 
@@ -47,7 +47,7 @@ test.describe('Notifications: Apprise URL password', () => {
         key: '••••••••',
         providerId: created.id,
       });
-      expect(testSend.status, await testSend.text()).toBe(200);
+      expect(testSend.status, await testSend.clone().text()).toBe(200);
 
       const sent = await mocks.notify.waitForRequest({ method: 'POST', urlPath: '/notify/apprise-config-key' });
       expect(sent.headers['Authorization']).toBe(
