@@ -8,5 +8,5 @@ public interface IArrQueueReader
     /// <summary>
     /// Reads every page of the queue, so records sharing a download id are never split across pages.
     /// </summary>
-    Task<List<QueueRecord>> ReadAllAsync(IArrClient arrClient, ArrInstance arrInstance);
+    Task<List<QueueRecord>> ReadAllAsync(IArrClient arrClient, ArrInstance arrInstance, CancellationToken cancellationToken = default);
 }

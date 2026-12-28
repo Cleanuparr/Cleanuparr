@@ -14,7 +14,7 @@ public sealed class ArrQueueReader : IArrQueueReader
         _logger = logger;
     }
     
-    public async Task<List<QueueRecord>> ReadAllAsync(IArrClient arrClient, ArrInstance arrInstance)
+    public async Task<List<QueueRecord>> ReadAllAsync(IArrClient arrClient, ArrInstance arrInstance, CancellationToken cancellationToken = default)
     {
         const ushort maxPage = 100;
         ushort page = 1;
@@ -23,7 +23,8 @@ public sealed class ArrQueueReader : IArrQueueReader
 
         do
         {
-            QueueListResponse queueResponse = await arrClient.GetQueueItemsAsync(arrInstance, page);
+            cancellationToken.ThrowIfCancellationRequested();
+            QueueListResponse queueResponse = await arrClient.GetQueueItemsAsync(arrInstance, page).WaitAsync(cancellationToken);
             
             if (totalRecords is 0)
             {

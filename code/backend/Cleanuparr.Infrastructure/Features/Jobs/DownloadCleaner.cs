@@ -255,7 +255,7 @@ public sealed class DownloadCleaner : GenericHandler
 
         IArrClient arrClient = _arrClientFactory.GetClient(instance.ArrConfig.Type, instance.Version);
 
-        List<QueueRecord> queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, instance);
+        List<QueueRecord> queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, instance, cancellationToken);
 
         foreach (QueueRecord record in queueRecords.Where(x => !string.IsNullOrEmpty(x.DownloadId)))
         {

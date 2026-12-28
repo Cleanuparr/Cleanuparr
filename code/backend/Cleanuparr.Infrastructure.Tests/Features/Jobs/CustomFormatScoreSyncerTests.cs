@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Realtime;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.Configuration.General;
@@ -2551,6 +2553,53 @@ public class CustomFormatScoreSyncerTests : IDisposable
         scoreCalls.ShouldBe(2);
         (await _fixture.EventsContext.CustomFormatScoreEntries.CountAsync()).ShouldBe(1);
         _radarrClient.Received(2).StreamAllMoviesAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingQualityProfilesRead_CancelsAtOnceWithoutLoggingInstanceError()
+    {
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ArrInstance = radarrInstance,
+            Enabled = true,
+            UseCustomFormatScore = true
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<ArrQualityProfile>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _radarrClient.GetQualityProfilesAsync(radarrInstance).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        using CancellationTokenSource cts = new();
+        Task execute = CreateSut().ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        _logger.HasNoLogContaining(LogLevel.Error, "Failed to sync CF scores").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_QualityProfilesTimeout_LogsFailureAndSyncsNextInstance()
+    {
+        List<ArrInstance> instances = await ArrangeTwoSyncInstancesAsync();
+        _radarrClient.GetQualityProfilesAsync(instances[0])
+            .Returns(Task.FromException<List<ArrQualityProfile>>(new TaskCanceledException("http timeout")));
+
+        await CreateSut().ExecuteAsync();
+
+        _logger.HasLogContaining(LogLevel.Error, "Failed to sync CF scores").ShouldBeTrue();
+        _radarrClient.Received(1).StreamAllMoviesAsync(instances[1], Arg.Any<CancellationToken>());
+        (await _fixture.EventsContext.CustomFormatScoreEntries.CountAsync()).ShouldBe(1);
     }
 
     #endregion

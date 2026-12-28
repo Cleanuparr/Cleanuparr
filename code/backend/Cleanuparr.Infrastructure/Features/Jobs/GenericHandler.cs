@@ -419,7 +419,7 @@ public abstract class GenericHandler : IHandler
             try
             {
                 var downloadService = _downloadServiceFactory.GetDownloadService(config);
-                await downloadService.LoginAsync();
+                await downloadService.LoginAsync().WaitAsync(cancellationToken);
                 downloadServices.Add(downloadService);
                 _logger.LogDebug("Created download service for {Name}", config.Name);
             }

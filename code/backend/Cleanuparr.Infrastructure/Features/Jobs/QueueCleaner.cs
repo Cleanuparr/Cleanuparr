@@ -149,7 +149,7 @@ public sealed class QueueCleaner : GenericHandler
 
         HashSet<string> queuedDownloadIds = new(StringComparer.InvariantCultureIgnoreCase);
 
-        List<QueueRecord> queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, instance);
+        List<QueueRecord> queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, instance, cancellationToken);
 
         List<IGrouping<string, QueueRecord>> groups = queueRecords
             .GroupBy(x => x.DownloadId)

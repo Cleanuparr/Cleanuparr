@@ -323,7 +323,7 @@ public sealed class Seeker : IHandler
 
         try
         {
-            queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, arrInstance);
+            queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, arrInstance, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

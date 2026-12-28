@@ -1,4 +1,5 @@
-﻿using Cleanuparr.Domain.Entities.Arr;
+﻿using System.Diagnostics;
+using Cleanuparr.Domain.Entities.Arr;
 using System.Threading.Channels;
 using Cleanuparr.Infrastructure.Features.Arr.ForceImport;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
@@ -51,7 +52,7 @@ public class QueueCleanerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private QueueCleanerJob CreateSut()
+    private QueueCleanerJob CreateSut(IArrQueueReader? arrQueueReader = null)
     {
         return new QueueCleanerJob(
             _logger,
@@ -59,7 +60,7 @@ public class QueueCleanerTests : IDisposable
             _fixture.Cache,
             _fixture.RemovalQueue.Writer,
             _fixture.ArrClientFactory,
-            _fixture.ArrQueueReader,
+            arrQueueReader ?? _fixture.ArrQueueReader,
             _fixture.DownloadServiceFactory,
             _fixture.EventPublisher,
             _fixture.DryRunInterceptor,
@@ -2349,7 +2350,7 @@ public class QueueCleanerTests : IDisposable
             EpisodeId = 2
         };
         _fixture.ArrQueueReader
-            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([first, second]);
 
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
@@ -2427,6 +2428,93 @@ public class QueueCleanerTests : IDisposable
         QueueItemRemoveRequest request = _fixture.RemovalQueue.ShouldHaveSingle();
         request.Target.DownloadId.ShouldBe("second-download-id");
         await downloadService.Received(1).FindQueueItemAsync("second-download-id", Arg.Any<List<string>>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingLogin_CancelsAtOnceWithoutLoggingClientError()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.LoginAsync().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        var sut = CreateSut();
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        _logger.HasNoLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingQueueRead_CancelsAtOnceWithoutLoggingArrError()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<QueueListResponse> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_QueueReadTimeout_LogsErrorAndContinues()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>())
+            .Returns(Task.FromException<QueueListResponse>(new TaskCanceledException("http timeout")));
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+
+        await sut.ExecuteAsync();
+
+        _logger.HasLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
     }
 
     #endregion

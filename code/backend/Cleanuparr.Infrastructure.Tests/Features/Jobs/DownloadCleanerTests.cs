@@ -1,4 +1,5 @@
-﻿using Cleanuparr.Domain.Entities;
+﻿using System.Diagnostics;
+using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr;
@@ -39,7 +40,7 @@ public class DownloadCleanerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private DownloadCleaner CreateSut()
+    private DownloadCleaner CreateSut(IArrQueueReader? arrQueueReader = null)
     {
         return new DownloadCleaner(
             _logger,
@@ -47,7 +48,7 @@ public class DownloadCleanerTests : IDisposable
             _fixture.Cache,
             _fixture.RemovalQueue.Writer,
             _fixture.ArrClientFactory,
-            _fixture.ArrQueueReader,
+            arrQueueReader ?? _fixture.ArrQueueReader,
             _fixture.DownloadServiceFactory,
             _fixture.EventPublisher,
             _fixture.TimeProvider,
@@ -1209,6 +1210,47 @@ public class DownloadCleanerTests : IDisposable
 
         await service.Received(1).DeleteDownload(first, Arg.Any<bool>());
         await service.Received(1).DeleteDownload(second, Arg.Any<bool>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingQueueRead_CancelsAtOnceWithoutLoggingArrError()
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+
+        ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-read-hash");
+        IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.GetSeedingDownloads().Returns([torrent]);
+        service.FilterDownloadsToBeCleaned(
+                Arg.Any<List<ITorrentItemWrapper>>(),
+                Arg.Any<List<ISeedingRule>>())
+            .Returns([]);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(service);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<QueueListResponse> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        _fixture.TimeProvider.Advance(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(2)));
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
     }
 
     #endregion

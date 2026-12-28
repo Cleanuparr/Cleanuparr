@@ -156,7 +156,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
         InstanceType instanceType = arrInstance.ArrConfig.Type;
-        List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: fetched {ProfileCount} quality profile(s)",
@@ -323,7 +323,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
         InstanceType instanceType = arrInstance.ArrConfig.Type;
-        List<ArrQualityProfile> profiles = await seriesClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await seriesClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: fetched {ProfileCount} quality profile(s)",
@@ -557,7 +557,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
     {
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
-        List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[Lidarr] {InstanceName}: fetched {ProfileCount} quality profile(s)",
