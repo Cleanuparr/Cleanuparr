@@ -2347,7 +2347,7 @@ public class QueueCleanerTests : IDisposable
             .Returns(ci => ((Func<Task>)ci[0])());
 
         _fixture.LazyLibrarianService
-            .GetQueueAsync(Arg.Any<ArrInstance>())
+            .GetQueueAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 CreateBookItem() with { DownloadId = "hash-one", Title = "First" },

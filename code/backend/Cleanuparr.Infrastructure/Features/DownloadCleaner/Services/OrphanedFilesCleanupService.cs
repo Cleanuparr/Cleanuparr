@@ -170,7 +170,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
         try
         {
-            List<IDownloadItem> torrents = await downloadService.GetAllDownloadsLite();
+            List<IDownloadItem> torrents = await downloadService.GetAllDownloadsLite().WaitAsync(cancellationToken);
             torrentCount = torrents.Count;
 
             if (torrentCount is 0)
@@ -212,7 +212,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 IReadOnlyCollection<string> relativeFilePaths;
                 try
                 {
-                    relativeFilePaths = await fileListingService.GetRelativeFilePathsAsync(torrent);
+                    relativeFilePaths = await fileListingService.GetRelativeFilePathsAsync(torrent).WaitAsync(cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -233,7 +233,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
         if (downloadService is IClientClaimedPathsCapable clientClaimsService)
         {
-            foreach (string path in await clientClaimsService.GetClientClaimedPathsAsync(downloads))
+            foreach (string path in await clientClaimsService.GetClientClaimedPathsAsync(downloads).WaitAsync(cancellationToken))
             {
                 claimed.Add(path);
             }

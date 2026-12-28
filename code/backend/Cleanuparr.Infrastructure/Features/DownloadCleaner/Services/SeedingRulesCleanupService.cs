@@ -147,7 +147,8 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         ISeedingCleanupCapable downloadService,
         ITorrentItemWrapper torrent,
         UnlinkedConfig? recheckConfig,
-        Lazy<bool> ignoredRootsReady)
+        Lazy<bool> ignoredRootsReady,
+        CancellationToken cancellationToken)
     {
         if (recheckConfig is null || downloadService is not IUnlinkedCapable unlinkedCapable)
         {
@@ -171,7 +172,8 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
             unlinkedCapable,
             torrent,
-            recheckConfig.IgnoredRootDirs.Count > 0);
+            recheckConfig.IgnoredRootDirs.Count > 0,
+            cancellationToken);
 
         if (hasErrors)
         {
@@ -242,7 +244,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
                 continue;
             }
 
-            if (await HasHardLinksAgainOrUnreadableAsync(downloadService, torrent, recheckConfig, ignoredRootsReady))
+            if (await HasHardLinksAgainOrUnreadableAsync(downloadService, torrent, recheckConfig, ignoredRootsReady, cancellationToken))
             {
                 continue;
             }

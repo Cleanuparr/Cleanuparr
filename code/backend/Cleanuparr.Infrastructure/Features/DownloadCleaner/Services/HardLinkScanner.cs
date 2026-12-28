@@ -21,13 +21,18 @@ public sealed class HardLinkScanner : IHardLinkScanner
     public async Task<(bool HasHardlinks, bool HasErrors)> ScanForHardLinksAsync(
         IUnlinkedCapable downloadService,
         ITorrentItemWrapper torrent,
-        bool ignoreRootDirs)
+        bool ignoreRootDirs,
+        CancellationToken cancellationToken = default)
     {
         IEnumerable<(string FilePath, HardLinkScanAction Action)>? files;
 
         try
         {
-            files = await downloadService.GetHardLinkScanItemsAsync(torrent);
+            files = await downloadService.GetHardLinkScanItemsAsync(torrent).WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception exception)
         {

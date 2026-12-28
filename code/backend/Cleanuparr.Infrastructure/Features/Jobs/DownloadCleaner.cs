@@ -121,7 +121,7 @@ public sealed class DownloadCleaner : GenericHandler
                     continue;
                 }
 
-                List<ITorrentItemWrapper> clientDownloads = await seedingCapableService.GetSeedingDownloads();
+                List<ITorrentItemWrapper> clientDownloads = await seedingCapableService.GetSeedingDownloads().WaitAsync(cancellationToken);
 
                 if (clientDownloads.Count > 0)
                 {
@@ -243,7 +243,7 @@ public sealed class DownloadCleaner : GenericHandler
         if (instance.ArrConfig.Type is InstanceType.LazyLibrarian)
         {
             // Magazines and comics are claimed here even though no job can act on them.
-            IReadOnlyList<string> hashes = await _lazyLibrarianService.GetClaimedHashesAsync(instance);
+            IReadOnlyList<string> hashes = await _lazyLibrarianService.GetClaimedHashesAsync(instance, cancellationToken);
 
             foreach (string hash in hashes)
             {

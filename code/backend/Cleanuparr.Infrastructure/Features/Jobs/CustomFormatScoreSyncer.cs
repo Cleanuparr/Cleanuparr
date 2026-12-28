@@ -186,7 +186,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
                 if (withFilesBuffer.Count >= ChunkSize)
                 {
-                    (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now);
+                    (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now, cancellationToken);
                     totalSynced += synced;
                     totalSkipped += skipped;
                     withFilesBuffer.Clear();
@@ -210,7 +210,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         if (withFilesBuffer.Count > 0)
         {
-            (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now);
+            (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now, cancellationToken);
             totalSynced += synced;
             totalSkipped += skipped;
             withFilesBuffer.Clear();
@@ -257,14 +257,15 @@ public sealed class CustomFormatScoreSyncer : IHandler
         IRadarrClient movieClient,
         Dictionary<int, ArrQualityProfile> profileMap,
         List<(SearchableMovie Movie, long FileId)> chunk,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         InstanceType instanceType = arrInstance.ArrConfig.Type;
         int synced = 0;
         int skipped = 0;
 
         List<long> fileIds = chunk.Select(x => x.FileId).ToList();
-        Dictionary<long, int> scores = await movieClient.GetMovieFileScoresAsync(arrInstance, fileIds);
+        Dictionary<long, int> scores = await movieClient.GetMovieFileScoresAsync(arrInstance, fileIds).WaitAsync(cancellationToken);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: chunk of {FileCount} file IDs returned {ScoreCount} score(s)",
             instanceType, arrInstance.Name, fileIds.Count, scores.Count);

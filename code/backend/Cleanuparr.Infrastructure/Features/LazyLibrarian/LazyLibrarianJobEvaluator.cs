@@ -48,7 +48,7 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
         CancellationToken cancellationToken = default
     )
     {
-        IReadOnlyList<LazyLibrarianQueueItem> items = await _lazyLibrarianService.GetQueueAsync(instance);
+        IReadOnlyList<LazyLibrarianQueueItem> items = await _lazyLibrarianService.GetQueueAsync(instance, cancellationToken);
 
         List<LazyLibrarianRemovalDecision> decisions = new();
 

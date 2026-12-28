@@ -2586,6 +2586,54 @@ public class CustomFormatScoreSyncerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_PendingMovieFileScoresRead_CancelsAtOnceWithoutLoggingInstanceError()
+    {
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ArrInstance = radarrInstance,
+            Enabled = true,
+            UseCustomFormatScore = true
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        _radarrClient.GetQualityProfilesAsync(radarrInstance)
+            .Returns([new ArrQualityProfile { Id = 1, Name = "HD", CutoffFormatScore = 500 }]);
+        _radarrClient
+            .StreamAllMoviesAsync(radarrInstance, Arg.Any<CancellationToken>())
+            .Returns(ToAsyncEnumerable<SearchableMovie>([
+                new SearchableMovie
+                {
+                    Id = 10,
+                    Title = "Test Movie",
+                    HasFile = true,
+                    MovieFile = new MovieFileInfo { Id = 100, QualityCutoffNotMet = false },
+                    QualityProfileId = 1,
+                    Status = "released",
+                    Monitored = true
+                }
+            ]));
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<Dictionary<long, int>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _radarrClient.GetMovieFileScoresAsync(radarrInstance, Arg.Any<List<long>>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        using CancellationTokenSource cts = new();
+        Task execute = CreateSut().ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "Failed to sync CF scores").ShouldBeTrue();
+        (await _fixture.EventsContext.CustomFormatScoreEntries.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_QualityProfilesTimeout_LogsFailureAndSyncsNextInstance()
     {
         List<ArrInstance> instances = await ArrangeTwoSyncInstancesAsync();

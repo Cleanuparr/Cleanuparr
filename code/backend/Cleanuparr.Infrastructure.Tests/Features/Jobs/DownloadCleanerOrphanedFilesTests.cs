@@ -1612,4 +1612,112 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.GetFiles(orphanedDir).Length.ShouldBe(1);
         await _fixture.EventPublisher.Received(1).PublishOrphanedFileMoved(Arg.Any<string>(), Arg.Any<string>());
     }
+
+    [Fact]
+    public async Task OrphanedFiles_PendingGetAllDownloadsLite_CancelsAtOnceWithoutMovingEntries()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string orphan = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(orphan, "x");
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, []);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<IDownloadItem>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        svc.GetAllDownloadsLite().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        using CancellationTokenSource cts = new();
+        Task process = _fixture.OrphanedFilesService.ProcessAsync([svc], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => process.WaitAsync(TimeSpan.FromSeconds(30)));
+        File.Exists(orphan).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to get torrents").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_PendingGetRelativeFilePaths_CancelsAtOnceWithoutMovingEntries()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string orphan = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(orphan, "x");
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, [MakeTorrent("claimed", scanDir)]);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<IReadOnlyCollection<string>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        using CancellationTokenSource cts = new();
+        Task process = _fixture.OrphanedFilesService.ProcessAsync([svc], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => process.WaitAsync(TimeSpan.FromSeconds(30)));
+        File.Exists(orphan).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Debug, "failed to resolve files").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OrphanedFiles_PendingGetClientClaimedPaths_CancelsAtOnceWithoutMovingEntries()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string orphan = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(orphan, "x");
+
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig dbClient = _fixture.DataContext.DownloadClients.First();
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+
+        IMockDownloadService svc = SetupDownloadService(dbClient, []);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<IReadOnlyList<string>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        svc.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        using CancellationTokenSource cts = new();
+        Task process = _fixture.OrphanedFilesService.ProcessAsync([svc], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => process.WaitAsync(TimeSpan.FromSeconds(30)));
+        File.Exists(orphan).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to get torrents").ShouldBeTrue();
+    }
 }

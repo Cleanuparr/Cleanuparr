@@ -1,4 +1,5 @@
-﻿using Cleanuparr.Domain.Entities;
+﻿using System.Net;
+using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr;
@@ -6,6 +7,7 @@ using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Jobs;
+using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -39,7 +41,7 @@ public class DownloadCleanerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private DownloadCleaner CreateSut(IArrQueueReader? arrQueueReader = null)
+    private DownloadCleaner CreateSut(IArrQueueReader? arrQueueReader = null, ILazyLibrarianService? lazyLibrarianService = null)
     {
         return new DownloadCleaner(
             _logger,
@@ -57,7 +59,7 @@ public class DownloadCleanerTests : IDisposable
             _fixture.OrphanedFilesService,
             _fixture.DryRunInterceptor,
             _fixture.ForceImportService,
-            _fixture.LazyLibrarianService
+            lazyLibrarianService ?? _fixture.LazyLibrarianService
         );
     }
 
@@ -1278,6 +1280,79 @@ public class DownloadCleanerTests : IDisposable
 
         await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
         _logger.HasNoLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingSeedingDownloadsRead_CancelsAtOnceWithoutDeleting()
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<ITorrentItemWrapper>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.GetSeedingDownloads().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
+        await service.DidNotReceiveWithAnyArgs().DeleteDownload(default!, default);
+        await service.DidNotReceiveWithAnyArgs().StopDownload(default!);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingLazyLibrarianClaimedHashesRead_CancelsAtOnceWithoutDeleting()
+    {
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+
+        ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-hash");
+        IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.GetSeedingDownloads().Returns([torrent]);
+        service.FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
+            .Returns([]);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(service);
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<HttpResponseMessage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse((_, _) =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
+        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));
+        LazyLibrarianService lazyLibrarianService = new(
+            Substitute.For<ILogger<LazyLibrarianService>>(),
+            httpClientFactory,
+            _fixture.DryRunInterceptor);
+
+        DownloadCleaner sut = CreateSut(lazyLibrarianService: lazyLibrarianService);
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        _fixture.TimeProvider.Advance(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+        await service.DidNotReceiveWithAnyArgs().DeleteDownload(default!, default);
+        await service.DidNotReceiveWithAnyArgs().StopDownload(default!);
     }
 
     #endregion

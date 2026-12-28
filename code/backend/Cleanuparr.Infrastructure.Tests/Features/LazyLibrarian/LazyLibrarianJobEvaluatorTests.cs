@@ -1,3 +1,4 @@
+using System.Net;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.LazyLibrarian;
 using Cleanuparr.Domain.Enums;
@@ -10,6 +11,7 @@ using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Infrastructure.Features.MalwareBlocker;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.Configuration.MalwareBlocker;
@@ -69,7 +71,7 @@ public class LazyLibrarianJobEvaluatorTests
     }
 
     private void StubQueue(params LazyLibrarianQueueItem[] items) =>
-        _lazyLibrarianService.GetQueueAsync(_instance).Returns(items);
+        _lazyLibrarianService.GetQueueAsync(_instance, Arg.Any<CancellationToken>()).Returns(items);
 
     [Fact]
     public async Task EvaluateAsync_WithoutATorrentClient_ReturnsNothing()
@@ -315,5 +317,39 @@ public class LazyLibrarianJobEvaluatorTests
 
         // Assert
         decisions.Select(decision => decision.Item.DownloadId).ShouldBe(["HASH1", "HASH2"]);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_PendingQueueRead_CancelsWithoutCheckingClients()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<HttpResponseMessage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse((_, _) =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
+        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));
+        LazyLibrarianService lazyLibrarianService = new(
+            Substitute.For<ILogger<LazyLibrarianService>>(),
+            httpClientFactory,
+            Substitute.For<IDryRunInterceptor>());
+        LazyLibrarianServiceQC evaluator = new(
+            Substitute.For<ILogger<LazyLibrarianServiceQC>>(),
+            lazyLibrarianService,
+            CreateQueueCheckService());
+        IMockDownloadService client = CreateClient();
+
+        using CancellationTokenSource cts = new();
+        Task<IReadOnlyList<LazyLibrarianRemovalDecision>> evaluate =
+            evaluator.EvaluateAsync(_instance, [client], [], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => evaluate.WaitAsync(TimeSpan.FromSeconds(30)));
+        await client.DidNotReceiveWithAnyArgs().FindQueueItemAsync(default!, default);
+        await client.DidNotReceiveWithAnyArgs().DeleteDownload(default!, default);
     }
 }

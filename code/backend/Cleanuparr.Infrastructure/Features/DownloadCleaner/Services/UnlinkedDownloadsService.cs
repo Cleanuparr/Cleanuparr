@@ -120,7 +120,8 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
             (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
                 downloadService,
                 torrent,
-                unlinkedConfig.IgnoredRootDirs.Count > 0);
+                unlinkedConfig.IgnoredRootDirs.Count > 0,
+                cancellationToken);
 
             if (hasErrors)
             {
