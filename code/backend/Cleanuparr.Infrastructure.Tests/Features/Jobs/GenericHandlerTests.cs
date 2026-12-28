@@ -748,7 +748,7 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
             return Task.CompletedTask;
         }
 
-        protected override Task ProcessInstanceAsync(ArrInstance instance)
+        protected override Task ProcessInstanceAsync(ArrInstance instance, CancellationToken cancellationToken)
         {
             ProcessInstanceCalls.Add(instance);
             return ProcessInstanceBehavior(instance);
@@ -757,8 +757,8 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
         public SearchItem PublicGetRecordSearchItem(InstanceType type, float version, QueueRecord record, bool isPack = false)
             => GetRecordSearchItem(type, version, record, isPack);
 
-        public Task PublicProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false)
-            => ProcessArrConfigAsync(config, throwOnFailure);
+        public Task PublicProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false, CancellationToken cancellationToken = default)
+            => ProcessArrConfigAsync(config, throwOnFailure, cancellationToken);
 
         public Task PublicPublishQueueItemRemoveRequest(
             ArrInstance instance,

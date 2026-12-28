@@ -102,17 +102,17 @@ public sealed class QueueCleaner : GenericHandler
         ArrConfig lazyLibrarianConfig = ContextProvider.Get<ArrConfig>(nameof(InstanceType.LazyLibrarian));
         ArrConfig chaptarrConfig = ContextProvider.Get<ArrConfig>(nameof(InstanceType.Chaptarr));
 
-        await ProcessArrConfigAsync(sonarrConfig);
-        await ProcessArrConfigAsync(radarrConfig);
-        await ProcessArrConfigAsync(lidarrConfig);
-        await ProcessArrConfigAsync(readarrConfig);
-        await ProcessArrConfigAsync(whisparrConfig);
-        await ProcessArrConfigAsync(sportarrConfig);
-        await ProcessArrConfigAsync(lazyLibrarianConfig);
-        await ProcessArrConfigAsync(chaptarrConfig);
+        await ProcessArrConfigAsync(sonarrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(radarrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(lidarrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(readarrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(whisparrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(sportarrConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(lazyLibrarianConfig, cancellationToken: cancellationToken);
+        await ProcessArrConfigAsync(chaptarrConfig, cancellationToken: cancellationToken);
     }
 
-    protected override async Task ProcessInstanceAsync(ArrInstance instance)
+    protected override async Task ProcessInstanceAsync(ArrInstance instance, CancellationToken cancellationToken)
     {
         List<string> ignoredDownloads = ContextProvider.Get<GeneralConfig>(nameof(GeneralConfig)).IgnoredDownloads;
         QueueCleanerConfig queueCleanerConfig = ContextProvider.Get<QueueCleanerConfig>();
@@ -127,14 +127,14 @@ public sealed class QueueCleaner : GenericHandler
         ContextProvider.Set(ContextProvider.Keys.ArrInstanceId, instance.Id);
         ContextProvider.Set(ContextProvider.Keys.Version, instance.Version);
 
-        IReadOnlyList<IDownloadService> downloadServices = await GetInitializedDownloadServicesAsync();
+        IReadOnlyList<IDownloadService> downloadServices = await GetInitializedDownloadServicesAsync(cancellationToken);
 
         if (instance.ArrConfig.Type is InstanceType.LazyLibrarian)
         {
             IReadOnlyList<LazyLibrarianRemovalDecision> decisions =
-                await _lazyLibrarianService.EvaluateAsync(instance, downloadServices, ignoredDownloads);
+                await _lazyLibrarianService.EvaluateAsync(instance, downloadServices, ignoredDownloads, cancellationToken);
 
-            await ProcessLazyLibrarianDecisionsAsync(instance, decisions);
+            await ProcessLazyLibrarianDecisionsAsync(instance, decisions, cancellationToken);
             return;
         }
 
@@ -157,6 +157,8 @@ public sealed class QueueCleaner : GenericHandler
 
         foreach (IGrouping<string, QueueRecord> group in groups)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             QueueRecord record = group.First();
             queuedDownloadIds.Add(record.DownloadId);
 
@@ -205,7 +207,8 @@ public sealed class QueueCleaner : GenericHandler
                 record,
                 downloadServices,
                 downloadService => _queueCheckService.CheckAsync(downloadService, record.DownloadId, ignoredDownloads),
-                x => x.Found
+                x => x.Found,
+                cancellationToken
             );
 
             if (downloadCheckResult.ShouldRemove)
@@ -273,6 +276,8 @@ public sealed class QueueCleaner : GenericHandler
 
             _logger.LogDebug("skip | {title}", record.Title);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // A download the arr dropped from its queue has landed only if the arr's history says so.
         await _forceImportService.ReconcileAsync(arrClient, instance, queuedDownloadIds);

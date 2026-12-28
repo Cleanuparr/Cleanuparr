@@ -44,7 +44,8 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
     public async Task<IReadOnlyList<LazyLibrarianRemovalDecision>> EvaluateAsync(
         ArrInstance instance,
         IReadOnlyList<IDownloadService> downloadServices,
-        IReadOnlyList<string> ignoredDownloads
+        IReadOnlyList<string> ignoredDownloads,
+        CancellationToken cancellationToken = default
     )
     {
         IReadOnlyList<LazyLibrarianQueueItem> items = await _lazyLibrarianService.GetQueueAsync(instance);
@@ -53,6 +54,8 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
 
         foreach (LazyLibrarianQueueItem item in items)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (ignoredDownloads.Any(ignored => item.DownloadId.Equals(ignored, StringComparison.OrdinalIgnoreCase)))
             {
                 _logger.LogInformation("skip | download is ignored | {Title}", item.Title);
@@ -76,7 +79,7 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
             ContextProvider.Set(ContextProvider.Keys.ItemName, item.Title);
             ContextProvider.Set(ContextProvider.Keys.Hash, item.DownloadId);
 
-            LazyLibrarianRemovalDecision? decision = await EvaluateItemAsync(item, matchingClients, protocol, ignoredDownloads);
+            LazyLibrarianRemovalDecision? decision = await EvaluateItemAsync(item, matchingClients, protocol, ignoredDownloads, cancellationToken);
 
             if (decision is not null)
             {
@@ -91,7 +94,8 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
         LazyLibrarianQueueItem item,
         List<IDownloadService> clients,
         DownloadClientType? protocol,
-        IReadOnlyList<string> ignoredDownloads
+        IReadOnlyList<string> ignoredDownloads,
+        CancellationToken cancellationToken
     )
     {
         ClientVerdict check = default;
@@ -100,6 +104,8 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
 
         foreach (IDownloadService downloadService in clients)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 check = await CheckAsync(downloadService, item.DownloadId, ignoredDownloads);
@@ -110,6 +116,10 @@ public abstract class LazyLibrarianJobEvaluator : ILazyLibrarianEvaluator
                     foundInService = downloadService;
                     break;
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception exception)
             {

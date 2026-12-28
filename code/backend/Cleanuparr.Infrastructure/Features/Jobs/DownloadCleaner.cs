@@ -215,7 +215,7 @@ public sealed class DownloadCleaner : GenericHandler
         }
     }
 
-    protected override async Task ProcessInstanceAsync(ArrInstance instance)
+    protected override async Task ProcessInstanceAsync(ArrInstance instance, CancellationToken cancellationToken)
     {
         using IDisposable _ = LogContext.PushProperty(LogProperties.Category, instance.ArrConfig.Type.ToString());
         using IDisposable _2 = LogContext.PushProperty(LogProperties.InstanceName, instance.Name);
