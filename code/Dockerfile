@@ -6,7 +6,7 @@ WORKDIR /app
 COPY frontend/package*.json ./
 # Use cache mount for npm to speed up builds
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci && npm install -g @angular/cli
+    npm ci
 
 # Copy source code
 COPY frontend/ .
