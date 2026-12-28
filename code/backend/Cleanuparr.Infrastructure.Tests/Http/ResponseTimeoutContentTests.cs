@@ -12,11 +12,11 @@ public sealed class ResponseTimeoutContentTests
 {
     private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(30);
 
-    private sealed class BlockingContent : HttpContent
+    private sealed class UnknownLengthContent : HttpContent
     {
         private readonly Stream _stream;
 
-        public BlockingContent(Stream stream)
+        public UnknownLengthContent(Stream stream)
         {
             _stream = stream;
         }
@@ -85,10 +85,20 @@ public sealed class ResponseTimeoutContentTests
     }
 
     [Fact]
+    public async Task ReadAsStringAsync_ReplyWithoutLength_ReadsTheWholeBody()
+    {
+        MemoryStream body = new(Encoding.UTF8.GetBytes("abc"));
+        using ResponseTimeoutContent content = new(new UnknownLengthContent(body), TimeSpan.FromSeconds(5), new FakeTimeProvider());
+
+        content.Headers.ContentLength.ShouldBeNull();
+        (await content.ReadAsStringAsync()).ShouldBe("abc");
+    }
+
+    [Fact]
     public async Task ReadAsStreamAsync_SilentContent_FailsAfterTimeout()
     {
         FakeTimeProvider time = new();
-        using ResponseTimeoutContent content = new(new BlockingContent(new BlockingStream()), TimeSpan.FromSeconds(5), time);
+        using ResponseTimeoutContent content = new(new UnknownLengthContent(new BlockingStream()), TimeSpan.FromSeconds(5), time);
 
         await using Stream stream = await content.ReadAsStreamAsync();
         ValueTask<int> read = stream.ReadAsync(new byte[16]);
