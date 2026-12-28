@@ -1,0 +1,45 @@
+name: Issue Template
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Close issues without a template
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.issue.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association) &&
+      !contains(github.event.issue.body, '### Duplicate check')
+    permissions:
+      issues: write
+
+    steps:
+      - name: Comment and close
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const issue = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number
+            };
+
+            await github.rest.issues.createComment({
+              ...issue,
+              body: [
+                'This issue was closed automatically because it does not use an issue template.',
+                '',
+                `Please [open a new issue](${context.payload.repository.html_url}/issues/new/choose) and pick the template that fits.`,
+                'The templates ask for the details needed to look into a problem or a request.'
+              ].join('\n')
+            });
+
+            await github.rest.issues.update({
+              ...issue,
+              state: 'closed',
+              state_reason: 'not_planned'
+            });
