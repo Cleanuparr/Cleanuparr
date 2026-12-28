@@ -3,8 +3,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { appImage } from '../helpers/test-lifecycle';
 
-const APP_IMAGE = process.env.APP_IMAGE ?? 'cleanuparr-e2e-app';
 const COMPOSE_FILE = 'docker-compose.e2e.yml';
 const STARTUP_TIMEOUT_MS = 60_000;
 const HEALTH_PORT = 11011;
@@ -36,7 +36,7 @@ function createContainer(options: { env?: Record<string, string>; networkContain
     args.push('-e', `${key}=${value}`);
   }
 
-  args.push(APP_IMAGE);
+  args.push(appImage());
   docker(args);
   containers.push(name);
   return name;
