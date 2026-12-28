@@ -7,12 +7,14 @@ on:
     paths:
       - 'code/backend/**'
       - 'code/frontend/**'
+      - 'e2e/patches/**'
       - 'installers/macos/**'
       - '.github/workflows/test.yml'
   pull_request:
     paths:
       - 'code/backend/**'
       - 'code/frontend/**'
+      - 'e2e/patches/**'
       - 'installers/macos/**'
       - '.github/workflows/test.yml'
   workflow_call:
@@ -42,6 +44,7 @@ jobs:
       paths: |
         code/backend/
         code/frontend/
+        e2e/patches/
         installers/macos/
         .github/workflows/test.yml
 
@@ -58,6 +61,9 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+
+      - name: Check that the e2e patches apply
+        run: bash e2e/scripts/with-patches.sh true
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
