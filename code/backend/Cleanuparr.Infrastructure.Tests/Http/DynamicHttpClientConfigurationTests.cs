@@ -269,9 +269,10 @@ public sealed class DynamicHttpClientConfigurationTests
         HttpMessageHandlerBuilder builder = BuildHandler(provider, options);
         HttpClientHandler handler = builder.PrimaryHandler.ShouldBeOfType<HttpClientHandler>();
         handler.AllowAutoRedirect.ShouldBeFalse();
-        builder.AdditionalHandlers.Count.ShouldBe(2);
-        builder.AdditionalHandlers[0].ShouldBeOfType<PolicyHttpMessageHandler>();
-        builder.AdditionalHandlers[1].ShouldBeOfType<RedirectHttpMessageHandler>();
+        builder.AdditionalHandlers.Count.ShouldBe(3);
+        builder.AdditionalHandlers[0].ShouldBeOfType<ResponseTimeoutMessageHandler>();
+        builder.AdditionalHandlers[1].ShouldBeOfType<PolicyHttpMessageHandler>();
+        builder.AdditionalHandlers[2].ShouldBeOfType<RedirectHttpMessageHandler>();
     }
 
     [Theory]
@@ -300,6 +301,25 @@ public sealed class DynamicHttpClientConfigurationTests
     }
 
     [Fact]
+    public void Configure_PlainType_DoesNotAddResponseTimeoutHandler()
+    {
+        HttpClientConfig config = new()
+        {
+            Type = HttpClientType.Plain,
+            Timeout = 30,
+        };
+
+        using ServiceProvider provider = CreateProvider(config);
+        DynamicHttpClientConfiguration configuration = new(provider.GetRequiredService<IServiceScopeFactory>());
+        HttpClientFactoryOptions options = new();
+
+        configuration.Configure("client", options);
+
+        options.HttpClientActions.ShouldBeEmpty();
+        options.HttpMessageHandlerBuilderActions.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Configure_BasicAuthAndRetry_AddsRedirectHandlerInsideBoth()
     {
         HttpClientConfig config = new()
@@ -318,10 +338,11 @@ public sealed class DynamicHttpClientConfigurationTests
         configuration.Configure("client", options);
 
         HttpMessageHandlerBuilder builder = BuildHandler(provider, options);
-        builder.AdditionalHandlers.Count.ShouldBe(3);
+        builder.AdditionalHandlers.Count.ShouldBe(4);
         builder.AdditionalHandlers[0].ShouldBeOfType<BasicAuthHttpMessageHandler>();
-        builder.AdditionalHandlers[1].ShouldBeOfType<PolicyHttpMessageHandler>();
-        builder.AdditionalHandlers[2].ShouldBeOfType<RedirectHttpMessageHandler>();
+        builder.AdditionalHandlers[1].ShouldBeOfType<ResponseTimeoutMessageHandler>();
+        builder.AdditionalHandlers[2].ShouldBeOfType<PolicyHttpMessageHandler>();
+        builder.AdditionalHandlers[3].ShouldBeOfType<RedirectHttpMessageHandler>();
     }
 
     private static ServiceProvider CreateProvider(HttpClientConfig config, string name = "client")

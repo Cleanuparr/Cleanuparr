@@ -56,6 +56,9 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
         {
             ConfigureHandler(builder, config);
 
+            // Handlers added first are outermost, so the timeout sits outside retry and redirect.
+            builder.AdditionalHandlers.Add(new ResponseTimeoutMessageHandler(TimeSpan.FromSeconds(config.Timeout)));
+
             // Add retry policy if configured
             if (config.RetryConfig != null)
             {
