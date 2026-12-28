@@ -67,6 +67,7 @@ jobs:
           done
 
           docker buildx imagetools create "${tag_args[@]}" \
+            --annotation "index:org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --annotation "index:org.opencontainers.image.version=$VERSION_DOCKER_TAG" \
             --annotation "index:org.opencontainers.image.revision=$REVISION" \
             "${digests[@]}"
