@@ -162,7 +162,9 @@ If you want to **restrict access to a single identity**, click the **Link Accoun
 4. You are redirected back to Cleanuparr with a success message.
 
 <Note>
-You can re-link at any time by clicking **Re-link**. This replaces the currently linked identity with the new one.
+You can re-link at any time by clicking **Re-link**. This replaces the currently linked identity with the new one. Linking and unlinking ask for your account password.
+
+Unlinking through the API (`DELETE /api/account/oidc/link`) requires your account password in the `X-Current-Password` header, URL-encoded.
 </Note>
 
 </ConfigSection>
