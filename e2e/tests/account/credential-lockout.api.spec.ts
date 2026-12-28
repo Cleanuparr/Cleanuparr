@@ -4,10 +4,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitOutLockout(response: Response): Promise<void> {
-  const body = await response.clone().json();
-  const seconds = body.retryAfterSeconds ?? 2;
-  await sleep(seconds * 1000 + 300);
+async function waitOutLockout(body: { retryAfterSeconds: number }): Promise<void> {
+  await sleep(body.retryAfterSeconds * 1000 + 300);
 }
 
 test.describe.serial('Account: credential lockout across actions', () => {
@@ -29,7 +27,7 @@ test.describe.serial('Account: credential lockout across actions', () => {
     expect(lockedEnable.status).toBe(429);
     expect((await lockedEnable.json()).detail).toBe('Account is locked');
 
-    await waitOutLockout(wrongPassword);
+    await waitOutLockout(wrongPasswordBody);
 
     const account = await (await api.account.get()).json();
     expect(account.username).toBe(TEST_CONFIG.adminUsername);
@@ -59,14 +57,16 @@ test.describe.serial('Account: credential lockout across actions', () => {
     const lockedUsername = await api.account.changeUsername(TEST_CONFIG.adminPassword, 'renamed-admin');
     expect(lockedUsername.status).toBe(429);
 
-    await waitOutLockout(wrong);
+    await waitOutLockout(wrongBody);
 
     const relogin = await anonymousApi.auth.login(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
     expect(relogin.status).toBe(200);
 
     const newLogin = await anonymousApi.auth.login(TEST_CONFIG.adminUsername, 'ShouldNotApply123!');
     expect(newLogin.status).toBe(401);
-    await waitOutLockout(newLogin);
+    const newLoginBody = await newLogin.json();
+    expect(newLoginBody.retryAfterSeconds).toBeGreaterThan(0);
+    await waitOutLockout(newLoginBody);
 
     const reset = await anonymousApi.auth.login(TEST_CONFIG.adminUsername, TEST_CONFIG.adminPassword);
     expect(reset.status).toBe(200);
