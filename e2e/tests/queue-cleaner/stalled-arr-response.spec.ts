@@ -5,7 +5,7 @@ import {
   cleanupQueueCheckEnvironment,
   setupQueueCheckEnvironment,
   stubQbitMock,
-  uniqueHash,
+  uniqueHash, waitForEventCount,
 } from '../helpers/queue-check';
 import { farFutureCron, test, expect, TEST_CONFIG } from '../fixtures/base';
 
@@ -164,26 +164,13 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
         },
         priority: 1,
       },
-      {
-        request: { method: 'DELETE', urlPathPattern: '/healthy/api/v3/queue/.*' },
-        response: { status: 200, jsonBody: {} },
-        priority: 1,
-      },
     ]);
 
     const firstRun = Date.now();
     await runJob(token, 'QueueCleaner', 20_000);
     expect(Date.now() - firstRun, 'the run waited for the stalled reply').toBeLessThan(15_000);
 
-    await expect
-      .poll(async () => (await mocks.arr.findRequests({
-        method: 'DELETE',
-        urlPattern: '/healthy/api/v3/queue/.*',
-      })).length, {
-        message: 'the healthy instance was never processed',
-        timeout: 30_000,
-      })
-      .toBeGreaterThan(0);
+    await waitForEventCount(admin, 'SlowSpeedStrike', healthyHash, 1);
 
     await expect
       .poll(async () => (await mocks.arr.findRequests({
@@ -203,5 +190,6 @@ test.describe.serial('Queue Cleaner: stalled arr response', () => {
         timeout: 30_000,
       })
       .toBe(2);
+    await waitForEventCount(admin, 'SlowSpeedStrike', healthyHash, 2);
   });
 });
