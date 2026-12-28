@@ -72,28 +72,23 @@ public static class HostExtensions
     {
         IDatabaseProvider provider = DatabaseProviderFactory.Current;
 
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+        ILogger logger = loggerFactory.CreateLogger(nameof(HostExtensions));
+        Action<string> warn = message => logger.LogWarning("{Message}", message);
+
         // Apply data db migrations first — events migrations may ATTACH cleanuparr.db
         // and reference its schema, so it must be up to date before events migrate.
         await using DataContext configContext = DataContext.CreateStaticInstance();
-        if ((await configContext.Database.GetPendingMigrationsAsync()).Any())
-        {
-            await configContext.Database.MigrateAsync();
-        }
+        await DatabaseMigrationRunner.MigrateAsync(provider, configContext.Database, DbContextKind.Data, warn, CancellationToken.None);
         await provider.OnPostMigrateAsync(configContext.Database, DbContextKind.Data, CancellationToken.None);
         await MigrateDownloadClientUserInfoAsync(configContext);
 
         await using EventsContext eventsContext = EventsContext.CreateStaticInstance();
-        if ((await eventsContext.Database.GetPendingMigrationsAsync()).Any())
-        {
-            await eventsContext.Database.MigrateAsync();
-        }
+        await DatabaseMigrationRunner.MigrateAsync(provider, eventsContext.Database, DbContextKind.Events, warn, CancellationToken.None);
         await provider.OnPostMigrateAsync(eventsContext.Database, DbContextKind.Events, CancellationToken.None);
 
         await using UsersContext usersContext = UsersContext.CreateStaticInstance();
-        if ((await usersContext.Database.GetPendingMigrationsAsync()).Any())
-        {
-            await usersContext.Database.MigrateAsync();
-        }
+        await DatabaseMigrationRunner.MigrateAsync(provider, usersContext.Database, DbContextKind.Users, warn, CancellationToken.None);
         await provider.OnPostMigrateAsync(usersContext.Database, DbContextKind.Users, CancellationToken.None);
         await ApplyConfiguredApiKeyAsync(usersContext);
         RestrictConfigFilePermissions();

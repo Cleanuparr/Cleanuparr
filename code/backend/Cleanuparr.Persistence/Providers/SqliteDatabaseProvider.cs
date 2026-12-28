@@ -11,6 +11,7 @@ namespace Cleanuparr.Persistence.Providers;
 public sealed class SqliteDatabaseProvider : IDatabaseProvider
 {
     private const string MigrationsAssembly = "Cleanuparr.Persistence.Sqlite";
+    private const string MigrationLockTable = "__EFMigrationsLock";
 
     private static readonly IReadOnlyDictionary<DbContextKind, string> FileNames = new Dictionary<DbContextKind, string>
     {
@@ -42,6 +43,27 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
 
     public string GetUnresolvedEventFilter() => "\"is_resolved\" = 0";
 
+    public async Task<bool> OnPreMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken)
+    {
+        if (!DatabaseFileExists(database))
+        {
+            return false;
+        }
+
+        int lockTableExists = await database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = {0}",
+                MigrationLockTable)
+            .SingleAsync(cancellationToken);
+        if (lockTableExists == 0)
+        {
+            return false;
+        }
+
+        int deleted = await database.ExecuteSqlRawAsync($"DELETE FROM \"{MigrationLockTable}\";", cancellationToken);
+        return deleted > 0;
+    }
+
     public async Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken)
     {
         if (kind == DbContextKind.Events)
@@ -71,4 +93,22 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
 
     public bool IsUniqueConstraintViolation(DbUpdateException exception) =>
         exception.InnerException is SqliteException { SqliteErrorCode: 19 };
+
+    private static bool DatabaseFileExists(DatabaseFacade database)
+    {
+        if (database.GetDbConnection() is not SqliteConnection connection)
+        {
+            return true;
+        }
+
+        SqliteConnectionStringBuilder builder = new(connection.ConnectionString);
+        if (builder.Mode == SqliteOpenMode.Memory
+            || string.Equals(builder.DataSource, ":memory:", StringComparison.OrdinalIgnoreCase)
+            || builder.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return File.Exists(builder.DataSource);
+    }
 }

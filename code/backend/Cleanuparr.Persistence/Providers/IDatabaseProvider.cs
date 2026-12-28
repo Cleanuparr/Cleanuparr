@@ -19,6 +19,11 @@ public interface IDatabaseProvider
 
     string GetUnresolvedEventFilter();
 
+    /// <summary>
+    /// Runs before migrations are applied and returns true when an interrupted migration left state that was cleared.
+    /// </summary>
+    Task<bool> OnPreMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken);
+
     Task OnPostMigrateAsync(DatabaseFacade database, DbContextKind kind, CancellationToken cancellationToken);
 
     Task PrepareBulkWriteAsync(DatabaseFacade database, CancellationToken cancellationToken);
