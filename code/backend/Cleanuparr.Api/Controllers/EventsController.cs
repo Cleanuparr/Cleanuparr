@@ -104,7 +104,7 @@ public class EventsController : ControllerBase
 
         // Calculate pagination
         int totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        int skip = (page - 1) * pageSize;
+        int skip = Pagination.CalculateSkip(page, pageSize);
 
         List<EventListItem> events = await query
             .OrderByDescending(e => e.Timestamp)

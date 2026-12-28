@@ -61,7 +61,7 @@ public class StrikesController : ControllerBase
 
         var totalCount = await query.CountAsync();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        var skip = (page - 1) * pageSize;
+        int skip = Pagination.CalculateSkip(page, pageSize);
 
         var items = await query
             .OrderByDescending(d => d.Strikes.Max(s => s.CreatedAt))

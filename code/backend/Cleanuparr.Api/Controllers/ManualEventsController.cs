@@ -85,7 +85,7 @@ public class ManualEventsController : ControllerBase
 
         // Calculate pagination
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        var skip = (page - 1) * pageSize;
+        int skip = Pagination.CalculateSkip(page, pageSize);
 
         // Get paginated data
         var events = await query

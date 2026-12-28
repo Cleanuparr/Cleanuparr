@@ -35,4 +35,24 @@ public static class Pagination
 
         return pageSize;
     }
+
+    /// <summary>
+    /// Computes how many rows to skip for a page.
+    /// The product is computed as <see cref="long"/> so a huge page cannot wrap into a negative offset,
+    /// and the result is capped at <see cref="int.MaxValue"/>.
+    /// </summary>
+    /// <param name="page">Page number, already clamped to at least 1.</param>
+    /// <param name="pageSize">Normalized page size.</param>
+    /// <returns>The offset to skip.</returns>
+    public static int CalculateSkip(int page, int pageSize)
+    {
+        if (page <= 1)
+        {
+            return 0;
+        }
+
+        long skip = ((long)page - 1) * pageSize;
+
+        return skip > int.MaxValue ? int.MaxValue : (int)skip;
+    }
 }
