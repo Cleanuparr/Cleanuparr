@@ -33,6 +33,10 @@ public static class ContainerReportWriter
         await File.WriteAllTextAsync(timelinePath, csv.ToString());
 
         await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat}");
+        if (!string.IsNullOrWhiteSpace(report.SkipReason))
+        {
+            await Console.Out.WriteLineAsync($"skipped: {report.Scenario} | {report.SkipReason}");
+        }
         foreach (StressRunMetrics run in report.Runs)
         {
             await Console.Out.WriteLineAsync($"run {run.Iteration}: app memory (anon): peak={Mb(run.PeakAnonBytes)} MB baseline={Mb(run.BaselineAnonBytes)} MB delta={Mb(run.PeakAnonBytes - run.BaselineAnonBytes)} MB | incl page cache: current peak={Mb(run.PeakCurrentBytes)} MB, file peak={Mb(run.PeakFileBytes)} MB | duration={run.DurationMs} ms");

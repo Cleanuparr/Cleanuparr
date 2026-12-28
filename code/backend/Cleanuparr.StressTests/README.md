@@ -24,15 +24,20 @@ Its unit tests live in `Cleanuparr.StressTests.Tests`.
 `docker-compose.stress.yml` defines these containers:
 
 - `mock-arr` (image `cleanuparr-stress-mock`): serves generated Sonarr and Radarr library data,
-  wanted lists, queue, history, commands and score endpoints, plus a mock qBittorrent API v2
-  client on the same port. Library and queue sizes come from `STRESS_ITEMS_SERIES`,
-  `STRESS_ITEMS_MOVIES`, `STRESS_ITEMS_EPISODES` and `STRESS_ITEMS_QUEUE`. The mock qBittorrent
-  serves `STRESS_ITEMS_TORRENTS` torrents derived from the mock arr queue in the same order, so
-  their hashes equal the queue download ids. Each torrent has `STRESS_ITEMS_TORRENT_FILES` files
-  and a deterministic share of them (`STRESS_BLOCKED_FILE_SHARE`) carries the blocked-file token.
-  Login, version, torrent list, properties, files, trackers, categories, category and tag
-  changes, file priority, pause/resume and deletion are served. Commands are acknowledged without
-  mutating the list, so a deleted torrent stays in the list and repeated runs do the same work.
+  wanted lists, queue, history, commands and score endpoints, plus a mock download client on the
+  same port selected by `STRESS_CLIENT`: `qbittorrent` (default), `transmission`, `deluge`,
+  `utorrent`, `rtorrent`, `sabnzbd` or `amule`. Library and queue sizes come from `STRESS_LIBRARY`
+  or the individual `STRESS_ITEMS_*` variables. Every mock serves the same `STRESS_ITEMS_TORRENTS`
+  downloads derived from the mock arr queue in the same order, so their ids equal the queue
+  download ids in that client's id format: 40 hex characters for torrent clients, `SABnzbd_nzo_...`
+  for SABnzbd and a 32 character MD4 form for aMule. Each download has
+  `STRESS_ITEMS_TORRENT_FILES` files and a deterministic share of them
+  (`STRESS_BLOCKED_FILE_SHARE`) carries the blocked-file token. All client requests the app sends
+  are served (login/version, whole list, single lookup, properties, files, trackers, labels and
+  every change), including `ids`, `hashes` and `nzo_ids` filters. Replies follow the real client's
+  shape, field order and number types, and the large list and file replies are built once and
+  reused. Commands are acknowledged without mutating the list, so a deleted item stays in the
+  list and repeated runs do the same work.
 - `app` (image `cleanuparr-stress-app`): the production image, normally built from a throwaway git
   worktree with `stress-fast.patch` applied (see below). `/config` is a named volume.
 - `postgres` (image `postgres:17-alpine`, profile `postgres`): optional database backend.
@@ -74,11 +79,13 @@ standalone.
 | `STRESS_DB` | `sqlite` | `sqlite` or `postgres`. Postgres enables the `postgres` compose profile. |
 | `STRESS_POSTGRES_USER` / `PASS` / `DB` / `PORT` | `cleanuparr` / `cleanuparr` / `cleanuparr` / `55432` | Postgres credentials, database and host port. |
 | `STRESS_PUID` / `STRESS_PGID` | `1000` / `1000` | File owner used for the config volume. |
+| `STRESS_CLIENT` | `qbittorrent` | Mock download client: `qbittorrent`, `transmission`, `deluge`, `utorrent`, `rtorrent`, `sabnzbd` or `amule`. |
+| `STRESS_LIBRARY` | unset | Size preset `small`, `medium` or `large` filling all sizes in the table below and the seeder preset. An explicit size on its own still wins. |
 | `STRESS_ITEMS_SERIES` | `1000` | Generated Sonarr series count. `STRESS_SERIES` is accepted as an alias. |
 | `STRESS_ITEMS_MOVIES` | `1000` | Generated Radarr movie count. `STRESS_MOVIES` is accepted as an alias. |
-| `STRESS_ITEMS_EPISODES` | `20` | Generated episodes per series. `STRESS_EPISODES_PER_SERIES` is accepted as an alias. |
+| `STRESS_ITEMS_EPISODES` | `20` | Generated episodes per series. `STRESS_EPISODES_PER_SERIES` is accepted as an alias. With `STRESS_LIBRARY` set, series count is derived so series times episodes per series gives the preset episode total. |
 | `STRESS_ITEMS_QUEUE` | `100` | Generated queue records per arr. |
-| `STRESS_ITEMS_TORRENTS` | `100` | Torrents served by the mock qBittorrent client. |
+| `STRESS_ITEMS_TORRENTS` | `100` | Downloads served by the mock download client. |
 | `STRESS_ITEMS_TORRENT_FILES` | `4` | Files per mock torrent. |
 | `STRESS_BLOCKED_FILE_SHARE` | `0.25` | Share of mock torrent files matching the mock blocklist. |
 | `STRESS_SEED` | `42` | Deterministic generator seed. |
@@ -88,8 +95,25 @@ standalone.
 | `STRESS_PAGE_CONCURRENCY` | `4` | Concurrent requests for `api-pages`. |
 | `STRESS_EVENT_RETENTION_DAYS` | `7` | Event retention configured by `event-cleanup`. |
 | `STRESS_OUTPUT` | `stress-reports/<project>/<scenario>` | Report output directory. |
-| `STRESS_SEED_PRESET` | `small` | Seeder preset (`small`, `medium`, `large`). |
+| `STRESS_SEED_PRESET` | `small` (or `STRESS_LIBRARY`) | Seeder preset (`small`, `medium`, `large`). When unset, `STRESS_LIBRARY` selects the preset. |
 | `STRESS_SEED_ARGS` | `--preset $(STRESS_SEED_PRESET)` | Extra arguments passed to `--mode seed`. |
+
+Library presets set every size at once. A size set on its own (`STRESS_ITEMS_*`) wins over the
+preset, and the defaults above apply when `STRESS_LIBRARY` is not set.
+
+| Size | small | medium | large |
+| --- | ---: | ---: | ---: |
+| torrents | 100 | 1,000 | 10,000 |
+| files per torrent (average) | 10 | 10 | 10 |
+| movies | 500 | 2,000 | 10,000 |
+| episodes in total | 2,500 | 20,000 | 100,000 |
+| arr queue records | 10 | 50 | 500 |
+| seeded events | 10,000 | 100,000 | 1,000,000 |
+
+Series counts are chosen so series times episodes per series gives the episode total (20 episodes
+per series by default: 125, 1,000 and 5,000 series). `STRESS_LIBRARY` also picks the matching
+seeder preset, so the seeded events count follows the table; an explicit `STRESS_SEED_PRESET`,
+`--preset` or `STRESS_ITEMS_EVENTS` still wins.
 
 Postgres connection variables follow `docs/docs/installation/database.mdx`: `DATABASE_PROVIDER=postgres`
 plus `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASS`, `POSTGRES_DB`.
@@ -110,12 +134,18 @@ plus `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASS`, `POSTGR
 | `event-cleanup` | none | startup `EventCleanupService` run |
 | `startup` | none | container start to healthy |
 
-Each job scenario creates a mock qBittorrent client. `queue-cleaner` creates a stall rule and a slow
-rule over the whole queue and runs the job three times (the rule minimum), so only the stalled and
-slow torrents reach the strike limit. `malware-blocker` configures a Sonarr blocklist served by the
-mock (`/stress/blocklist`), deletes on any blocked file and checks the removal events.
-`download-cleaner` creates seeding rules with category, tracker and tag filters over the completed
-torrents and checks the `DownloadCleaned` events.
+Each job scenario creates the download client selected by `STRESS_CLIENT` through the API.
+Scenarios the selected client cannot do are skipped: the driver prints why, writes `skipReason`
+in `summary.json`, and the summary table shows `SKIP`. A skipped scenario is not a failure and not
+a pass. `queue-cleaner` creates a stall rule and a slow rule over the whole queue and runs the job
+three times (the rule minimum), so only the stalled and slow torrents reach the strike limit; it
+is skipped for SABnzbd, which has no per-item stall or slow rules. `malware-blocker` configures a
+Sonarr blocklist served by the mock (`/stress/blocklist`), deletes on any blocked file and checks
+the removal events; it is skipped for SABnzbd (the scan reads files on disk, the mock serves none)
+and for aMule (one file name per download, not a file list). `download-cleaner` creates seeding
+rules with category, tracker and tag filters over the completed torrents and checks the
+`DownloadCleaned` events; it is skipped for clients without the seeding cleanup capability such
+as SABnzbd, and aMule rules drop the tracker patterns aMule cannot match.
 
 `api-pages` sends `STRESS_PAGE_REQUESTS` requests per endpoint with `STRESS_PAGE_CONCURRENCY`
 workers to the stats, stats timeline, events, filtered events, events timeline, strikes, recent
@@ -270,8 +300,10 @@ and the `IDatabaseProvider` abstraction. Inserts run in transactions in batches 
 The seeder writes the SQLite database as root in the seeder container and `make stress-seed`
 chowns `/config` to `PUID:PGID` so the app container can open it.
 
-The unit tests for seeder determinism and cgroup metric parsing live in
-`Cleanuparr.StressTests.Tests`.
+The unit tests for seeder determinism, cgroup metric parsing, library sizes and the mock client
+replies live in `Cleanuparr.StressTests.Tests`. The mock client tests start the mock in process and
+read it through the app's real client classes for qBittorrent, Transmission, Deluge, uTorrent,
+rTorrent, SABnzbd and aMule.
 
 ## The fast-path patch
 

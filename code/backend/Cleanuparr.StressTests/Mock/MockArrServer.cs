@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.History;
 using Cleanuparr.Domain.Entities.Arr.Queue;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.StressTests.Generators;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -46,20 +47,23 @@ public sealed class MockArrServer : IAsyncDisposable
         QueueDataGenerator sonarrQueue,
         QueueDataGenerator radarrQueue,
         TorrentDataGenerator torrents,
-        int port = 0)
+        int port = 0,
+        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder();
-        builder.Logging.ClearProviders();
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
+        {
+            Args = [],
+        });
+        builder.Services.AddRouting();
         builder.WebHost.UseKestrel(options =>
         {
-            options.Listen(IPAddress.Any, port);
+            options.Listen(port == 0 ? IPAddress.Loopback : IPAddress.Any, port);
         });
 
         WebApplication app = builder.Build();
 
         MapEndpoints(app, sonarr, radarr, episodes, sonarrQueue, radarrQueue);
-        MockQBittorrentEndpoints.Map(app, torrents);
+        MapDownloadClient(app, torrents, client);
 
         await app.StartAsync();
 
@@ -73,6 +77,36 @@ public sealed class MockArrServer : IAsyncDisposable
         return new MockArrServer(app, new Uri(address));
     }
 
+    private static void MapDownloadClient(WebApplication app, TorrentDataGenerator torrents, DownloadClientTypeName client)
+    {
+        switch (client)
+        {
+            case DownloadClientTypeName.qBittorrent:
+                new MockQBittorrentEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.Transmission:
+                new MockTransmissionEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.Deluge:
+                new MockDelugeEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.uTorrent:
+                new MockUTorrentEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.rTorrent:
+                new MockRTorrentEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.Sabnzbd:
+                new MockSabnzbdEndpoints(torrents).Map(app);
+                break;
+            case DownloadClientTypeName.Amule:
+                new MockAmuleEndpoints(torrents).Map(app);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(client), client, "unknown download client");
+        }
+    }
+
     private static void MapEndpoints(
         WebApplication app,
         SonarrDataGenerator sonarr,
@@ -84,6 +118,7 @@ public sealed class MockArrServer : IAsyncDisposable
         long commandCounter = 0;
 
         app.MapGet("/api/v3/system/status", () => Results.Json(new { version = "4.0.0.0" }, JsonOptions));
+        app.MapGet("/stress/blocklist", () => Results.Text(string.Join('\n', TorrentDataGenerator.GenerateBlocklist())));
 
         app.MapGet("/api/v3/tag", () => Results.Json(SonarrDataGenerator.GenerateTags(), JsonOptions));
 

@@ -1,3 +1,4 @@
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.StressTests.Generators;
 
 namespace Cleanuparr.StressTests.Driver;
@@ -59,7 +60,8 @@ public static class StressTorrentRules
             options.QueueItems,
             isSonarr: true,
             options.Items,
-            options.EpisodesPerSeries);
+            options.EpisodesPerSeries,
+            options.Client);
         return new TorrentDataGenerator(
             options.Seed,
             options.TorrentCount,
@@ -119,12 +121,20 @@ public static class StressTorrentRules
 
     public static int CountSeedingCleanups(TorrentDataGenerator generator)
     {
+        return CountSeedingCleanups(generator, DownloadClientTypeName.qBittorrent);
+    }
+
+    public static int CountSeedingCleanups(TorrentDataGenerator generator, DownloadClientTypeName client)
+    {
+        bool tagsSupported = client is DownloadClientTypeName.qBittorrent or DownloadClientTypeName.Transmission;
+        bool trackersSupported = client is not DownloadClientTypeName.Amule;
+
         int count = 0;
         foreach (TorrentData torrent in generator.GenerateTorrents().Where(torrent => torrent.IsCompleted))
         {
             foreach (SeedingRuleDescription rule in SeedingRules.OrderBy(rule => rule.Priority))
             {
-                if (!Matches(torrent, rule))
+                if (!Matches(torrent, rule, tagsSupported, trackersSupported))
                 {
                     continue;
                 }
@@ -143,11 +153,16 @@ public static class StressTorrentRules
 
     public static object BuildSeedingRulePayload(SeedingRuleDescription rule)
     {
+        return BuildSeedingRulePayload(rule, DownloadClientTypeName.qBittorrent);
+    }
+
+    public static object BuildSeedingRulePayload(SeedingRuleDescription rule, DownloadClientTypeName client)
+    {
         return new
         {
             name = rule.Name,
             categories = rule.Categories,
-            trackerPatterns = rule.TrackerPatterns,
+            trackerPatterns = client == DownloadClientTypeName.Amule ? Array.Empty<string>() : rule.TrackerPatterns,
             tagsAny = rule.TagsAny,
             tagsAll = rule.TagsAll,
             priority = rule.Priority,
@@ -162,7 +177,7 @@ public static class StressTorrentRules
         };
     }
 
-    private static bool Matches(TorrentData torrent, SeedingRuleDescription rule)
+    private static bool Matches(TorrentData torrent, SeedingRuleDescription rule, bool tagsSupported, bool trackersSupported)
     {
         if (torrent.IsPrivate)
         {
@@ -174,20 +189,23 @@ public static class StressTorrentRules
             return false;
         }
 
-        if (rule.TrackerPatterns.Count > 0 &&
-            !rule.TrackerPatterns.Any(pattern => torrent.TrackerDomain.EndsWith(pattern, StringComparison.OrdinalIgnoreCase)))
+        if (trackersSupported
+            && rule.TrackerPatterns.Count > 0
+            && !rule.TrackerPatterns.Any(pattern => torrent.TrackerDomain.EndsWith(pattern, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
 
-        if (rule.TagsAny.Count > 0 &&
-            !rule.TagsAny.Any(tag => torrent.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
+        if (tagsSupported
+            && rule.TagsAny.Count > 0
+            && !rule.TagsAny.Any(tag => torrent.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
         {
             return false;
         }
 
-        if (rule.TagsAll.Count > 0 &&
-            !rule.TagsAll.All(tag => torrent.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
+        if (tagsSupported
+            && rule.TagsAll.Count > 0
+            && !rule.TagsAll.All(tag => torrent.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
         {
             return false;
         }

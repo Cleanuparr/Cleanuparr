@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Entities.Arr.Queue;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.StressTests.Common;
 
 namespace Cleanuparr.StressTests.Generators;
@@ -13,14 +14,22 @@ public sealed class QueueDataGenerator
     private readonly bool _isSonarr;
     private readonly int _librarySize;
     private readonly int _episodesPerSeries;
+    private readonly DownloadClientTypeName _client;
 
-    public QueueDataGenerator(int seed, int queueSize, bool isSonarr, int librarySize, int episodesPerSeries)
+    public QueueDataGenerator(
+        int seed,
+        int queueSize,
+        bool isSonarr,
+        int librarySize,
+        int episodesPerSeries,
+        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent)
     {
         _seed = seed;
         _queueSize = queueSize;
         _isSonarr = isSonarr;
         _librarySize = librarySize;
         _episodesPerSeries = episodesPerSeries;
+        _client = client;
     }
 
     public int QueueSize => _queueSize;
@@ -73,8 +82,8 @@ public sealed class QueueDataGenerator
             TrackedDownloadStatus = downloading ? "ok" : string.Empty,
             TrackedDownloadState = state,
             SizeLeft = downloading ? random.NextInt(1, 50_000) * 1024L : 0,
-            DownloadClient = "qBittorrent",
-            Protocol = "torrent",
+            DownloadClient = _client.ToString(),
+            Protocol = _client == DownloadClientTypeName.Sabnzbd ? "usenet" : "torrent",
             SeriesId = _isSonarr ? libraryItem : 0,
             EpisodeId = _isSonarr && _episodesPerSeries > 0
                 ? libraryItem * 10000 + (index % _episodesPerSeries) + 1
@@ -86,6 +95,12 @@ public sealed class QueueDataGenerator
 
     public string GetDownloadId(long index)
     {
-        return DeterministicRandom.Create(_seed, "queue-download-id", index).NextHex(20);
+        DeterministicRandom random = DeterministicRandom.Create(_seed, "queue-download-id", index);
+        return _client switch
+        {
+            DownloadClientTypeName.Sabnzbd => "SABnzbd_nzo_" + random.NextHex(4),
+            DownloadClientTypeName.Amule => random.NextHex(16),
+            _ => random.NextHex(20),
+        };
     }
 }

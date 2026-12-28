@@ -37,7 +37,7 @@ public static class SummaryEntryPoint
         }
 
         PrintTable(rows, output ?? Console.Out);
-        return rows.All(row => row.Passed) ? 0 : 1;
+        return rows.All(row => row.Passed || row.Skipped) ? 0 : 1;
     }
 
     private static async Task<SummaryRow> ReadRowAsync(string root, string scenario)
@@ -62,6 +62,13 @@ public static class SummaryEntryPoint
 
     private static SummaryRow BuildRow(string scenario, JsonElement rootElement)
     {
+        if (rootElement.TryGetProperty("skipReason", out JsonElement skipElement)
+            && skipElement.ValueKind is JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(skipElement.GetString()))
+        {
+            return new SummaryRow(scenario, false, 0, "-", skipElement.GetString()!, Skipped: true);
+        }
+
         List<string> failures = [];
         if (rootElement.TryGetProperty("failures", out JsonElement failuresElement) && failuresElement.ValueKind is JsonValueKind.Array)
         {
@@ -171,7 +178,7 @@ public static class SummaryEntryPoint
             .. rows.Select(row => new[]
             {
                 row.Scenario,
-                row.Passed ? "PASS" : "FAIL",
+                row.Skipped ? "SKIP" : row.Passed ? "PASS" : "FAIL",
                 row.Checks.ToString(CultureInfo.InvariantCulture),
                 row.KeyMetric,
                 row.Failure,

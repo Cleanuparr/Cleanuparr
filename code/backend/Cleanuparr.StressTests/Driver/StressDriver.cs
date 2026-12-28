@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.StressTests.Generators;
 
 namespace Cleanuparr.StressTests.Driver;
@@ -20,6 +21,12 @@ public static class StressDriver
         }
 
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
+
+        string? skipReason = GetSkipReason(options.Client, scenario.Kind);
+        if (skipReason is not null)
+        {
+            return await WriteSkippedAsync(options, scenario, skipReason);
+        }
 
         using HttpClient http = new() { BaseAddress = new Uri(options.AppUrl), Timeout = TimeSpan.FromMinutes(30) };
         AppApiClient api = new(http);
@@ -89,22 +96,22 @@ public static class StressDriver
                 await SetupSeekerLikeScenarioAsync(options, scenario, api);
                 break;
             case ScenarioKind.QueueCleaner:
-                await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                await api.EnsureDownloadClientAsync(ClientName(options.Client), options.MockUrl, options.Client);
                 await CreateArrInstanceAsync(api, options, scenario);
                 await api.EnsureStallRuleAsync(StressTorrentRules.StallRuleName, StressTorrentRules.QueueMaxStrikes);
                 await api.EnsureSlowRuleAsync(StressTorrentRules.SlowRuleName, StressTorrentRules.QueueMaxStrikes, StressTorrentRules.SlowMinSpeed);
                 break;
             case ScenarioKind.MalwareBlocker:
-                await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                await api.EnsureDownloadClientAsync(ClientName(options.Client), options.MockUrl, options.Client);
                 await CreateArrInstanceAsync(api, options, scenario);
                 await api.UpdateMalwareBlockerConfigAsync($"{options.MockUrl.TrimEnd('/')}/stress/blocklist");
                 break;
             case ScenarioKind.DownloadCleaner:
-                Guid clientId = await api.EnsureDownloadClientAsync("stress-qbit", options.MockUrl);
+                Guid clientId = await api.EnsureDownloadClientAsync(ClientName(options.Client), options.MockUrl, options.Client);
                 await api.UpdateDownloadCleanerConfigAsync();
                 foreach (SeedingRuleDescription rule in StressTorrentRules.SeedingRules)
                 {
-                    await api.EnsureSeedingRuleAsync(clientId, rule.Name, StressTorrentRules.BuildSeedingRulePayload(rule));
+                    await api.EnsureSeedingRuleAsync(clientId, rule.Name, StressTorrentRules.BuildSeedingRulePayload(rule, options.Client));
                 }
 
                 break;
@@ -450,7 +457,7 @@ public static class StressDriver
         List<string> failures)
     {
         TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
-        int expectedPerPass = StressTorrentRules.CountSeedingCleanups(generator);
+        int expectedPerPass = StressTorrentRules.CountSeedingCleanups(generator, options.Client);
         int totalPasses = options.Repeat * scenario.JobPasses;
         int expected = expectedPerPass * totalPasses;
 
@@ -640,6 +647,66 @@ public static class StressDriver
         AddCheck(checks, failures, "startup-seeded-database", events > 0, $"events={events}");
     }
 
+    private static string? GetSkipReason(DownloadClientTypeName client, ScenarioKind kind)
+    {
+        string clientName = client.ToString();
+        return kind switch
+        {
+            ScenarioKind.QueueCleaner when !client.SupportsCapability(DownloadClientCapability.QueueCheck) =>
+                $"{clientName} has no queue check",
+            ScenarioKind.QueueCleaner when client is DownloadClientTypeName.Sabnzbd =>
+                "SABnzbd has no per-item stall or slow rules",
+            ScenarioKind.MalwareBlocker when !client.SupportsCapability(DownloadClientCapability.FileBlocking) =>
+                $"{clientName} has no file blocking",
+            ScenarioKind.MalwareBlocker when client is DownloadClientTypeName.Sabnzbd =>
+                "SABnzbd scans completed files on disk, the mock serves no files",
+            ScenarioKind.MalwareBlocker when client is DownloadClientTypeName.Amule =>
+                "aMule has one file name per download, not a file list",
+            ScenarioKind.DownloadCleaner when !client.SupportsCapability(DownloadClientCapability.SeedingCleanup) =>
+                $"{clientName} has no seeding rules",
+            _ => null,
+        };
+    }
+
+    private static string ClientName(DownloadClientTypeName client)
+    {
+        return client == DownloadClientTypeName.qBittorrent
+            ? "stress-qbit"
+            : $"stress-{client.ToString().ToLowerInvariant()}";
+    }
+
+    private static async Task<int> WriteSkippedAsync(DriverOptions options, ScenarioDescriptor scenario, string reason)
+    {
+        ContainerStressReport report = new(
+            scenario.Name,
+            scenario.ArrType,
+            options.Items,
+            options.EpisodesPerSeries,
+            options.QueueItems,
+            options.Seed,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            0,
+            null,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            [],
+            new Dictionary<string, MetricStatistics>(),
+            new Dictionary<string, double>(),
+            [],
+            [],
+            reason);
+        await ContainerReportWriter.WriteAsync(options.OutputDir, report, []);
+        return 0;
+    }
+
     private static void AddCheck(
         List<ScenarioCheck> checks,
         List<string> failures,
@@ -710,6 +777,7 @@ public static class StressDriver
             MetricAggregator.Aggregate(runs),
             scenarioMetrics,
             checks,
-            failures);
+            failures,
+            null);
     }
 }

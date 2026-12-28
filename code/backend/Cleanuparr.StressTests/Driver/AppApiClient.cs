@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cleanuparr.Domain.Enums;
 
 namespace Cleanuparr.StressTests.Driver;
 
@@ -138,19 +139,31 @@ public sealed class AppApiClient
         throw new InvalidOperationException($"created {type} instance '{name}' not found in config");
     }
 
-    public async Task<Guid> EnsureDownloadClientAsync(string name, string url)
+    public async Task<Guid> EnsureDownloadClientAsync(string name, string url, DownloadClientTypeName client)
     {
         JsonNode config = await SendJsonAsync(HttpMethod.Get, "/api/configuration/download_client", null, "get download clients");
         if (config["clients"] is JsonArray clients)
         {
-            foreach (JsonNode? client in clients)
+            foreach (JsonNode? existing in clients)
             {
-                if (client?["name"]?.GetValue<string>() == name)
+                if (existing?["name"]?.GetValue<string>() == name)
                 {
-                    return client["id"]!.GetValue<Guid>();
+                    return existing["id"]!.GetValue<Guid>();
                 }
             }
         }
+
+        string host = client == DownloadClientTypeName.rTorrent
+            ? $"{url.TrimEnd('/')}/RPC2"
+            : url;
+        string? username = client is DownloadClientTypeName.qBittorrent
+            or DownloadClientTypeName.Transmission
+            or DownloadClientTypeName.uTorrent
+            or DownloadClientTypeName.rTorrent
+            ? "stress"
+            : null;
+        string? password = client == DownloadClientTypeName.Sabnzbd ? null : "stress";
+        string? apiKey = client == DownloadClientTypeName.Sabnzbd ? "stress" : null;
 
         JsonNode created = await SendJsonAsync(
             HttpMethod.Post,
@@ -159,10 +172,11 @@ public sealed class AppApiClient
             {
                 enabled = true,
                 name,
-                typeName = "qBittorrent",
-                host = url,
-                username = "stress",
-                password = "stress",
+                typeName = client.ToString(),
+                host,
+                username,
+                password,
+                apiKey,
                 externalUrl = (string?)null,
                 downloadDirectorySource = (string?)null,
                 downloadDirectoryTarget = (string?)null,
