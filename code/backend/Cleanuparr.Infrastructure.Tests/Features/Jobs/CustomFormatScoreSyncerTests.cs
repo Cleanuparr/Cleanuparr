@@ -2448,6 +2448,113 @@ public class CustomFormatScoreSyncerTests : IDisposable
 
     #endregion
 
+    #region Cancellation Tests
+
+    private async Task<List<ArrInstance>> ArrangeTwoSyncInstancesAsync()
+    {
+        ArrInstance first = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr1:7878");
+        ArrInstance second = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr2:7878");
+        List<ArrInstance> instances = [first, second];
+
+        foreach (ArrInstance instance in instances)
+        {
+            _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+            {
+                ArrInstanceId = instance.Id,
+                ArrInstance = instance,
+                Enabled = true,
+                UseCustomFormatScore = true
+            });
+        }
+
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        for (int index = 0; index < instances.Count; index++)
+        {
+            ArrInstance instance = instances[index];
+            long fileId = 100 + index;
+            _radarrClient
+                .GetQualityProfilesAsync(Arg.Is<ArrInstance>(a => a.Id == instance.Id))
+                .Returns([new ArrQualityProfile { Id = 1, Name = "HD", CutoffFormatScore = 500 }]);
+            _radarrClient
+                .StreamAllMoviesAsync(Arg.Is<ArrInstance>(a => a.Id == instance.Id), Arg.Any<CancellationToken>())
+                .Returns(ToAsyncEnumerable<SearchableMovie>([
+                    new SearchableMovie
+                    {
+                        Id = 10 + index,
+                        Title = $"Movie {index}",
+                        HasFile = true,
+                        MovieFile = new MovieFileInfo { Id = fileId, QualityCutoffNotMet = false },
+                        QualityProfileId = 1,
+                        Status = "released",
+                        Monitored = true
+                    }
+                ]));
+            _radarrClient
+                .GetMovieFileScoresAsync(Arg.Is<ArrInstance>(a => a.Id == instance.Id), Arg.Any<List<long>>())
+                .Returns(new Dictionary<long, int> { { fileId, 250 } });
+        }
+
+        return instances;
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstInstance_CompletesFirstAndSkipsSecond()
+    {
+        List<ArrInstance> instances = await ArrangeTwoSyncInstancesAsync();
+        using CancellationTokenSource cts = new();
+        int scoreCalls = 0;
+
+        _radarrClient
+            .GetMovieFileScoresAsync(Arg.Any<ArrInstance>(), Arg.Any<List<long>>())
+            .Returns(ci =>
+            {
+                if (Interlocked.Increment(ref scoreCalls) == 1)
+                {
+                    cts.Cancel();
+                }
+
+                long fileId = ci.ArgAt<List<long>>(1)[0];
+                return new Dictionary<long, int> { { fileId, 250 } };
+            });
+
+        await Should.ThrowAsync<OperationCanceledException>(() => CreateSut().ExecuteAsync(cts.Token));
+
+        scoreCalls.ShouldBe(1);
+        (await _fixture.EventsContext.CustomFormatScoreEntries.CountAsync()).ShouldBe(1);
+        _radarrClient.Received(1).StreamAllMoviesAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>());
+        instances.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstInstance_StillProcessesSecond()
+    {
+        await ArrangeTwoSyncInstancesAsync();
+        int scoreCalls = 0;
+
+        _radarrClient
+            .GetMovieFileScoresAsync(Arg.Any<ArrInstance>(), Arg.Any<List<long>>())
+            .Returns(ci =>
+            {
+                if (Interlocked.Increment(ref scoreCalls) == 1)
+                {
+                    return Task.FromException<Dictionary<long, int>>(new TaskCanceledException("http timeout"));
+                }
+
+                long fileId = ci.ArgAt<List<long>>(1)[0];
+                return Task.FromResult(new Dictionary<long, int> { { fileId, 250 } });
+            });
+
+        await CreateSut().ExecuteAsync();
+
+        scoreCalls.ShouldBe(2);
+        (await _fixture.EventsContext.CustomFormatScoreEntries.CountAsync()).ShouldBe(1);
+        _radarrClient.Received(2).StreamAllMoviesAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>());
+    }
+
+    #endregion
+
     private sealed class CheckpointCountingInterceptor : DbCommandInterceptor
     {
         private int _checkpointCount;
