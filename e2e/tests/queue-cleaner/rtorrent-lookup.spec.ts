@@ -83,7 +83,7 @@ test.describe.serial('rTorrent queue lookups', () => {
       await rtorrent.clearAllTorrents();
       resetDirectory(hostDir);
       mkdirShared(hostDir);
-      const fx = buildFolderTorrent(hostDir, 'rt-lookup-stall');
+      const fx = buildFolderTorrent(hostDir, slug);
       rmSync(fx.contentPath, { recursive: true, force: true });
       await rtorrent.addSeedingTorrent({
         metainfo: fx.metainfo,
@@ -136,7 +136,7 @@ test.describe.serial('rTorrent queue lookups', () => {
       await rtorrent.clearAllTorrents();
       resetDirectory(hostDir);
       mkdirShared(hostDir);
-      const control = buildFolderTorrent(hostDir, 'rt-lookup-control');
+      const control = buildFolderTorrent(hostDir, slug);
       await rtorrent.addSeedingTorrent({
         metainfo: control.metainfo,
         savePath: `/downloads/${slug}`,
