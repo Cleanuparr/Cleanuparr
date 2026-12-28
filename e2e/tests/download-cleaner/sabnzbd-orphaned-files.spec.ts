@@ -13,7 +13,7 @@ import {
 } from '../helpers/app-api';
 import { SabnzbdDriver } from '../helpers/usenet-clients/sabnzbd';
 import { mkdirShared } from '../helpers/shared-volume';
-import { ORPHAN_FILES_VOLUME, takeAgedDirectory } from '../helpers/orphan-pool';
+import { ORPHAN_FILES_VOLUME, agePoolEntry, takeAgedDirectory } from '../helpers/orphan-pool';
 
 /**
  * SABnzbd only has the OrphanClaims capability for DownloadCleaner: no seeding
@@ -113,6 +113,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
 
     // A loose folder with no SABnzbd job behind it at all.
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(completeDir, 'leftover-unrelated'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, join(completeDir, dirName));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -145,6 +146,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     expect(history.storage, 'the live quirk this test guards against').toMatch(/\.bin$/);
 
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(completeDir, 'leftover-unrelated'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, join(completeDir, history.name));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -181,6 +183,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     try {
       await driver.pauseQueue();
       nzoId = await driver.addWorkingNzb('busy-queue.bin', 300_000, 'e2e-ofc');
+      agePoolEntry(ORPHAN_FILES_VOLUME, join(incompleteDir, 'leftover-incomplete'));
       const trig = await triggerJob(token, 'DownloadCleaner');
       expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
 
@@ -228,6 +231,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
 
     // A loose folder with no SABnzbd job behind it, sitting next to the job folder.
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(nestedDir, 'leftover-unrelated'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, join(nestedDir, dirName));
 
     try {
       const trig = await triggerJob(token, 'DownloadCleaner');
@@ -266,6 +270,7 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
 
     // A loose folder with no SABnzbd job behind it, sitting next to the job folder.
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(absDir, 'leftover-unrelated'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, join(absDir, dirName));
 
     try {
       const trig = await triggerJob(token, 'DownloadCleaner');
@@ -303,6 +308,9 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
 
     // An unrelated top-level entry with no SABnzbd job or config directory behind it.
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_DOWNLOADS, 'leftover-root'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, incompleteDir);
+    agePoolEntry(ORPHAN_FILES_VOLUME, completeDir);
+    agePoolEntry(ORPHAN_FILES_VOLUME, join(completeDir, dirName));
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
@@ -333,6 +341,8 @@ test.describe.serial('SABnzbd live: orphaned files claims', () => {
     expect(ofc.status).toBe(200);
 
     takeAgedDirectory(ORPHAN_FILES_VOLUME, join(HOST_DOWNLOADS, 'leftover-root'));
+    agePoolEntry(ORPHAN_FILES_VOLUME, incompleteDir);
+    agePoolEntry(ORPHAN_FILES_VOLUME, completeDir);
 
     const trig = await triggerJob(token, 'DownloadCleaner');
     expect(trig.ok, `triggerJob: ${trig.status}`).toBe(true);
