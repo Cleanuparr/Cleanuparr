@@ -1,4 +1,3 @@
-using System.Net;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.LazyLibrarian;
 using Cleanuparr.Domain.Enums;
@@ -325,10 +324,10 @@ public class LazyLibrarianJobEvaluatorTests
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<HttpResponseMessage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         FakeHttpMessageHandler handler = new();
-        handler.SetupResponse((_, _) =>
+        handler.SetupResponse((_, token) =>
         {
             started.SetResult();
-            return pending.Task;
+            return pending.Task.WaitAsync(token);
         });
         IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
         httpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));

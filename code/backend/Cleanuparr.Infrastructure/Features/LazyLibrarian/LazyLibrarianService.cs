@@ -149,7 +149,7 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
         Uri uri = BuildApiUri(instance, "getHistory");
 
         using HttpRequestMessage request = new(HttpMethod.Get, uri);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).WaitAsync(cancellationToken);
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         try
         {
@@ -161,7 +161,7 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
             throw;
         }
 
-        string body = await response.Content.ReadAsStringAsync().WaitAsync(cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         EnsureNoApiError(body, instance, "queue list");
 
