@@ -198,8 +198,7 @@ test.describe('Core: interrupted upgrade recovery', () => {
 
     try {
       startContainer(name, volume);
-      const port = containerPort(name);
-      await waitHealthy(name, port);
+      await waitHealthy(name, containerPort(name));
       docker('stop', name);
 
       copyDatabasesOut(name, directory);
@@ -207,7 +206,8 @@ test.describe('Core: interrupted upgrade recovery', () => {
       restoreDatabases(name, volume, directory);
 
       docker('start', name);
-      await waitHealthy(name, port);
+      // docker picks a new random host port on every start
+      await waitHealthy(name, containerPort(name));
 
       const logs = docker('logs', name).toLowerCase();
       expect(logs).toContain('interrupted');
@@ -226,12 +226,11 @@ test.describe('Core: interrupted upgrade recovery', () => {
 
       try {
         startContainer(name, volume);
-        const port = containerPort(name);
         await delay(delayMs);
         docker('kill', name);
         docker('wait', name);
         docker('start', name);
-        await waitHealthy(name, port);
+        await waitHealthy(name, containerPort(name));
       } finally {
         removeContainer(name, volume);
       }
