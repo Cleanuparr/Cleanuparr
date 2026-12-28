@@ -10,6 +10,7 @@ body:
   - type: checkboxes
     id: duplicate-check
     attributes:
+      # issue-template.yml closes issues without this heading
       label: "Duplicate check"
       options:
         - label: I have searched for existing issues and confirmed this is not a duplicate.
