@@ -23,6 +23,21 @@ on:
         type: string
         required: false
         default: ''
+      publish:
+        description: 'Create the multi-platform manifest and publish tags from this workflow'
+        type: boolean
+        required: false
+        default: true
+    outputs:
+      tags:
+        description: 'Comma-separated image tags'
+        value: ${{ jobs.prepare.outputs.tags }}
+      version_docker_tag:
+        description: 'Version tag for the OCI metadata'
+        value: ${{ jobs.prepare.outputs.version_docker_tag }}
+      revision:
+        description: 'Commit SHA for the OCI metadata'
+        value: ${{ jobs.prepare.outputs.github_sha }}
 
 # Cancel in-progress runs for the same PR
 concurrency:
@@ -232,49 +247,14 @@ jobs:
           retention-days: 1
 
   # Create multi-platform manifest and push with final tags
-  merge:
-    runs-on: ubuntu-latest
+  publish:
     needs: [prepare, build]
-    if: needs.prepare.outputs.push == 'true'
-    steps:
-      - name: Download digests
-        uses: actions/download-artifact@v8
-        with:
-          path: ${{ runner.temp }}/digests
-          pattern: digests-*
-          merge-multiple: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create manifest list and push
-        timeout-minutes: 5
-        working-directory: ${{ runner.temp }}/digests
-        run: |
-          tags="${{ needs.prepare.outputs.tags }}"
-          tag_args=""
-          IFS=',' read -ra TAG_ARRAY <<< "$tags"
-          for tag in "${TAG_ARRAY[@]}"; do
-            tag=$(echo "$tag" | xargs)
-            if [ -n "$tag" ]; then
-              tag_args="$tag_args -t $tag"
-            fi
-          done
-
-          docker buildx imagetools create $tag_args \
-            --annotation "index:org.opencontainers.image.version=${{ needs.prepare.outputs.version_docker_tag }}" \
-            --annotation "index:org.opencontainers.image.revision=${{ needs.prepare.outputs.github_sha }}" \
-            $(printf '${{ env.REGISTRY_IMAGE }}@sha256:%s ' *)
-
-      - name: Inspect image
-        run: |
-          tags="${{ needs.prepare.outputs.tags }}"
-          first_tag=$(echo "$tags" | tr ',' '\n' | grep -v '^$' | head -1 | xargs)
-          docker buildx imagetools inspect "$first_tag"
+    if: needs.prepare.outputs.push == 'true' && inputs.publish == true
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-docker.yml
+    with:
+      tags: ${{ needs.prepare.outputs.tags }}
+      version_docker_tag: ${{ needs.prepare.outputs.version_docker_tag }}
+      revision: ${{ needs.prepare.outputs.github_sha }}
