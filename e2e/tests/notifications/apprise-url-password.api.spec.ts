@@ -3,9 +3,14 @@ import { NotificationStubs } from '../helpers/mocks';
 
 const USER = 'appriseuser';
 const ENCODED_PASSWORD = 'p%40ss%3As3cret';
-const RAW_PASSWORD = 'p%40ss%3As3cret';
+const RAW_PASSWORD = 'p@ss:s3cret';
 const MASKED_URL = `http://${USER}:••••••••@localhost:9300`;
 const REAL_URL = `${TEST_CONFIG.mocks.notifyUrl.replace('http://', `http://${USER}:${ENCODED_PASSWORD}@`)}`;
+
+function expectNotSecret(text: string): void {
+  expect(text).not.toContain(RAW_PASSWORD);
+  expect(text).not.toContain(ENCODED_PASSWORD);
+}
 
 test.describe('Notifications: Apprise URL password', () => {
   test('read masks only the password and save/test keep it', async ({ api, mocks }) => {
@@ -17,15 +22,16 @@ test.describe('Notifications: Apprise URL password', () => {
       key: 'apprise-config-key',
       isEnabled: true,
     });
-    expect(create.status, await create.clone().text()).toBeLessThan(300);
+    const createText = await create.clone().text();
+    expect(create.status, createText).toBeLessThan(300);
+    expectNotSecret(createText);
     const created = await create.json();
     expect(created.configuration.url).toBe(MASKED_URL);
 
     try {
       const list = await (await api.notifications.list()).json();
       const listText = JSON.stringify(list);
-      expect(listText).not.toContain(RAW_PASSWORD);
-      expect(listText).not.toContain('s3cret');
+      expectNotSecret(listText);
       const listed = list.providers.find((p: { id: string }) => p.id === created.id);
       expect(listed.configuration.url).toBe(MASKED_URL);
 
@@ -36,7 +42,9 @@ test.describe('Notifications: Apprise URL password', () => {
         key: '••••••••',
         isEnabled: true,
       });
-      expect(update.status, await update.clone().text()).toBe(200);
+      const updateText = await update.clone().text();
+      expect(update.status, updateText).toBe(200);
+      expectNotSecret(updateText);
       const updated = await update.json();
       expect(updated.configuration.url).toBe(MASKED_URL);
 
@@ -47,7 +55,9 @@ test.describe('Notifications: Apprise URL password', () => {
         key: '••••••••',
         providerId: created.id,
       });
-      expect(testSend.status, await testSend.clone().text()).toBe(200);
+      const testSendText = await testSend.clone().text();
+      expect(testSend.status, testSendText).toBe(200);
+      expectNotSecret(testSendText);
 
       const sent = await mocks.notify.waitForRequest({ method: 'POST', urlPath: '/notify/apprise-config-key' });
       expect(sent.headers['Authorization']).toBe(
@@ -62,7 +72,9 @@ test.describe('Notifications: Apprise URL password', () => {
         isEnabled: true,
       });
       expect(changedAddress.status).toBe(400);
-      expect(await changedAddress.text()).toContain('Enter the password again, because the server address changed');
+      const changedAddressText = await changedAddress.text();
+      expect(changedAddressText).toContain('Enter the password again, because the server address changed');
+      expectNotSecret(changedAddressText);
 
       const changedInCliMode = await api.notifications.update('apprise', created.id, {
         name,
@@ -73,9 +85,11 @@ test.describe('Notifications: Apprise URL password', () => {
         isEnabled: true,
       });
       expect(changedInCliMode.status).toBe(400);
-      expect(await changedInCliMode.text()).toContain(
+      const changedInCliModeText = await changedInCliMode.text();
+      expect(changedInCliModeText).toContain(
         'Enter the password again, because the server address changed',
       );
+      expectNotSecret(changedInCliModeText);
 
       const after = await (await api.notifications.list()).json();
       const reloaded = after.providers.find((p: { id: string }) => p.id === created.id);

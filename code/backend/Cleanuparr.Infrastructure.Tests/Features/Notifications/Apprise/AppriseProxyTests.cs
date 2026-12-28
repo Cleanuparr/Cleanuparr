@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Cleanuparr.Infrastructure.Features.Notifications.Apprise;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
@@ -143,6 +144,24 @@ public class AppriseProxyTests
 
         // Assert
         _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Basic");
+    }
+
+    [Theory]
+    [InlineData("http://user:p%40ss%3As3cret@apprise.local", "user:p@ss:s3cret")]
+    [InlineData("http://user:p%C3%A4ssw%C3%B6rd@apprise.local", "user:pässwörd")]
+    [InlineData("http://user:p%25ss@apprise.local", "user:p%ss")]
+    [InlineData("http://user%25name@apprise.local", "user%name")]
+    [InlineData("http://user@apprise.local", "user")]
+    public async Task SendNotification_WithUrlUserInfo_DecodesBasicCredentials(string url, string expectedCredentials)
+    {
+        var proxy = CreateProxy();
+        _httpMessageHandler.SetupResponse(HttpStatusCode.OK);
+        var config = new AppriseConfig { Url = url, Key = "test-key" };
+
+        await proxy.SendNotification(CreatePayload(), config);
+
+        string expectedHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes(expectedCredentials));
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Parameter.ShouldBe(expectedHeader);
     }
 
     #endregion
