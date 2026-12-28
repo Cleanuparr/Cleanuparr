@@ -271,12 +271,15 @@ async function stubRTorrent(mocks: MockServers, hash: string, filesXml?: string)
     ['d.is_active', 1],
     ['d.is_multi_file', 1],
   ];
-  const mappings: Mapping[] = fields.map(([method, value]) => xmlMethodStub(method, xmlValue(value)));
+  const results = fields
+    .map(([, value]) => `<value><array><data>${xmlValue(value)}</data></array></value>`)
+    .join('');
   const fileList = filesXml ?? '<value><array><data><value><array><data><value><string>video.mkv</string></value><value><i8>1000</i8></value><value><i8>1</i8></value><value><i8>1</i8></value><value><i8>1</i8></value></data></array></value></data></array></value>';
-  mappings.push(
+  const mappings: Mapping[] = [
+    xmlMethodStub('system.multicall', `<value><array><data>${results}</data></array></value>`),
     xmlMethodStub('f.multicall', fileList),
     xmlMethodStub('t.multicall', '<value><array><data></data></array></value>'),
-  );
+  ];
   await mocks.downloadClient.stubMany(mappings);
 }
 

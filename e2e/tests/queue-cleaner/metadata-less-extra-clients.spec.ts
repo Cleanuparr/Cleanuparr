@@ -114,9 +114,10 @@ async function stubRTorrentTwo(mocks: import('../helpers/mocks').MockServers, en
       ['d.is_active', 1],
       ['d.is_multi_file', 1],
     ];
-    for (const [method, value] of fields) {
-      mappings.push(xmlStub(method, xmlValue(value), upper));
-    }
+    const results = fields
+      .map(([, value]) => `<value><array><data>${xmlValue(value)}</data></array></value>`)
+      .join('');
+    mappings.push(xmlStub('system.multicall', `<value><array><data>${results}</data></array></value>`, upper));
     mappings.push(xmlStub('t.multicall', '<value><array><data></data></array></value>', upper));
     if (entry.magnet) {
       mappings.push(xmlStub('f.multicall', '<value><array><data></data></array></value>', upper));

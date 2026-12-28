@@ -78,12 +78,18 @@ public sealed class RTorrentClient
     {
         try
         {
-            var fields = TorrentFields.Select(f => f.TrimEnd('=')).ToArray();
-            var tasks = fields.Select(field => CallAsync(field, hash)).ToArray();
-            var responses = await Task.WhenAll(tasks);
-            var values = responses.Select(ParseSingleValue).ToArray();
+            XElement response;
+            try
+            {
+                response = await CallMulticallAsync(hash);
+            }
+            catch (Exception exception) when (exception is RTorrentClientException or HttpRequestException { StatusCode: not null })
+            {
+                // An old server or a proxy may refuse system.multicall.
+                return await GetTorrentWithSingleCallsAsync(hash);
+            }
 
-            return CreateTorrentFromValues(values);
+            return ParseMulticallTorrent(response);
         }
         catch (RTorrentClientException)
         {
@@ -93,6 +99,74 @@ public sealed class RTorrentClient
         {
             return null;
         }
+    }
+
+    private async Task<RTorrentTorrent?> GetTorrentWithSingleCallsAsync(string hash)
+    {
+        string[] fields = TorrentFields.Select(f => f.TrimEnd('=')).ToArray();
+        Task<XElement>[] tasks = fields.Select(field => CallAsync(field, hash)).ToArray();
+        XElement[] responses = await Task.WhenAll(tasks);
+        object?[] values = responses.Select(ParseSingleValue).ToArray();
+
+        return CreateTorrentFromValues(values);
+    }
+
+    private async Task<XElement> CallMulticallAsync(string hash)
+    {
+        IEnumerable<XElement> calls = TorrentFields.Select(field => new XElement("value",
+            new XElement("struct",
+                new XElement("member",
+                    new XElement("name", "methodName"),
+                    new XElement("value", new XElement("string", field.TrimEnd('=')))),
+                new XElement("member",
+                    new XElement("name", "params"),
+                    SerializeValue(new object[] { hash })))));
+        XDocument doc = new XDocument(
+            new XElement("methodCall",
+                new XElement("methodName", "system.multicall"),
+                new XElement("params",
+                    new XElement("param",
+                        new XElement("value",
+                            new XElement("array", new XElement("data", calls)))))));
+        string responseXml = await SendRequestAsync(doc.ToString(SaveOptions.DisableFormatting));
+        return ParseXmlRpcResponse(responseXml);
+    }
+
+    private static RTorrentTorrent? ParseMulticallTorrent(XElement value)
+    {
+        XElement? data = value.Element("array")?.Element("data");
+        if (data == null)
+        {
+            throw new RTorrentClientException("Invalid XML-RPC response: expected an array of results");
+        }
+
+        XElement[] results = data.Elements("value").ToArray();
+        if (results.Length != TorrentFields.Length)
+        {
+            throw new RTorrentClientException(
+                $"Invalid XML-RPC response: expected {TorrentFields.Length} results, got {results.Length}");
+        }
+
+        object?[] values = new object?[results.Length];
+        for (int i = 0; i < results.Length; i++)
+        {
+            XElement result = results[i];
+            if (result.Element("struct") != null)
+            {
+                string faultString = GetFaultString(result) ?? "Unknown XML-RPC fault";
+                throw new RTorrentClientException($"XML-RPC fault: {faultString}");
+            }
+
+            XElement[] resultValues = result.Element("array")?.Element("data")?.Elements("value").ToArray() ?? [];
+            if (resultValues.Length != 1)
+            {
+                throw new RTorrentClientException("Invalid XML-RPC response: malformed multicall result");
+            }
+
+            values[i] = ParseSingleValue(resultValues[0]);
+        }
+
+        return CreateTorrentFromValues(values);
     }
 
     /// <summary>
@@ -249,11 +323,7 @@ public sealed class RTorrentClient
         var fault = root.Element("fault");
         if (fault != null)
         {
-            var faultValue = fault.Element("value");
-            var faultStruct = faultValue?.Element("struct");
-            var faultString = faultStruct?.Elements("member")
-                .FirstOrDefault(m => m.Element("name")?.Value == "faultString")
-                ?.Element("value")?.Value ?? "Unknown XML-RPC fault";
+            string faultString = GetFaultString(fault.Element("value")) ?? "Unknown XML-RPC fault";
 
             throw new RTorrentClientException($"XML-RPC fault: {faultString}");
         }
@@ -269,6 +339,13 @@ public sealed class RTorrentClient
         }
 
         return value;
+    }
+
+    private static string? GetFaultString(XElement? faultValue)
+    {
+        return faultValue?.Element("struct")?.Elements("member")
+            .FirstOrDefault(m => m.Element("name")?.Value == "faultString")
+            ?.Element("value")?.Value;
     }
 
     private static string ParseStringValue(XElement value)
