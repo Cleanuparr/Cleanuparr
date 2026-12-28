@@ -109,7 +109,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             AppriseConfig config = new()
             {
                 Mode = typedRequest.Mode,
-                Url = typedRequest.Url,
+                Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
                 ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
@@ -127,7 +127,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             return new AppriseConfig
             {
                 Mode = typedRequest.Mode,
-                Url = typedRequest.Url,
+                Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
                 ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
@@ -159,6 +159,11 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
             {
                 Name = nameof(AppriseConfig.ServiceUrls),
                 PlaceholderErrorMessage = "Service URLs cannot be a placeholder value"
+            },
+            new NotificationProviderSensitiveField
+            {
+                Name = nameof(AppriseConfig.Url),
+                PlaceholderErrorMessage = "URL cannot be a placeholder value"
             }
         ]
     };
@@ -682,7 +687,11 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
         }
 
         ServerSecretGuard.EnsureSecretEntered(key, existing?.Key, existing?.Url, url, "key");
+        ServerSecretGuard.EnsureUrlPasswordEntered(url, existing?.Url, "password");
     }
+
+    private static string ResolveAppriseUrl(string requestedUrl, AppriseConfig? existing)
+        => existing is null ? requestedUrl : SensitiveDataHelper.RestoreUrlPassword(requestedUrl, existing.Url);
 
     private static void ValidateNtfyServerChange(
         NtfyConfig? existing,

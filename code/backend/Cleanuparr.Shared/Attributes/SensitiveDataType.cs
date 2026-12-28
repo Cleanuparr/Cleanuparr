@@ -22,4 +22,10 @@ public enum SensitiveDataType
     /// Use for a list of "Name: Value" header strings.
     /// </summary>
     HeaderValues,
+
+    /// <summary>
+    /// URL password mask: keeps user, scheme, host, port, path and query and hides only the password
+    /// in the URL userinfo ("http://user:••••••••@host").
+    /// </summary>
+    UrlPassword,
 }

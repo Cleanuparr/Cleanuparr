@@ -70,6 +70,12 @@ public sealed class SensitiveDataResolver : IJsonTypeInfoResolver
                 return value is IEnumerable<string> headers ? SensitiveDataHelper.MaskHeaderValues(headers) : value;
             },
 
+            SensitiveDataType.UrlPassword => obj =>
+            {
+                object? value = originalGet(obj);
+                return value is string text ? SensitiveDataHelper.MaskUrlPassword(text) : value;
+            },
+
             _ => originalGet,
         };
     }

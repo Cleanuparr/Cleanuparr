@@ -94,6 +94,43 @@ public class SensitiveDataHelperTests
     }
 
     [Theory]
+    [InlineData("http://user:secret@host:8000/path?x=1", "http://user:••••••••@host:8000/path?x=1")]
+    [InlineData("https://user:p%40ss%3Aword@host/base", "https://user:••••••••@host/base")]
+    [InlineData("http://user:pa:ss@host/base", "http://user:••••••••@host/base")]
+    [InlineData("http://host:8000/path", "http://host:8000/path")]
+    [InlineData("http://user@host/path", "http://user@host/path")]
+    [InlineData("http://user:@host/path", "http://user:@host/path")]
+    public void MaskUrlPassword_MasksOnlyPassword(string url, string expected)
+    {
+        SensitiveDataHelper.MaskUrlPassword(url).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("http://user:••••••••@host:8000/new", "http://user:p%40ss%3Aword@host:8000/old", "http://user:p%40ss%3Aword@host:8000/new")]
+    [InlineData("http://user:••••••••@host/new", "http://user:plain-secret@host/old", "http://user:plain-secret@host/new")]
+    [InlineData("http://user:new-secret@host/new", "http://user:old-secret@host/old", "http://user:new-secret@host/new")]
+    [InlineData("http://user@host/new", "http://user:old-secret@host/old", "http://user@host/new")]
+    public void RestoreUrlPassword_ReplacesPlaceholderWithStoredRawPassword(string requested, string saved, string expected)
+    {
+        SensitiveDataHelper.RestoreUrlPassword(requested, saved).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("http://user:••••••••@host:8000/new", "http://user:secret@host:8000/old", false)]
+    [InlineData("http://user:••••••••@other:8000/new", "http://user:secret@host:8000/old", true)]
+    [InlineData("https://user:••••••••@host:8000/new", "http://user:secret@host:8000/old", true)]
+    [InlineData("http://user:••••••••@host:9000/new", "http://user:secret@host:8000/old", true)]
+    [InlineData("http://other:••••••••@host:8000/new", "http://user:secret@host:8000/old", true)]
+    [InlineData("http://user:new-secret@host:8000/new", "http://user:secret@host:8000/old", false)]
+    public void IsUrlPasswordRetainedForAnotherServer_ComparesSchemeHostPortAndUser(
+        string requested,
+        string saved,
+        bool expected)
+    {
+        SensitiveDataHelper.IsUrlPasswordRetainedForAnotherServer(requested, saved).ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("X-Api-Key: secret", "X-Api-Key: ••••••••")]
     [InlineData("Authorization:Bearer abc:def", "Authorization: ••••••••")]
     [InlineData("X-Empty:", "X-Empty: ••••••••")]

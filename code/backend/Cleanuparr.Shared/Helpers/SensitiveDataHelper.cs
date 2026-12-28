@@ -77,6 +77,66 @@ public static partial class SensitiveDataHelper
     }
 
     /// <summary>
+    /// Masks only the password in a URL's userinfo, leaving the rest of the address unchanged.
+    /// </summary>
+    public static string? MaskUrlPassword(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !TryGetUrlPassword(url, out _, out int passwordStart, out int passwordEnd))
+        {
+            return url;
+        }
+
+        return string.Concat(url.AsSpan(0, passwordStart), Placeholder, url.AsSpan(passwordEnd));
+    }
+
+    /// <summary>
+    /// Returns true when the URL carries a non-empty password in its userinfo.
+    /// </summary>
+    public static bool HasUrlPassword(string? url)
+        => !string.IsNullOrEmpty(url) && TryGetUrlPassword(url, out _, out _, out _);
+
+    /// <summary>
+    /// Returns true when the URL carries the password placeholder in its userinfo.
+    /// </summary>
+    public static bool HasUrlPasswordPlaceholder(string? url)
+        => !string.IsNullOrEmpty(url)
+           && TryGetUrlPassword(url, out _, out int passwordStart, out int passwordEnd)
+           && string.Equals(url[passwordStart..passwordEnd], Placeholder, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Returns true when a placeholder password cannot be kept because the scheme, host, port or user changed.
+    /// </summary>
+    public static bool IsUrlPasswordRetainedForAnotherServer(string? requestedUrl, string? savedUrl)
+    {
+        if (string.IsNullOrEmpty(requestedUrl) || string.IsNullOrEmpty(savedUrl)
+            || !HasUrlPassword(savedUrl)
+            || !HasUrlPasswordPlaceholder(requestedUrl))
+        {
+            return false;
+        }
+
+        return !HasSameUrlAddressAndUser(savedUrl, requestedUrl);
+    }
+
+    /// <summary>
+    /// Replaces a placeholder URL password with the stored raw password.
+    /// </summary>
+    public static string RestoreUrlPassword(string requestedUrl, string savedUrl)
+    {
+        if (!HasUrlPasswordPlaceholder(requestedUrl)
+            || !TryGetUrlPassword(requestedUrl, out _, out int requestedStart, out int requestedEnd)
+            || !TryGetUrlPassword(savedUrl, out _, out int savedStart, out int savedEnd))
+        {
+            return requestedUrl;
+        }
+
+        return string.Concat(
+            requestedUrl.AsSpan(0, requestedStart),
+            savedUrl.AsSpan(savedStart, savedEnd - savedStart),
+            requestedUrl.AsSpan(requestedEnd));
+    }
+
+    /// <summary>
     /// Returns true when two server addresses differ in scheme, host or port.
     /// Path, query and trailing slash do not count as a change.
     /// </summary>
@@ -170,6 +230,67 @@ public static partial class SensitiveDataHelper
         }
 
         return Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri? uri) ? uri : null;
+    }
+
+    private static bool HasSameUrlAddressAndUser(string savedUrl, string requestedUrl)
+    {
+        if (!TryGetUrlPassword(savedUrl, out string savedUser, out _, out _)
+            || !TryGetUrlPassword(requestedUrl, out string requestedUser, out _, out _))
+        {
+            return false;
+        }
+
+        if (!string.Equals(savedUser, requestedUser, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(savedUrl, UriKind.Absolute, out Uri? savedUri)
+            || !Uri.TryCreate(requestedUrl, UriKind.Absolute, out Uri? requestedUri))
+        {
+            return false;
+        }
+
+        return string.Equals(savedUri.Scheme, requestedUri.Scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(savedUri.Host, requestedUri.Host, StringComparison.OrdinalIgnoreCase)
+            && savedUri.Port == requestedUri.Port;
+    }
+
+    private static bool TryGetUrlPassword(string url, out string user, out int passwordStart, out int passwordEnd)
+    {
+        user = string.Empty;
+        passwordStart = 0;
+        passwordEnd = 0;
+
+        int schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd < 0)
+        {
+            return false;
+        }
+
+        int authorityStart = schemeEnd + 3;
+        int authorityEnd = url.IndexOfAny(['/', '?', '#'], authorityStart);
+        if (authorityEnd < 0)
+        {
+            authorityEnd = url.Length;
+        }
+
+        int at = url.LastIndexOf('@', authorityEnd - 1);
+        if (at < authorityStart)
+        {
+            return false;
+        }
+
+        int colon = url.IndexOf(':', authorityStart, at - authorityStart);
+        user = colon < 0 ? url[authorityStart..at] : url[authorityStart..colon];
+        if (colon < 0 || at <= colon + 1)
+        {
+            return false;
+        }
+
+        passwordStart = colon + 1;
+        passwordEnd = at;
+        return true;
     }
 
     [GeneratedRegex(@"([a-zA-Z][a-zA-Z0-9+.\-]*)://\S+")]
