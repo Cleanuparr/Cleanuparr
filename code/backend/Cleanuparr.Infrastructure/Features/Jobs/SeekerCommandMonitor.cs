@@ -333,7 +333,7 @@ public class SeekerCommandMonitor : BackgroundService
             {
                 IArrClient arrClient = arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
 
-                snapshots[instanceId] = await queueReader.ReadAllAsync(arrClient, arrInstance).WaitAsync(stoppingToken);
+                snapshots[instanceId] = await queueReader.ReadAllAsync(arrClient, arrInstance, stoppingToken).WaitAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

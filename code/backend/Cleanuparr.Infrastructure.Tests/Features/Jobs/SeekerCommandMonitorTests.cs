@@ -2108,6 +2108,46 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         return await publishTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+    [Fact]
+    public async Task Queue_paging_stops_when_the_app_stops()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+        Guid eventId = Guid.NewGuid();
+        AddTracker(radarrInstance.Id, eventId);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        StubCommandState(ArrCommandState.Completed);
+        TaskCompletionSource firstPageRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), 1).Returns(_ =>
+        {
+            _cts.Cancel();
+            firstPageRead.TrySetResult();
+            return new QueueListResponse
+            {
+                TotalRecords = 2,
+                Records = [new QueueRecord { Id = 1, MovieId = 300, Title = "Test.Item", DownloadId = "HASH1", Protocol = "torrent", Status = "downloading" }]
+            };
+        });
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), 2)
+            .Returns(new QueueListResponse
+            {
+                TotalRecords = 2,
+                Records = [new QueueRecord { Id = 2, MovieId = 300, Title = "Test.Item", DownloadId = "HASH1", Protocol = "torrent", Status = "downloading" }]
+            });
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(firstPageRead.Task);
+        await _sut.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await _arrClient.Received(1).GetQueueItemsAsync(Arg.Any<ArrInstance>(), 1);
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(Arg.Any<ArrInstance>(), 2);
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishSearchCompleted(default, default, default, default!, default);
+    }
+
     private void StubCommandState(ArrCommandState state, long commandId = 1)
     {
         _arrClient.GetCommandsAsync(Arg.Any<ArrInstance>())
