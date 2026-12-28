@@ -5,26 +5,19 @@ namespace Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 /// </summary>
 public sealed class ResponseTimeoutMessageHandler : DelegatingHandler
 {
-    private readonly TimeSpan _timeout;
-    private readonly TimeProvider _timeProvider;
+    private readonly Func<TimeSpan> _timeout;
 
-    public ResponseTimeoutMessageHandler(TimeSpan timeout)
-        : this(timeout, TimeProvider.System)
+    public ResponseTimeoutMessageHandler(Func<TimeSpan> timeout)
     {
-    }
-
-    internal ResponseTimeoutMessageHandler(TimeSpan timeout, TimeProvider timeProvider)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
+        ArgumentNullException.ThrowIfNull(timeout);
 
         _timeout = timeout;
-        _timeProvider = timeProvider;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        response.Content = new ResponseTimeoutContent(response.Content, _timeout, _timeProvider);
+        response.Content = new ResponseTimeoutContent(response.Content, _timeout());
         return response;
     }
 }

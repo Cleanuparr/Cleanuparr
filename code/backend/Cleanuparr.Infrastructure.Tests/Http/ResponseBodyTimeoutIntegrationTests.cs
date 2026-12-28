@@ -312,4 +312,28 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         exception.Message.ShouldBe("no data received for 2 seconds");
         stopwatch.Elapsed.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(1.5));
     }
+
+    [Fact]
+    public async Task SonarrClient_WhenHttpTimeoutSettingChanges_UsesTheNewTimeoutForCachedHandlers()
+    {
+        await using StallingServer server = new();
+        using ServiceProvider provider = BuildProvider();
+        IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
+        RegisterRetryClient(factory, timeout: 100);
+        _ = CreateSonarrClient(provider);
+
+        factory.UpdateAllClientsFromGeneralConfig(new GeneralConfig
+        {
+            HttpTimeout = 1,
+            HttpMaxRetries = 1,
+            HttpCertificateValidation = CertificateValidationType.Enabled,
+            HttpSendUserAgent = false,
+        });
+
+        SonarrClient client = CreateSonarrClient(provider);
+        ResponseBodyTimeoutException exception = await Should.ThrowAsync<ResponseBodyTimeoutException>(
+            () => client.GetQueueItemsAsync(CreateInstance(server.BaseUri), 1).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        exception.Message.ShouldBe("no data received for 1 seconds");
+    }
 }
