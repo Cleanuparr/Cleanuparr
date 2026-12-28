@@ -81,7 +81,11 @@ public sealed class CurrentPasswordService
                     new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds });
             }
 
-            await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+            // Password-only confirmation leaves a 2FA-enabled login incomplete.
+            if (!user.TotpEnabled)
+            {
+                await _loginAttemptTracker.ResetFailedAttempts(user.Id);
+            }
 
             return null;
         }

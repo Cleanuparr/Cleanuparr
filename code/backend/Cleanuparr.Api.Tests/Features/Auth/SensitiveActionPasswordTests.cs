@@ -62,6 +62,7 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
                 Username = Username,
                 PasswordHash = PasswordHash,
                 TotpSecret = string.Empty,
+                TotpEnabled = false,
                 ApiKey = ApiKey,
                 SetupCompleted = true,
                 CreatedAt = _factory.Clock.GetUtcNow(),
@@ -74,6 +75,7 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
             user.Username = Username;
             user.PasswordHash = PasswordHash;
             user.TotpSecret = string.Empty;
+            user.TotpEnabled = false;
             user.ApiKey = ApiKey;
             user.SetupCompleted = true;
             user.FailedLoginAttempts = 0;
@@ -295,6 +297,66 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
         User resetUser = await GetUserAsync();
         resetUser.FailedLoginAttempts.ShouldBe(0);
         resetUser.LockoutEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task PasswordConfirmation_ResetsFailuresWithoutTwoFactor()
+    {
+        await SetTotpAsync(enabled: false, secret: string.Empty);
+        await AttemptWrongCurrentPasswordAsync();
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        await ConfirmPasswordAsync();
+
+        User user = await GetUserAsync();
+        user.FailedLoginAttempts.ShouldBe(0);
+        user.LockoutEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task PasswordConfirmation_KeepsFailuresWithTwoFactor()
+    {
+        await SetTotpAsync(enabled: true, secret: "JBSWY3DPEHPK3PXP");
+        await AttemptWrongCurrentPasswordAsync();
+        User afterFailure = await GetUserAsync();
+        afterFailure.FailedLoginAttempts.ShouldBe(1);
+        DateTimeOffset lockoutEnd = afterFailure.LockoutEnd!.Value;
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        await ConfirmPasswordAsync();
+
+        User user = await GetUserAsync();
+        user.FailedLoginAttempts.ShouldBe(1);
+        user.LockoutEnd.ShouldBe(lockoutEnd);
+    }
+
+    [Fact]
+    public async Task WrongTwoFactorCodes_KeepGrowingAcrossPasswordConfirmations()
+    {
+        await SetTotpAsync(enabled: true, secret: "JBSWY3DPEHPK3PXP");
+
+        int firstWait = await SubmitWrongTwoFactorCodeAsync();
+        firstWait.ShouldBe(2);
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        await ConfirmPasswordAsync();
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(1);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        int secondWait = await SubmitWrongTwoFactorCodeAsync();
+        secondWait.ShouldBe(4);
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(2);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await ConfirmPasswordAsync();
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(2);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        int thirdWait = await SubmitWrongTwoFactorCodeAsync();
+        thirdWait.ShouldBe(6);
+        (await GetUserAsync()).FailedLoginAttempts.ShouldBe(3);
     }
 
     [Fact]
@@ -537,6 +599,59 @@ public class SensitiveActionPasswordTests : IClassFixture<SensitiveActionPasswor
         using IServiceScope scope = _factory.Services.CreateScope();
         UsersContext usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
         return await usersContext.Users.AsNoTracking().FirstAsync();
+    }
+
+    private async Task SetTotpAsync(bool enabled, string secret)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        UsersContext usersContext = scope.ServiceProvider.GetRequiredService<UsersContext>();
+        User user = await usersContext.Users.FirstAsync();
+        user.TotpEnabled = enabled;
+        user.TotpSecret = secret;
+        await usersContext.SaveChangesAsync();
+    }
+
+    private async Task AttemptWrongCurrentPasswordAsync()
+    {
+        HttpRequestMessage request = BuildRequest("get-api-key");
+        request.Headers.TryAddWithoutValidation(CurrentPasswordService.HeaderName, "wrong-password");
+        using HttpResponseMessage response = await _client.SendAsync(request);
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private async Task ConfirmPasswordAsync()
+    {
+        HttpRequestMessage request = BuildRequest("get-api-key");
+        request.Headers.TryAddWithoutValidation(
+            CurrentPasswordService.HeaderName, Uri.EscapeDataString(Password));
+        using HttpResponseMessage response = await _client.SendAsync(request);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task<int> SubmitWrongTwoFactorCodeAsync()
+    {
+        string code = TotpTestHelper.GenerateTotpCode("JBSWY3DPEHPK3PXP");
+        string wrongCode = ((int.Parse(code) + 1) % 1_000_000).ToString("D6");
+
+        using HttpResponseMessage login = await _client.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = Username,
+            password = Password
+        });
+        login.StatusCode.ShouldBe(HttpStatusCode.OK);
+        JsonElement loginBody = await login.Content.ReadFromJsonAsync<JsonElement>();
+        loginBody.GetProperty("requiresTwoFactor").GetBoolean().ShouldBeTrue();
+        string loginToken = loginBody.GetProperty("loginToken").GetString()!;
+
+        using HttpResponseMessage verify = await _client.PostAsJsonAsync("/api/auth/login/2fa", new
+        {
+            loginToken,
+            code = wrongCode,
+            isRecoveryCode = false
+        });
+        verify.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        JsonElement body = await verify.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("retryAfterSeconds").GetInt32();
     }
 
     private async Task SetPasswordHashAsync(string passwordHash)
