@@ -142,7 +142,9 @@ function restoreDatabases(name: string, volume: string, directory: string): void
   );
 }
 
-function plantInterruptedUpgrade(directory: string): void {
+function plantInterruptedUpgrade(directory: string): { file: string; id: string }[] {
+  const removed: { file: string; id: string }[] = [];
+
   for (const file of DATABASES) {
     const dbPath = path.join(directory, file);
 
@@ -170,17 +172,63 @@ function plantInterruptedUpgrade(directory: string): void {
         continue;
       }
 
-      const last = db
-        .prepare('SELECT migration_id AS id FROM "__EFMigrationsHistory" ORDER BY migration_id DESC LIMIT 1')
-        .get() as { id: string } | undefined;
+      const rows = db
+        .prepare('SELECT migration_id AS id FROM "__EFMigrationsHistory"')
+        .all() as { id: string }[];
 
-      if (last !== undefined && last.id.endsWith(RERUNNABLE_SUFFIX)) {
-        db.prepare('DELETE FROM "__EFMigrationsHistory" WHERE migration_id = ?').run(last.id);
+      for (const row of rows) {
+        if (!row.id.endsWith(RERUNNABLE_SUFFIX)) {
+          continue;
+        }
+
+        const result = db.prepare('DELETE FROM "__EFMigrationsHistory" WHERE migration_id = ?').run(row.id);
+
+        if (Number(result.changes) > 0) {
+          removed.push({ file, id: row.id });
+        }
       }
     } finally {
       db.close();
     }
   }
+
+  return removed;
+}
+
+function readAppliedMigrations(directory: string): { file: string; id: string }[] {
+  const applied: { file: string; id: string }[] = [];
+
+  for (const file of DATABASES) {
+    const dbPath = path.join(directory, file);
+
+    if (!fs.existsSync(dbPath)) {
+      continue;
+    }
+
+    const db = new DatabaseSync(dbPath);
+
+    try {
+      const history = db
+        .prepare("SELECT COUNT(*) AS present FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory'")
+        .get() as { present: number };
+
+      if (history.present === 0) {
+        continue;
+      }
+
+      const rows = db
+        .prepare('SELECT migration_id AS id FROM "__EFMigrationsHistory"')
+        .all() as { id: string }[];
+
+      for (const row of rows) {
+        applied.push({ file, id: row.id });
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  return applied;
 }
 
 function removeContainer(name: string, volume: string): void {
@@ -202,7 +250,8 @@ test.describe('Core: interrupted upgrade recovery', () => {
       docker('stop', name);
 
       copyDatabasesOut(name, directory);
-      plantInterruptedUpgrade(directory);
+      const removed = plantInterruptedUpgrade(directory);
+      expect(removed).toHaveLength(1);
       restoreDatabases(name, volume, directory);
 
       docker('start', name);
@@ -211,6 +260,12 @@ test.describe('Core: interrupted upgrade recovery', () => {
 
       const logs = docker('logs', name).toLowerCase();
       expect(logs).toContain('interrupted');
+
+      docker('stop', name);
+      const afterDirectory = path.join(directory, 'after');
+      fs.mkdirSync(afterDirectory);
+      copyDatabasesOut(name, afterDirectory);
+      expect(readAppliedMigrations(afterDirectory)).toContainEqual(removed[0]);
     } finally {
       removeContainer(name, volume);
       fs.rmSync(directory, { recursive: true, force: true });
