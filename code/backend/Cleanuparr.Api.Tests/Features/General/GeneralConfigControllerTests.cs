@@ -45,11 +45,26 @@ public class GeneralConfigControllerTests : IDisposable
             new DbContextOptionsBuilder<UsersContext>()
                 .UseSqlite("DataSource=:memory:")
                 .Options);
+        ProblemDetailsFactory problemDetailsFactory = Substitute.For<ProblemDetailsFactory>();
+        problemDetailsFactory
+            .CreateProblemDetails(
+                Arg.Any<HttpContext>(),
+                Arg.Any<int?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>())
+            .Returns(call => new ProblemDetails
+            {
+                Status = call.ArgAt<int?>(1),
+                Title = call.ArgAt<string?>(2),
+                Detail = call.ArgAt<string?>(4),
+            });
         _currentPasswordService = new CurrentPasswordService(
             _usersContext,
             Substitute.For<IPasswordService>(),
             new LoginAttemptTracker(_usersContext, NullLogger<LoginAttemptTracker>.Instance, TimeProvider.System),
-            Substitute.For<ProblemDetailsFactory>());
+            problemDetailsFactory);
 
         // Mount a DefaultHttpContext with a ServiceProvider that resolves IDynamicHttpClientFactory
         var services = new ServiceCollection();
@@ -221,6 +236,46 @@ public class GeneralConfigControllerTests : IDisposable
         Task<bool> waitTask = _dryRunActivity.WaitForPurgeRequestAsync(CancellationToken.None).AsTask();
         await Task.Yield();
         waitTask.IsCompleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateGeneralConfig_AuthChangeWhileWaitingForLock_IsRefused()
+    {
+        GeneralConfig existing = await _dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        UpdateGeneralConfigRequest request = new()
+        {
+            DryRun = existing.DryRun,
+            HttpTimeout = 60,
+            StrikeInactivityWindowHours = 24,
+            Log = MatchingLogRequest(existing.Log),
+            Auth = new UpdateAuthConfigRequest
+            {
+                DisableAuthForLocalAddresses = existing.Auth.DisableAuthForLocalAddresses,
+                TrustForwardedHeaders = existing.Auth.TrustForwardedHeaders,
+                TrustedNetworks = [.. existing.Auth.TrustedNetworks],
+            },
+        };
+
+        await DataContext.Lock.WaitAsync();
+        Task<IActionResult> pending;
+        try
+        {
+            pending = _controller.UpdateGeneralConfig(request, _currentPasswordService);
+
+            GeneralConfig changed = await _dataContext.GeneralConfigs.FirstAsync();
+            changed.Auth.DisableAuthForLocalAddresses = true;
+            await _dataContext.SaveChangesAsync();
+        }
+        finally
+        {
+            DataContext.Lock.Release();
+        }
+
+        IActionResult result = await pending;
+
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+        GeneralConfig saved = await _dataContext.GeneralConfigs.AsNoTracking().FirstAsync();
+        saved.Auth.DisableAuthForLocalAddresses.ShouldBeTrue();
     }
 
     [Fact]

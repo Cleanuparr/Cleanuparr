@@ -55,31 +55,27 @@ public sealed class GeneralConfigController : ControllerBase
         [FromBody] UpdateGeneralConfigRequest request,
         [FromServices] CurrentPasswordService currentPasswordService)
     {
-        GeneralConfig stored = await _dataContext.GeneralConfigs
-            .AsNoTracking()
-            .FirstAsync();
-
-        UpdateAuthConfigRequest auth = request.Auth ?? new UpdateAuthConfigRequest();
-        List<string> trustedNetworks = auth.TrustedNetworks ?? [];
-
-        bool authChanged = auth.DisableAuthForLocalAddresses != stored.Auth.DisableAuthForLocalAddresses
-            || auth.TrustForwardedHeaders != stored.Auth.TrustForwardedHeaders
-            || !trustedNetworks.SequenceEqual(stored.Auth.TrustedNetworks);
-
-        if (authChanged)
-        {
-            IActionResult? failure = await currentPasswordService.ValidateAsync(HttpContext);
-            if (failure is not null)
-            {
-                return failure;
-            }
-        }
-
         await DataContext.Lock.WaitAsync();
         try
         {
-            var config = await _dataContext.GeneralConfigs
+            GeneralConfig config = await _dataContext.GeneralConfigs
                 .FirstAsync();
+
+            UpdateAuthConfigRequest auth = request.Auth ?? new UpdateAuthConfigRequest();
+            List<string> trustedNetworks = auth.TrustedNetworks ?? [];
+
+            bool authChanged = auth.DisableAuthForLocalAddresses != config.Auth.DisableAuthForLocalAddresses
+                || auth.TrustForwardedHeaders != config.Auth.TrustForwardedHeaders
+                || !trustedNetworks.SequenceEqual(config.Auth.TrustedNetworks);
+
+            if (authChanged)
+            {
+                IActionResult? failure = await currentPasswordService.ValidateAsync(HttpContext);
+                if (failure is not null)
+                {
+                    return failure;
+                }
+            }
 
             bool wasDryRun = config.DryRun;
 
