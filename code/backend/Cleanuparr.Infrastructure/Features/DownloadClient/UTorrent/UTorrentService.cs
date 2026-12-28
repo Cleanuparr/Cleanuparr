@@ -1,4 +1,6 @@
 using Cleanuparr.Domain.Entities.HealthCheck;
+using Cleanuparr.Domain.Entities.UTorrent.Response;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Caching.Memory;
@@ -12,8 +14,12 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 /// </summary>
 public partial class UTorrentService : DownloadService, IOrphanClaimsCapable, IQueueCheckCapable, IFileBlockingCapable, IUnlinkedCapable, IDeadTorrentCapable, IErrorRecoveryCapable, IFileListingCapable
 {
+    private static readonly TimeSpan TorrentListLifetime = TimeSpan.FromSeconds(10);
+
     private readonly IUTorrentClientWrapper _client;
     private readonly TimeProvider _timeProvider;
+    private List<UTorrentItem>? _torrentList;
+    private DateTimeOffset? _torrentListLoadedAt;
 
     public UTorrentService(
         ILogger<UTorrentService> logger,
@@ -57,6 +63,44 @@ public partial class UTorrentService : DownloadService, IOrphanClaimsCapable, IQ
     {
         _timeProvider = timeProvider;
         _client = clientWrapper;
+    }
+
+    private async Task<UTorrentItem?> FindTorrentAsync(string downloadId)
+    {
+        List<UTorrentItem> torrents;
+
+        try
+        {
+            torrents = await GetTorrentListAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get torrent {Hash} from µTorrent client '{ClientName}'", downloadId, _downloadClientConfig.Name);
+            throw new UTorrentException($"Failed to get torrent {downloadId}: {ex.Message}", ex);
+        }
+
+        return torrents.FirstOrDefault(t => string.Equals(t.Hash, downloadId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<List<UTorrentItem>> GetTorrentListAsync()
+    {
+        if (_torrentList is not null
+            && _torrentListLoadedAt is DateTimeOffset loadedAt
+            && _timeProvider.GetUtcNow() - loadedAt < TorrentListLifetime)
+        {
+            return _torrentList;
+        }
+
+        List<UTorrentItem> torrents = await _client.GetTorrentsAsync();
+        _torrentList = torrents;
+        _torrentListLoadedAt = _timeProvider.GetUtcNow();
+        return torrents;
+    }
+
+    private void ClearTorrentList()
+    {
+        _torrentList = null;
+        _torrentListLoadedAt = null;
     }
 
     /// <summary>

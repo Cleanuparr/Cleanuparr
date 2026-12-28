@@ -35,8 +35,8 @@ public class FindQueueItemAsync_ExceptionHandlingScenarios : UTorrentServiceTest
         };
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(torrentItem);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { torrentItem });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)

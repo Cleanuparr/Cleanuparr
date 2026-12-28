@@ -13,7 +13,7 @@ public partial class UTorrentService
     {
         downloadId = downloadId.ToLowerInvariant();
 
-        UTorrentItem? download = await _client.GetTorrentAsync(downloadId);
+        UTorrentItem? download = await FindTorrentAsync(downloadId);
         BlockFilesResult result = new();
 
         if (download?.Hash is null)

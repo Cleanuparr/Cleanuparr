@@ -63,6 +63,7 @@ public partial class UTorrentService
     {
         string hash = item.DownloadId.ToLowerInvariant();
         await _client.RemoveTorrentsAsync([hash], deleteSourceFiles);
+        ClearTorrentList();
     }
 
     /// <inheritdoc/>
@@ -70,6 +71,7 @@ public partial class UTorrentService
     {
         string hash = item.DownloadId.ToLowerInvariant();
         await _client.StopTorrentsAsync([hash]);
+        ClearTorrentList();
     }
 
     /// <inheritdoc cref="IErrorRecoveryCapable.ResumeDownload"/>
@@ -77,6 +79,7 @@ public partial class UTorrentService
     {
         string hash = item.DownloadId.ToLowerInvariant();
         await _client.StartTorrentsAsync([hash]);
+        ClearTorrentList();
     }
 
     /// <inheritdoc/>
@@ -115,5 +118,6 @@ public partial class UTorrentService
     protected virtual async Task ChangeLabel(string hash, string newLabel)
     {
         await _client.SetTorrentLabelAsync(hash, newLabel);
+        ClearTorrentList();
     }
 }

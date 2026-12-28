@@ -78,26 +78,6 @@ public sealed class UTorrentClient
     }
 
     /// <summary>
-    /// Gets a specific torrent by hash
-    /// </summary>
-    /// <param name="hash">Torrent hash</param>
-    /// <returns>The torrent or null if not found</returns>
-    public async Task<UTorrentItem?> GetTorrentAsync(string hash)
-    {
-        try
-        {
-            var torrents = await GetTorrentsAsync();
-            return torrents.FirstOrDefault(t => 
-                string.Equals(t.Hash, hash, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to get torrent {Hash} from µTorrent client '{ClientName}'", hash, _config.Name);
-            throw new UTorrentException($"Failed to get torrent {hash}: {ex.Message}", ex);
-        }
-    }
-
-    /// <summary>
     /// Gets files for a specific torrent
     /// </summary>
     /// <param name="hash">Torrent hash</param>

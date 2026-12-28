@@ -35,8 +35,8 @@ public class FindQueueItemAsync_AllFilesSkippedScenarios : UTorrentServiceTests
         };
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(torrentItem);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { torrentItem });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
@@ -81,8 +81,8 @@ public class FindQueueItemAsync_AllFilesSkippedScenarios : UTorrentServiceTests
         };
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(torrentItem);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { torrentItem });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
