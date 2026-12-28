@@ -325,7 +325,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                 {
                     double ageMinutes = (listLoadStartedAt - mostRecent).TotalMinutes;
                     _logger.LogDebug(
-                        "skip | too recent ({age:F1}m < {min}m) | {path}",
+                        "skip | too recent ({Age:F1}m < {Min}m) | {Path}",
                         ageMinutes, ListLoadGracePeriod.TotalMinutes, normalizedPath);
                     continue;
                 }
@@ -337,7 +337,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
                     if (ageHours < clientConfig.MinFileAgeHours)
                     {
                         _logger.LogDebug(
-                            "skip | too recent ({age:F1}h < {min}h) | {path}",
+                            "skip | too recent ({Age:F1}h < {Min}h) | {Path}",
                             ageHours, clientConfig.MinFileAgeHours, normalizedPath);
                         continue;
                     }
