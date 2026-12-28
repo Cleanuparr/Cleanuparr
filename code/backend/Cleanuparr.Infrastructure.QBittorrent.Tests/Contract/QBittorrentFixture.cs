@@ -92,6 +92,17 @@ public abstract class QBittorrentFixture : IAsyncLifetime
             await Client.DeleteAsync(existing.Select(torrent => torrent.Hash), true);
         }
 
+        for (int attempt = 0; attempt < 50 && existing.Count > 0; attempt++)
+        {
+            await Task.Delay(200);
+            existing = await Client.GetTorrentListAsync() ?? [];
+        }
+
+        if (existing.Count > 0)
+        {
+            throw new InvalidOperationException("The old torrents never left the torrent list.");
+        }
+
         return await AddTorrentAsync("seed.torrent");
     }
 
