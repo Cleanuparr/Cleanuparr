@@ -40,7 +40,7 @@ public sealed class MockArrServer : IAsyncDisposable
 
     public Uri BaseAddress { get; }
 
-    public static async Task<MockArrServer> StartAsync(
+    public static Task<MockArrServer> StartAsync(
         SonarrDataGenerator sonarr,
         RadarrDataGenerator radarr,
         EpisodeDataGenerator episodes,
@@ -48,7 +48,58 @@ public sealed class MockArrServer : IAsyncDisposable
         QueueDataGenerator radarrQueue,
         TorrentDataGenerator torrents,
         int port = 0,
-        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent)
+        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent,
+        MockCategoryRecorder? recorder = null,
+        bool mutable = false)
+    {
+        return StartServerAsync(
+            sonarr, radarr, episodes, sonarrQueue, radarrQueue, torrents, port, client, true, true, null, recorder ?? new MockCategoryRecorder(), mutable);
+    }
+
+    public static Task<MockArrServer> StartArrAsync(
+        SonarrDataGenerator sonarr,
+        RadarrDataGenerator radarr,
+        EpisodeDataGenerator episodes,
+        QueueDataGenerator sonarrQueue,
+        QueueDataGenerator radarrQueue,
+        BlocklistSource blocklist,
+        int port,
+        MockCategoryRecorder? recorder = null,
+        bool mutable = false)
+    {
+        return StartServerAsync(
+            sonarr, radarr, episodes, sonarrQueue, radarrQueue, null, port, DownloadClientTypeName.qBittorrent, true, false, blocklist, recorder ?? new MockCategoryRecorder(), mutable);
+    }
+
+    public static Task<MockArrServer> StartClientAsync(
+        TorrentDataGenerator torrents,
+        DownloadClientTypeName client,
+        int port,
+        MockCategoryRecorder? recorder = null,
+        bool mutable = false)
+    {
+        SonarrDataGenerator sonarr = new(0, 0);
+        RadarrDataGenerator radarr = new(0, 0);
+        EpisodeDataGenerator episodes = new(0, 1, 0);
+        QueueDataGenerator emptyQueue = new(0, 0, isSonarr: true, 0, 1, client);
+        return StartServerAsync(
+            sonarr, radarr, episodes, emptyQueue, emptyQueue, torrents, port, client, false, true, null, recorder ?? new MockCategoryRecorder(), mutable);
+    }
+
+    private static async Task<MockArrServer> StartServerAsync(
+        SonarrDataGenerator sonarr,
+        RadarrDataGenerator radarr,
+        EpisodeDataGenerator episodes,
+        QueueDataGenerator sonarrQueue,
+        QueueDataGenerator radarrQueue,
+        TorrentDataGenerator? torrents,
+        int port,
+        DownloadClientTypeName client,
+        bool mapArr,
+        bool mapClient,
+        BlocklistSource? blocklist,
+        MockCategoryRecorder recorder,
+        bool mutable)
     {
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -62,8 +113,17 @@ public sealed class MockArrServer : IAsyncDisposable
 
         WebApplication app = builder.Build();
 
-        MapEndpoints(app, sonarr, radarr, episodes, sonarrQueue, radarrQueue);
-        MapDownloadClient(app, torrents, client);
+        if (mapArr)
+        {
+            MapEndpoints(app, sonarr, radarr, episodes, sonarrQueue, radarrQueue, blocklist, mutable);
+        }
+
+        if (mapClient)
+        {
+            MapDownloadClient(app, torrents!, client, recorder, mutable);
+        }
+
+        MapCategoryChanges(app, recorder);
 
         await app.StartAsync();
 
@@ -77,12 +137,17 @@ public sealed class MockArrServer : IAsyncDisposable
         return new MockArrServer(app, new Uri(address));
     }
 
-    private static void MapDownloadClient(WebApplication app, TorrentDataGenerator torrents, DownloadClientTypeName client)
+    private static void MapCategoryChanges(WebApplication app, MockCategoryRecorder recorder)
+    {
+        app.MapGet("/stress/category-changes", () => Results.Json(recorder.Snapshot(), JsonOptions));
+    }
+
+    private static void MapDownloadClient(WebApplication app, TorrentDataGenerator torrents, DownloadClientTypeName client, MockCategoryRecorder recorder, bool mutable)
     {
         switch (client)
         {
             case DownloadClientTypeName.qBittorrent:
-                new MockQBittorrentEndpoints(torrents).Map(app);
+                new MockQBittorrentEndpoints(torrents, recorder, mutable).Map(app);
                 break;
             case DownloadClientTypeName.Transmission:
                 new MockTransmissionEndpoints(torrents).Map(app);
@@ -113,12 +178,22 @@ public sealed class MockArrServer : IAsyncDisposable
         RadarrDataGenerator radarr,
         EpisodeDataGenerator episodes,
         QueueDataGenerator sonarrQueue,
-        QueueDataGenerator radarrQueue)
+        QueueDataGenerator radarrQueue,
+        BlocklistSource? blocklist,
+        bool mutable)
     {
         long commandCounter = 0;
+        HashSet<long> deletedQueueIds = new();
+        object queueGate = new();
 
         app.MapGet("/api/v3/system/status", () => Results.Json(new { version = "4.0.0.0" }, JsonOptions));
         app.MapGet("/stress/blocklist", () => Results.Text(string.Join('\n', TorrentDataGenerator.GenerateBlocklist())));
+        app.MapGet("/stress/blocklist-patterns", (HttpContext ctx) =>
+        {
+            int? patterns = int.TryParse(ctx.Request.Query["patterns"].ToString(), out int parsed) ? parsed : null;
+            BlocklistSource source = blocklist ?? new BlocklistSource(42, 0, 4, 0.25, 5000);
+            return Results.Text(source.GetText(patterns));
+        });
 
         app.MapGet("/api/v3/tag", () => Results.Json(SonarrDataGenerator.GenerateTags(), JsonOptions));
 
@@ -134,6 +209,23 @@ public sealed class MockArrServer : IAsyncDisposable
             int page = ReadInt(ctx, "page", 1);
             int pageSize = ReadInt(ctx, "pageSize", 200);
             QueueListResponse response = queue.GeneratePage(page, pageSize);
+            if (mutable)
+            {
+                lock (queueGate)
+                {
+                    if (deletedQueueIds.Count > 0)
+                    {
+                        List<QueueRecord> records = response.Records.Where(record => !deletedQueueIds.Contains(record.Id)).ToList();
+                        int removed = response.Records.Count - records.Count;
+                        response = response with
+                        {
+                            TotalRecords = Math.Max(0, response.TotalRecords - removed),
+                            Records = records,
+                        };
+                    }
+                }
+            }
+
             return Results.Json(response, JsonOptions);
         });
 
@@ -256,7 +348,18 @@ public sealed class MockArrServer : IAsyncDisposable
             return Results.Json(new { id, status = "completed", message = (string?)null, name = (string?)null }, JsonOptions);
         });
 
-        app.MapDelete("/api/v3/queue/{id:long}", () => Results.Ok());
+        app.MapDelete("/api/v3/queue/{id:long}", (long id) =>
+        {
+            if (mutable)
+            {
+                lock (queueGate)
+                {
+                    deletedQueueIds.Add(id);
+                }
+            }
+
+            return Results.Ok();
+        });
     }
 
     private static IResult BuildWantedResponse(

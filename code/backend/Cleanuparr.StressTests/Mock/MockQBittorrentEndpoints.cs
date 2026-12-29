@@ -12,10 +12,15 @@ public sealed class MockQBittorrentEndpoints
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly MockClientSource _source;
+    private readonly MockCategoryRecorder _recorder;
 
-    public MockQBittorrentEndpoints(TorrentDataGenerator generator)
+    public MockQBittorrentEndpoints(
+        TorrentDataGenerator generator,
+        MockCategoryRecorder? recorder = null,
+        bool mutable = false)
     {
-        _source = new MockClientSource(generator);
+        _source = new MockClientSource(generator, mutable);
+        _recorder = recorder ?? new MockCategoryRecorder();
     }
 
     public void Map(WebApplication app)
@@ -180,10 +185,40 @@ public sealed class MockQBittorrentEndpoints
         app.MapPost("/api/v2/app/setPreferences", () => Results.Ok());
         app.MapPost("/api/v2/torrents/createCategory", () => Results.Ok());
         app.MapPost("/api/v2/torrents/editCategory", () => Results.Ok());
-        app.MapPost("/api/v2/torrents/setCategory", () => Results.Ok());
-        app.MapPost("/api/v2/torrents/addTags", () => Results.Ok());
+        app.MapPost("/api/v2/torrents/setCategory", async (HttpContext ctx) =>
+        {
+            IFormCollection form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            string category = form["category"].ToString();
+            foreach (string hash in SplitHashes(form["hashes"].ToString()))
+            {
+                _recorder.Record(hash, category, isTag: false);
+                _source.SetCategory(hash, category);
+            }
+
+            return Results.Ok();
+        });
+        app.MapPost("/api/v2/torrents/addTags", async (HttpContext ctx) =>
+        {
+            IFormCollection form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            string tags = form["tags"].ToString();
+            foreach (string hash in SplitHashes(form["hashes"].ToString()))
+            {
+                _recorder.Record(hash, tags, isTag: true);
+            }
+
+            return Results.Ok();
+        });
         app.MapPost("/api/v2/torrents/removeTags", () => Results.Ok());
-        app.MapPost("/api/v2/torrents/delete", () => Results.Ok());
+        app.MapPost("/api/v2/torrents/delete", async (HttpContext ctx) =>
+        {
+            IFormCollection form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            foreach (string hash in SplitHashes(form["hashes"].ToString()))
+            {
+                _source.Delete(hash);
+            }
+
+            return Results.Ok();
+        });
         app.MapPost("/api/v2/torrents/pause", () => Results.Ok());
         app.MapPost("/api/v2/torrents/resume", () => Results.Ok());
         app.MapPost("/api/v2/torrents/filePrio", () => Results.Ok());
@@ -302,6 +337,11 @@ public sealed class MockQBittorrentEndpoints
             ["seeding_time"] = torrent.SeedingTimeSeconds,
             ["content_path"] = $"{torrent.SavePath}/{torrent.Name}",
         };
+    }
+
+    private static IReadOnlyList<string> SplitHashes(string raw)
+    {
+        return raw.Split(['|', ',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     private static string ReadHash(HttpContext ctx)
