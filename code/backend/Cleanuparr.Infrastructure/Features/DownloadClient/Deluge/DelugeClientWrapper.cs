@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Entities.Deluge.Response;
+using Cleanuparr.Infrastructure.Interceptors;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 
@@ -30,23 +31,41 @@ public sealed class DelugeClientWrapper : IDelugeClientWrapper
         => _client.GetStatusForAllTorrents();
 
     public Task DeleteTorrents(List<string> hashes, bool removeData)
-        => _client.DeleteTorrents(hashes, removeData);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteTorrents(hashes, removeData);
+    }
 
     public Task PauseTorrents(List<string> hashes)
-        => _client.PauseTorrents(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.PauseTorrents(hashes);
+    }
 
     public Task ResumeTorrents(List<string> hashes)
-        => _client.ResumeTorrents(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.ResumeTorrents(hashes);
+    }
 
     public Task ChangeFilesPriority(string hash, List<int> priorities)
-        => _client.ChangeFilesPriority(hash, priorities);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.ChangeFilesPriority(hash, priorities);
+    }
 
     public Task<IReadOnlyList<string>> GetLabels()
         => _client.GetLabels();
 
     public Task CreateLabel(string label)
-        => _client.CreateLabel(label);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.CreateLabel(label);
+    }
 
     public Task SetTorrentLabel(string hash, string newLabel)
-        => _client.SetTorrentLabel(hash, newLabel);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetTorrentLabel(hash, newLabel);
+    }
 }

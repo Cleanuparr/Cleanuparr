@@ -215,6 +215,7 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request)
     {
+        DryRunGuard.ThrowIfDryRun();
         HttpResponseMessage response = await _httpClient.SendAsync(request);
         response.EnsureSuccessStatusCode();
 

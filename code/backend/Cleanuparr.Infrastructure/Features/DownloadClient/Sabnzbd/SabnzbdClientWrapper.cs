@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Entities.Sabnzbd;
+using Cleanuparr.Infrastructure.Interceptors;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 
@@ -33,9 +34,15 @@ public sealed class SabnzbdClientWrapper : ISabnzbdClientWrapper
 
     /// <inheritdoc/>
     public Task DeleteFromQueueAsync(string nzoId, bool deleteFiles)
-        => _client.DeleteFromQueueAsync(nzoId, deleteFiles);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteFromQueueAsync(nzoId, deleteFiles);
+    }
 
     /// <inheritdoc/>
     public Task DeleteFromHistoryAsync(string nzoId, bool deleteFiles)
-        => _client.DeleteFromHistoryAsync(nzoId, deleteFiles);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteFromHistoryAsync(nzoId, deleteFiles);
+    }
 }

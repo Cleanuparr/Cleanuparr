@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Sabnzbd;
+using Cleanuparr.Infrastructure.Interceptors;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
@@ -213,6 +214,7 @@ public partial class SabnzbdService
     /// </summary>
     private void TryDeleteEmptyJobFolder(string? folder, string jobName)
     {
+        DryRunGuard.ThrowIfDryRun();
         if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(jobName))
         {
             return;

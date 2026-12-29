@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Infrastructure.Interceptors;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 
@@ -27,17 +28,29 @@ public sealed class RTorrentClientWrapper : IRTorrentClientWrapper
         => _client.GetTrackersAsync(hash);
 
     public Task DeleteTorrentAsync(string hash)
-        => _client.DeleteTorrentAsync(hash);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteTorrentAsync(hash);
+    }
 
     public Task StopTorrentAsync(string hash)
-        => _client.StopTorrentAsync(hash);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.StopTorrentAsync(hash);
+    }
 
     public Task SetFilePriorityAsync(string hash, int fileIndex, int priority)
-        => _client.SetFilePriorityAsync(hash, fileIndex, priority);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetFilePriorityAsync(hash, fileIndex, priority);
+    }
 
     public Task<string?> GetLabelAsync(string hash)
         => _client.GetLabelAsync(hash);
 
     public Task SetLabelAsync(string hash, string label)
-        => _client.SetLabelAsync(hash, label);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetLabelAsync(hash, label);
+    }
 }
