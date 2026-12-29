@@ -142,8 +142,8 @@ public sealed class QueueItemRemover : IQueueItemRemover
         string prefix = isDryRun ? "[DRY RUN] " : string.Empty;
 
         _logger.LogInformation(
-            prefix + "queue item reset in LazyLibrarian with reason {Reason} | {Url} | {Title}",
-            request.DeleteReason.ToString(), request.Instance.Url, target.Title
+            "{Prefix}queue item reset in LazyLibrarian with reason {Reason} | {Url} | {Title}",
+            prefix, request.DeleteReason.ToString(), request.Instance.Url, target.Title
         );
 
         await _eventPublisher.PublishQueueItemDeleted(target.RemovedFromClient, request.DeleteReason);
@@ -162,8 +162,8 @@ public sealed class QueueItemRemover : IQueueItemRemover
         await _lazyLibrarianService.TriggerSearchAsync(request.Instance, item);
 
         _logger.LogInformation(
-            prefix + "book search triggered | {Url} | book id: {Id}",
-            request.Instance.Url, string.Join(',', item.Books.Select(book => book.BookId))
+            "{Prefix}book search triggered | {Url} | book id: {Id}",
+            prefix, request.Instance.Url, string.Join(',', item.Books.Select(book => book.BookId))
         );
     }
 
