@@ -37,7 +37,7 @@ public sealed class BlocklistGeneratorTests
                 services.GetRequiredService<IServiceScopeFactory>(),
                 cache,
                 TimeProvider.System);
-            await provider.LoadBlocklistsAsync();
+            await provider.LoadBlocklistsAsync(CancellationToken.None);
 
             ConcurrentBag<string> patterns = provider.GetPatterns(InstanceType.Sonarr);
             ConcurrentBag<Regex> regexes = provider.GetRegexes(InstanceType.Sonarr);

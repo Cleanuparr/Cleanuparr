@@ -183,7 +183,7 @@ public sealed class MockDownloadClientTests
     }
 
     [Fact]
-    public async Task UTorrent_mock_answers_login_list_lookup_and_files()
+    public async Task UTorrent_mock_answers_login_connection_test_list_and_files()
     {
         (MockArrServer server, TorrentDataGenerator generator, QueueDataGenerator queue) = await Start(DownloadClientTypeName.uTorrent);
         await using (server)
@@ -203,16 +203,14 @@ public sealed class MockDownloadClientTests
             string hash = expected[0].Hash;
 
             bool loggedIn = await client.LoginAsync();
+            await client.TestConnectionAsync();
             List<UTorrentItem> all = await client.GetTorrentsAsync();
-            UTorrentItem? single = await client.GetTorrentAsync(hash);
             UTorrentProperties? properties = await client.GetTorrentPropertiesAsync(hash);
             List<UTorrentFile>? files = await client.GetTorrentFilesAsync(hash);
             List<string> labels = await client.GetLabelsAsync();
 
             loggedIn.ShouldBeTrue();
             all.Count.ShouldBe(TorrentCount);
-            single.ShouldNotBeNull();
-            single.Hash.ShouldBe(hash);
             properties.ShouldNotBeNull();
             properties.TrackerList.ShouldContain(expected[0].TrackerUrl);
             files.ShouldNotBeNull();
