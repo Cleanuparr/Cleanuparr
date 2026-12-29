@@ -327,6 +327,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await _eventPublisher.DidNotReceive().PublishSearchCompleted(
             Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>());
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerCommandTracker tracker = _eventsContext.SeekerCommandTrackers.AsNoTracking().Single();
         tracker.Status.ShouldBe(SearchCommandStatus.Started);
     }
@@ -432,6 +433,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await _eventPublisher.DidNotReceive().PublishSearchCompleted(
             Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>());
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerCommandTracker tracker = _eventsContext.SeekerCommandTrackers.AsNoTracking().Single();
         tracker.Status.ShouldBe(SearchCommandStatus.Pending);
     }
@@ -726,6 +728,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await _eventPublisher.DidNotReceive().PublishSearchCompleted(
             Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>());
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerCommandTracker tracker = _eventsContext.SeekerCommandTrackers.AsNoTracking().Single();
         tracker.Status.ShouldNotBe(SearchCommandStatus.Completed);
     }
@@ -879,6 +882,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await _eventPublisher.DidNotReceive().PublishSearchCompleted(
             Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>());
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerCommandTracker tracker = _eventsContext.SeekerCommandTrackers.AsNoTracking().Single();
         tracker.Status.ShouldBe(SearchCommandStatus.Pending);
     }
@@ -1223,6 +1227,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Grabbed);
         unit.Grabs.ShouldBe(1);
@@ -1289,6 +1294,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         List<SeekerHistory> units = await _eventsContext.SeekerHistory.AsNoTracking().ToListAsync();
         units.Single(h => h.EpisodeId == 9001).LastOutcome.ShouldBe(SeekerSearchOutcome.Grabbed);
         units.Single(h => h.EpisodeId == 0).LastOutcome.ShouldBeNull();
@@ -1319,6 +1325,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.NothingGrabbed);
         unit.Grabs.ShouldBe(0);
@@ -1364,6 +1371,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         List<string>? grabbedItems = await publishTcs.Task;
         grabbedItems.ShouldBe(["Late.Grab"]);
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Grabbed);
     }
@@ -1459,6 +1467,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
     }
@@ -1486,6 +1495,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
     }
@@ -1514,6 +1524,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.ConsecutiveMisses.ShouldBe(3);
     }
@@ -1564,6 +1575,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         // Assert
         grabbedItems.ShouldBeNull();
 
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.NothingGrabbed);
         unit.ConsecutiveMisses.ShouldBe(3);
@@ -1597,6 +1609,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.ConsecutiveMisses.ShouldBe(0);
     }
@@ -1626,6 +1639,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastMissAt.ShouldBe(searchedAt);
     }
@@ -1653,6 +1667,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastMissAt.ShouldBe(searchedAt.AddDays(-9));
     }
@@ -1686,6 +1701,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastMissAt.ShouldBeNull();
     }
@@ -1712,6 +1728,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
         unit.ConsecutiveMisses.ShouldBe(3);
@@ -1739,6 +1756,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
         unit.ConsecutiveMisses.ShouldBe(3);
@@ -1788,6 +1806,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.ConsecutiveMisses.ShouldBe(2);
     }
@@ -1823,6 +1842,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBeNull();
         unit.Grabs.ShouldBe(0);
@@ -1879,6 +1899,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBeNull();
         unit.Grabs.ShouldBe(0);
@@ -1932,6 +1953,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
         unit.LastOutcome.ShouldBeNull();
         unit.Grabs.ShouldBe(1);
@@ -1979,6 +2001,7 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await WaitForTrackerCountAsync(0);
 
         // Assert
+        await _sut.StopAsync(CancellationToken.None);
         (await _eventsContext.SeekerHistory.AnyAsync(h => h.ArrInstanceId == radarrInstance.Id)).ShouldBeFalse();
 
         SeekerCycle cycle = await _eventsContext.SeekerCycles.AsNoTracking().SingleAsync(c => c.Id == cycleId);
