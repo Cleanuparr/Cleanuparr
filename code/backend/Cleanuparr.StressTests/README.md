@@ -248,14 +248,14 @@ the scenario.
 the sampling duration and `/health` at the end.
 
 `long-run` enables Queue Cleaner, Malware Blocker, Download Cleaner, Seeker and Custom Format
-Score Sync on their normal schedules and calls every `api-pages` endpoint once per minute for
+Score Sync on their normal schedules, except Download Cleaner which runs every 5 minutes, and calls every `api-pages` endpoint once per minute for
 `STRESS_LONG_RUN_MINUTES`. The report holds `longRunMemoryStartBytes`,
 `longRunMemoryAfter10MinutesBytes`, `longRunMemoryEndBytes` and
 `longRunMemoryGrowthPerHourSecondHalf`, plus `eventsTableCountsBefore` and
 `eventsTableCountsAfter` with the row count of every events table. With `STRESS_MUTATE_MOCK=1`
 the mock applies deletes and category changes so strikes and events stop growing on static data.
-A job must complete at least once if its schedule fell inside the run. Download Cleaner runs hourly,
-so a shorter run can end without it.
+A job must complete at least once if its schedule fell inside the run. Custom Format
+Score Sync runs every 30 minutes, so a shorter run can end without it.
 `long-run` is skipped for clients other than qBittorrent with a printed reason.
 
 Every scenario sets the product log level from `STRESS_LOG_LEVEL` through the general settings API

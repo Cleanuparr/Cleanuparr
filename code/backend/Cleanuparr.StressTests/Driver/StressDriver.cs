@@ -697,7 +697,7 @@ public static class StressDriver
             $"{options.MockUrl.TrimEnd('/')}/stress/blocklist",
             enabled: true,
             cronExpression: "0/5 * * * * ?");
-        await api.UpdateDownloadCleanerConfigAsync(true, "0 0 * * * ?");
+        await api.UpdateDownloadCleanerConfigAsync(true, "0 0/5 * * * ?");
         foreach (Guid clientId in clientIds)
         {
             foreach (SeedingRuleDescription rule in StressTorrentRules.SeedingRules)
@@ -1162,7 +1162,7 @@ public static class StressDriver
         {
             ["QueueCleaner"] = TimeSpan.FromMinutes(5),
             ["MalwareBlocker"] = TimeSpan.FromSeconds(5),
-            ["DownloadCleaner"] = TimeSpan.FromHours(1),
+            ["DownloadCleaner"] = TimeSpan.FromMinutes(5),
             ["Seeker"] = TimeSpan.FromMinutes(10),
             ["CustomFormatScoreSyncer"] = TimeSpan.FromMinutes(30),
         };
