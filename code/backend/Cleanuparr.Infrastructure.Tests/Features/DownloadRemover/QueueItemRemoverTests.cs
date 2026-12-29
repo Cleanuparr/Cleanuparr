@@ -93,7 +93,8 @@ public class QueueItemRemoverTests : IDisposable
             _eventPublisher,
             _eventsContext,
             _dataContext,
-            _lazyLibrarianService
+            _lazyLibrarianService,
+            _dryRunInterceptor
         );
 
         // Clear static RecurringHashes before each test
@@ -246,6 +247,54 @@ public class QueueItemRemoverTests : IDisposable
         // Assert
         await _lazyLibrarianService.DidNotReceive().GetDownloadProgressAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
         await _lazyLibrarianService.DidNotReceive().TriggerSearchAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
+    }
+
+    [Fact]
+    public async Task RemoveQueueItemAsync_LazyLibrarian_DryRun_SkipsTheProgressCallAndSearches()
+    {
+        // Arrange: progress is not queried in dry run, so the search cannot wait on a snatch clear
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+        QueueItemRemoveRequest request = CreateLazyLibrarianRequest(removedFromClient: true);
+
+        // Act
+        await _queueItemRemover.RemoveQueueItemAsync(request);
+
+        // Assert
+        await _lazyLibrarianService.DidNotReceive().GetDownloadProgressAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
+        await _lazyLibrarianService.Received(1).TriggerSearchAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
+        _logger.Received(1).Log(
+            LogLevel.Information,
+            Arg.Any<EventId>(),
+            Arg.Is<object>(state => state.ToString()!.StartsWith("[DRY RUN] queue item reset")),
+            Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
+        _logger.Received(1).Log(
+            LogLevel.Information,
+            Arg.Any<EventId>(),
+            Arg.Is<object>(state => state.ToString()!.StartsWith("[DRY RUN] book search triggered")),
+            Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
+    }
+
+    [Fact]
+    public async Task RemoveQueueItemAsync_LazyLibrarian_DryRun_KeepsTheDownloadWhenStillInTheClient()
+    {
+        // Arrange
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+        QueueItemRemoveRequest request = CreateLazyLibrarianRequest(removedFromClient: false);
+
+        // Act
+        await _queueItemRemover.RemoveQueueItemAsync(request);
+
+        // Assert
+        await _lazyLibrarianService.DidNotReceive().GetDownloadProgressAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
+        await _lazyLibrarianService.DidNotReceive().TriggerSearchAsync(Arg.Any<ArrInstance>(), Arg.Any<LazyLibrarianQueueItem>());
+        _logger.Received(1).Log(
+            LogLevel.Information,
+            Arg.Any<EventId>(),
+            Arg.Is<object>(state => state.ToString()!.StartsWith("[DRY RUN] queue item reset")),
+            Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
     }
 
     [Fact]
