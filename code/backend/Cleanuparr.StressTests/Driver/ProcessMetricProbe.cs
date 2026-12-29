@@ -42,9 +42,11 @@ public sealed class ProcessMetricProbe
         }
     }
 
-    public static long SelectPeak(bool kernelPeakReset, long kernelPeakBytes, long highestSampleBytes)
+    public static long SelectPeak(bool kernelPeakReset, string procStatus, long highestSampleBytes)
     {
-        return kernelPeakReset ? kernelPeakBytes : highestSampleBytes;
+        return kernelPeakReset
+            ? ProcessMetricParser.ParseProcStatusBytes(procStatus, "VmHWM")
+            : Math.Max(highestSampleBytes, ProcessMetricParser.ParseProcStatusBytes(procStatus, "VmRSS"));
     }
 
     public async Task<long> ReadRssBytesAsync()
@@ -72,8 +74,7 @@ public sealed class ProcessMetricProbe
         if (_linux)
         {
             string status = await ReadFileAsync($"/proc/{_pid}/status");
-            long kernelPeak = ProcessMetricParser.ParseProcStatusBytes(status, "VmHWM");
-            return SelectPeak(_kernelPeakReset, kernelPeak, _highestSampleBytes);
+            return SelectPeak(_kernelPeakReset, status, _highestSampleBytes);
         }
 
         if (_mac)

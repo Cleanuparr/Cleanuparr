@@ -44,8 +44,18 @@ public sealed class ProcessTargetOptionsTests
     [Fact]
     public void Peak_reset_failure_uses_the_highest_sample()
     {
-        ProcessMetricProbe.SelectPeak(kernelPeakReset: false, kernelPeakBytes: 500, highestSampleBytes: 300).ShouldBe(300);
-        ProcessMetricProbe.SelectPeak(kernelPeakReset: true, kernelPeakBytes: 500, highestSampleBytes: 300).ShouldBe(500);
+        const string status = "VmHWM:\t     500 kB\nVmRSS:\t     200 kB\n";
+
+        ProcessMetricProbe.SelectPeak(kernelPeakReset: false, status, highestSampleBytes: 300 * 1024).ShouldBe(300 * 1024);
+        ProcessMetricProbe.SelectPeak(kernelPeakReset: true, status, highestSampleBytes: 300 * 1024).ShouldBe(500 * 1024);
+    }
+
+    [Fact]
+    public void Peak_reset_failure_without_a_sample_uses_the_current_memory()
+    {
+        const string status = "VmHWM:\t     500 kB\nVmRSS:\t     200 kB\n";
+
+        ProcessMetricProbe.SelectPeak(kernelPeakReset: false, status, highestSampleBytes: 0).ShouldBe(200 * 1024);
     }
 
     [Fact]
