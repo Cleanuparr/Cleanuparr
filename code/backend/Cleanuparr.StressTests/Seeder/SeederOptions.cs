@@ -86,9 +86,11 @@ public sealed record SeederOptions(
             _ => throw new ArgumentException($"unknown database provider '{dbValue}'"),
         };
 
+        string? library = Environment.GetEnvironmentVariable("STRESS_LIBRARY");
         string preset = options.GetValueOrDefault("--preset")
             ?? Environment.GetEnvironmentVariable("STRESS_SEED_PRESET")
             ?? Environment.GetEnvironmentVariable("STRESS_PRESET")
+            ?? (string.IsNullOrWhiteSpace(library) ? null : library)
             ?? SeederPresets.DefaultPreset;
         SeederSizes sizes = SeederPresets.Resolve(preset);
 

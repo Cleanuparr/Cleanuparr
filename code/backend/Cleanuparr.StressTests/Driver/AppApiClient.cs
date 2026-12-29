@@ -3,23 +3,39 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cleanuparr.Domain.Enums;
 
 namespace Cleanuparr.StressTests.Driver;
 
 public sealed class AppApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan TokenRefreshAge = TimeSpan.FromMinutes(45);
 
     private readonly HttpClient _http;
+    private readonly TimeProvider _timeProvider;
+    private readonly SemaphoreSlim _loginLock = new(1, 1);
+    private string? _username;
+    private string? _password;
+    private string? _token;
+    private DateTimeOffset _tokenObtainedAt;
 
-    public AppApiClient(HttpClient http)
+    public AppApiClient(HttpClient http, TimeProvider? timeProvider = null)
     {
         _http = http;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<DateTimeOffset> WaitForHealthAsync(TimeSpan timeout, int pollIntervalMs = 2000)
     {
+        HealthWaitResult result = await WaitForHealthResultAsync(timeout, pollIntervalMs);
+        return result.HealthyAt;
+    }
+
+    public async Task<HealthWaitResult> WaitForHealthResultAsync(TimeSpan timeout, int pollIntervalMs = 2000)
+    {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
+        bool firstCheck = true;
         while (true)
         {
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
@@ -34,7 +50,7 @@ public sealed class AppApiClient
                 using HttpResponseMessage res = await _http.GetAsync("/health", attempt.Token);
                 if (res.IsSuccessStatusCode)
                 {
-                    return DateTimeOffset.UtcNow;
+                    return new HealthWaitResult(DateTimeOffset.UtcNow, firstCheck);
                 }
             }
             catch (HttpRequestException)
@@ -46,6 +62,7 @@ public sealed class AppApiClient
                 // slow answer, the deadline check above decides whether to retry
             }
 
+            firstCheck = false;
             remaining = deadline - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero)
             {
@@ -85,72 +102,150 @@ public sealed class AppApiClient
 
     public async Task<string> LoginAsync(string user, string pass)
     {
-        HttpResponseMessage res = await _http.PostAsJsonAsync(
+        _username = user;
+        _password = pass;
+
+        await _loginLock.WaitAsync();
+        try
+        {
+            await AuthenticateAsync(user, pass);
+        }
+        finally
+        {
+            _loginLock.Release();
+        }
+
+        return _token!;
+    }
+
+    private async Task AuthenticateAsync(string user, string pass)
+    {
+        using HttpResponseMessage res = await _http.PostAsJsonAsync(
             "/api/auth/login",
             new { username = user, password = pass },
             JsonOptions);
         res.EnsureSuccessStatusCode();
 
-        JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        using JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
         string token = doc.RootElement.GetProperty("tokens").GetProperty("accessToken").GetString()
             ?? throw new InvalidOperationException("login response missing accessToken");
 
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return token;
+        _token = token;
+        _tokenObtainedAt = _timeProvider.GetUtcNow();
+    }
+
+    private async Task EnsureFreshTokenAsync()
+    {
+        if (_token is null || _username is null || _password is null)
+        {
+            return;
+        }
+
+        if (_timeProvider.GetUtcNow() - _tokenObtainedAt < TokenRefreshAge)
+        {
+            return;
+        }
+
+        await _loginLock.WaitAsync();
+        try
+        {
+            if (_timeProvider.GetUtcNow() - _tokenObtainedAt < TokenRefreshAge)
+            {
+                return;
+            }
+
+            await AuthenticateAsync(_username, _password);
+        }
+        finally
+        {
+            _loginLock.Release();
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request)
+    {
+        await EnsureFreshTokenAsync();
+        if (_token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        }
+
+        return await _http.SendAsync(request);
     }
 
     public async Task<Guid> CreateArrInstanceAsync(string type, string name, string url, string apiKey, float version)
     {
-        HttpResponseMessage config = await _http.GetAsync($"/api/configuration/{type}");
-        config.EnsureSuccessStatusCode();
-        JsonDocument doc = JsonDocument.Parse(await config.Content.ReadAsStringAsync());
-
-        foreach (JsonElement instance in doc.RootElement.GetProperty("instances").EnumerateArray())
+        JsonNode config = await SendJsonAsync(HttpMethod.Get, $"/api/configuration/{type}", null, $"get {type} config");
+        Guid? existing = FindArrInstanceId(config, name);
+        if (existing is not null)
         {
-            if (instance.GetProperty("name").GetString() == name)
-            {
-                return instance.GetProperty("id").GetGuid();
-            }
+            return existing.Value;
         }
 
-        HttpResponseMessage create = await _http.PostAsJsonAsync(
+        await SendJsonAsync(
+            HttpMethod.Post,
             $"/api/configuration/{type}/instances",
             new { enabled = true, name, url, apiKey, version },
-            JsonOptions);
-        if (!create.IsSuccessStatusCode)
-        {
-            string body = await create.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"create {type} instance failed: {(int)create.StatusCode} {body}");
-        }
+            $"create {type} instance");
 
-        config = await _http.GetAsync($"/api/configuration/{type}");
-        config.EnsureSuccessStatusCode();
-        doc = JsonDocument.Parse(await config.Content.ReadAsStringAsync());
-
-        foreach (JsonElement instance in doc.RootElement.GetProperty("instances").EnumerateArray())
+        config = await SendJsonAsync(HttpMethod.Get, $"/api/configuration/{type}", null, $"get {type} config");
+        Guid? created = FindArrInstanceId(config, name);
+        if (created is not null)
         {
-            if (instance.GetProperty("name").GetString() == name)
-            {
-                return instance.GetProperty("id").GetGuid();
-            }
+            return created.Value;
         }
 
         throw new InvalidOperationException($"created {type} instance '{name}' not found in config");
     }
 
-    public async Task<Guid> EnsureDownloadClientAsync(string name, string url)
+    private static Guid? FindArrInstanceId(JsonNode config, string name)
+    {
+        if (config["instances"] is not JsonArray instances)
+        {
+            return null;
+        }
+
+        foreach (JsonNode? instance in instances)
+        {
+            if (instance?["name"]?.GetValue<string>() == name)
+            {
+                return instance["id"]!.GetValue<Guid>();
+            }
+        }
+
+        return null;
+    }
+
+    public async Task<Guid> EnsureDownloadClientAsync(
+        string name,
+        string url,
+        DownloadClientTypeName client,
+        string? downloadDirectorySource = null,
+        string? downloadDirectoryTarget = null)
     {
         JsonNode config = await SendJsonAsync(HttpMethod.Get, "/api/configuration/download_client", null, "get download clients");
         if (config["clients"] is JsonArray clients)
         {
-            foreach (JsonNode? client in clients)
+            foreach (JsonNode? existing in clients)
             {
-                if (client?["name"]?.GetValue<string>() == name)
+                if (existing?["name"]?.GetValue<string>() == name)
                 {
-                    return client["id"]!.GetValue<Guid>();
+                    return existing["id"]!.GetValue<Guid>();
                 }
             }
         }
+
+        string host = client == DownloadClientTypeName.rTorrent
+            ? $"{url.TrimEnd('/')}/RPC2"
+            : url;
+        string? username = client is DownloadClientTypeName.qBittorrent
+            or DownloadClientTypeName.Transmission
+            or DownloadClientTypeName.uTorrent
+            or DownloadClientTypeName.rTorrent
+            ? "stress"
+            : null;
+        string? password = client == DownloadClientTypeName.Sabnzbd ? null : "stress";
+        string? apiKey = client == DownloadClientTypeName.Sabnzbd ? "stress" : null;
 
         JsonNode created = await SendJsonAsync(
             HttpMethod.Post,
@@ -159,13 +254,14 @@ public sealed class AppApiClient
             {
                 enabled = true,
                 name,
-                typeName = "qBittorrent",
-                host = url,
-                username = "stress",
-                password = "stress",
+                typeName = client.ToString(),
+                host,
+                username,
+                password,
+                apiKey,
                 externalUrl = (string?)null,
-                downloadDirectorySource = (string?)null,
-                downloadDirectoryTarget = (string?)null,
+                downloadDirectorySource,
+                downloadDirectoryTarget,
                 useFloodTags = false,
             },
             "create download client");
@@ -179,22 +275,58 @@ public sealed class AppApiClient
         await SendJsonAsync(HttpMethod.Put, "/api/configuration/general", config, "update general config");
     }
 
-    public async Task UpdateDownloadCleanerConfigAsync()
+    public async Task<string> UpdateLogLevelAsync(string level)
+    {
+        JsonNode config = await SendJsonAsync(HttpMethod.Get, "/api/configuration/general", null, "get general config");
+        if (config["log"] is not JsonObject log)
+        {
+            throw new InvalidOperationException("general config is missing log settings");
+        }
+
+        log["level"] = level;
+        await SendJsonAsync(HttpMethod.Put, "/api/configuration/general", config, "update general config");
+        JsonNode updated = await SendJsonAsync(HttpMethod.Get, "/api/configuration/general", null, "get general config");
+        return updated["log"]?["level"]?.GetValue<string>() ?? level;
+    }
+
+    public async Task UpdateQueueCleanerConfigAsync(bool enabled, string cronExpression)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/queue_cleaner",
+            new
+            {
+                enabled,
+                cronExpression,
+                useAdvancedScheduling = false,
+                failedImport = new { },
+                downloadingMetadataMaxStrikes = 0,
+                errored = new { },
+                processNoContentId = false,
+                ignoredDownloads = Array.Empty<string>(),
+            },
+            "update queue cleaner config");
+    }
+
+    public async Task UpdateDownloadCleanerConfigAsync(bool enabled = true, string cronExpression = "0 0 */6 * * ?")
     {
         await SendJsonAsync(
             HttpMethod.Put,
             "/api/configuration/download_cleaner",
             new
             {
-                enabled = true,
-                cronExpression = "0 0 */6 * * ?",
+                enabled,
+                cronExpression,
                 useAdvancedScheduling = false,
                 ignoredDownloads = Array.Empty<string>(),
             },
             "update download cleaner config");
     }
 
-    public async Task UpdateMalwareBlockerConfigAsync(string blocklistUrl)
+    public async Task UpdateMalwareBlockerConfigAsync(
+        string blocklistUrl,
+        bool enabled = true,
+        string cronExpression = "0 0 */6 * * ?")
     {
         object disabled = new { enabled = false, blocklistType = "Blacklist", blocklistPath = (string?)null };
         await SendJsonAsync(
@@ -202,14 +334,14 @@ public sealed class AppApiClient
             "/api/configuration/malware_blocker",
             new
             {
-                enabled = true,
-                cronExpression = "0 0 */6 * * ?",
+                enabled,
+                cronExpression,
                 useAdvancedScheduling = false,
                 ignorePrivate = false,
                 deletePrivate = false,
                 processNoContentId = false,
                 deleteIfAnyFileBlocked = true,
-                sonarr = new { enabled = true, blocklistType = "Blacklist", blocklistPath = blocklistUrl },
+                sonarr = new { enabled, blocklistType = "Blacklist", blocklistPath = blocklistUrl },
                 radarr = disabled,
                 lidarr = disabled,
                 readarr = disabled,
@@ -220,6 +352,99 @@ public sealed class AppApiClient
                 ignoredDownloads = Array.Empty<string>(),
             },
             "update malware blocker config");
+    }
+
+    public async Task UpdateBlacklistSyncConfigAsync(bool enabled)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/blacklist_sync",
+            new { enabled, blacklistPath = (string?)null },
+            "update blacklist sync config");
+    }
+
+    public async Task UpdateOrphanedFilesConfigAsync(
+        Guid clientId,
+        IReadOnlyList<string> scanDirectories,
+        string orphanedDirectory,
+        int minFileAgeHours = 0)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/orphaned-files-config/{clientId}",
+            new
+            {
+                enabled = true,
+                scanDirectories,
+                orphanedDirectory,
+                excludePatterns = Array.Empty<string>(),
+                minFileAgeHours,
+                purgeAfterHours = (int?)null,
+            },
+            "update orphaned files config");
+    }
+
+    public async Task UpdateUnlinkedConfigAsync(
+        Guid clientId,
+        IReadOnlyList<string> categories,
+        string targetCategory,
+        bool enabled = true)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/unlinked-config/{clientId}",
+            new
+            {
+                enabled,
+                targetCategory,
+                useTag = false,
+                recheckHardLinksBeforeCleanup = false,
+                ignoredRootDirs = Array.Empty<string>(),
+                categories,
+            },
+            "update unlinked config");
+    }
+
+    public async Task SetAllJobsDisabledAsync()
+    {
+        await UpdateQueueCleanerConfigAsync(false, "0 0/5 * * * ?");
+        object disabledBlocklist = new { enabled = false, blocklistType = "Blacklist", blocklistPath = (string?)null };
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/malware_blocker",
+            new
+            {
+                enabled = false,
+                cronExpression = "0/5 * * * * ?",
+                useAdvancedScheduling = false,
+                ignorePrivate = false,
+                deletePrivate = false,
+                processNoContentId = false,
+                deleteIfAnyFileBlocked = true,
+                sonarr = disabledBlocklist,
+                radarr = disabledBlocklist,
+                lidarr = disabledBlocklist,
+                readarr = disabledBlocklist,
+                whisparr = disabledBlocklist,
+                sportarr = disabledBlocklist,
+                lazyLibrarian = disabledBlocklist,
+                chaptarr = disabledBlocklist,
+                ignoredDownloads = Array.Empty<string>(),
+            },
+            "disable malware blocker");
+        await UpdateDownloadCleanerConfigAsync(false, "0 0 * * * ?");
+        await UpdateBlacklistSyncConfigAsync(false);
+        await UpdateSeekerConfigAsync(new
+        {
+            searchEnabled = false,
+            searchInterval = 360,
+            proactiveSearchEnabled = false,
+            selectionStrategy = "BalancedWeighted",
+            useRoundRobin = true,
+            postReleaseGraceHours = 0,
+            quietHoursEnabled = false,
+            instances = Array.Empty<object>(),
+        });
     }
 
     public async Task EnsureStallRuleAsync(string name, int maxStrikes)
@@ -280,7 +505,8 @@ public sealed class AppApiClient
 
     public async Task<int> GetStatusCodeAsync(string path)
     {
-        using HttpResponseMessage response = await _http.GetAsync(path);
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        using HttpResponseMessage response = await SendAsync(request);
         return (int)response.StatusCode;
     }
 
@@ -318,7 +544,7 @@ public sealed class AppApiClient
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         }
 
-        using HttpResponseMessage response = await _http.SendAsync(request);
+        using HttpResponseMessage response = await SendAsync(request);
         string text = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
         {
@@ -330,29 +556,17 @@ public sealed class AppApiClient
 
     public async Task UpdateSeekerConfigAsync(object request)
     {
-        HttpResponseMessage res = await _http.PutAsJsonAsync("/api/configuration/seeker", request, JsonOptions);
-        if (!res.IsSuccessStatusCode)
-        {
-            string body = await res.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"update seeker config failed: {(int)res.StatusCode} {body}");
-        }
+        await SendJsonAsync(HttpMethod.Put, "/api/configuration/seeker", request, "update seeker config");
     }
 
     public async Task TriggerJobAsync(string jobType)
     {
-        HttpResponseMessage res = await _http.PostAsync($"/api/jobs/{jobType}/trigger", null);
-        if (!res.IsSuccessStatusCode)
-        {
-            string body = await res.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"trigger {jobType} failed: {(int)res.StatusCode} {body}");
-        }
+        await SendJsonAsync(HttpMethod.Post, $"/api/jobs/{jobType}/trigger", null, $"trigger {jobType}");
     }
 
     public async Task<string> GetJobStatusAsync(string jobType)
     {
-        HttpResponseMessage res = await _http.GetAsync($"/api/jobs/{jobType}");
-        res.EnsureSuccessStatusCode();
-        JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-        return doc.RootElement.GetProperty("status").GetString() ?? "Unknown";
+        JsonNode response = await SendJsonAsync(HttpMethod.Get, $"/api/jobs/{jobType}", null, $"get job {jobType}");
+        return response["status"]?.GetValue<string>() ?? "Unknown";
     }
 }

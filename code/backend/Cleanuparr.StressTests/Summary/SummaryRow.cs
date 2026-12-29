@@ -5,4 +5,5 @@ public sealed record SummaryRow(
     bool Passed,
     int Checks,
     string KeyMetric,
-    string Failure);
+    string Failure,
+    bool Skipped = false);

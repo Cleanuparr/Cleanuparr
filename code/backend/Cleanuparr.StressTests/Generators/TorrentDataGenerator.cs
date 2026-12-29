@@ -6,14 +6,15 @@ namespace Cleanuparr.StressTests.Generators;
 /// Deterministic qBittorrent torrents derived from the queue records of the mock arr.
 /// Every torrent index maps to the queue record at the same index, so download ids match.
 /// </summary>
-public sealed class TorrentDataGenerator
+public class TorrentDataGenerator
 {
     private const string SavePath = "/downloads";
     private const string BlockedToken = "sample";
     private const string FileExtension = ".mkv";
 
     private readonly int _seed;
-    private readonly int _torrentCount;
+    private readonly int _offset;
+    private readonly int _itemCount;
     private readonly int _filesPerTorrent;
     private readonly double _blockedFileShare;
     private readonly QueueDataGenerator _queue;
@@ -24,29 +25,38 @@ public sealed class TorrentDataGenerator
         int torrentCount,
         int filesPerTorrent,
         double blockedFileShare,
-        QueueDataGenerator queue)
+        QueueDataGenerator queue,
+        int offset = 0,
+        int? count = null)
     {
+        int resolvedCount = count ?? (torrentCount - offset);
+        if (offset < 0 || resolvedCount < 0 || offset + resolvedCount > torrentCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "torrent partition is outside the torrent count");
+        }
+
         _seed = seed;
-        _torrentCount = torrentCount;
+        _offset = offset;
+        _itemCount = resolvedCount;
         _filesPerTorrent = filesPerTorrent;
         _blockedFileShare = blockedFileShare;
         _queue = queue;
         _indexByHash = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        for (long index = 0; index < torrentCount; index++)
+        for (long index = offset; index < offset + resolvedCount; index++)
         {
             _indexByHash[queue.GetDownloadId(index)] = index;
         }
     }
 
-    public int TorrentCount => _torrentCount;
+    public int TorrentCount => _itemCount;
 
     public int FilesPerTorrent => _filesPerTorrent;
 
     public double BlockedFileShare => _blockedFileShare;
 
-    public IEnumerable<TorrentData> GenerateTorrents()
+    public virtual IEnumerable<TorrentData> GenerateTorrents()
     {
-        for (long index = 0; index < _torrentCount; index++)
+        for (long index = _offset; index < _offset + _itemCount; index++)
         {
             yield return GenerateTorrent(index);
         }
@@ -55,6 +65,16 @@ public sealed class TorrentDataGenerator
     public TorrentData? FindTorrent(string hash)
     {
         if (!_indexByHash.TryGetValue(hash, out long index))
+        {
+            return null;
+        }
+
+        return GenerateTorrent(index);
+    }
+
+    public TorrentData? FindTorrentByIndex(long index)
+    {
+        if (index < _offset || index >= _offset + _itemCount)
         {
             return null;
         }
@@ -109,9 +129,10 @@ public sealed class TorrentDataGenerator
         {
             DeterministicRandom random = DeterministicRandom.Create(_seed, "torrent-file", torrentIndex, fileIndex);
             bool blocked = IsFileBlocked(torrentIndex, fileIndex);
+            string folder = TorrentFolder(torrentIndex);
             string name = blocked
-                ? $"torrent-{torrentIndex:D4}/{BlockedToken}-{fileIndex:D3}{FileExtension}"
-                : $"torrent-{torrentIndex:D4}/file-{fileIndex:D3}{FileExtension}";
+                ? $"{folder}/{BlockedToken}-{fileIndex:D3}{FileExtension}"
+                : $"{folder}/file-{fileIndex:D3}{FileExtension}";
             long size = (100L + random.NextInt(0, 1500)) * 1024L * 1024L;
             files.Add(new TorrentFileData(fileIndex, name, size));
         }
@@ -123,6 +144,11 @@ public sealed class TorrentDataGenerator
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "torrent-file-blocked", torrentIndex, fileIndex);
         return random.NextBool(_blockedFileShare);
+    }
+
+    public static string TorrentFolder(long torrentIndex)
+    {
+        return $"torrent-{torrentIndex:D4}";
     }
 
     public static IReadOnlyList<string> GenerateBlocklist()

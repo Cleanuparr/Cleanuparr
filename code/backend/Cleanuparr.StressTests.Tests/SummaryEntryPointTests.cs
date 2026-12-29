@@ -92,6 +92,40 @@ public sealed class SummaryEntryPointTests
         }
     }
 
+
+    [Fact]
+    public async Task Skipped_and_normal_rows_use_the_scenario_name_from_the_report()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"cleanuparr-summary-names-{Guid.NewGuid():N}");
+        string normalDir = Path.Combine(root, "dir-normal");
+        string skippedDir = Path.Combine(root, "dir-skipped");
+        Directory.CreateDirectory(normalDir);
+        Directory.CreateDirectory(skippedDir);
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(normalDir, "summary.json"),
+                """{"scenario":"all-features (seeker+cfsync)","failures":[],"checks":[],"scenarioMetrics":{},"aggregates":{}}""");
+            await File.WriteAllTextAsync(
+                Path.Combine(skippedDir, "summary.json"),
+                """{"scenario":"all-features (download-cleaner)","skipReason":"no seeding rules","failures":[],"checks":[],"scenarioMetrics":{},"aggregates":{}}""");
+
+            StringWriter output = new();
+            int exitCode = await SummaryEntryPoint.RunAsync(["--root", root, "dir-normal", "dir-skipped"], output);
+
+            exitCode.ShouldBe(0);
+            string table = output.ToString();
+            table.ShouldContain("all-features (seeker+cfsync)");
+            table.ShouldContain("all-features (download-cleaner)");
+            table.ShouldNotContain("dir-normal");
+            table.ShouldNotContain("dir-skipped");
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
     private static void TryDelete(string path)
     {
         try
