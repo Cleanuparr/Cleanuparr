@@ -429,6 +429,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
     private bool MoveToOrphanedDirectory(string path, string destination)
     {
+        DryRunGuard.ThrowIfDryRun();
         DateTimeOffset now = _timeProvider.GetUtcNow();
         bool isDirectory = Directory.Exists(path);
         DateTime originalWriteTimeUtc = GetLastWriteTimeUtc(path, isDirectory);
@@ -640,6 +641,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
 
     private void DeleteOrphanedEntry(string path, int purgeAfterHours)
     {
+        DryRunGuard.ThrowIfDryRun();
         if (Directory.Exists(path))
         {
             Directory.Delete(path, recursive: true);

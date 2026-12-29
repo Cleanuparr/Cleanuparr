@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Entities.HealthCheck;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Http;
+using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
@@ -78,6 +79,7 @@ public abstract class DownloadService : IDownloadService
 
     protected bool TryDeleteFiles(string path, bool failOnNotFound)
     {
+        DryRunGuard.ThrowIfDryRun();
         if (string.IsNullOrEmpty(path))
         {
             _logger.LogTrace("File path is null or empty");
