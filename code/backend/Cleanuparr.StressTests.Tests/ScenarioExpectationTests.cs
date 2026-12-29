@@ -48,7 +48,6 @@ public sealed class ScenarioExpectationTests
     }
 
 
-
     [Fact]
     public void Every_expected_hash_must_appear_exactly_repeats_times()
     {
@@ -81,7 +80,6 @@ public sealed class ScenarioExpectationTests
     public void Long_run_jobs_pass_only_with_a_completed_run_and_no_failed_run()
     {
         DateTimeOffset start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        string[] jobTypes = ["QueueCleaner", "MalwareBlocker"];
         Dictionary<string, IReadOnlyList<JobRunSnapshot>> runs = new(StringComparer.Ordinal)
         {
             ["QueueCleaner"] =
@@ -96,7 +94,7 @@ public sealed class ScenarioExpectationTests
             ],
         };
 
-        IReadOnlyList<string> failed = ScenarioExpectations.LongRunJobFailures(jobTypes, runs);
+        IReadOnlyList<string> failed = ScenarioExpectations.LongRunJobFailures(Every5Minutes("QueueCleaner", "MalwareBlocker"), runs, start, start.AddHours(1));
 
         failed.ShouldBe(["MalwareBlocker"]);
     }
@@ -110,7 +108,7 @@ public sealed class ScenarioExpectationTests
             ["Seeker"] = [new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), null, null, null)],
         };
 
-        ScenarioExpectations.LongRunJobFailures(["Seeker"], runs).ShouldBe(["Seeker"]);
+        ScenarioExpectations.LongRunJobFailures(Every5Minutes("Seeker"), runs, start, start.AddHours(1)).ShouldBe(["Seeker"]);
     }
 
     [Fact]
@@ -122,7 +120,29 @@ public sealed class ScenarioExpectationTests
             ["DownloadCleaner"] = [new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), start.AddMinutes(2), "completed", null)],
         };
 
-        ScenarioExpectations.LongRunJobFailures(["DownloadCleaner"], runs).ShouldBeEmpty();
+        ScenarioExpectations.LongRunJobFailures(Every5Minutes("DownloadCleaner"), runs, start, start.AddHours(1)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(24, 12, false)]
+    [InlineData(24, 36, false)]
+    [InlineData(24, 37, true)]
+    [InlineData(0, 60, false)]
+    [InlineData(0, 61, true)]
+    public void Long_run_job_without_runs_fails_only_when_its_schedule_was_due(int startMinute, int minutes, bool fails)
+    {
+        DateTimeOffset start = new(2026, 1, 1, 19, startMinute, 0, TimeSpan.Zero);
+        Dictionary<string, TimeSpan> intervals = new() { ["DownloadCleaner"] = TimeSpan.FromHours(1) };
+
+        IReadOnlyList<string> failed = ScenarioExpectations.LongRunJobFailures(
+            intervals, new Dictionary<string, IReadOnlyList<JobRunSnapshot>>(), start, start.AddMinutes(minutes));
+
+        failed.ShouldBe(fails ? ["DownloadCleaner"] : []);
+    }
+
+    private static Dictionary<string, TimeSpan> Every5Minutes(params string[] jobTypes)
+    {
+        return jobTypes.ToDictionary(jobType => jobType, _ => TimeSpan.FromMinutes(5));
     }
 
     [Fact]

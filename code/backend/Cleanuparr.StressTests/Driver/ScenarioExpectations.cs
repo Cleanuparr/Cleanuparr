@@ -4,12 +4,17 @@ namespace Cleanuparr.StressTests.Driver;
 
 public static class ScenarioExpectations
 {
+    // A job that starts later than this before the end may still be running.
+    private static readonly TimeSpan JobFinishAllowance = TimeSpan.FromMinutes(1);
+
     public static IReadOnlyList<string> LongRunJobFailures(
-        IReadOnlyList<string> jobTypes,
-        IReadOnlyDictionary<string, IReadOnlyList<JobRunSnapshot>> runsByType)
+        IReadOnlyDictionary<string, TimeSpan> jobIntervals,
+        IReadOnlyDictionary<string, IReadOnlyList<JobRunSnapshot>> runsByType,
+        DateTimeOffset startedAt,
+        DateTimeOffset endedAt)
     {
         List<string> failed = [];
-        foreach (string jobType in jobTypes)
+        foreach ((string jobType, TimeSpan interval) in jobIntervals)
         {
             IReadOnlyList<JobRunSnapshot> runs = runsByType.GetValueOrDefault(jobType) ?? [];
             bool hasCompleted = runs.Any(run =>
@@ -17,13 +22,20 @@ public static class ScenarioExpectations
                 && string.Equals(run.Status, "completed", StringComparison.OrdinalIgnoreCase));
             bool hasFailed = runs.Any(run =>
                 string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase));
-            if (!hasCompleted || hasFailed)
+            bool wasDue = NextRunAfter(startedAt, interval) + JobFinishAllowance <= endedAt;
+            if (hasFailed || (wasDue && !hasCompleted))
             {
                 failed.Add(jobType);
             }
         }
 
         return failed;
+    }
+
+    private static DateTimeOffset NextRunAfter(DateTimeOffset startedAt, TimeSpan interval)
+    {
+        long runsBefore = startedAt.UtcTicks / interval.Ticks;
+        return new DateTimeOffset((runsBefore + 1) * interval.Ticks, TimeSpan.Zero);
     }
 
     public static bool StrikesMatch(long actual, long expected)

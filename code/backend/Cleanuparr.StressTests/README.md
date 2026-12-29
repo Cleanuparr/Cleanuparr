@@ -254,6 +254,8 @@ Score Sync on their normal schedules and calls every `api-pages` endpoint once p
 `longRunMemoryGrowthPerHourSecondHalf`, plus `eventsTableCountsBefore` and
 `eventsTableCountsAfter` with the row count of every events table. With `STRESS_MUTATE_MOCK=1`
 the mock applies deletes and category changes so strikes and events stop growing on static data.
+A job must complete at least once if its schedule fell inside the run. Download Cleaner runs hourly,
+so a shorter run can end without it.
 `long-run` is skipped for clients other than qBittorrent with a printed reason.
 
 Every scenario sets the product log level from `STRESS_LOG_LEVEL` through the general settings API

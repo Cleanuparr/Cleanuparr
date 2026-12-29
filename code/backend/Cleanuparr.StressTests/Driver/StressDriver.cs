@@ -1158,14 +1158,22 @@ public static class StressDriver
         AddCheck(checks, failures, "long-run-sampled", durationActualMs >= durationMs,
             $"expectedMs={durationMs} actualMs={durationActualMs}");
 
-        string[] jobTypes = ["QueueCleaner", "MalwareBlocker", "DownloadCleaner", "Seeker", "CustomFormatScoreSyncer"];
+        Dictionary<string, TimeSpan> jobIntervals = new(StringComparer.Ordinal)
+        {
+            ["QueueCleaner"] = TimeSpan.FromMinutes(5),
+            ["MalwareBlocker"] = TimeSpan.FromSeconds(5),
+            ["DownloadCleaner"] = TimeSpan.FromHours(1),
+            ["Seeker"] = TimeSpan.FromMinutes(10),
+            ["CustomFormatScoreSyncer"] = TimeSpan.FromMinutes(30),
+        };
         Dictionary<string, IReadOnlyList<JobRunSnapshot>> runsByType = new(StringComparer.Ordinal);
-        foreach (string jobType in jobTypes)
+        foreach (string jobType in jobIntervals.Keys)
         {
             runsByType[jobType] = await databaseProbe.ReadJobRunsSinceAsync(jobType, startedAt);
         }
 
-        IReadOnlyList<string> failedJobs = ScenarioExpectations.LongRunJobFailures(jobTypes, runsByType);
+        IReadOnlyList<string> failedJobs = ScenarioExpectations.LongRunJobFailures(
+            jobIntervals, runsByType, startedAt, startedAt.AddMilliseconds(durationActualMs));
         AddCheck(checks, failures, "long-run-jobs-ran", failedJobs.Count == 0,
             $"failed={string.Join(",", failedJobs)}");
     }
