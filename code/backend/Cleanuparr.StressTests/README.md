@@ -81,7 +81,7 @@ adds a random pre-search delay. Build a patched binary from a throwaway worktree
 
 ```sh
 git worktree add --detach /tmp/cleanuparr-stress-wt HEAD
-git -C /tmp/cleanuparr-stress-wt apply "$PWD/code/backend/Cleanuparr.StressTests/stress-fast.patch"
+git -C /tmp/cleanuparr-stress-wt apply "$PWD/backend/Cleanuparr.StressTests/stress-fast.patch"
 dotnet publish /tmp/cleanuparr-stress-wt/code/backend/Cleanuparr.Api/Cleanuparr.Api.csproj \
   -c Release -o /tmp/cleanuparr-stress-app
 STRESS_TARGET=process STRESS_APP_BINARY=/tmp/cleanuparr-stress-app/Cleanuparr \
