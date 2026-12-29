@@ -5,7 +5,7 @@ namespace Cleanuparr.StressTests.Files;
 
 public static class FilesRunner
 {
-    public static void Run(FilesOptions options)
+    public static void Run(FilesOptions options, bool chown = true)
     {
         Directory.CreateDirectory(options.Root);
         if (options.Layout is FilesLayout.Orphaned)
@@ -17,7 +17,10 @@ public static class FilesRunner
             BuildHardLinkLayout(options);
         }
 
-        ChownRecursive(options.Root, options.Puid, options.Pgid);
+        if (chown)
+        {
+            ChownRecursive(options.Root, options.Puid, options.Pgid);
+        }
     }
 
     public static string OrphanedDownloadsDirectory(FilesOptions options)

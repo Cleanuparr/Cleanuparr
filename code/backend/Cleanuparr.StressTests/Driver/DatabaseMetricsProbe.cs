@@ -1,12 +1,6 @@
 using System.Globalization;
-using System.Text.Json;
-using Cleanuparr.Domain.Enums;
-using Cleanuparr.Persistence;
-using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
 using Cleanuparr.Shared.Enums;
-using Cleanuparr.Shared.Helpers;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Cleanuparr.StressTests.Driver;
@@ -15,13 +9,13 @@ public sealed class DatabaseMetricsProbe
 {
     private const string SqliteDateQueryFormat = "yyyy-MM-dd HH:mm:ss.fffffff";
 
-    private readonly string _container;
+    private readonly IStressTarget _target;
     private readonly DatabaseProvider _provider;
     private readonly string _postgresConnectionString;
 
-    public DatabaseMetricsProbe(DriverOptions options)
+    public DatabaseMetricsProbe(DriverOptions options, IStressTarget target)
     {
-        _container = options.AppContainer;
+        _target = target;
         _provider = options.DatabaseProvider;
         _postgresConnectionString = PostgresDatabaseProvider.BuildConnectionString(
             options.PostgresHost,
@@ -44,42 +38,25 @@ public sealed class DatabaseMetricsProbe
 
     private async Task<JobRunSnapshot?> ReadSqliteLatestJobRunAsync(string jobType)
     {
-        const string script = """
-            import sqlite3, sys, json
-            db = sqlite3.connect('file:/config/events.db?mode=ro', uri=True)
-            row = db.execute(
-                "select id, started_at, completed_at, status, error_message from job_runs where type = ? order by started_at desc, id desc limit 1",
-                (sys.argv[1],)
-            ).fetchone()
-            print(json.dumps(list(row)) if row else '')
-            """;
-        string output = await DockerCli.ExecAsync(
-            _container,
-            "python3",
-            "-c",
-            script,
-            jobType.ToLowerInvariant());
-        string trimmed = output.Trim();
-        if (string.IsNullOrEmpty(trimmed))
+        const string sql = "select id, started_at, completed_at, status, error_message from job_runs where type = ? order by started_at desc, id desc limit 1";
+        IReadOnlyList<string?[]> rows = await _target.QuerySqliteAsync(sql, [jobType.ToLowerInvariant()]);
+        if (rows.Count == 0)
         {
             return null;
         }
 
-        using JsonDocument document = JsonDocument.Parse(trimmed);
-        JsonElement row = document.RootElement;
-        if (row.ValueKind is not JsonValueKind.Array || row.GetArrayLength() < 5)
+        string?[] row = rows[0];
+        if (row.Length < 5)
         {
             return null;
         }
 
-        Guid id = Guid.Parse(row[0].GetString()!);
-        DateTimeOffset startedAt = ParseSqliteTimestamp(row[1].GetString()!);
-        DateTimeOffset? completedAt = row[2].ValueKind is JsonValueKind.Null
+        Guid id = Guid.Parse(row[0]!);
+        DateTimeOffset startedAt = ParseSqliteTimestamp(row[1]!);
+        DateTimeOffset? completedAt = row[2] is null
             ? null
-            : ParseSqliteTimestamp(row[2].GetString()!);
-        string? status = row[3].ValueKind is JsonValueKind.Null ? null : row[3].GetString();
-        string? errorMessage = row[4].ValueKind is JsonValueKind.Null ? null : row[4].GetString();
-        return new JobRunSnapshot(id, startedAt, completedAt, status, errorMessage);
+            : ParseSqliteTimestamp(row[2]!);
+        return new JobRunSnapshot(id, startedAt, completedAt, row[3], row[4]);
     }
 
     private async Task<JobRunSnapshot?> ReadPostgresLatestJobRunAsync(string jobType, CancellationToken cancellationToken)
@@ -128,13 +105,7 @@ public sealed class DatabaseMetricsProbe
                 return await ReadPostgresJobDurationMsAsync(jobType, since, cancellationToken);
             }
 
-            long? fromPython = await TryReadSqliteJobDurationWithPythonAsync(jobType, since);
-            if (fromPython is not null)
-            {
-                return fromPython;
-            }
-
-            return await ReadSqliteJobDurationFromCopyAsync(jobType, since, cancellationToken);
+            return await ReadSqliteJobDurationMsAsync(jobType, since);
         }
         catch (Exception ex)
         {
@@ -152,7 +123,7 @@ public sealed class DatabaseMetricsProbe
                 return await ReadPostgresDatabaseSizeAsync(cancellationToken);
             }
 
-            return await ReadSqliteDatabaseSizeAsync();
+            return await _target.ReadSqliteDatabaseSizeBytesAsync();
         }
         catch (Exception ex)
         {
@@ -161,51 +132,19 @@ public sealed class DatabaseMetricsProbe
         }
     }
 
-    private async Task<long?> TryReadSqliteJobDurationWithPythonAsync(
-        string jobType,
-        DateTimeOffset since)
+    private async Task<long?> ReadSqliteJobDurationMsAsync(string jobType, DateTimeOffset since)
     {
-        const string script = """
-            import sqlite3, sys, json
-            db = sqlite3.connect('file:/config/events.db?mode=ro', uri=True)
-            row = db.execute(
-                "select started_at, completed_at from job_runs where type = ? and completed_at is not null and started_at >= ? order by started_at desc limit 1",
-                (sys.argv[1], sys.argv[2])
-            ).fetchone()
-            print(json.dumps(row) if row else '')
-            """;
-        string sinceText = since.UtcDateTime.ToString(SqliteDateQueryFormat, CultureInfo.InvariantCulture);
-        string output;
-        try
-        {
-            output = await DockerCli.ExecAsync(
-                _container,
-                "python3",
-                "-c",
-                script,
-                jobType.ToLowerInvariant(),
-                sinceText);
-        }
-        catch (InvalidOperationException)
+        const string sql = "select started_at, completed_at from job_runs where type = ? and completed_at is not null and started_at >= ? order by started_at desc limit 1";
+        IReadOnlyList<string?[]> rows = await _target.QuerySqliteAsync(
+            sql,
+            [jobType.ToLowerInvariant(), since.AddSeconds(-5)]);
+        if (rows.Count == 0 || rows[0].Length < 2)
         {
             return null;
         }
 
-        string trimmed = output.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return null;
-        }
-
-        using JsonDocument document = JsonDocument.Parse(trimmed);
-        JsonElement row = document.RootElement;
-        if (row.ValueKind is not JsonValueKind.Array || row.GetArrayLength() < 2)
-        {
-            return null;
-        }
-
-        string? startedRaw = row[0].GetString();
-        string? completedRaw = row[1].GetString();
+        string? startedRaw = rows[0][0];
+        string? completedRaw = rows[0][1];
         if (startedRaw is null || completedRaw is null)
         {
             return null;
@@ -214,74 +153,6 @@ public sealed class DatabaseMetricsProbe
         DateTimeOffset started = DateTimeOffset.ParseExact(startedRaw, SqliteDateQueryFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         DateTimeOffset completed = DateTimeOffset.ParseExact(completedRaw, SqliteDateQueryFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         return (long)(completed - started).TotalMilliseconds;
-    }
-
-    private async Task<long?> ReadSqliteJobDurationFromCopyAsync(
-        string jobType,
-        DateTimeOffset since,
-        CancellationToken cancellationToken)
-    {
-        string tempDir = Path.Combine(Path.GetTempPath(), $"cleanuparr-stress-db-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
-        try
-        {
-            string eventsPath = Path.Combine(tempDir, "events.db");
-            await DockerCli.CopyFromContainerAsync(_container, "/config/events.db", eventsPath);
-            await TryCopyOptionalAsync("/config/events.db-wal", Path.Combine(tempDir, "events.db-wal"));
-            await TryCopyOptionalAsync("/config/events.db-shm", Path.Combine(tempDir, "events.db-shm"));
-
-            ConfigurationPathProvider.SetConfigPath(tempDir);
-            IDatabaseProvider provider = new SqliteDatabaseProvider();
-            DbContextOptionsBuilder<EventsContext> builder = new();
-            provider.ConfigureContext(builder, DbContextKind.Events);
-            await using EventsContext context = new(builder.Options, provider);
-
-            if (!Enum.TryParse<JobType>(jobType, out JobType parsedType))
-            {
-                return null;
-            }
-
-            DateTimeOffset threshold = since.AddSeconds(-5);
-            JobRun? run = await context.JobRuns
-                .AsNoTracking()
-                .Where(j => j.Type == parsedType
-                            && j.Status != null
-                            && j.CompletedAt != null
-                            && j.StartedAt >= threshold)
-                .OrderByDescending(j => j.StartedAt)
-                .Select(j => new JobRun
-                {
-                    Type = j.Type,
-                    StartedAt = j.StartedAt,
-                    CompletedAt = j.CompletedAt,
-                })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            return run?.CompletedAt is null ? null : (long)(run.CompletedAt.Value - run.StartedAt).TotalMilliseconds;
-        }
-        finally
-        {
-            try
-            {
-                Directory.Delete(tempDir, recursive: true);
-            }
-            catch (IOException)
-            {
-                // temp directory cleanup is best effort
-            }
-        }
-    }
-
-    private async Task TryCopyOptionalAsync(string containerPath, string hostPath)
-    {
-        try
-        {
-            await DockerCli.CopyFromContainerAsync(_container, containerPath, hostPath);
-        }
-        catch (InvalidOperationException)
-        {
-            // optional sqlite companion file may not exist
-        }
     }
 
     private async Task<long?> ReadPostgresJobDurationMsAsync(
@@ -309,54 +180,6 @@ public sealed class DatabaseMetricsProbe
         DateTimeOffset startedOffset = new(DateTime.SpecifyKind(started, DateTimeKind.Utc));
         DateTimeOffset completedOffset = new(DateTime.SpecifyKind(completed, DateTimeKind.Utc));
         return (long)(completedOffset - startedOffset).TotalMilliseconds;
-    }
-
-    private async Task<long?> ReadSqliteDatabaseSizeAsync()
-    {
-        try
-        {
-            string output = await DockerCli.ExecAsync(
-                _container,
-                "sh",
-                "-c",
-                "stat -c %s /config/*.db* 2>/dev/null");
-            long? total = SumSizeLines(output);
-            if (total is not null)
-            {
-                return total;
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // stat may be unavailable, fall back to python
-        }
-
-        try
-        {
-            const string script = "import glob,os; print(sum(os.path.getsize(p) for p in glob.glob('/config/*.db*')))";
-            string output = await DockerCli.ExecAsync(_container, "python3", "-c", script);
-            return long.TryParse(output.Trim(), out long size) ? size : null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private static long? SumSizeLines(string output)
-    {
-        long total = 0;
-        bool found = false;
-        foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (long.TryParse(line, out long size))
-            {
-                total += size;
-                found = true;
-            }
-        }
-
-        return found ? total : null;
     }
 
     private async Task<long?> ReadPostgresDatabaseSizeAsync(CancellationToken cancellationToken)
@@ -518,29 +341,13 @@ public sealed class DatabaseMetricsProbe
             return result is null ? 0 : Convert.ToInt64(result, CultureInfo.InvariantCulture);
         }
 
-        const string script = """
-            import sqlite3, sys
-            db = sqlite3.connect('file:/config/events.db?mode=ro', uri=True)
-            row = db.execute(sys.argv[1], tuple(sys.argv[2:])).fetchone()
-            print(row[0] if row else 0)
-            """;
-        string[] args = new string[parameters.Count + 3];
-        args[0] = "-c";
-        args[1] = script;
-        args[2] = sql;
-        for (int i = 0; i < parameters.Count; i++)
+        IReadOnlyList<string?[]> rows = await _target.QuerySqliteAsync(sql, parameters);
+        if (rows.Count == 0 || rows[0].Length == 0)
         {
-            object? value = parameters[i];
-            args[i + 3] = value switch
-            {
-                null => string.Empty,
-                DateTimeOffset timestamp => timestamp.UtcDateTime.ToString(SqliteDateQueryFormat, CultureInfo.InvariantCulture),
-                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-                _ => value.ToString() ?? string.Empty,
-            };
+            return 0;
         }
 
-        string output = await DockerCli.ExecAsync(_container, ["python3", .. args]);
-        return long.Parse(output.Trim(), CultureInfo.InvariantCulture);
+        string? raw = rows[0][0];
+        return raw is null ? 0 : long.Parse(raw, CultureInfo.InvariantCulture);
     }
 }

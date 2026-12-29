@@ -29,4 +29,9 @@ public sealed record ContainerStressReport(
     string? LogLevel = null,
     IReadOnlyDictionary<string, double>? JobDurationsMs = null,
     IReadOnlyDictionary<string, long>? EventsTableCountsBefore = null,
-    IReadOnlyDictionary<string, long>? EventsTableCountsAfter = null);
+    IReadOnlyDictionary<string, long>? EventsTableCountsAfter = null,
+    string? Target = null,
+    string? MemoryMeasurement = null,
+    long? AppSizeBytes = null,
+    double? StartupMs = null,
+    long? MemoryAfterOneMinuteBytes = null);

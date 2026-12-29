@@ -32,7 +32,13 @@ public static class ContainerReportWriter
         string timelinePath = Path.Combine(outputDir, "timeline.csv");
         await File.WriteAllTextAsync(timelinePath, csv.ToString());
 
-        await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat} logLevel={report.LogLevel ?? "-"}");
+        await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat} logLevel={report.LogLevel ?? "-"} target={report.Target ?? "-"}");
+        if (report.MemoryMeasurement is not null)
+        {
+            await Console.Out.WriteLineAsync($"memory measurement: {report.MemoryMeasurement}");
+        }
+
+        await Console.Out.WriteLineAsync($"app size={FormatBytes(report.AppSizeBytes)} startup={FormatMs(report.StartupMs)} memory after 1 min={FormatBytes(report.MemoryAfterOneMinuteBytes)}");
         if (!string.IsNullOrWhiteSpace(report.SkipReason))
         {
             await Console.Out.WriteLineAsync($"skipped: {report.Scenario} | {report.SkipReason}");
@@ -82,6 +88,10 @@ public static class ContainerReportWriter
     private static long Mb(long bytes) => bytes / (1024 * 1024);
 
     private static string FormatNullable(long? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+
+    private static string FormatMs(double? milliseconds) => milliseconds is null
+        ? "-"
+        : $"{FormatMetric(milliseconds.Value)} ms";
 
     private static string FormatBytes(long? bytes) => bytes is null ? "-" : $"{Mb(bytes.Value)} MB ({bytes.Value} bytes)";
 

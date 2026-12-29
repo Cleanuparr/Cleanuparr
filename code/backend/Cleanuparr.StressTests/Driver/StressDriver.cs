@@ -15,7 +15,6 @@ public static class StressDriver
     private const int SettleSeconds = 30;
     private const int SeekerSearchIntervalMinutes = 360;
     private const int OrphanGraceSeconds = 65;
-    private const string GitRevisionLabel = "org.opencontainers.image.revision";
     private const string UnlinkedTargetCategory = "cleanuparr-unlinked";
 
     public static async Task<int> RunAsync(string[] args)
@@ -27,105 +26,117 @@ public static class StressDriver
         }
 
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
+        IStressTarget target = StressTargetFactory.Create(options);
 
         string? skipReason = GetSkipReason(options.Client, scenario.Kind);
         if (skipReason is not null)
         {
-            return await WriteSkippedAsync(options, scenario, skipReason);
+            return await WriteSkippedAsync(options, scenario, skipReason, target);
         }
 
         using HttpClient http = new() { BaseAddress = new Uri(options.AppUrl), Timeout = TimeSpan.FromMinutes(30) };
         AppApiClient api = new(http);
         using HttpClient mockHttp = new() { BaseAddress = new Uri(options.MockAdminUrl), Timeout = TimeSpan.FromMinutes(2) };
         MockAdminClient mockAdmin = new(mockHttp);
-        DockerMemoryProbe probe = new(options.AppContainer);
-        DatabaseMetricsProbe databaseProbe = new(options);
+        DatabaseMetricsProbe databaseProbe = new(options, target);
 
-        await Console.Out.WriteLineAsync($"waiting for app at {options.AppUrl}");
-        await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
-
-        List<string> failures = [];
-        List<ScenarioCheck> checks = [];
-        Dictionary<string, double> scenarioMetrics = [];
-        List<StressRunMetrics> runs = [];
-        List<MemoryTimelinePoint> timeline = [];
-        Dictionary<string, double> jobDurations = [];
-        Dictionary<string, long> eventsBefore = [];
-        Dictionary<string, long> eventsAfter = [];
-        DateTimeOffset startedAt = DateTimeOffset.UtcNow;
-
-        await api.EnsureAdminAsync(options.AdminUser, options.AdminPass);
-        await api.LoginAsync(options.AdminUser, options.AdminPass);
-        string appliedLogLevel = await api.UpdateLogLevelAsync(options.LogLevel);
-
-        if (scenario.Kind is ScenarioKind.Startup)
+        await target.StartAsync();
+        try
         {
-            await RunStartupScenarioAsync(options, api, databaseProbe, checks, scenarioMetrics, failures);
-            return await FinishAsync(
-                options, appliedLogLevel, scenario, runs, startedAt, timeline, scenarioMetrics, checks, failures, jobDurations, eventsBefore, eventsAfter);
-        }
+            DateTimeOffset appStartedAt = await target.ReadStartedAtAsync();
+            await Console.Out.WriteLineAsync($"waiting for app at {options.AppUrl}");
+            DateTimeOffset healthyAt = await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
+            double initialStartupMs = Math.Max(0, (healthyAt - appStartedAt).TotalMilliseconds);
 
-        switch (scenario.Kind)
-        {
-            case ScenarioKind.ApiPages:
-                await RunApiPagesScenarioAsync(options, api, probe, checks, scenarioMetrics, failures);
-                break;
-            case ScenarioKind.EventCleanup:
-                await RunEventCleanupScenarioAsync(options, api, databaseProbe, checks, scenarioMetrics, failures);
-                break;
-            case ScenarioKind.Idle:
-                await RunIdleScenarioAsync(options, api, probe, databaseProbe, runs, timeline, checks, scenarioMetrics, failures);
-                break;
-            case ScenarioKind.LongRun:
-                await RunLongRunScenarioAsync(
-                    options, api, probe, databaseProbe, runs, timeline, checks, scenarioMetrics, failures, eventsBefore, eventsAfter);
-                break;
-            case ScenarioKind.AllFeatures:
-                await RunAllFeaturesScenarioAsync(
-                    options, api, probe, databaseProbe, mockAdmin, runs, timeline, checks, scenarioMetrics, failures, jobDurations);
-                break;
-            case ScenarioKind.OrphanedFiles:
-                await RunOrphanedFilesScenarioAsync(
-                    options, api, probe, databaseProbe, runs, timeline, checks, scenarioMetrics, failures);
-                break;
-            case ScenarioKind.Hardlinks:
-                await RunHardlinksScenarioAsync(
-                    options, api, probe, databaseProbe, mockAdmin, runs, timeline, checks, scenarioMetrics, failures);
-                break;
-            default:
-                await SetupJobScenarioAsync(options, scenario, api);
-                DateTimeOffset scenarioStartedAt = DateTimeOffset.UtcNow;
-                foreach (int iteration in Enumerable.Range(1, options.Repeat))
-                {
-                    StressRunMetrics run = await RunOnceAsync(
-                        options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
-                    runs.Add(run);
+            List<string> failures = [];
+            List<ScenarioCheck> checks = [];
+            Dictionary<string, double> scenarioMetrics = [];
+            List<StressRunMetrics> runs = [];
+            List<MemoryTimelinePoint> timeline = [];
+            Dictionary<string, double> jobDurations = [];
+            Dictionary<string, long> eventsBefore = [];
+            Dictionary<string, long> eventsAfter = [];
+            DateTimeOffset startedAt = DateTimeOffset.UtcNow;
 
-                    if (failures.Count > 0)
+            await api.EnsureAdminAsync(options.AdminUser, options.AdminPass);
+            await api.LoginAsync(options.AdminUser, options.AdminPass);
+            string appliedLogLevel = await api.UpdateLogLevelAsync(options.LogLevel);
+
+            if (scenario.Kind is ScenarioKind.Startup)
+            {
+                await RunStartupScenarioAsync(options, target, api, databaseProbe, checks, scenarioMetrics, failures);
+                return await FinishAsync(
+                    options, target, appliedLogLevel, scenario, runs, startedAt, timeline, scenarioMetrics, checks, failures, jobDurations, eventsBefore, eventsAfter, initialStartupMs);
+            }
+
+            switch (scenario.Kind)
+            {
+                case ScenarioKind.ApiPages:
+                    await RunApiPagesScenarioAsync(options, api, target, checks, scenarioMetrics, failures);
+                    break;
+                case ScenarioKind.EventCleanup:
+                    await RunEventCleanupScenarioAsync(options, target, api, databaseProbe, checks, scenarioMetrics, failures);
+                    break;
+                case ScenarioKind.Idle:
+                    await RunIdleScenarioAsync(options, api, target, databaseProbe, runs, timeline, checks, scenarioMetrics, failures);
+                    break;
+                case ScenarioKind.LongRun:
+                    await RunLongRunScenarioAsync(
+                        options, api, target, databaseProbe, runs, timeline, checks, scenarioMetrics, failures, eventsBefore, eventsAfter);
+                    break;
+                case ScenarioKind.AllFeatures:
+                    await RunAllFeaturesScenarioAsync(
+                        options, api, target, databaseProbe, mockAdmin, runs, timeline, checks, scenarioMetrics, failures, jobDurations);
+                    break;
+                case ScenarioKind.OrphanedFiles:
+                    await RunOrphanedFilesScenarioAsync(
+                        options, api, target, databaseProbe, runs, timeline, checks, scenarioMetrics, failures);
+                    break;
+                case ScenarioKind.Hardlinks:
+                    await RunHardlinksScenarioAsync(
+                        options, api, target, databaseProbe, mockAdmin, runs, timeline, checks, scenarioMetrics, failures);
+                    break;
+                default:
+                    await SetupJobScenarioAsync(options, scenario, api);
+                    DateTimeOffset scenarioStartedAt = DateTimeOffset.UtcNow;
+                    foreach (int iteration in Enumerable.Range(1, options.Repeat))
                     {
-                        // The job may still run and would distort the next measurement.
-                        break;
+                        StressRunMetrics run = await RunOnceAsync(
+                            options, scenario, api, target, databaseProbe, iteration, timeline, failures);
+                        runs.Add(run);
+
+                        if (failures.Count > 0)
+                        {
+                            // The job may still run and would distort the next measurement.
+                            break;
+                        }
                     }
-                }
 
-                await ValidateJobScenarioAsync(
-                    options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
-                break;
+                    await ValidateJobScenarioAsync(
+                        options, scenario, databaseProbe, scenarioStartedAt, checks, scenarioMetrics, failures);
+                    break;
+            }
+
+            return await FinishAsync(
+                options,
+                target,
+                appliedLogLevel,
+                scenario,
+                runs,
+                startedAt,
+                timeline,
+                scenarioMetrics,
+                checks,
+                failures,
+                jobDurations,
+                eventsBefore,
+                eventsAfter,
+                initialStartupMs);
         }
-
-        return await FinishAsync(
-            options,
-            appliedLogLevel,
-            scenario,
-            runs,
-            startedAt,
-            timeline,
-            scenarioMetrics,
-            checks,
-            failures,
-            jobDurations,
-            eventsBefore,
-            eventsAfter);
+        finally
+        {
+            await target.StopAsync();
+        }
     }
 
     private static async Task SetupJobScenarioAsync(
@@ -263,25 +274,25 @@ public static class StressDriver
         return ids;
     }
 
-    private static string DownloadsDirectoryForClient(DriverOptions options, int clientIndex)
+    private static string DownloadsDirectoryForClient(DriverOptions options, IStressTarget target, int clientIndex)
     {
         return options.ClientInstances == 1
-            ? "/data/downloads"
-            : $"/data/downloads-{clientIndex}";
+            ? Path.Combine(target.DataRoot, "downloads")
+            : Path.Combine(target.DataRoot, $"downloads-{clientIndex}");
     }
 
-    private static string OrphanedDirectoryForClient(DriverOptions options, int clientIndex)
+    private static string OrphanedDirectoryForClient(DriverOptions options, IStressTarget target, int clientIndex)
     {
         return options.ClientInstances == 1
-            ? "/data/orphaned"
-            : $"/data/orphaned-{clientIndex}";
+            ? Path.Combine(target.DataRoot, "orphaned")
+            : Path.Combine(target.DataRoot, $"orphaned-{clientIndex}");
     }
 
     private static async Task<StressRunMetrics> RunOnceAsync(
         DriverOptions options,
         ScenarioDescriptor scenario,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         int iteration,
         List<MemoryTimelinePoint> timeline,
@@ -290,10 +301,10 @@ public static class StressDriver
         string jobType = scenario.JobType
             ?? throw new InvalidOperationException($"scenario {scenario.Name} has no job type");
 
-        long baselineAnon = await probe.ReadAnonBytesAsync();
-        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long baselineAnon = await target.ReadAnonBytesAsync();
+        long cpuStartUsec = await target.ReadCpuUsageUsecAsync();
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
-        await probe.ResetPeakAsync();
+        await target.ResetPeakAsync();
 
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         Stopwatch clock = Stopwatch.StartNew();
@@ -336,7 +347,7 @@ public static class StressDriver
             }
 
             IReadOnlyList<MemoryTimelinePoint> passTimeline =
-                await probe.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
+                await target.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
             jobTimeline.AddRange(passTimeline);
 
             if (waitState is JobRunWaitState.Completed)
@@ -373,11 +384,11 @@ public static class StressDriver
 
         long jobWallMs = clock.ElapsedMilliseconds;
 
-        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuEndUsec = await target.ReadCpuUsageUsecAsync();
         long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
 
         List<MemoryTimelinePoint> runTimeline = new(jobTimeline);
-        MemoryTimelinePoint? settledPoint = await probe.SampleForAsync(
+        MemoryTimelinePoint? settledPoint = await target.SampleForAsync(
             SettleSeconds * 1000,
             options.SampleIntervalMs,
             clock,
@@ -392,6 +403,7 @@ public static class StressDriver
             jobDurationMs = await databaseProbe.ReadJobDurationMsAsync(jobType, startedAt);
         }
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        long? peakOverride = await target.ReadPeakMemoryBytesAsync();
         clock.Stop();
 
         MemoryTimelinePoint? lastPoint = settledPoint ?? (runTimeline.Count > 0 ? runTimeline[^1] : null);
@@ -402,6 +414,11 @@ public static class StressDriver
         long peakAnon = runTimeline.Count > 0 ? runTimeline.Max(point => point.AnonBytes) : 0;
         long peakCurrent = runTimeline.Count > 0 ? runTimeline.Max(point => point.CurrentBytes) : 0;
         long peakFile = runTimeline.Count > 0 ? runTimeline.Max(point => point.FileBytes) : 0;
+        if (peakOverride is not null)
+        {
+            peakAnon = Math.Max(peakAnon, peakOverride.Value);
+            peakCurrent = Math.Max(peakCurrent, peakOverride.Value);
+        }
 
         foreach (MemoryTimelinePoint point in runTimeline)
         {
@@ -603,20 +620,21 @@ public static class StressDriver
 
     private static async Task SetupOrphanedFilesAsync(
         DriverOptions options,
+        IStressTarget target,
         AppApiClient api)
     {
         List<Guid> clientIds = await CreateDownloadClientsAsync(
             api,
             options,
             "/downloads",
-            index => DownloadsDirectoryForClient(options, index));
+            index => DownloadsDirectoryForClient(options, target, index));
         await api.UpdateDownloadCleanerConfigAsync();
         for (int index = 0; index < clientIds.Count; index++)
         {
             await api.UpdateOrphanedFilesConfigAsync(
                 clientIds[index],
-                [DownloadsDirectoryForClient(options, index)],
-                OrphanedDirectoryForClient(options, index),
+                [DownloadsDirectoryForClient(options, target, index)],
+                OrphanedDirectoryForClient(options, target, index),
                 minFileAgeHours: 0);
             await api.UpdateUnlinkedConfigAsync(
                 clientIds[index],
@@ -628,13 +646,14 @@ public static class StressDriver
 
     private static async Task SetupHardlinksAsync(
         DriverOptions options,
+        IStressTarget target,
         AppApiClient api)
     {
         List<Guid> clientIds = await CreateDownloadClientsAsync(
             api,
             options,
             "/downloads",
-            _ => "/data/downloads");
+            _ => Path.Combine(target.DataRoot, "downloads"));
         await api.UpdateDownloadCleanerConfigAsync();
         foreach (Guid clientId in clientIds)
         {
@@ -695,6 +714,7 @@ public static class StressDriver
 
     private static async Task<Guid[]> SetupAllFeaturesAsync(
         DriverOptions options,
+        IStressTarget target,
         ScenarioDescriptor scenario,
         AppApiClient api)
     {
@@ -702,7 +722,7 @@ public static class StressDriver
             api,
             options,
             "/downloads",
-            index => DownloadsDirectoryForClient(options, index));
+            index => DownloadsDirectoryForClient(options, target, index));
         Guid[] instanceIds = (await CreateArrInstancesAsync(api, options, scenario)).ToArray();
         await api.UpdateQueueCleanerConfigAsync(true, "0 0 */6 * * ?");
         await api.EnsureStallRuleAsync(StressTorrentRules.StallRuleName, StressTorrentRules.QueueMaxStrikes);
@@ -713,8 +733,8 @@ public static class StressDriver
         {
             await api.UpdateOrphanedFilesConfigAsync(
                 clientIds[index],
-                [DownloadsDirectoryForClient(options, index)],
-                OrphanedDirectoryForClient(options, index),
+                [DownloadsDirectoryForClient(options, target, index)],
+                OrphanedDirectoryForClient(options, target, index),
                 minFileAgeHours: 0);
             await api.UpdateUnlinkedConfigAsync(
                 clientIds[index],
@@ -728,19 +748,20 @@ public static class StressDriver
 
         for (int index = 0; index < options.ClientInstances; index++)
         {
-            await FilesHelperRunner.RunAsync(options, FilesLayout.Orphaned, index, options.ClientInstances);
+            FilesOptions files = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Orphaned, index, options.ClientInstances);
+            await target.RunFilesHelperAsync(files);
         }
 
         await Task.Delay(TimeSpan.FromSeconds(OrphanGraceSeconds));
         return instanceIds;
     }
 
-    private static long ExpectedOrphanCount(DriverOptions options)
+    private static long ExpectedOrphanCount(DriverOptions options, IStressTarget target)
     {
         long total = 0;
         for (int index = 0; index < options.ClientInstances; index++)
         {
-            FilesOptions filesOptions = FilesHelperRunner.BuildOptions(options, FilesLayout.Orphaned, index, options.ClientInstances);
+            FilesOptions filesOptions = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Orphaned, index, options.ClientInstances);
             total += FilesRunner.CreateOrphanPlan(filesOptions).OrphanCount;
         }
 
@@ -749,17 +770,18 @@ public static class StressDriver
 
     private static async Task<Dictionary<long, long>> CountOrphanDirectoriesAsync(
         DriverOptions options,
+        IStressTarget target,
         string kind)
     {
         List<string> paths = [];
         for (int index = 0; index < options.ClientInstances; index++)
         {
             paths.Add(kind == "downloads"
-                ? DownloadsDirectoryForClient(options, index)
-                : OrphanedDirectoryForClient(options, index));
+                ? DownloadsDirectoryForClient(options, target, index)
+                : OrphanedDirectoryForClient(options, target, index));
         }
 
-        IReadOnlyDictionary<string, long> counts = await ContainerDirectoryCounter.CountFilesAsync(options.AppContainer, paths);
+        IReadOnlyDictionary<string, long> counts = await target.CountFilesAsync(paths);
         Dictionary<long, long> result = new();
         long total = 0;
         for (int index = 0; index < paths.Count; index++)
@@ -776,7 +798,7 @@ public static class StressDriver
     private static async Task RunOrphanedFilesScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         List<StressRunMetrics> runs,
         List<MemoryTimelinePoint> timeline,
@@ -785,8 +807,8 @@ public static class StressDriver
         List<string> failures)
     {
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
-        await SetupOrphanedFilesAsync(options, api);
-        long expected = ExpectedOrphanCount(options);
+        await SetupOrphanedFilesAsync(options, target, api);
+        long expected = ExpectedOrphanCount(options, target);
         DateTimeOffset scenarioStartedAt = DateTimeOffset.UtcNow;
         long beforeDownloads = 0;
         long afterDownloads = 0;
@@ -797,20 +819,21 @@ public static class StressDriver
         {
             for (int index = 0; index < options.ClientInstances; index++)
             {
-                await FilesHelperRunner.RunAsync(options, FilesLayout.Orphaned, index, options.ClientInstances);
+                FilesOptions files = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Orphaned, index, options.ClientInstances);
+                await target.RunFilesHelperAsync(files);
             }
 
             await Task.Delay(TimeSpan.FromSeconds(OrphanGraceSeconds));
-            Dictionary<long, long> before = await CountOrphanDirectoriesAsync(options, "downloads");
-            Dictionary<long, long> beforeOrphaned = await CountOrphanDirectoriesAsync(options, "orphaned");
+            Dictionary<long, long> before = await CountOrphanDirectoriesAsync(options, target, "downloads");
+            Dictionary<long, long> beforeOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
             beforeDownloads = before[-1];
             beforeOrphan = beforeOrphaned[-1];
 
-            StressRunMetrics run = await RunOnceAsync(options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
+            StressRunMetrics run = await RunOnceAsync(options, scenario, api, target, databaseProbe, iteration, timeline, failures);
             runs.Add(run);
 
-            Dictionary<long, long> after = await CountOrphanDirectoriesAsync(options, "downloads");
-            Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, "orphaned");
+            Dictionary<long, long> after = await CountOrphanDirectoriesAsync(options, target, "downloads");
+            Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
             afterDownloads = after[-1];
             afterOrphan = afterOrphaned[-1];
 
@@ -846,7 +869,7 @@ public static class StressDriver
     private static async Task RunHardlinksScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         MockAdminClient mockAdmin,
         List<StressRunMetrics> runs,
@@ -856,12 +879,13 @@ public static class StressDriver
         List<string> failures)
     {
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
-        await SetupHardlinksAsync(options, api);
-        await FilesHelperRunner.RunAsync(options, FilesLayout.Hardlinks);
+        await SetupHardlinksAsync(options, target, api);
+        FilesOptions filesOptions = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Hardlinks);
+        await target.RunFilesHelperAsync(filesOptions);
         DateTimeOffset scenarioStartedAt = DateTimeOffset.UtcNow;
         for (int iteration = 1; iteration <= options.Repeat; iteration++)
         {
-            StressRunMetrics run = await RunOnceAsync(options, scenario, api, probe, databaseProbe, iteration, timeline, failures);
+            StressRunMetrics run = await RunOnceAsync(options, scenario, api, target, databaseProbe, iteration, timeline, failures);
             runs.Add(run);
             if (failures.Count > 0)
             {
@@ -876,7 +900,6 @@ public static class StressDriver
             .ToHashSet();
         Dictionary<long, string> hashByIndex = generator.GenerateTorrents()
             .ToDictionary(torrent => torrent.Index, torrent => torrent.Hash, EqualityComparer<long>.Default);
-        FilesOptions filesOptions = FilesHelperRunner.BuildOptions(options, FilesLayout.Hardlinks);
         FilePlan plan = FilesRunner.CreateHardLinkPlan(filesOptions);
         List<long> withoutLinks = plan.TorrentsWithoutHardLinks()
             .Where(completed.Contains)
@@ -925,7 +948,7 @@ public static class StressDriver
     private static async Task RunIdleScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         List<StressRunMetrics> runs,
         List<MemoryTimelinePoint> timeline,
@@ -937,29 +960,30 @@ public static class StressDriver
         await SetupIdleAsync(options, scenario, api);
 
         List<MemoryTimelinePoint> runTimeline = [];
-        await probe.ResetPeakAsync();
+        await target.ResetPeakAsync();
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         Stopwatch clock = Stopwatch.StartNew();
-        MemoryTimelinePoint? startPoint = await probe.TrySampleOnceAsync(clock);
+        MemoryTimelinePoint? startPoint = await target.TrySampleOnceAsync(clock);
         if (startPoint is not null)
         {
             runTimeline.Add(startPoint);
         }
 
-        long baselineAnon = startPoint?.AnonBytes ?? await probe.ReadAnonBytesAsync();
-        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long baselineAnon = startPoint?.AnonBytes ?? await target.ReadAnonBytesAsync();
+        long cpuStartUsec = await target.ReadCpuUsageUsecAsync();
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
         long jobRunsBefore = (await databaseProbe.ReadEventTableCountsAsync()).GetValueOrDefault("job_runs");
 
-        await probe.SampleForAsync(options.IdleSeconds * 1000, options.SampleIntervalMs, clock, runTimeline);
+        await target.SampleForAsync(options.IdleSeconds * 1000, options.SampleIntervalMs, clock, runTimeline);
         long jobRunsAfter = (await databaseProbe.ReadEventTableCountsAsync()).GetValueOrDefault("job_runs");
-        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuEndUsec = await target.ReadCpuUsageUsecAsync();
         long idleDurationMs = clock.ElapsedMilliseconds;
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        long? peakOverride = await target.ReadPeakMemoryBytesAsync();
         clock.Stop();
 
         StressRunMetrics run = CreateRunMetrics(
-            1, baselineAnon, runTimeline, idleDurationMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt);
+            1, baselineAnon, runTimeline, idleDurationMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt, peakOverride);
         runs.Add(run);
         foreach (MemoryTimelinePoint point in runTimeline)
         {
@@ -991,7 +1015,7 @@ public static class StressDriver
     private static async Task RunLongRunScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         List<StressRunMetrics> runs,
         List<MemoryTimelinePoint> timeline,
@@ -1010,17 +1034,17 @@ public static class StressDriver
         }
 
         List<MemoryTimelinePoint> runTimeline = [];
-        await probe.ResetPeakAsync();
+        await target.ResetPeakAsync();
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         Stopwatch clock = Stopwatch.StartNew();
-        MemoryTimelinePoint? startPoint = await probe.TrySampleOnceAsync(clock);
+        MemoryTimelinePoint? startPoint = await target.TrySampleOnceAsync(clock);
         if (startPoint is not null)
         {
             runTimeline.Add(startPoint);
         }
 
-        long baselineAnon = startPoint?.AnonBytes ?? await probe.ReadAnonBytesAsync();
-        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long baselineAnon = startPoint?.AnonBytes ?? await target.ReadAnonBytesAsync();
+        long cpuStartUsec = await target.ReadCpuUsageUsecAsync();
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
 
         long durationMs = options.LongRunMinutes * 60L * 1000L;
@@ -1030,7 +1054,7 @@ public static class StressDriver
         ApiPageEndpoint[] endpoints = ApiPageEndpoints();
         while (clock.ElapsedMilliseconds < durationMs)
         {
-            MemoryTimelinePoint? point = await probe.TrySampleOnceAsync(clock);
+            MemoryTimelinePoint? point = await target.TrySampleOnceAsync(clock);
             if (point is not null)
             {
                 runTimeline.Add(point);
@@ -1060,15 +1084,16 @@ public static class StressDriver
             await Task.Delay((int)Math.Min(options.SampleIntervalMs, remaining));
         }
 
-        MemoryTimelinePoint? finalPoint = await probe.TrySampleOnceAsync(clock);
+        MemoryTimelinePoint? finalPoint = await target.TrySampleOnceAsync(clock);
         if (finalPoint is not null)
         {
             runTimeline.Add(finalPoint);
         }
 
-        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuEndUsec = await target.ReadCpuUsageUsecAsync();
         long durationActualMs = clock.ElapsedMilliseconds;
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        long? peakOverride = await target.ReadPeakMemoryBytesAsync();
         clock.Stop();
 
         foreach (KeyValuePair<string, long> pair in await databaseProbe.ReadEventTableCountsAsync())
@@ -1077,7 +1102,7 @@ public static class StressDriver
         }
 
         StressRunMetrics run = CreateRunMetrics(
-            1, baselineAnon, runTimeline, durationActualMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt);
+            1, baselineAnon, runTimeline, durationActualMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt, peakOverride);
         runs.Add(run);
         foreach (MemoryTimelinePoint point in runTimeline)
         {
@@ -1116,7 +1141,7 @@ public static class StressDriver
     private static async Task RunAllFeaturesScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         MockAdminClient mockAdmin,
         List<StressRunMetrics> runs,
@@ -1127,16 +1152,16 @@ public static class StressDriver
         Dictionary<string, double> jobDurations)
     {
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
-        Guid[] instanceIds = await SetupAllFeaturesAsync(options, scenario, api);
-        long expectedOrphans = ExpectedOrphanCount(options);
-        Dictionary<long, long> beforeDownloads = await CountOrphanDirectoriesAsync(options, "downloads");
-        Dictionary<long, long> beforeOrphaned = await CountOrphanDirectoriesAsync(options, "orphaned");
+        Guid[] instanceIds = await SetupAllFeaturesAsync(options, target, scenario, api);
+        long expectedOrphans = ExpectedOrphanCount(options, target);
+        Dictionary<long, long> beforeDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
+        Dictionary<long, long> beforeOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
 
         List<MemoryTimelinePoint> runTimeline = [];
-        await probe.ResetPeakAsync();
+        await target.ResetPeakAsync();
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
-        long baselineAnon = await probe.ReadAnonBytesAsync();
-        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long baselineAnon = await target.ReadAnonBytesAsync();
+        long cpuStartUsec = await target.ReadCpuUsageUsecAsync();
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
         Stopwatch clock = Stopwatch.StartNew();
 
@@ -1153,7 +1178,7 @@ public static class StressDriver
         foreach ((string jobType, Func<Task> trigger) in jobs)
         {
             long? durationMs = await TriggerAndWaitAsync(
-                options, api, probe, databaseProbe, jobType, trigger, 1, clock, runTimeline, failures);
+                options, api, target, databaseProbe, jobType, trigger, 1, clock, runTimeline, failures);
             jobDurations[jobType] = durationMs ?? 0;
             if (failures.Count > 0)
             {
@@ -1162,21 +1187,22 @@ public static class StressDriver
         }
 
         long jobWallMs = clock.ElapsedMilliseconds;
-        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
-        await probe.SampleForAsync(SettleSeconds * 1000, options.SampleIntervalMs, clock, runTimeline);
+        long cpuEndUsec = await target.ReadCpuUsageUsecAsync();
+        await target.SampleForAsync(SettleSeconds * 1000, options.SampleIntervalMs, clock, runTimeline);
         long? dbSizeAfter = await databaseProbe.ReadDatabaseSizeBytesAsync();
+        long? peakOverride = await target.ReadPeakMemoryBytesAsync();
         clock.Stop();
 
         StressRunMetrics run = CreateRunMetrics(
-            1, baselineAnon, runTimeline, jobWallMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt);
+            1, baselineAnon, runTimeline, jobWallMs, (cpuEndUsec - cpuStartUsec + 500) / 1000, dbSizeBefore, dbSizeAfter, null, startedAt, peakOverride);
         runs.Add(run);
         foreach (MemoryTimelinePoint point in runTimeline)
         {
             timeline.Add(point with { Run = 1 });
         }
 
-        Dictionary<long, long> afterDownloads = await CountOrphanDirectoriesAsync(options, "downloads");
-        Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, "orphaned");
+        Dictionary<long, long> afterDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
+        Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
         DateTimeOffset scenarioStartedAt = startedAt;
 
         TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
@@ -1226,7 +1252,7 @@ public static class StressDriver
     private static async Task<long?> TriggerAndWaitAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         DatabaseMetricsProbe databaseProbe,
         string jobType,
         Func<Task> trigger,
@@ -1267,7 +1293,7 @@ public static class StressDriver
         }
 
         IReadOnlyList<MemoryTimelinePoint> passTimeline =
-            await probe.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
+            await target.SampleUntilAsync(IsJobDoneAsync, options.SampleIntervalMs, clock);
         foreach (MemoryTimelinePoint point in passTimeline)
         {
             timeline.Add(point with { Run = iteration });
@@ -1308,12 +1334,19 @@ public static class StressDriver
         long? databaseSizeBeforeBytes,
         long? databaseSizeAfterBytes,
         long? jobDurationMs,
-        DateTimeOffset startedAtUtc)
+        DateTimeOffset startedAtUtc,
+        long? peakOverrideBytes)
     {
         MemoryTimelinePoint? lastPoint = runTimeline.Count > 0 ? runTimeline[^1] : null;
         long peakAnon = runTimeline.Count > 0 ? runTimeline.Max(point => point.AnonBytes) : 0;
         long peakCurrent = runTimeline.Count > 0 ? runTimeline.Max(point => point.CurrentBytes) : 0;
         long peakFile = runTimeline.Count > 0 ? runTimeline.Max(point => point.FileBytes) : 0;
+        if (peakOverrideBytes is not null)
+        {
+            peakAnon = Math.Max(peakAnon, peakOverrideBytes.Value);
+            peakCurrent = Math.Max(peakCurrent, peakOverrideBytes.Value);
+        }
+
         return new StressRunMetrics(
             iteration,
             peakAnon,
@@ -1349,7 +1382,7 @@ public static class StressDriver
     private static async Task RunApiPagesScenarioAsync(
         DriverOptions options,
         AppApiClient api,
-        DockerMemoryProbe probe,
+        IStressTarget target,
         List<ScenarioCheck> checks,
         Dictionary<string, double> scenarioMetrics,
         List<string> failures)
@@ -1372,7 +1405,7 @@ public static class StressDriver
             }
         }
 
-        long cpuStartUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuStartUsec = await target.ReadCpuUsageUsecAsync();
         Stopwatch benchmarkClock = Stopwatch.StartNew();
         await Parallel.ForEachAsync(
             requests,
@@ -1398,7 +1431,7 @@ public static class StressDriver
                 }
             });
         benchmarkClock.Stop();
-        long cpuEndUsec = await probe.ReadCpuUsageUsecAsync();
+        long cpuEndUsec = await target.ReadCpuUsageUsecAsync();
         long cpuMs = Math.Max(0, (cpuEndUsec - cpuStartUsec + 500) / 1000);
 
         scenarioMetrics["apiRequests"] = requests.Count;
@@ -1425,6 +1458,7 @@ public static class StressDriver
 
     private static async Task RunEventCleanupScenarioAsync(
         DriverOptions options,
+        IStressTarget target,
         AppApiClient api,
         DatabaseMetricsProbe databaseProbe,
         List<ScenarioCheck> checks,
@@ -1445,7 +1479,7 @@ public static class StressDriver
             return;
         }
 
-        DateTimeOffset startedAt = await DockerCli.RestartAndReadStartedAtAsync(options.AppContainer);
+        DateTimeOffset startedAt = await target.RestartAsync();
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(options.MaxWaitSeconds);
         long oldAfter = oldBefore;
         while (oldAfter > 0 && DateTimeOffset.UtcNow < deadline)
@@ -1472,21 +1506,33 @@ public static class StressDriver
 
     private static async Task RunStartupScenarioAsync(
         DriverOptions options,
+        IStressTarget target,
         AppApiClient api,
         DatabaseMetricsProbe databaseProbe,
         List<ScenarioCheck> checks,
         Dictionary<string, double> scenarioMetrics,
         List<string> failures)
     {
-        DateTimeOffset startedAt = await DockerCli.RestartAndReadStartedAtAsync(options.AppContainer);
+        DateTimeOffset startedAt = await target.RestartAsync();
         DateTimeOffset healthyAt = await api.WaitForHealthAsync(TimeSpan.FromMinutes(3), 25);
         double startupMs = Math.Max(0, (healthyAt - startedAt).TotalMilliseconds);
         long events = await databaseProbe.CountEventsTotalAsync();
 
+        TimeSpan untilOneMinute = startedAt.AddSeconds(60) - DateTimeOffset.UtcNow;
+        if (untilOneMinute > TimeSpan.Zero)
+        {
+            await Task.Delay(untilOneMinute);
+        }
+
+        long memoryAfterOneMinute = await target.ReadAnonBytesAsync();
+
         scenarioMetrics["startupMs"] = startupMs;
+        scenarioMetrics["startupMemoryAfterOneMinuteBytes"] = memoryAfterOneMinute;
         AddCheck(checks, failures, "startup-healthy", healthyAt >= startedAt,
             $"startupMs={startupMs:0.##} startedAt={startedAt:O} healthyAt={healthyAt:O}");
         AddCheck(checks, failures, "startup-seeded-database", events > 0, $"events={events}");
+        AddCheck(checks, failures, "startup-memory-after-one-minute", memoryAfterOneMinute > 0,
+            $"memoryAfterOneMinuteBytes={memoryAfterOneMinute}");
     }
 
     private static string? GetSkipReason(DownloadClientTypeName client, ScenarioKind kind)
@@ -1543,8 +1589,13 @@ public static class StressDriver
             : $"stress-{client.ToString().ToLowerInvariant()}";
     }
 
-    private static async Task<int> WriteSkippedAsync(DriverOptions options, ScenarioDescriptor scenario, string reason)
+    private static async Task<int> WriteSkippedAsync(
+        DriverOptions options,
+        ScenarioDescriptor scenario,
+        string reason,
+        IStressTarget target)
     {
+        long? appSize = await TryReadAppSizeAsync(target);
         ContainerStressReport report = new(
             scenario.Name,
             scenario.ArrType,
@@ -1571,9 +1622,25 @@ public static class StressDriver
             [],
             [],
             reason,
-            options.LogLevel);
+            options.LogLevel,
+            Target: target.Name,
+            MemoryMeasurement: target.MemoryMeasurement,
+            AppSizeBytes: appSize);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, []);
         return 0;
+    }
+
+    private static async Task<long?> TryReadAppSizeAsync(IStressTarget target)
+    {
+        try
+        {
+            return await target.ReadAppSizeBytesAsync();
+        }
+        catch (Exception ex)
+        {
+            await Console.Error.WriteLineAsync($"warning: could not read app size: {ex.Message}");
+            return null;
+        }
     }
 
     private static void AddCheck(
@@ -1592,6 +1659,7 @@ public static class StressDriver
 
     private static async Task<int> FinishAsync(
         DriverOptions options,
+        IStressTarget target,
         string logLevel,
         ScenarioDescriptor scenario,
         List<StressRunMetrics> runs,
@@ -1602,11 +1670,20 @@ public static class StressDriver
         List<string> failures,
         Dictionary<string, double> jobDurations,
         Dictionary<string, long> eventsBefore,
-        Dictionary<string, long> eventsAfter)
+        Dictionary<string, long> eventsAfter,
+        double initialStartupMs)
     {
-        string? gitSha = await DockerCli.TryReadLabelAsync(options.AppContainer, GitRevisionLabel);
+        string? gitSha = await target.TryReadRevisionAsync();
+        long? appSizeBytes = await TryReadAppSizeAsync(target);
+        double startupMs = scenarioMetrics.TryGetValue("startupMs", out double scenarioStartupMs)
+            ? scenarioStartupMs
+            : initialStartupMs;
+        long? memoryAfterOneMinute = scenarioMetrics.TryGetValue("startupMemoryAfterOneMinuteBytes", out double oneMinuteBytes)
+            ? (long)Math.Round(oneMinuteBytes)
+            : null;
         ContainerStressReport report = BuildReport(
             options,
+            target,
             logLevel,
             scenario,
             runs,
@@ -1617,7 +1694,10 @@ public static class StressDriver
             gitSha,
             jobDurations,
             eventsBefore,
-            eventsAfter);
+            eventsAfter,
+            appSizeBytes,
+            startupMs,
+            memoryAfterOneMinute);
         await ContainerReportWriter.WriteAsync(options.OutputDir, report, timeline);
         foreach (string failure in failures)
         {
@@ -1629,6 +1709,7 @@ public static class StressDriver
 
     private static ContainerStressReport BuildReport(
         DriverOptions options,
+        IStressTarget target,
         string logLevel,
         ScenarioDescriptor scenario,
         List<StressRunMetrics> runs,
@@ -1639,7 +1720,10 @@ public static class StressDriver
         string? gitSha,
         Dictionary<string, double> jobDurations,
         Dictionary<string, long> eventsBefore,
-        Dictionary<string, long> eventsAfter)
+        Dictionary<string, long> eventsAfter,
+        long? appSizeBytes,
+        double startupMs,
+        long? memoryAfterOneMinute)
     {
         StressRunMetrics? first = runs.Count > 0 ? runs[0] : null;
         return new ContainerStressReport(
@@ -1671,6 +1755,11 @@ public static class StressDriver
             logLevel,
             jobDurations.Count > 0 ? jobDurations : null,
             eventsBefore.Count > 0 ? eventsBefore : null,
-            eventsAfter.Count > 0 ? eventsAfter : null);
+            eventsAfter.Count > 0 ? eventsAfter : null,
+            target.Name,
+            target.MemoryMeasurement,
+            appSizeBytes,
+            startupMs,
+            memoryAfterOneMinute);
     }
 }

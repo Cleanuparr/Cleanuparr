@@ -121,12 +121,12 @@ public sealed class FilePlanTests
 
         for (int index = 0; index < clients; index++)
         {
-            FilesOptions files = FilesHelperRunner.BuildOptions(options, FilesLayout.Orphaned, index, clients);
+            FilesOptions files = FilesHelperRunner.BuildOptions(options, "data", FilesLayout.Orphaned, index, clients);
 
             FilesRunner.CreateOrphanPlan(files).OrphanCount.ShouldBeGreaterThan(0);
         }
 
-        FilesRunner.CreateHardLinkPlan(FilesHelperRunner.BuildOptions(options, FilesLayout.Hardlinks))
+        FilesRunner.CreateHardLinkPlan(FilesHelperRunner.BuildOptions(options, "data", FilesLayout.Hardlinks))
             .TorrentsWithoutHardLinks().ShouldNotBeEmpty();
     }
 

@@ -1,8 +1,8 @@
 # Cleanuparr.StressTests
 
-A container-based harness for measuring the real memory, CPU and database footprint of
-`Seeker` and `CustomFormatScoreSyncer` under large-library loads, using the production Docker
-image rather than an in-process test host.
+A harness for measuring the real memory, CPU and database footprint of `Seeker`,
+`CustomFormatScoreSyncer` and the job scenarios under large-library loads, against either the
+production Docker image or a plain app process on the host.
 
 The project is excluded from `dotnet test` discovery (`IsTestProject=false`, no test SDK).
 Its unit tests live in `Cleanuparr.StressTests.Tests`.
@@ -14,13 +14,17 @@ Its unit tests live in `Cleanuparr.StressTests.Tests`.
 - `--mode mock`: an env-driven Kestrel server that generates and streams fake Sonarr/Radarr JSON.
   This is what runs inside the `mock-arr` container.
 - `--mode driver`: a host-side orchestrator. It seeds arr config into the running app through its
-  REST API, triggers the target job, samples the app container's cgroup metrics, reads the job run
-  from the events database, and writes a report.
+  REST API, triggers the target job, samples app memory and CPU through the selected target, reads
+  the job run from the events database, and writes a report.
 - `--mode seed`: fills the events database with deterministic sample data before the app starts.
   See [Seeding](#seeding).
-- `--mode files`: creates the downloads and media folders for the disk-based scenarios. The driver
-  starts it from the mock image with `docker run --volumes-from <app>` and root, then changes the
-  created tree to `PUID:PGID` in one `chown` pass.
+- `--mode files`: creates the downloads and media folders for the disk-based scenarios. With the
+  container target the driver starts it from the mock image with `docker run --volumes-from <app>`
+  and root, then changes the created tree to `PUID:PGID` in one `chown` pass. With the process
+  target the driver runs the layout directly under its temporary data folder.
+- `--mode summary`: prints one table for a set of scenario reports.
+- `--mode compare`: writes a Markdown comparison table for several report roots. See
+  [Comparing reports](#comparing-reports).
 
 ## Topology
 
@@ -60,6 +64,33 @@ The driver runs on the host. It talks to `app` over its published REST port, to 
 reads (`docker exec cat`) and database copy fallbacks, and reads Postgres directly when
 `STRESS_DB=postgres`.
 
+### Process target
+
+`STRESS_TARGET=process` runs without Docker. The driver starts the harness itself with
+`--mode mock` as a child process, starts `STRESS_APP_BINARY` with a new empty config folder in a
+temporary directory (`CLEANUPARR_CONFIG_PATH`, `PORT` from `STRESS_APP_PORT`), waits for health,
+runs the scenario, stops both processes with SIGTERM and removes the temporary directory. The
+driver only signals the process ids it started. `CLEANUPARR_CONFIG_PATH` and `CLEANUPARR_LOGS_PATH`
+stay inside that temporary directory. `make stress-process` passes `STRESS_CONFIG_DIR` pointing at a
+temporary folder it created and removed itself; the driver does not delete a supplied directory.
+The app process uses the same polling file watcher setting as the app image.
+
+The default target is `container`. Scenarios never branch on the target; start, stop, restart,
+memory, CPU time, database size, SQLite reads, file helper and file counting live behind one
+target interface.
+
+Process memory is read from `/proc/<pid>/status` `VmRSS` with `VmHWM` as peak on Linux, and from
+`ps -o rss=,cputime= -p <pid>` with the highest sample as peak on macOS. CPU time comes from
+`/proc/<pid>/stat` or `ps`. The report records which measurement produced the numbers, because
+process RSS and container cgroup `memory.current` are not the same measure.
+
+SQLite scenarios work with the process target against the temporary config folder. Postgres works
+when a server is reachable with the `POSTGRES_*` settings. `orphaned-files`, `hardlinks`,
+`all-features`, `download-cleaner`, `idle`, `long-run`, `api-pages`, `event-cleanup`, `startup`
+and the job scenarios use a temporary data folder for downloads and media. A scenario the client
+cannot run is still skipped with a printed reason and `skipReason` in `summary.json`; a skip is not
+a pass.
+
 ## Building and running
 
 All commands run from the `code` directory. `make stress` chains `stress-build-mock`,
@@ -75,18 +106,22 @@ standalone.
 | `stress-run` | Runs the driver (`--mode driver`) against the running containers. |
 | `stress-down` | Tears down containers and the named volumes, removes the worktree. |
 | `stress-all` | Builds both images once, then runs every scenario in `STRESS_ALL_SCENARIOS` (`seeker-sonarr`, `seeker-radarr`, `cfsync-sonarr`, `cfsync-radarr`, `queue-cleaner`, `malware-blocker`, `download-cleaner`, `api-pages`, `event-cleanup`, `startup`, `idle`) against the same `STRESS_DB` with fresh volumes per scenario. Prints one summary table and exits non-zero when any scenario fails. |
+| `stress-process` | Runs one scenario against `STRESS_APP_BINARY` with `STRESS_TARGET=process`. Seeds through `--mode seed` as a process into a temporary config folder shared with the driver, starts the mock and app as processes, and cleans up the temporary folder. No Docker needed. Same settings as `stress`. |
 
 ### Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `STRESS_TARGET` | `container` | `container` or `process`. |
+| `STRESS_APP_BINARY` | unset | Path to the app executable for the process target. Required when `STRESS_TARGET=process`. |
+| `STRESS_CONFIG_DIR` | unset | Existing config directory for the process target, used by `make stress-process` to share the seeded database. Unset creates a fresh folder in the driver's temporary directory. |
 | `STRESS_PROJECT_NAME` | `cleanuparr-stress` | Compose project and container/network/volume prefix. The defaults for images, worktree and output directory follow it, so two stacks with different names run side by side. |
 | `STRESS_WORKTREE` | `/tmp/<project>-wt` | Throwaway worktree used by `stress-build-app`. |
 | `STRESS_APP_REF` | `HEAD` | Git ref checked out into the throwaway worktree by `stress-build-app`; set a commit to build a baseline image for comparison. |
 | `STRESS_APP_IMAGE` | `<project>-app` | App image tag; point at any image that serves the same API. |
 | `STRESS_MOCK_IMAGE` | `<project>-mock` | Mock/seeder image tag. |
-| `STRESS_APP_PORT` | `5000` | Host port for the app. |
-| `STRESS_MOCK_PORT` | `9100` | Host port for the mock admin endpoint; the mock listens on 9100 inside the container. |
+| `STRESS_APP_PORT` | `5000` | Host port for the app. With the process target this is the app's `PORT`. |
+| `STRESS_MOCK_PORT` | `9100` | Host port for the mock admin endpoint; the mock listens on 9100 inside the container, and on this port in the process target. |
 | `STRESS_MEM_LIMIT` | `512m` | App container memory limit. |
 | `STRESS_CPU_LIMIT` | `1.0` | App container CPU limit. |
 | `STRESS_DB` | `sqlite` | `sqlite` or `postgres`. Postgres enables the `postgres` compose profile. |
@@ -220,8 +255,11 @@ latency per endpoint as `api.<endpoint>.*` scenario metrics, and fails when any 
 `event-cleanup` sets `HistoryRetentionDays` to `STRESS_EVENT_RETENTION_DAYS`, restarts the app and
 times until rows older than the retention are gone. `EventCleanupService` runs one pass at startup
 and then every 4 hours, so the scenario uses the startup pass. `startup` restarts the app on the
-seeded database and times from the container start timestamp to the first healthy `/health`
-response.
+seeded database, times from the process or container start to the first healthy `/health`
+response, waits until one minute after start, and samples memory one minute after start. Those
+values, the installed app size and the memory measurement description are written to every
+report as `appSizeBytes`, `startupMs`, `memoryAfterOneMinuteBytes`, `target` and
+`memoryMeasurement`; `startup` fills `memoryAfterOneMinuteBytes` after its one minute wait.
 
 The `seeker-*` scenarios check that the run triggered searches, and the `cfsync-*` scenarios check
 that it synced scores.
@@ -263,6 +301,30 @@ volumes, seeds a fresh database, starts the stack, runs the driver and tears dow
 images are built once. At the end `--mode summary --root <reports-dir> <scenario...>` prints one
 table with result, check count, key metric and first failure per scenario, and returns non-zero
 when any report is missing or failed.
+
+Each report also holds:
+
+- `target`: `container` or `process`.
+- `memoryMeasurement`: how memory was read, because cgroup and process RSS are different measures.
+- `appSizeBytes`: image size for the container target, or the executable plus files next to it for
+  the process target.
+- `startupMs`: time from app start to the first healthy answer.
+- `memoryAfterOneMinuteBytes`: memory sampled one minute after start by `startup`.
+
+### Comparing reports
+
+```bash
+cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
+  --mode compare --output compare.md \
+  build-a=../stress-reports/build-a build-b=../stress-reports/build-b
+```
+
+Each `LABEL=ROOT` points at a report root containing `<scenario>/summary.json` (or a
+`summary.json` directly). The command writes one Markdown table per scenario with one column per
+label. Rows show peak memory, settled memory, CPU time, duration, requests per second and
+latency when present, database size, app size, start time and memory after one minute. Repeated
+scenarios use the median with lowest and highest in brackets. Missing values show `-`, and failed
+checks show `FAIL` with the count instead of being dropped.
 
 ## Regression check: large job history (#947)
 
@@ -364,10 +426,12 @@ and the `IDatabaseProvider` abstraction. Inserts run in transactions in batches 
 The seeder writes the SQLite database as root in the seeder container and `make stress-seed`
 chowns `/config` to `PUID:PGID` so the app container can open it.
 
-The unit tests for seeder determinism, cgroup metric parsing, library sizes and the mock client
-replies live in `Cleanuparr.StressTests.Tests`. The mock client tests start the mock in process and
-read it through the app's real client classes for qBittorrent, Transmission, Deluge, uTorrent,
-rTorrent, SABnzbd and aMule.
+The unit tests for seeder determinism, cgroup metric parsing, process metric parsing, target
+selection, comparison tables, library sizes and the mock client replies live in
+`Cleanuparr.StressTests.Tests`. Process target tests start a real `--mode mock` process, sample its
+memory and CPU, stop it with SIGTERM and check that it is gone. The mock client tests start the
+mock in process and read it through the app's real client classes for qBittorrent, Transmission,
+Deluge, uTorrent, rTorrent, SABnzbd and aMule.
 
 ## The fast-path patch
 

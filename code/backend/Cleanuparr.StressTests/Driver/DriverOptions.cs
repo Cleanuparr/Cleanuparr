@@ -42,7 +42,12 @@ public sealed record DriverOptions(
     string MockImage,
     string MockAdminUrl,
     int Puid,
-    int Pgid)
+    int Pgid,
+    StressTargetKind Target,
+    string? AppBinary,
+    string AppImage,
+    int AppPort,
+    string? ConfigDir)
 {
     public static DriverOptions? Parse(string[] args)
     {
@@ -154,12 +159,54 @@ public sealed record DriverOptions(
             return null;
         }
 
-        string mockUrl = map.GetValueOrDefault("--mock-url", Environment.GetEnvironmentVariable("STRESS_MOCK_URL") ?? "http://mock-arr:9100");
+        string targetRaw = map.GetValueOrDefault("--target")
+            ?? Environment.GetEnvironmentVariable("STRESS_TARGET")
+            ?? "container";
+        if (!StressTargetKindParser.TryParse(targetRaw, out StressTargetKind target))
+        {
+            Console.Error.WriteLine($"unknown stress target '{targetRaw}'. Expected container or process.");
+            return null;
+        }
+
+        string? appBinary = map.GetValueOrDefault("--app-binary")
+            ?? Environment.GetEnvironmentVariable("STRESS_APP_BINARY");
+        if (target is StressTargetKind.Process)
+        {
+            if (string.IsNullOrWhiteSpace(appBinary))
+            {
+                Console.Error.WriteLine("STRESS_APP_BINARY is required when STRESS_TARGET=process");
+                return null;
+            }
+
+            if (!File.Exists(appBinary))
+            {
+                Console.Error.WriteLine($"STRESS_APP_BINARY does not exist: {appBinary}");
+                return null;
+            }
+        }
+
+        string appUrl = map.GetValueOrDefault(
+            "--app-url",
+            Environment.GetEnvironmentVariable("STRESS_APP_URL")
+                ?? $"http://localhost:{Environment.GetEnvironmentVariable("STRESS_APP_PORT") ?? "5000"}");
+        int appPort = ParseInt(map, "--app-port", "STRESS_APP_PORT", null, 0);
+        if (appPort <= 0)
+        {
+            appPort = Uri.TryCreate(appUrl, UriKind.Absolute, out Uri? appUri) && appUri.Port > 0 ? appUri.Port : 5000;
+        }
+
         int mockPort = TryParseInt(Environment.GetEnvironmentVariable("STRESS_MOCK_PORT")) ?? 9100;
+        string mockUrl = map.GetValueOrDefault(
+            "--mock-url",
+            Environment.GetEnvironmentVariable("STRESS_MOCK_URL")
+                ?? (target is StressTargetKind.Process ? $"http://localhost:{mockPort}" : "http://mock-arr:9100"));
+        string? configDir = map.TryGetValue("--config-dir", out string? configDirValue)
+            ? configDirValue
+            : Environment.GetEnvironmentVariable("STRESS_CONFIG_DIR");
 
         return new DriverOptions(
             scenario,
-            map.GetValueOrDefault("--app-url", Environment.GetEnvironmentVariable("STRESS_APP_URL") ?? $"http://localhost:{Environment.GetEnvironmentVariable("STRESS_APP_PORT") ?? "5000"}"),
+            appUrl,
             mockUrl,
             map.GetValueOrDefault("--app-container", Environment.GetEnvironmentVariable("STRESS_APP_CONTAINER") ?? $"{projectName}-app-1"),
             isRadarr ? sizes.Movies : sizes.Series,
@@ -195,7 +242,12 @@ public sealed record DriverOptions(
             map.GetValueOrDefault("--mock-image", Environment.GetEnvironmentVariable("STRESS_MOCK_IMAGE") ?? $"{projectName}-mock"),
             map.GetValueOrDefault("--mock-admin-url", Environment.GetEnvironmentVariable("STRESS_MOCK_ADMIN_URL") ?? $"http://localhost:{mockPort}"),
             ParseInt(map, "--puid", "STRESS_PUID", null, 1000),
-            ParseInt(map, "--pgid", "STRESS_PGID", null, 1000));
+            ParseInt(map, "--pgid", "STRESS_PGID", null, 1000),
+            target,
+            appBinary,
+            map.GetValueOrDefault("--app-image", Environment.GetEnvironmentVariable("STRESS_APP_IMAGE") ?? $"{projectName}-app"),
+            appPort,
+            configDir);
     }
 
     private static DownloadClientTypeName ParseClient(string? raw)

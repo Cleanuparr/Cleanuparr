@@ -132,6 +132,9 @@ STRESS_POSTGRES_USER ?= cleanuparr
 STRESS_POSTGRES_PASS ?= cleanuparr
 STRESS_POSTGRES_DB ?= cleanuparr
 STRESS_POSTGRES_PORT ?= 55432
+STRESS_TARGET ?= container
+STRESS_APP_BINARY ?=
+STRESS_APP_BINARY_ABS = $(if $(STRESS_APP_BINARY),$(abspath $(STRESS_APP_BINARY)),)
 STRESS_SCENARIO ?= cfsync-sonarr
 STRESS_REPEAT ?= 1
 STRESS_PAGE_REQUESTS ?= 50
@@ -153,6 +156,7 @@ STRESS_ALL_ROOT = $(abspath $(if $(filter file,$(origin STRESS_OUTPUT)),$(STRESS
 STRESS_COMPOSE_PROFILES = $(if $(filter postgres,$(STRESS_DB)),--profile postgres)
 
 export STRESS_PROJECT_NAME STRESS_APP_REF STRESS_APP_IMAGE STRESS_MOCK_IMAGE STRESS_APP_PORT STRESS_MOCK_PORT STRESS_CLIENT STRESS_LIBRARY
+export STRESS_TARGET STRESS_APP_BINARY
 export STRESS_MEM_LIMIT STRESS_CPU_LIMIT STRESS_DB
 export STRESS_ITEMS_SERIES STRESS_ITEMS_MOVIES STRESS_ITEMS_EPISODES STRESS_ITEMS_QUEUE
 export STRESS_ITEMS_TORRENTS STRESS_ITEMS_TORRENT_FILES STRESS_BLOCKED_FILE_SHARE
@@ -162,7 +166,7 @@ export STRESS_ARR_INSTANCES STRESS_CLIENT_INSTANCES STRESS_BLOCKLIST_PATTERNS ST
 export STRESS_LOG_LEVEL STRESS_IDLE_SECONDS STRESS_LONG_RUN_MINUTES STRESS_MUTATE_MOCK
 export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
 
-.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all
+.PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all stress-process
 
 stress-build-mock:
 	docker build -f Dockerfile.stress-mock -t $(STRESS_MOCK_IMAGE) .
@@ -186,7 +190,7 @@ stress-up:
 
 stress-run:
 	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
-		--mode driver --scenario $(STRESS_SCENARIO) \
+		--mode driver --scenario $(STRESS_SCENARIO) --target $(STRESS_TARGET) \
 		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 		--queue-items $(STRESS_ITEMS_QUEUE) --client $(STRESS_CLIENT) --seed $(STRESS_SEED) \
 		--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
@@ -209,6 +213,31 @@ stress:
 	$(MAKE) --no-print-directory stress-seed; \
 	$(MAKE) --no-print-directory stress-up; \
 	$(MAKE) --no-print-directory stress-run
+
+stress-process:
+	@if [ -z '$(STRESS_APP_BINARY_ABS)' ]; then echo 'STRESS_APP_BINARY is required for stress-process' >&2; exit 2; fi; \
+	if [ ! -f '$(STRESS_APP_BINARY_ABS)' ]; then echo "STRESS_APP_BINARY not found: $(STRESS_APP_BINARY_ABS)" >&2; exit 2; fi; \
+	set -e; \
+	root=$$(mktemp -d "$${TMPDIR:-/tmp}/cleanuparr-stress-process.XXXXXX"); \
+	trap 'rm -rf "$$root"' EXIT; \
+	config="$$root/config"; \
+	(cd backend && env DATABASE_PROVIDER=$(STRESS_DB) STRESS_DB=$(STRESS_DB) \
+		POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=$(STRESS_POSTGRES_PORT) \
+		POSTGRES_USER=$(STRESS_POSTGRES_USER) POSTGRES_PASS=$(STRESS_POSTGRES_PASS) \
+		POSTGRES_DB=$(STRESS_POSTGRES_DB) \
+		dotnet run -c Release --project Cleanuparr.StressTests -- \
+			--mode seed $(STRESS_SEED_ARGS) --config "$$config" --db $(STRESS_DB)); \
+	(cd backend && env STRESS_TARGET=process STRESS_APP_BINARY='$(STRESS_APP_BINARY_ABS)' STRESS_CONFIG_DIR="$$config" \
+		dotnet run -c Release --project Cleanuparr.StressTests -- \
+			--mode driver --scenario $(STRESS_SCENARIO) --target process --config-dir "$$config" \
+			--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
+			--queue-items $(STRESS_ITEMS_QUEUE) --client $(STRESS_CLIENT) --seed $(STRESS_SEED) \
+			--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
+			--app-url http://localhost:$(STRESS_APP_PORT) \
+			--mock-admin-url http://localhost:$(STRESS_MOCK_PORT) \
+			--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \
+			--postgres-user $(STRESS_POSTGRES_USER) --postgres-password $(STRESS_POSTGRES_PASS) \
+			--postgres-database $(STRESS_POSTGRES_DB))
 
 stress-all: stress-build-mock stress-build-app
 	@all_root='$(STRESS_ALL_ROOT)'; \

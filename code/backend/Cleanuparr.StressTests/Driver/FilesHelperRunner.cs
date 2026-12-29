@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cleanuparr.StressTests.Files;
 
 namespace Cleanuparr.StressTests.Driver;
@@ -6,13 +7,14 @@ public static class FilesHelperRunner
 {
     public static FilesOptions BuildOptions(
         DriverOptions options,
+        string dataRoot,
         FilesLayout layout,
         int clientIndex = 0,
         int clientCount = 1)
     {
         return new FilesOptions(
             layout,
-            "/data",
+            dataRoot,
             options.Seed,
             options.TorrentCount,
             options.TorrentFiles,
@@ -24,28 +26,27 @@ public static class FilesHelperRunner
             options.Pgid);
     }
 
-    public static Task RunAsync(
-        DriverOptions options,
-        FilesLayout layout,
-        int clientIndex = 0,
-        int clientCount = 1)
+    public static IReadOnlyList<string> BuildArguments(FilesOptions files)
     {
-        FilesOptions files = BuildOptions(options, layout, clientIndex, clientCount);
-        List<string> arguments =
+        return
         [
             "--mode", "files",
-            "--layout", layout == FilesLayout.Orphaned ? "orphaned" : "hardlinks",
+            "--layout", files.Layout == FilesLayout.Orphaned ? "orphaned" : "hardlinks",
             "--root", files.Root,
-            "--seed", files.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--torrents", files.TorrentCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--files-per-torrent", files.FilesPerTorrent.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--blocked-file-share", files.BlockedFileShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--disk-entries", files.DiskEntries.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--client-index", files.ClientIndex.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--client-count", files.ClientCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--puid", files.Puid.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "--pgid", files.Pgid.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--seed", files.Seed.ToString(CultureInfo.InvariantCulture),
+            "--torrents", files.TorrentCount.ToString(CultureInfo.InvariantCulture),
+            "--files-per-torrent", files.FilesPerTorrent.ToString(CultureInfo.InvariantCulture),
+            "--blocked-file-share", files.BlockedFileShare.ToString(CultureInfo.InvariantCulture),
+            "--disk-entries", files.DiskEntries.ToString(CultureInfo.InvariantCulture),
+            "--client-index", files.ClientIndex.ToString(CultureInfo.InvariantCulture),
+            "--client-count", files.ClientCount.ToString(CultureInfo.InvariantCulture),
+            "--puid", files.Puid.ToString(CultureInfo.InvariantCulture),
+            "--pgid", files.Pgid.ToString(CultureInfo.InvariantCulture),
         ];
-        return DockerCli.RunEphemeralAsync(options.MockImage, options.AppContainer, arguments);
+    }
+
+    public static Task RunContainerAsync(DriverOptions options, FilesOptions files)
+    {
+        return DockerCli.RunEphemeralAsync(options.MockImage, options.AppContainer, BuildArguments(files));
     }
 }

@@ -111,8 +111,26 @@ public static class DockerCli
     public static async Task<DateTimeOffset> RestartAndReadStartedAtAsync(string container)
     {
         await RunDockerAsync("restart", container);
+        return await ReadStartedAtAsync(container);
+    }
+
+    public static async Task<DateTimeOffset> ReadStartedAtAsync(string container)
+    {
         string output = await RunDockerAsync("inspect", "--format", "{{.State.StartedAt}}", container);
         return DockerTimestampParser.Parse(output);
+    }
+
+    public static async Task<long?> ImageSizeBytesAsync(string image)
+    {
+        try
+        {
+            string output = await RunDockerAsync("image", "inspect", "--format", "{{.Size}}", image);
+            return long.TryParse(output.Trim(), out long size) ? size : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static async Task<string> RunDockerAsync(params string[] arguments)
