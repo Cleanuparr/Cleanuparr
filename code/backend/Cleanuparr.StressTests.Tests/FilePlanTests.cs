@@ -130,6 +130,95 @@ public sealed class FilePlanTests
             .TorrentsWithoutHardLinks().ShouldNotBeEmpty();
     }
 
+
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(3, 1, 4)]
+    [InlineData(37, 8, 370)]
+    public void Default_disk_entries_round_up(int torrents, int filesPerTorrent, int expected)
+    {
+        Dictionary<string, string?> previous = new()
+        {
+            ["STRESS_DISK_ENTRIES"] = Environment.GetEnvironmentVariable("STRESS_DISK_ENTRIES"),
+        };
+        try
+        {
+            Environment.SetEnvironmentVariable("STRESS_DISK_ENTRIES", null);
+            DriverOptions options = DriverOptions.Parse(
+            [
+                "--scenario", "orphaned-files",
+                "--output", "out",
+                "--torrents", torrents.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--files-per-torrent", filesPerTorrent.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ]).ShouldNotBeNull();
+
+            options.DiskEntries.ShouldBe(expected);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("STRESS_DISK_ENTRIES", previous["STRESS_DISK_ENTRIES"]);
+        }
+    }
+
+    [Fact]
+    public void One_torrent_with_one_file_builds_a_plan_with_an_orphan()
+    {
+        FilesOptions options = new(
+            FilesLayout.Orphaned,
+            Cleanuparr.Domain.Enums.DownloadClientTypeName.qBittorrent,
+            "data",
+            42,
+            1,
+            1,
+            0.25,
+            2,
+            0,
+            1,
+            1000,
+            1000,
+            1000,
+            20);
+
+        FilePlan plan = FilesRunner.CreateOrphanPlan(options);
+
+        plan.EntryCount.ShouldBe(2);
+        plan.OrphanCount.ShouldBe(1);
+        plan.Files.Count(file => !file.IsOrphan).ShouldBe(1);
+    }
+
+    [Fact]
+    public void Several_clients_get_enough_entries_and_share_the_rest()
+    {
+        FilesRunner.AllocateClientEntries(22, 5, 4, 2).ShouldBe([13, 9]);
+        FilesRunner.AllocateClientEntries(30, 5, 4, 2).ShouldBe([17, 13]);
+
+        int total = 0;
+        for (int index = 0; index < 2; index++)
+        {
+            FilesOptions options = new(
+                FilesLayout.Orphaned,
+                Cleanuparr.Domain.Enums.DownloadClientTypeName.qBittorrent,
+                "data",
+                42,
+                5,
+                4,
+                0.25,
+                22,
+                index,
+                2,
+                1000,
+                1000,
+                1000,
+                20);
+            FilePlan plan = FilesRunner.CreateOrphanPlan(options);
+            plan.OrphanCount.ShouldBeGreaterThan(0);
+            plan.Files.Count(file => file.IsMockFile).ShouldBe(index == 0 ? 12 : 8);
+            total += plan.EntryCount;
+        }
+
+        total.ShouldBe(22);
+    }
+
     private static void TryDelete(string path)
     {
         try
