@@ -147,7 +147,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
     private void ScannerReturns(bool hasHardlinks, bool hasErrors) =>
         _hardLinkScanner
-            .ScanForHardLinksAsync(Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .ScanForHardLinksAsync(Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((hasHardlinks, hasErrors));
 
     private IPlainSeedingClient CreateClient()
@@ -799,7 +799,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
-        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -813,7 +813,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
-        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -843,7 +843,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [CreateTorrent(category: "movies", tags: ["Unlinked"])]);
 
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
-        await _hardLinkScanner.ReceivedWithAnyArgs(1).ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.ReceivedWithAnyArgs(1).ScanForHardLinksAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -887,7 +887,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
-        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -900,7 +900,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
-        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
     }
 
     [Fact]
@@ -920,7 +920,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         _hardLinkFileService.Received(1).PopulateFileCounts(Arg.Is<IEnumerable<string>>(dirs => dirs.SequenceEqual(new[] { "/data/media" })));
         await _hardLinkScanner.Received(3).ScanForHardLinksAsync(
-            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), true);
+            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -940,7 +940,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         await client.DidNotReceive().DeleteDownload(marked, Arg.Any<bool>());
         await client.Received(1).DeleteDownload(unmarked, false);
-        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default);
+        await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
         _logger.HasLogContaining(LogLevel.Warning, "skip | hardlinks could not be checked").ShouldBeTrue();
     }
 
@@ -968,7 +968,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().PopulateFileCounts(default(IEnumerable<string>)!);
         await _hardLinkScanner.Received(1).ScanForHardLinksAsync(
-            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), false);
+            Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -983,5 +983,33 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
         await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadStopped(default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task RecheckScanHang_Stop_CancelsWithoutCleaning()
+    {
+        AddRule("unlinked");
+        AddUnlinkedConfig();
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<(bool HasHardlinks, bool HasErrors)> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hardLinkScanner
+            .ScanForHardLinksAsync(Arg.Any<IUnlinkedCapable>(), Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                started.SetResult();
+                return pending.Task.WaitAsync(ci.ArgAt<CancellationToken>(3));
+            });
+        IUnlinkedSeedingClient client = CreateUnlinkedClient();
+        ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
+        using CancellationTokenSource cts = new();
+
+        Task clean = _sut.CleanAsync(client, [torrent], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => clean.WaitAsync(TimeSpan.FromSeconds(30)));
+        await client.DidNotReceive().DeleteDownload(torrent, Arg.Any<bool>());
+        await client.DidNotReceive().StopDownload(torrent);
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadCleaned(default, default, default!, default);
     }
 }

@@ -33,6 +33,7 @@ namespace Cleanuparr.Infrastructure.Tests.Features.Jobs;
 public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
 {
     private readonly JobHandlerFixture _fixture;
+    private readonly ILogger<GenericHandler> _logger;
     private readonly TestHandler _handler;
 
     public GenericHandlerTests(JobHandlerFixture fixture)
@@ -40,8 +41,9 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
         _fixture = fixture;
         _fixture.RecreateDataContext();
         _fixture.ResetMocks();
+        _logger = Substitute.For<ILogger<GenericHandler>>();
         _handler = new TestHandler(
-            Substitute.For<ILogger<GenericHandler>>(),
+            _logger,
             _fixture.DataContext,
             _fixture.Cache,
             _fixture.RemovalQueue.Writer,
@@ -575,6 +577,65 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
         services[0].ShouldBeSameAs(serviceB);
     }
 
+    [Fact]
+    public async Task GetInitializedDownloadServicesAsync_PendingLogin_CancelsAtOnceWithoutLoggingClientError()
+    {
+        // Arrange
+        var client = new DownloadClientConfig
+        {
+            Id = Guid.NewGuid(),
+            Name = "slow-login",
+            Type = DownloadClientType.Torrent,
+            TypeName = DownloadClientTypeName.qBittorrent,
+        };
+        ContextProvider.Set(nameof(DownloadClientConfig), new List<DownloadClientConfig> { client });
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = Substitute.For<IDownloadService>();
+        service.LoginAsync().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        _fixture.DownloadServiceFactory.GetDownloadService(client).Returns(service);
+        using CancellationTokenSource cts = new();
+
+        // Act
+        Task<IReadOnlyList<IDownloadService>> initialized = _handler.PublicGetInitializedDownloadServicesAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        // Assert
+        await Should.ThrowAsync<OperationCanceledException>(() => initialized.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task GetInitializedDownloadServicesAsync_LoginTimeout_SkipsClientAndLogsError()
+    {
+        // Arrange
+        var client = new DownloadClientConfig
+        {
+            Id = Guid.NewGuid(),
+            Name = "timed-out-login",
+            Type = DownloadClientType.Torrent,
+            TypeName = DownloadClientTypeName.qBittorrent,
+        };
+        ContextProvider.Set(nameof(DownloadClientConfig), new List<DownloadClientConfig> { client });
+
+        var service = Substitute.For<IDownloadService>();
+        service.LoginAsync().Returns(Task.FromException(new TaskCanceledException("http timeout")));
+        _fixture.DownloadServiceFactory.GetDownloadService(client).Returns(service);
+
+        // Act
+        IReadOnlyList<IDownloadService> services = await _handler.PublicGetInitializedDownloadServicesAsync();
+
+        // Assert
+        services.ShouldBeEmpty();
+        _logger.HasLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
+    }
+
     #endregion
 
     #region ExecuteAsync — populates context
@@ -748,7 +809,7 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
             return Task.CompletedTask;
         }
 
-        protected override Task ProcessInstanceAsync(ArrInstance instance)
+        protected override Task ProcessInstanceAsync(ArrInstance instance, CancellationToken cancellationToken)
         {
             ProcessInstanceCalls.Add(instance);
             return ProcessInstanceBehavior(instance);
@@ -757,8 +818,8 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
         public SearchItem PublicGetRecordSearchItem(InstanceType type, float version, QueueRecord record, bool isPack = false)
             => GetRecordSearchItem(type, version, record, isPack);
 
-        public Task PublicProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false)
-            => ProcessArrConfigAsync(config, throwOnFailure);
+        public Task PublicProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false, CancellationToken cancellationToken = default)
+            => ProcessArrConfigAsync(config, throwOnFailure, cancellationToken);
 
         public Task PublicPublishQueueItemRemoveRequest(
             ArrInstance instance,
@@ -778,7 +839,7 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
             DeleteReason deleteReason)
             => PublishQueueItemRemoveRequest(instance, records, removeFromClient, deleteReason);
 
-        public async Task<IReadOnlyList<IDownloadService>> PublicGetInitializedDownloadServicesAsync()
-            => await GetInitializedDownloadServicesAsync();
+        public async Task<IReadOnlyList<IDownloadService>> PublicGetInitializedDownloadServicesAsync(CancellationToken cancellationToken = default)
+            => await GetInitializedDownloadServicesAsync(cancellationToken);
     }
 }

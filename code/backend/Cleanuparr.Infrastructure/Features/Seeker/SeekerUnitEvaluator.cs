@@ -334,7 +334,7 @@ public sealed class SeekerUnitEvaluator
     {
         IRadarrClient movieClient = MovieClient(arrInstance);
         InstanceType instanceType = arrInstance.ArrConfig.Type;
-        List<Tag> tags = await movieClient.GetAllTagsAsync(arrInstance);
+        List<Tag> tags = await movieClient.GetAllTagsAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<long, string> tagsById = tags.ToDictionary(t => t.Id, t => t.Label);
         HashSet<string> skipTagSet = new(instanceConfig.SkipTags, StringComparer.InvariantCultureIgnoreCase);
         HashSet<string> includeTagSet = new(instanceConfig.IncludeTags, StringComparer.InvariantCultureIgnoreCase);
@@ -349,7 +349,7 @@ public sealed class SeekerUnitEvaluator
                 .Where(e => e.ArrInstanceId == arrInstance.Id && e.ItemType == instanceType)
                 .ToDictionaryAsync(e => e.ExternalItemId, cancellationToken);
 
-            List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance);
+            List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
             upgradesDisabledProfileIds = profiles.Where(p => !p.UpgradeAllowed).Select(p => p.Id).ToHashSet();
         }
 
@@ -532,7 +532,7 @@ public sealed class SeekerUnitEvaluator
         Dictionary<long, DateTimeOffset> lastSearchedByItem,
         CancellationToken cancellationToken)
     {
-        List<Tag> tags = await SeriesClient(arrInstance).GetAllTagsAsync(arrInstance);
+        List<Tag> tags = await SeriesClient(arrInstance).GetAllTagsAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<long, string> tagsById = tags.ToDictionary(t => t.Id, t => t.Label);
         HashSet<string> skipTagSet = new(instanceConfig.SkipTags, StringComparer.InvariantCultureIgnoreCase);
         HashSet<string> includeTagSet = new(instanceConfig.IncludeTags, StringComparer.InvariantCultureIgnoreCase);
@@ -540,7 +540,7 @@ public sealed class SeekerUnitEvaluator
         HashSet<int> upgradesDisabledProfileIds = [];
         if (instanceConfig.UseCustomFormatScore)
         {
-            List<ArrQualityProfile> profiles = await SeriesClient(arrInstance).GetQualityProfilesAsync(arrInstance);
+            List<ArrQualityProfile> profiles = await SeriesClient(arrInstance).GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
             upgradesDisabledProfileIds = profiles.Where(p => !p.UpgradeAllowed).Select(p => p.Id).ToHashSet();
         }
 
@@ -788,7 +788,7 @@ public sealed class SeekerUnitEvaluator
         Dictionary<long, DateTimeOffset> lastSearchedByItem,
         CancellationToken cancellationToken)
     {
-        List<Tag> tags = await _lidarrClient.GetAllTagsAsync(arrInstance);
+        List<Tag> tags = await _lidarrClient.GetAllTagsAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<long, string> tagsById = tags.ToDictionary(t => t.Id, t => t.Label);
         HashSet<string> skipTagSet = new(instanceConfig.SkipTags, StringComparer.InvariantCultureIgnoreCase);
         HashSet<string> includeTagSet = new(instanceConfig.IncludeTags, StringComparer.InvariantCultureIgnoreCase);
@@ -796,7 +796,7 @@ public sealed class SeekerUnitEvaluator
         HashSet<int> upgradesDisabledProfileIds = [];
         if (instanceConfig.UseCustomFormatScore)
         {
-            List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance);
+            List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
             upgradesDisabledProfileIds = profiles.Where(p => !p.UpgradeAllowed).Select(p => p.Id).ToHashSet();
         }
 
@@ -1019,7 +1019,7 @@ public sealed class SeekerUnitEvaluator
         Dictionary<long, DateTimeOffset> lastSearchedByItem,
         CancellationToken cancellationToken)
     {
-        List<Tag> tags = await _chaptarrClient.GetAllTagsAsync(arrInstance);
+        List<Tag> tags = await _chaptarrClient.GetAllTagsAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<long, string> tagsById = tags.ToDictionary(t => t.Id, t => t.Label);
         HashSet<string> skipTagSet = new(instanceConfig.SkipTags, StringComparer.InvariantCultureIgnoreCase);
         HashSet<string> includeTagSet = new(instanceConfig.IncludeTags, StringComparer.InvariantCultureIgnoreCase);
@@ -1407,7 +1407,7 @@ public sealed class SeekerUnitEvaluator
             {
                 episodes = await SeriesClient(arrInstance).GetEpisodesAsync(arrInstance, seriesId, cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }

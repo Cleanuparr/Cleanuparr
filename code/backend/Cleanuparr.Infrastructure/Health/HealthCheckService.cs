@@ -52,7 +52,7 @@ public class HealthCheckService : IHealthCheckService
     }
 
     /// <inheritdoc />
-    public async Task<HealthStatus> CheckClientHealthAsync(Guid clientId)
+    public async Task<HealthStatus> CheckClientHealthAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Checking health for client {ClientId}", clientId);
 
@@ -61,13 +61,16 @@ public class HealthCheckService : IHealthCheckService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             await using var scope = _scopeFactory.CreateAsyncScope();
             await using var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
-            
+
             // Get the client configuration
             var downloadClientConfig = await dataContext.DownloadClients
                 .Where(x => x.Id == clientId)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             
             if (downloadClientConfig is null)
             {
@@ -97,8 +100,9 @@ public class HealthCheckService : IHealthCheckService
             var client = downloadServiceFactory.GetDownloadService(downloadClientConfig);
             
             // Execute the health check
-            var healthResult = await client.HealthCheckAsync();
-            
+            var healthResult = await client.HealthCheckAsync().WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
             // Create health status object
             var status = new HealthStatus
             {
@@ -113,6 +117,10 @@ public class HealthCheckService : IHealthCheckService
             
             UpdateHealthStatus(status);
             return status;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -134,7 +142,7 @@ public class HealthCheckService : IHealthCheckService
     }
 
     /// <inheritdoc />
-    public async Task<IDictionary<Guid, HealthStatus>> CheckAllClientsHealthAsync()
+    public async Task<IDictionary<Guid, HealthStatus>> CheckAllClientsHealthAsync(CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Checking health for all enabled clients");
 
@@ -143,27 +151,34 @@ public class HealthCheckService : IHealthCheckService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             await using var scope = _scopeFactory.CreateAsyncScope();
             await using var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
-            
+
             // Get all enabled client configurations
             var enabledClients = (await dataContext.DownloadClients
                     .Where(x => x.Enabled)
-                    .ToListAsync())
+                    .ToListAsync(cancellationToken))
                 .Where(x => !EnumSentinel.IsUnknown(x.TypeName) && !EnumSentinel.IsUnknown(x.Type))
                 .ToList();
             var results = new Dictionary<Guid, HealthStatus>();
-            
+
             // Check health of each enabled client
             foreach (var clientConfig in enabledClients)
             {
-                var status = await CheckClientHealthAsync(clientConfig.Id);
+                cancellationToken.ThrowIfCancellationRequested();
+                var status = await CheckClientHealthAsync(clientConfig.Id, cancellationToken);
                 results[clientConfig.Id] = status;
             }
-            
+
             PruneClientHealthStatuses(knownAtStart);
-            
+
             return results;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -191,7 +206,7 @@ public class HealthCheckService : IHealthCheckService
     }
 
     /// <inheritdoc />
-    public async Task<ArrHealthStatus> CheckArrInstanceHealthAsync(Guid instanceId)
+    public async Task<ArrHealthStatus> CheckArrInstanceHealthAsync(Guid instanceId, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Checking health for arr instance {InstanceId}", instanceId);
 
@@ -200,6 +215,8 @@ public class HealthCheckService : IHealthCheckService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             await using var scope = _scopeFactory.CreateAsyncScope();
             await using var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
 
@@ -207,7 +224,8 @@ public class HealthCheckService : IHealthCheckService
             // Load config with instances first, then find in memory (SQLite doesn't support APPLY)
             var config = await dataContext.ArrConfigs
                 .Include(x => x.Instances)
-                .FirstOrDefaultAsync(c => c.Instances.Any(i => i.Id == instanceId));
+                .FirstOrDefaultAsync(c => c.Instances.Any(i => i.Id == instanceId), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var arrInstance = config is null ? null : new
             {
@@ -240,7 +258,8 @@ public class HealthCheckService : IHealthCheckService
 
             // Get the arr client and execute health check
             var healthChecker = scope.ServiceProvider.GetRequiredService<IInstanceHealthChecker>();
-            await healthChecker.CheckAsync(arrInstance.Config.Type, arrInstance.Instance);
+            await healthChecker.CheckAsync(arrInstance.Config.Type, arrInstance.Instance).WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var status = new ArrHealthStatus
             {
@@ -253,6 +272,10 @@ public class HealthCheckService : IHealthCheckService
 
             UpdateArrHealthStatus(status);
             return status;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -274,7 +297,7 @@ public class HealthCheckService : IHealthCheckService
     }
 
     /// <inheritdoc />
-    public async Task<IDictionary<Guid, ArrHealthStatus>> CheckAllArrInstancesHealthAsync()
+    public async Task<IDictionary<Guid, ArrHealthStatus>> CheckAllArrInstancesHealthAsync(CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Checking health for all enabled arr instances");
 
@@ -283,6 +306,8 @@ public class HealthCheckService : IHealthCheckService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             await using var scope = _scopeFactory.CreateAsyncScope();
             await using var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
 
@@ -290,7 +315,7 @@ public class HealthCheckService : IHealthCheckService
             // Load configs with instances first, then flatten in memory (SQLite doesn't support APPLY)
             var configs = (await dataContext.ArrConfigs
                     .Include(x => x.Instances)
-                    .ToListAsync())
+                    .ToListAsync(cancellationToken))
                 .Where(x => !EnumSentinel.IsUnknown(x.Type))
                 .ToList();
 
@@ -305,9 +330,12 @@ public class HealthCheckService : IHealthCheckService
 
             foreach (var entry in enabledInstances)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 try
                 {
-                    await healthChecker.CheckAsync(entry.Config.Type, entry.Instance);
+                    await healthChecker.CheckAsync(entry.Config.Type, entry.Instance).WaitAsync(cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
 
                     var status = new ArrHealthStatus
                     {
@@ -320,6 +348,10 @@ public class HealthCheckService : IHealthCheckService
 
                     UpdateArrHealthStatus(status);
                     results[entry.Instance.Id] = status;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -344,6 +376,10 @@ public class HealthCheckService : IHealthCheckService
             PruneArrHealthStatuses(knownAtStart);
 
             return results;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

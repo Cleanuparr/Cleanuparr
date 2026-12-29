@@ -104,9 +104,15 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         foreach (SeekerInstanceConfig instanceConfig in instanceConfigs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 await SyncInstanceAsync(instanceConfig.ArrInstance, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -114,6 +120,8 @@ public sealed class CustomFormatScoreSyncer : IHandler
                     instanceConfig.ArrInstance.Name);
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         await CleanupOldHistoryAsync();
 
@@ -148,7 +156,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
         InstanceType instanceType = arrInstance.ArrConfig.Type;
-        List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await movieClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: fetched {ProfileCount} quality profile(s)",
@@ -167,6 +175,8 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await foreach (SearchableMovie movie in movieClient.StreamAllMoviesAsync(arrInstance, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             totalMovies++;
 
             if (movie.HasFile && movie.MovieFile is not null && movie.MovieFile.Id > 0)
@@ -176,12 +186,12 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
                 if (withFilesBuffer.Count >= ChunkSize)
                 {
-                    (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now);
+                    (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now, cancellationToken);
                     totalSynced += synced;
                     totalSkipped += skipped;
                     withFilesBuffer.Clear();
                     flushedChunks++;
-                    await CheckpointWalIfDueAsync(flushedChunks, cancellationToken);
+                    await CheckpointWalIfDueAsync(flushedChunks, CancellationToken.None);
                 }
             }
             else
@@ -193,14 +203,14 @@ public sealed class CustomFormatScoreSyncer : IHandler
                     await FlushMovieTouchChunkAsync(arrInstance, withoutFilesBuffer, now);
                     withoutFilesBuffer.Clear();
                     flushedChunks++;
-                    await CheckpointWalIfDueAsync(flushedChunks, cancellationToken);
+                    await CheckpointWalIfDueAsync(flushedChunks, CancellationToken.None);
                 }
             }
         }
 
         if (withFilesBuffer.Count > 0)
         {
-            (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now);
+            (int synced, int skipped) = await FlushMovieWithFilesChunkAsync(arrInstance, movieClient, profileMap, withFilesBuffer, now, cancellationToken);
             totalSynced += synced;
             totalSkipped += skipped;
             withFilesBuffer.Clear();
@@ -219,7 +229,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await CleanupStaleEntriesAsync(arrInstance.Id, instanceType, now);
 
-        await CheckpointWalAsync(cancellationToken);
+        await CheckpointWalAsync(CancellationToken.None);
 
         _logger.LogInformation("[{InstanceType}] Synced CF scores for {Count} movies on {InstanceName} ({Skipped} skipped)",
             instanceType, totalSynced, arrInstance.Name, totalSkipped);
@@ -247,14 +257,15 @@ public sealed class CustomFormatScoreSyncer : IHandler
         IRadarrClient movieClient,
         Dictionary<int, ArrQualityProfile> profileMap,
         List<(SearchableMovie Movie, long FileId)> chunk,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         InstanceType instanceType = arrInstance.ArrConfig.Type;
         int synced = 0;
         int skipped = 0;
 
         List<long> fileIds = chunk.Select(x => x.FileId).ToList();
-        Dictionary<long, int> scores = await movieClient.GetMovieFileScoresAsync(arrInstance, fileIds);
+        Dictionary<long, int> scores = await movieClient.GetMovieFileScoresAsync(arrInstance, fileIds).WaitAsync(cancellationToken);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: chunk of {FileCount} file IDs returned {ScoreCount} score(s)",
             instanceType, arrInstance.Name, fileIds.Count, scores.Count);
@@ -313,7 +324,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
         InstanceType instanceType = arrInstance.ArrConfig.Type;
-        List<ArrQualityProfile> profiles = await seriesClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await seriesClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[{InstanceType}] {InstanceName}: fetched {ProfileCount} quality profile(s)",
@@ -330,6 +341,8 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await foreach (SearchableSeries series in seriesClient.StreamAllSeriesAsync(arrInstance, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             totalSeries++;
             buffer.Add(series);
 
@@ -340,7 +353,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                 totalSkipped += skipped;
                 buffer.Clear();
                 flushedChunks++;
-                await CheckpointWalIfDueAsync(flushedChunks, cancellationToken);
+                await CheckpointWalIfDueAsync(flushedChunks, CancellationToken.None);
             }
         }
 
@@ -358,7 +371,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await CleanupStaleEntriesAsync(arrInstance.Id, instanceType, now);
 
-        await CheckpointWalAsync(cancellationToken);
+        await CheckpointWalAsync(CancellationToken.None);
 
         _logger.LogInformation("[{InstanceType}] Synced CF scores for {Count} episodes on {InstanceName} ({Skipped} skipped)",
             instanceType, totalSynced, arrInstance.Name, totalSkipped);
@@ -376,14 +389,21 @@ public sealed class CustomFormatScoreSyncer : IHandler
         int skipped = 0;
 
         SemaphoreSlim gate = new(FetchConcurrency);
-        List<Task<SeriesFetch>> fetchTasks = new(chunk.Count);
-        foreach (SearchableSeries series in chunk)
+        SeriesFetch[] fetched;
+        try
         {
-            fetchTasks.Add(FetchSeriesAsync(arrInstance, seriesClient, series, gate, cancellationToken));
-        }
+            List<Task<SeriesFetch>> fetchTasks = new(chunk.Count);
+            foreach (SearchableSeries series in chunk)
+            {
+                fetchTasks.Add(FetchSeriesAsync(arrInstance, seriesClient, series, gate, cancellationToken));
+            }
 
-        SeriesFetch[] fetched = await Task.WhenAll(fetchTasks);
-        gate.Dispose();
+            fetched = await Task.WhenAll(fetchTasks);
+        }
+        finally
+        {
+            gate.Dispose();
+        }
 
         List<long> failedSeriesIds = fetched
             .Where(f => f.Failed)
@@ -452,7 +472,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                 }
 
                 _eventsContext.ChangeTracker.DetectChanges();
-                await _eventsContext.SaveChangesAsync(cancellationToken);
+                await _eventsContext.SaveChangesAsync(CancellationToken.None);
                 _eventsContext.ChangeTracker.Clear();
             }
             finally
@@ -481,7 +501,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                         && epChunkList.Contains(e.EpisodeId))
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(e => e.LastSyncedAt, now)
-                        .SetProperty(e => e.IsMonitored, isMonitored), cancellationToken);
+                        .SetProperty(e => e.IsMonitored, isMonitored), CancellationToken.None);
             }
         }
 
@@ -494,7 +514,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                     .Where(e => e.ArrInstanceId == arrInstance.Id
                         && e.ItemType == arrInstance.ArrConfig.Type
                         && failedChunkList.Contains(e.ExternalItemId))
-                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.LastSyncedAt, now), cancellationToken);
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.LastSyncedAt, now), CancellationToken.None);
             }
         }
 
@@ -517,6 +537,10 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
             return new SeriesFetch(series, episodesTask.Result, episodeFilesTask.Result, Failed: false);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[{InstanceType}] Failed to fetch episodes for series '{SeriesTitle}' (id={SeriesId}) on {InstanceName}",
@@ -534,7 +558,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
     {
         await ConfigureSqliteCacheSizeAsync(cancellationToken);
 
-        List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance);
+        List<ArrQualityProfile> profiles = await _lidarrClient.GetQualityProfilesAsync(arrInstance).WaitAsync(cancellationToken);
         Dictionary<int, ArrQualityProfile> profileMap = profiles.ToDictionary(p => p.Id);
 
         _logger.LogTrace("[Lidarr] {InstanceName}: fetched {ProfileCount} quality profile(s)",
@@ -551,6 +575,8 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await foreach (SearchableArtist artist in _lidarrClient.StreamAllArtistsAsync(arrInstance, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             totalArtists++;
             buffer.Add(artist);
 
@@ -561,7 +587,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                 totalSkipped += skipped;
                 buffer.Clear();
                 flushedChunks++;
-                await CheckpointWalIfDueAsync(flushedChunks, cancellationToken);
+                await CheckpointWalIfDueAsync(flushedChunks, CancellationToken.None);
             }
         }
 
@@ -578,7 +604,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
 
         await CleanupStaleEntriesAsync(arrInstance.Id, InstanceType.Lidarr, now);
 
-        await CheckpointWalAsync(cancellationToken);
+        await CheckpointWalAsync(CancellationToken.None);
 
         _logger.LogInformation("[Lidarr] Synced CF scores for {Count} albums on {InstanceName} ({Skipped} skipped)",
             totalSynced, arrInstance.Name, totalSkipped);
@@ -595,14 +621,21 @@ public sealed class CustomFormatScoreSyncer : IHandler
         int skipped = 0;
 
         SemaphoreSlim gate = new(FetchConcurrency);
-        List<Task<ArtistFetch>> fetchTasks = new(chunk.Count);
-        foreach (SearchableArtist artist in chunk)
+        ArtistFetch[] fetched;
+        try
         {
-            fetchTasks.Add(FetchArtistAsync(arrInstance, artist, gate, cancellationToken));
-        }
+            List<Task<ArtistFetch>> fetchTasks = new(chunk.Count);
+            foreach (SearchableArtist artist in chunk)
+            {
+                fetchTasks.Add(FetchArtistAsync(arrInstance, artist, gate, cancellationToken));
+            }
 
-        ArtistFetch[] fetched = await Task.WhenAll(fetchTasks);
-        gate.Dispose();
+            fetched = await Task.WhenAll(fetchTasks);
+        }
+        finally
+        {
+            gate.Dispose();
+        }
 
         List<long> failedArtistIds = fetched
             .Where(f => f.Failed)
@@ -673,7 +706,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                 }
 
                 _eventsContext.ChangeTracker.DetectChanges();
-                await _eventsContext.SaveChangesAsync(cancellationToken);
+                await _eventsContext.SaveChangesAsync(CancellationToken.None);
                 _eventsContext.ChangeTracker.Clear();
             }
             finally
@@ -702,7 +735,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                         && albumChunkList.Contains(e.EpisodeId))
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(e => e.LastSyncedAt, now)
-                        .SetProperty(e => e.IsMonitored, isMonitored), cancellationToken);
+                        .SetProperty(e => e.IsMonitored, isMonitored), CancellationToken.None);
             }
         }
 
@@ -715,7 +748,7 @@ public sealed class CustomFormatScoreSyncer : IHandler
                     .Where(e => e.ArrInstanceId == arrInstance.Id
                         && e.ItemType == InstanceType.Lidarr
                         && failedChunkList.Contains(e.ExternalItemId))
-                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.LastSyncedAt, now), cancellationToken);
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.LastSyncedAt, now), CancellationToken.None);
             }
         }
 
@@ -736,6 +769,10 @@ public sealed class CustomFormatScoreSyncer : IHandler
             await Task.WhenAll(albumsTask, trackFilesTask);
 
             return new ArtistFetch(artist, albumsTask.Result, trackFilesTask.Result, Failed: false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

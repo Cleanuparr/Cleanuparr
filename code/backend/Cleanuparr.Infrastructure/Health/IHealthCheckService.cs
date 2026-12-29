@@ -29,14 +29,16 @@ public interface IHealthCheckService
     /// Checks the health of a specific download client
     /// </summary>
     /// <param name="clientId">The client ID to check</param>
+    /// <param name="cancellationToken">Cancels the check</param>
     /// <returns>The health status of the client</returns>
-    Task<HealthStatus> CheckClientHealthAsync(Guid clientId);
+    Task<HealthStatus> CheckClientHealthAsync(Guid clientId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Checks the health of all enabled download clients
     /// </summary>
+    /// <param name="cancellationToken">Cancels the checks</param>
     /// <returns>A dictionary of client IDs to health statuses</returns>
-    Task<IDictionary<Guid, HealthStatus>> CheckAllClientsHealthAsync();
+    Task<IDictionary<Guid, HealthStatus>> CheckAllClientsHealthAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the current health status of a download client
@@ -55,14 +57,16 @@ public interface IHealthCheckService
     /// Checks the health of a specific arr instance
     /// </summary>
     /// <param name="instanceId">The arr instance ID to check</param>
+    /// <param name="cancellationToken">Cancels the check</param>
     /// <returns>The health status of the arr instance</returns>
-    Task<ArrHealthStatus> CheckArrInstanceHealthAsync(Guid instanceId);
+    Task<ArrHealthStatus> CheckArrInstanceHealthAsync(Guid instanceId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Checks the health of all enabled arr instances
     /// </summary>
+    /// <param name="cancellationToken">Cancels the checks</param>
     /// <returns>A dictionary of instance IDs to health statuses</returns>
-    Task<IDictionary<Guid, ArrHealthStatus>> CheckAllArrInstancesHealthAsync();
+    Task<IDictionary<Guid, ArrHealthStatus>> CheckAllArrInstancesHealthAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the current health status of an arr instance

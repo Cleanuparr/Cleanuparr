@@ -33,7 +33,7 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
         _hardLinkScanner = hardLinkScanner;
     }
 
-    public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads)
+    public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
     {
         UnlinkedConfig? unlinkedConfig = await _dataContext.UnlinkedConfigs
             .AsNoTracking()
@@ -77,7 +77,11 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
                 _logger.LogError(ex, "Failed to create category {category}", unlinkedConfig.TargetCategory);
             }
 
-            await ChangeCategoryForNoHardLinksAsync(downloadService, downloadsToChangeCategory, unlinkedConfig);
+            await ChangeCategoryForNoHardLinksAsync(downloadService, downloadsToChangeCategory, unlinkedConfig, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -97,10 +101,13 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
     private async Task ChangeCategoryForNoHardLinksAsync(
         IUnlinkedCapable downloadService,
         List<ITorrentItemWrapper> downloads,
-        UnlinkedConfig unlinkedConfig)
+        UnlinkedConfig unlinkedConfig,
+        CancellationToken cancellationToken)
     {
         foreach (ITorrentItemWrapper torrent in downloads)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (string.IsNullOrEmpty(torrent.DownloadId) || string.IsNullOrEmpty(torrent.Name) || string.IsNullOrEmpty(torrent.Category))
             {
                 continue;
@@ -113,7 +120,8 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
             (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
                 downloadService,
                 torrent,
-                unlinkedConfig.IgnoredRootDirs.Count > 0);
+                unlinkedConfig.IgnoredRootDirs.Count > 0,
+                cancellationToken);
 
             if (hasErrors)
             {

@@ -147,4 +147,25 @@ public sealed class HardLinkScannerTests
 
         _hardLinkFileService.Received(1).GetHardLinkCount("/downloads/file1.mkv", ignoreRootDirs);
     }
+
+    [Fact]
+    public async Task ScanItemsHang_Stop_CancelsWithoutCheckingFiles()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IPlainUnlinkedClient client = Substitute.For<IPlainUnlinkedClient>();
+        client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        using CancellationTokenSource cts = new();
+
+        Task<(bool HasHardlinks, bool HasErrors)> scan = _sut.ScanForHardLinksAsync(client, _torrent, false, cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => scan.WaitAsync(TimeSpan.FromSeconds(30)));
+        _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
+    }
 }

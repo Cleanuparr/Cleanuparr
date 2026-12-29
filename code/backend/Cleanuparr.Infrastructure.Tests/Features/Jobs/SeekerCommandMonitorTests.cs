@@ -462,6 +462,33 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Saves_the_published_outcome_when_the_app_stops_before_the_next_one()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+        AddTracker(radarrInstance.Id, Guid.NewGuid(), commandId: 1, status: SearchCommandStatus.Failed);
+        AddTracker(radarrInstance.Id, Guid.NewGuid(), commandId: 2, status: SearchCommandStatus.Failed);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        _eventPublisher
+            .When(publisher => publisher.PublishSearchCompleted(
+                Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>()))
+            .Do(_ => _cts.Cancel());
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(_sut.ExecuteTask!);
+        await _sut.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Assert
+        _eventPublisher.ReceivedCalls()
+            .Count(call => call.GetMethodInfo().Name == nameof(IEventPublisher.PublishSearchCompleted))
+            .ShouldBe(1);
+        (await _eventsContext.SeekerCommandTrackers.AsNoTracking().CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Keeps_the_tracker_when_publishing_the_outcome_fails()
     {
         // Arrange
@@ -2079,6 +2106,46 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         await AdvanceUntilAsync(publishTcs.Task);
 
         return await publishTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Queue_paging_stops_when_the_app_stops()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext);
+        Guid eventId = Guid.NewGuid();
+        AddTracker(radarrInstance.Id, eventId);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        StubCommandState(ArrCommandState.Completed);
+        TaskCompletionSource firstPageRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), 1).Returns(_ =>
+        {
+            _cts.Cancel();
+            firstPageRead.TrySetResult();
+            return new QueueListResponse
+            {
+                TotalRecords = 2,
+                Records = [new QueueRecord { Id = 1, MovieId = 300, Title = "Test.Item", DownloadId = "HASH1", Protocol = "torrent", Status = "downloading" }]
+            };
+        });
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), 2)
+            .Returns(new QueueListResponse
+            {
+                TotalRecords = 2,
+                Records = [new QueueRecord { Id = 2, MovieId = 300, Title = "Test.Item", DownloadId = "HASH1", Protocol = "torrent", Status = "downloading" }]
+            });
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(firstPageRead.Task);
+        await _sut.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await _arrClient.Received(1).GetQueueItemsAsync(Arg.Any<ArrInstance>(), 1);
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(Arg.Any<ArrInstance>(), 2);
+        await _eventPublisher.DidNotReceiveWithAnyArgs().PublishSearchCompleted(default, default, default, default!, default);
     }
 
     private void StubCommandState(ArrCommandState state, long commandId = 1)

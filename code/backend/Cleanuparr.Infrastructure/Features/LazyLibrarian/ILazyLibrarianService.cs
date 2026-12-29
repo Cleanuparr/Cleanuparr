@@ -9,13 +9,13 @@ public interface ILazyLibrarianService
     /// The snatched rows Cleanuparr can act on.
     /// Magazines and comics are excluded because the book commands reject their ids.
     /// </summary>
-    Task<IReadOnlyList<LazyLibrarianQueueItem>> GetQueueAsync(ArrInstance instance);
+    Task<IReadOnlyList<LazyLibrarianQueueItem>> GetQueueAsync(ArrInstance instance, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Every snatched torrent hash, including magazines and comics.
     /// The Download Cleaner uses this to leave anything LazyLibrarian owns alone.
     /// </summary>
-    Task<IReadOnlyList<string>> GetClaimedHashesAsync(ArrInstance instance);
+    Task<IReadOnlyList<string>> GetClaimedHashesAsync(ArrInstance instance, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// LazyLibrarian marks the row aborted when the client no longer holds the download.

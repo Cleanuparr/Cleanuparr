@@ -79,6 +79,8 @@ public class SeekerCommandMonitor : BackgroundService
 
     private async Task<bool> ProcessPendingCommandsAsync(CancellationToken stoppingToken)
     {
+        stoppingToken.ThrowIfCancellationRequested();
+
         await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
         var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
         var eventsContext = scope.ServiceProvider.GetRequiredService<EventsContext>();
@@ -135,11 +137,13 @@ public class SeekerCommandMonitor : BackgroundService
 
         foreach (IGrouping<Guid, SeekerCommandTracker> group in toPoll.GroupBy(t => t.ArrInstanceId))
         {
+            stoppingToken.ThrowIfCancellationRequested();
+
             ArrInstance arrInstance = instancesById[group.Key];
             IArrClient arrClient = arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
             didWork = true;
 
-            await PollInstanceCommandsAsync(arrClient, arrInstance, group.ToList(), eventPublisher);
+            await PollInstanceCommandsAsync(arrClient, arrInstance, group.ToList(), eventPublisher, stoppingToken);
         }
 
         foreach (SeekerCommandTracker tracker in expired.Where(tracker => !IsTerminal(tracker.Status)))
@@ -153,14 +157,19 @@ public class SeekerCommandMonitor : BackgroundService
         await eventsContext.SaveChangesAsync(stoppingToken);
 
         Dictionary<Guid, IReadOnlyList<QueueRecord>> queueSnapshots = await BuildQueueSnapshotsAsync(
-            trackers, instancesById, arrClientFactory, queueReader);
+            trackers, instancesById, arrClientFactory, queueReader, stoppingToken);
 
         foreach (SeekerCommandTracker tracker in trackers.Where(t => IsTerminal(t.Status)))
         {
+            if (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+
             didWork = true;
             bool recheckPending = _emptyQueueRechecks.Contains(tracker.Id);
 
-            if (await TryPublishOutcomeAsync(tracker, instancesById, queueSnapshots, eventPublisher, eventsContext))
+            if (await TryPublishOutcomeAsync(tracker, instancesById, queueSnapshots, eventPublisher, eventsContext, stoppingToken))
             {
                 eventsContext.SeekerCommandTrackers.Remove(tracker);
                 _emptyQueueRechecks.Remove(tracker.Id);
@@ -181,7 +190,8 @@ public class SeekerCommandMonitor : BackgroundService
 
         try
         {
-            await eventsContext.SaveChangesAsync(stoppingToken);
+            // An unsaved tracker would publish its outcome again after the restart.
+            await eventsContext.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -195,15 +205,17 @@ public class SeekerCommandMonitor : BackgroundService
         IArrClient arrClient,
         ArrInstance arrInstance,
         List<SeekerCommandTracker> trackers,
-        IEventPublisher eventPublisher)
+        IEventPublisher eventPublisher,
+        CancellationToken stoppingToken)
     {
-        Dictionary<long, ArrCommandStatus>? commands = await TryListCommandsAsync(arrClient, arrInstance);
+        Dictionary<long, ArrCommandStatus>? commands = await TryListCommandsAsync(arrClient, arrInstance, stoppingToken);
 
         if (commands is null)
         {
             foreach (SeekerCommandTracker tracker in trackers)
             {
-                await PollSingleCommandAsync(arrClient, arrInstance, tracker, eventPublisher);
+                stoppingToken.ThrowIfCancellationRequested();
+                await PollSingleCommandAsync(arrClient, arrInstance, tracker, eventPublisher, stoppingToken);
             }
 
             return;
@@ -211,27 +223,29 @@ public class SeekerCommandMonitor : BackgroundService
 
         foreach (SeekerCommandTracker tracker in trackers)
         {
+            stoppingToken.ThrowIfCancellationRequested();
+
             if (commands.TryGetValue(tracker.CommandId, out ArrCommandStatus? status))
             {
                 await ApplyCommandStatusAsync(tracker, status, eventPublisher);
                 continue;
             }
 
-            await PollSingleCommandAsync(arrClient, arrInstance, tracker, eventPublisher);
+            await PollSingleCommandAsync(arrClient, arrInstance, tracker, eventPublisher, stoppingToken);
         }
     }
 
-    private async Task<Dictionary<long, ArrCommandStatus>?> TryListCommandsAsync(IArrClient arrClient, ArrInstance arrInstance)
+    private async Task<Dictionary<long, ArrCommandStatus>?> TryListCommandsAsync(IArrClient arrClient, ArrInstance arrInstance, CancellationToken stoppingToken)
     {
         try
         {
-            List<ArrCommandStatus> commands = await arrClient.GetCommandsAsync(arrInstance);
+            List<ArrCommandStatus> commands = await arrClient.GetCommandsAsync(arrInstance).WaitAsync(stoppingToken);
 
             return commands
                 .GroupBy(command => command.Id)
                 .ToDictionary(group => group.Key, group => group.First());
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             throw;
         }
@@ -248,18 +262,19 @@ public class SeekerCommandMonitor : BackgroundService
         IArrClient arrClient,
         ArrInstance arrInstance,
         SeekerCommandTracker tracker,
-        IEventPublisher eventPublisher)
+        IEventPublisher eventPublisher,
+        CancellationToken stoppingToken)
     {
         try
         {
-            ArrCommandStatus status = await arrClient.GetCommandStatusAsync(arrInstance, tracker.CommandId);
+            ArrCommandStatus status = await arrClient.GetCommandStatusAsync(arrInstance, tracker.CommandId).WaitAsync(stoppingToken);
             await ApplyCommandStatusAsync(tracker, status, eventPublisher);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound)
         {
             MarkForgottenCommandAsCompleted(tracker, arrInstance);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             throw;
         }
@@ -296,7 +311,8 @@ public class SeekerCommandMonitor : BackgroundService
         List<SeekerCommandTracker> trackers,
         Dictionary<Guid, ArrInstance> instancesById,
         IArrClientFactory arrClientFactory,
-        IArrQueueReader queueReader)
+        IArrQueueReader queueReader,
+        CancellationToken stoppingToken)
     {
         Dictionary<Guid, IReadOnlyList<QueueRecord>> snapshots = [];
 
@@ -309,15 +325,17 @@ public class SeekerCommandMonitor : BackgroundService
 
         foreach (Guid instanceId in instanceIds)
         {
+            stoppingToken.ThrowIfCancellationRequested();
+
             ArrInstance arrInstance = instancesById[instanceId];
 
             try
             {
                 IArrClient arrClient = arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
 
-                snapshots[instanceId] = await queueReader.ReadAllAsync(arrClient, arrInstance);
+                snapshots[instanceId] = await queueReader.ReadAllAsync(arrClient, arrInstance, stoppingToken).WaitAsync(stoppingToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -335,7 +353,8 @@ public class SeekerCommandMonitor : BackgroundService
         Dictionary<Guid, ArrInstance> instancesById,
         Dictionary<Guid, IReadOnlyList<QueueRecord>> queueSnapshots,
         IEventPublisher eventPublisher,
-        EventsContext eventsContext)
+        EventsContext eventsContext,
+        CancellationToken stoppingToken)
     {
         try
         {
@@ -357,7 +376,7 @@ public class SeekerCommandMonitor : BackgroundService
                 _logger.LogWarning(
                     "Search command {CommandId} for '{Title}' on {Instance} finished with status {Status} (event {EventId})",
                     tracker.CommandId, tracker.ItemTitle, arrInstance.Name, tracker.Status, tracker.EventId);
-                await RecordUnitOutcomeAsync(eventsContext, tracker, SeekerSearchOutcome.Failed);
+                await RecordUnitOutcomeAsync(eventsContext, tracker, SeekerSearchOutcome.Failed, stoppingToken);
                 return true;
             }
 
@@ -383,11 +402,11 @@ public class SeekerCommandMonitor : BackgroundService
             await eventPublisher.PublishSearchCompleted(tracker.EventId, SearchCommandStatus.Completed, instanceType, instanceUrl, grabbedItems);
             _logger.LogDebug("Search command completed for event {EventId}", tracker.EventId);
             await RecordUnitOutcomeAsync(eventsContext, tracker,
-                grabbedItems is null ? SeekerSearchOutcome.NothingGrabbed : SeekerSearchOutcome.Grabbed);
+                grabbedItems is null ? SeekerSearchOutcome.NothingGrabbed : SeekerSearchOutcome.Grabbed, stoppingToken);
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             throw;
         }
@@ -403,7 +422,7 @@ public class SeekerCommandMonitor : BackgroundService
     /// <summary>
     /// Stores the result of a proactive search on its unit and cycle.
     /// </summary>
-    private async Task RecordUnitOutcomeAsync(EventsContext eventsContext, SeekerCommandTracker tracker, SeekerSearchOutcome outcome)
+    private async Task RecordUnitOutcomeAsync(EventsContext eventsContext, SeekerCommandTracker tracker, SeekerSearchOutcome outcome, CancellationToken stoppingToken)
     {
         // The event is already published, so a failure here must not send the tracker round again.
         try
@@ -455,7 +474,7 @@ public class SeekerCommandMonitor : BackgroundService
                 cycle.GrabbedUnits++;
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             throw;
         }

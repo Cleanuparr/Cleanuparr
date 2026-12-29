@@ -18,6 +18,7 @@ public interface ILazyLibrarianEvaluator
     Task<IReadOnlyList<LazyLibrarianRemovalDecision>> EvaluateAsync(
         ArrInstance instance,
         IReadOnlyList<IDownloadService> downloadServices,
-        IReadOnlyList<string> ignoredDownloads
+        IReadOnlyList<string> ignoredDownloads,
+        CancellationToken cancellationToken = default
     );
 }

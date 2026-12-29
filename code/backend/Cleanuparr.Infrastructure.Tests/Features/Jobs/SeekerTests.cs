@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
+using Cleanuparr.Infrastructure.Features.Arr;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.Seeker;
@@ -112,14 +113,14 @@ public class SeekerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private SeekerJob CreateSut()
+    private SeekerJob CreateSut(IArrQueueReader? arrQueueReader = null)
     {
         return new SeekerJob(
             _logger,
             _fixture.DataContext,
             _fixture.EventsContext,
             _fixture.ArrClientFactory,
-            _fixture.ArrQueueReader,
+            arrQueueReader ?? _fixture.ArrQueueReader,
             _fixture.EventPublisher,
             _dryRunInterceptor,
             _hostingEnvironment,
@@ -150,11 +151,12 @@ public class SeekerTests : IDisposable
         await Task.CompletedTask;
     }
 
-    private static async IAsyncEnumerable<SearchableMovie> ThrowsCancellationAfterFirstMovie()
+    private static async IAsyncEnumerable<SearchableMovie> ThrowsCancellationAfterFirstMovie(CancellationTokenSource cts)
     {
         yield return new SearchableMovie { Id = 1, Title = "Movie 1", Status = "released", Monitored = true, Tags = [] };
         await Task.CompletedTask;
-        throw new OperationCanceledException();
+        cts.Cancel();
+        throw new OperationCanceledException(cts.Token);
     }
 
     /// <summary>
@@ -412,7 +414,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -594,7 +596,7 @@ public class SeekerTests : IDisposable
             new() { Id = 2, Title = "Download 2", DownloadId = "hash2", Protocol = "torrent", SizeLeft = 2000, MovieId = 20, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(activeDownloads.ToList());
 
         _fixture.ArrClientFactory
@@ -651,7 +653,7 @@ public class SeekerTests : IDisposable
             new() { Id = 2, Title = "Episode 2", DownloadId = "same-hash", Protocol = "torrent", SizeLeft = 2000, MovieId = 20, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(activeDownloads.ToList());
 
         _fixture.ArrClientFactory
@@ -700,7 +702,7 @@ public class SeekerTests : IDisposable
             new() { Id = 2, Title = "Pending 2", Protocol = "torrent", SizeLeft = 2000, MovieId = 20, Status = "delay" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(pendingReleases.ToList());
 
         _radarrClient
@@ -762,7 +764,7 @@ public class SeekerTests : IDisposable
             new() { Id = 2, Title = "Magnet 2", DownloadId = "hash2", Protocol = "torrent", SizeLeft = 0, MovieId = 20, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(metadataDownloads.ToList());
 
         _radarrClient
@@ -853,7 +855,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -917,7 +919,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Finished 1", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 0, MovieId = 20, TrackedDownloadState = "importPending" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(completedDownloads.ToList());
 
         _radarrClient
@@ -977,7 +979,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Movie 2 Download", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, MovieId = 2, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _radarrClient
@@ -1043,12 +1045,13 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
+        using CancellationTokenSource cts = new();
         _radarrClient
             .StreamAllMoviesAsync(radarrInstance, Arg.Any<CancellationToken>())
-            .Returns(ThrowsCancellationAfterFirstMovie());
+            .Returns(ThrowsCancellationAfterFirstMovie(cts));
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())
@@ -1056,7 +1059,7 @@ public class SeekerTests : IDisposable
 
         var sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
     }
 
     [Fact]
@@ -1082,7 +1085,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -1091,9 +1094,14 @@ public class SeekerTests : IDisposable
                 new SearchableSeries { Id = 10, Title = "Series Ten", Status = "continuing", Monitored = true, Tags = [], Statistics = new SeriesStatistics { EpisodeCount = 10, EpisodeFileCount = 5 } }
             ]));
 
+        using CancellationTokenSource cts = new();
         _sonarrClient
             .GetMissingEpisodesAsync(Arg.Any<ArrInstance>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<List<SearchableEpisode>>(new OperationCanceledException()));
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<List<SearchableEpisode>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Sonarr, Arg.Any<float>())
@@ -1101,7 +1109,47 @@ public class SeekerTests : IDisposable
 
         var sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingQueueRead_CancelsAtOnceWithoutLoggingArrError()
+    {
+        var config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        config.ProactiveSearchEnabled = true;
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        var radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+        _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ArrInstance = radarrInstance,
+            Enabled = true
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Radarr, Arg.Any<float>()).Returns(arrClient);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<QueueListResponse> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Warning, "failed to read queue").ShouldBeTrue();
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to read queue").ShouldBeTrue();
     }
 
     [Fact]
@@ -1133,7 +1181,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Movie 1 Download", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 0, MovieId = 1, TrackedDownloadState = "importFailed" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _radarrClient
@@ -1194,7 +1242,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Series Episode", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, SeriesId = 10, SeasonNumber = 1, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _sonarrClient
@@ -1263,7 +1311,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -1333,7 +1381,7 @@ public class SeekerTests : IDisposable
 
         // Queue fetch fails
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("Connection refused"));
 
         _radarrClient
@@ -1402,7 +1450,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1466,7 +1514,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1537,7 +1585,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> taggedMovies =
@@ -1607,7 +1655,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1664,7 +1712,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1750,7 +1798,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1822,7 +1870,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1888,7 +1936,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -1977,7 +2025,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -2053,7 +2101,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -2128,7 +2176,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Return movies for both instances — only instance 2 should be called
@@ -2261,7 +2309,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -2343,7 +2391,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -2440,7 +2488,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -2491,7 +2539,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())
@@ -2561,7 +2609,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -2674,7 +2722,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -2746,7 +2794,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -2841,7 +2889,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -2916,7 +2964,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -3000,7 +3048,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Anime Episode", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, SeriesId = 10, SeasonNumber = 1, EpisodeId = 501, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _sonarrClient
@@ -3103,7 +3151,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Instance A: return the movie that was already searched in its cycle
@@ -3203,7 +3251,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Library now has 3 items — the 3rd was newly added
@@ -3294,7 +3342,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Library: item 2 was removed, item 3 was added (same total count of 2)
@@ -3362,7 +3410,7 @@ public class SeekerTests : IDisposable
         IArrClient arrClient = Substitute.For<IArrClient>();
         arrClient.SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>()).Returns(100L);
         _fixture.ArrClientFactory.GetClient(type, Arg.Any<float>()).Returns(arrClient);
-        _fixture.ArrQueueReader.ReadAllAsync(arrClient, Arg.Any<ArrInstance>()).Returns([]);
+        _fixture.ArrQueueReader.ReadAllAsync(arrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>()).Returns([]);
 
         return (instance, arrClient);
     }
@@ -3378,7 +3426,7 @@ public class SeekerTests : IDisposable
     private void StubQueue(IArrClient arrClient, params QueueRecord[] records)
     {
         _fixture.ArrQueueReader
-            .ReadAllAsync(arrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(arrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(records.ToList());
     }
 
@@ -3769,7 +3817,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         var now = _fixture.TimeProvider.GetUtcNow().UtcDateTime;
@@ -3838,7 +3886,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         var now = _fixture.TimeProvider.GetUtcNow().UtcDateTime;
@@ -3895,7 +3943,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -3952,7 +4000,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -4020,7 +4068,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         var now = _fixture.TimeProvider.GetUtcNow().UtcDateTime;
@@ -4119,7 +4167,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // No missing movies — only movies with files, to isolate CF score filtering
@@ -4220,7 +4268,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4303,7 +4351,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4371,7 +4419,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4440,7 +4488,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4508,7 +4556,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4564,7 +4612,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4626,7 +4674,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -4698,7 +4746,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -4765,7 +4813,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -4860,7 +4908,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -4937,7 +4985,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -4992,7 +5040,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5041,7 +5089,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5108,7 +5156,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5180,7 +5228,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5250,7 +5298,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5319,7 +5367,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5379,7 +5427,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5427,7 +5475,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5489,7 +5537,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5556,7 +5604,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5624,7 +5672,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5692,7 +5740,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5779,7 +5827,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5861,7 +5909,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5914,7 +5962,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -5975,7 +6023,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Series Episode", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, SeriesId = 10, SeasonNumber = 1, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _sonarrClient
@@ -6033,7 +6081,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -6106,7 +6154,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6167,7 +6215,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         SearchableMovie cutoffUnmetMovie = new()
@@ -6251,7 +6299,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6313,7 +6361,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6379,7 +6427,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6453,7 +6501,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6526,7 +6574,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Library only has movie 1, not movie 99
@@ -6633,7 +6681,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6700,7 +6748,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -6807,7 +6855,7 @@ public class SeekerTests : IDisposable
             new() { Id = 3, Title = "DL 3", DownloadId = "h3", Protocol = "torrent", SizeLeft = 3000, MovieId = 30, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(activeDownloads.ToList());
 
         _radarrClient
@@ -7089,7 +7137,7 @@ public class SeekerTests : IDisposable
             .ToArray();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queueRecords.ToList());
 
         _radarrClient
@@ -7205,7 +7253,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -7586,7 +7634,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -7666,7 +7714,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -7767,7 +7815,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -7857,7 +7905,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -7945,7 +7993,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -8040,7 +8088,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8111,7 +8159,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -8183,7 +8231,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8230,7 +8278,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8276,12 +8324,17 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
+        using CancellationTokenSource cts = new();
         _radarrClient
             .GetRecentlyGrabbedMovieIdsAsync(radarrInstance, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<HashSet<long>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())
@@ -8290,7 +8343,7 @@ public class SeekerTests : IDisposable
         SeekerJob sut = CreateSut();
 
         // Act & assert
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
 
         await mockArrClient.DidNotReceive()
             .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
@@ -8321,7 +8374,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8368,7 +8421,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8443,7 +8496,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8507,7 +8560,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8587,7 +8640,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8655,7 +8708,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -8724,7 +8777,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Movie 3", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, MovieId = 3, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _radarrClient
@@ -8788,7 +8841,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -8877,7 +8930,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -8964,7 +9017,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -9028,7 +9081,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -9120,7 +9173,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -9211,7 +9264,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -9284,7 +9337,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -9371,7 +9424,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Movie 1 was already searched; Movie 2 just became eligible
@@ -9448,7 +9501,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Movie 1 Download", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, MovieId = 1, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _radarrClient
@@ -9517,7 +9570,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Movie 1 Download", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, MovieId = 1, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         List<SearchableMovie> movies =
@@ -9589,7 +9642,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Series Episode", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, SeriesId = 10, SeasonNumber = 1, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _sonarrClient
@@ -9677,7 +9730,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // Both eligible movies were already searched in the reclaimed cycle, so nothing new gets searched
@@ -9743,7 +9796,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -9845,7 +9898,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -9909,7 +9962,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -9976,7 +10029,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10061,7 +10114,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10133,7 +10186,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10206,7 +10259,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10278,7 +10331,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10345,7 +10398,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10360,9 +10413,14 @@ public class SeekerTests : IDisposable
             new SearchableEpisode { Id = 801, SeriesId = 10, SeasonNumber = 1, EpisodeNumber = 1, Monitored = true, AirDateUtc = pastDate, HasFile = false }
         ]);
 
+        using CancellationTokenSource cts = new();
         _sonarrClient
             .GetEpisodesAsync(Arg.Is<ArrInstance>(a => a.Id == sonarrInstance.Id), 10, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<List<SearchableEpisode>>(new OperationCanceledException()));
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return Task.FromException<List<SearchableEpisode>>(new OperationCanceledException(cts.Token));
+            });
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Sonarr, Arg.Any<float>())
@@ -10370,7 +10428,7 @@ public class SeekerTests : IDisposable
 
         SeekerJob sut = CreateSut();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync());
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
     }
 
     [Theory]
@@ -10402,7 +10460,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10489,7 +10547,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10561,7 +10619,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10630,7 +10688,7 @@ public class SeekerTests : IDisposable
             new() { Id = 1, Title = "Special 1", DownloadId = "hash1", Protocol = "torrent", SizeLeft = 1000, SeriesId = 10, SeasonNumber = 0, EpisodeId = 1301, TrackedDownloadState = "downloading" }
         ];
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns(queuedRecords.ToList());
 
         _sonarrClient
@@ -10696,7 +10754,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10768,7 +10826,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _sonarrClient
@@ -10833,7 +10891,7 @@ public class SeekerTests : IDisposable
         IArrClient mockArrClient = Substitute.For<IArrClient>();
 
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         _radarrClient
@@ -10890,7 +10948,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableMovie> movies =
@@ -10965,7 +11023,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         SeriesSeason year = new()
@@ -11048,7 +11106,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableArtist> artists = [new SearchableArtist { Id = 5, ArtistName = "Artist 5", Monitored = true }];
@@ -11168,7 +11226,7 @@ public class SeekerTests : IDisposable
 
         IArrClient mockArrClient = Substitute.For<IArrClient>();
         _fixture.ArrQueueReader
-            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>())
+            .ReadAllAsync(mockArrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         List<SearchableAuthor> authors = [new SearchableAuthor { Id = 5, AuthorName = "Author 5", Monitored = true }];
@@ -11266,6 +11324,107 @@ public class SeekerTests : IDisposable
         // Assert
         (await _fixture.EventsContext.SeekerHistory.AnyAsync(h => h.ExternalItemId == 99)).ShouldBeFalse();
         (await _fixture.EventsContext.SeekerHistory.AnyAsync(h => h.ExternalItemId == 5)).ShouldBeTrue();
+    }
+
+    #endregion
+
+    #region Cancellation Tests
+
+    private async Task<(List<ArrInstance> Instances, IArrClient ArrClient)> ArrangeTwoRadarrInstancesAsync()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        config.ProactiveSearchEnabled = true;
+        config.UseRoundRobin = false;
+        config.QuietHoursEnabled = false;
+
+        ArrInstance first = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr1:7878");
+        ArrInstance second = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr2:7878");
+        List<ArrInstance> instances = [first, second];
+        foreach (ArrInstance instance in instances)
+        {
+            _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+            {
+                ArrInstanceId = instance.Id,
+                ArrInstance = instance,
+                Enabled = true,
+                MonitoredOnly = true
+            });
+        }
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrQueueReader.ReadAllAsync(arrClient, Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>()).Returns([]);
+        _fixture.ArrClientFactory.GetClient(InstanceType.Radarr, Arg.Any<float>()).Returns(arrClient);
+
+        foreach (ArrInstance instance in instances)
+        {
+            List<SearchableMovie> movies =
+            [
+                new SearchableMovie { Id = 1, Title = $"Movie {instance.Name}", Status = "released", Monitored = true, Tags = [] }
+            ];
+            _radarrClient
+                .StreamAllMoviesAsync(Arg.Is<ArrInstance>(a => a.Id == instance.Id), Arg.Any<CancellationToken>())
+                .Returns(ToAsyncEnumerable(movies));
+            StubRadarrWanted(instance, movies);
+        }
+
+        return (instances, arrClient);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstInstance_CompletesFirstAndSkipsSecond()
+    {
+        (List<ArrInstance> instances, IArrClient arrClient) = await ArrangeTwoRadarrInstancesAsync();
+        using CancellationTokenSource cts = new();
+        List<ArrInstance> searched = [];
+
+        arrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(ci =>
+            {
+                searched.Add(ci.ArgAt<ArrInstance>(0));
+                cts.Cancel();
+                return Task.FromResult<long?>(100L);
+            });
+
+        await Should.ThrowAsync<OperationCanceledException>(() => CreateSut().ExecuteAsync(cts.Token));
+
+        searched.Count.ShouldBe(1);
+        (await _fixture.EventsContext.SeekerHistory.CountAsync()).ShouldBe(1);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(1);
+        await arrClient.DidNotReceive().SearchItemAsync(
+            Arg.Is<ArrInstance>(a => a.Id == instances.Single(i => i.Id != searched[0].Id).Id),
+            Arg.Any<SearchItem>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstInstance_StillProcessesSecond()
+    {
+        (List<ArrInstance> instances, IArrClient arrClient) = await ArrangeTwoRadarrInstancesAsync();
+        List<ArrInstance> searched = [];
+        ArrInstance failed = instances[0];
+
+        arrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(ci =>
+            {
+                ArrInstance instance = ci.ArgAt<ArrInstance>(0);
+                searched.Add(instance);
+                if (instance.Id == failed.Id)
+                {
+                    return Task.FromException<long?>(new TaskCanceledException("http timeout"));
+                }
+
+                return Task.FromResult<long?>(100L);
+            });
+
+        await CreateSut().ExecuteAsync();
+
+        searched.Count.ShouldBe(2);
+        (await _fixture.EventsContext.SeekerHistory.CountAsync()).ShouldBe(1);
+        (await _fixture.EventsContext.SeekerCommandTrackers.CountAsync()).ShouldBe(1);
     }
 
     #endregion

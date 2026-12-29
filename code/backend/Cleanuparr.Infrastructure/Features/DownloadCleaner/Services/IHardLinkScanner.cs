@@ -18,5 +18,6 @@ public interface IHardLinkScanner
     Task<(bool HasHardlinks, bool HasErrors)> ScanForHardLinksAsync(
         IUnlinkedCapable downloadService,
         ITorrentItemWrapper torrent,
-        bool ignoreRootDirs);
+        bool ignoreRootDirs,
+        CancellationToken cancellationToken = default);
 }

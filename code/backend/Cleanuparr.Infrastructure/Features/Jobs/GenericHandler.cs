@@ -66,7 +66,7 @@ public abstract class GenericHandler : IHandler
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        await DataContext.Lock.WaitAsync();
+        await DataContext.Lock.WaitAsync(cancellationToken);
 
         try
         {
@@ -115,14 +115,16 @@ public abstract class GenericHandler : IHandler
 
     protected abstract Task ExecuteInternalAsync(CancellationToken cancellationToken = default);
     
-    protected abstract Task ProcessInstanceAsync(ArrInstance instance);
-    
-    protected async Task ProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false)
+    protected abstract Task ProcessInstanceAsync(ArrInstance instance, CancellationToken cancellationToken);
+
+    protected async Task ProcessArrConfigAsync(ArrConfig config, bool throwOnFailure = false, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var enabledInstances = config.Instances
             .Where(x => x.Enabled)
             .ToList();
-        
+
         if (enabledInstances.Count is 0)
         {
             _logger.LogDebug($"Skip processing {config.Type}. No enabled instances found");
@@ -131,9 +133,15 @@ public abstract class GenericHandler : IHandler
 
         foreach (ArrInstance arrInstance in enabledInstances)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
-                await ProcessInstanceAsync(arrInstance);
+                await ProcessInstanceAsync(arrInstance, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception exception)
             {
@@ -294,7 +302,8 @@ public abstract class GenericHandler : IHandler
     /// </summary>
     protected async Task ProcessLazyLibrarianDecisionsAsync(
         ArrInstance instance,
-        IReadOnlyList<LazyLibrarianRemovalDecision> decisions
+        IReadOnlyList<LazyLibrarianRemovalDecision> decisions,
+        CancellationToken cancellationToken = default
     )
     {
         foreach (LazyLibrarianRemovalDecision decision in decisions)
@@ -335,6 +344,8 @@ public abstract class GenericHandler : IHandler
                 );
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private async Task<bool> TryRemoveFromClientAsync(LazyLibrarianRemovalDecision decision)
@@ -388,19 +399,25 @@ public abstract class GenericHandler : IHandler
     }
 
 
-    protected async Task<IReadOnlyList<IDownloadService>> GetInitializedDownloadServicesAsync()
+    protected async Task<IReadOnlyList<IDownloadService>> GetInitializedDownloadServicesAsync(CancellationToken cancellationToken = default)
     {
         var downloadClientConfigs = ContextProvider.Get<List<DownloadClientConfig>>(nameof(DownloadClientConfig));
         List<IDownloadService> downloadServices = [];
 
         foreach (var config in downloadClientConfigs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 var downloadService = _downloadServiceFactory.GetDownloadService(config);
-                await downloadService.LoginAsync();
+                await downloadService.LoginAsync().WaitAsync(cancellationToken);
                 downloadServices.Add(downloadService);
                 _logger.LogDebug("Created download service for {Name}", config.Name);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -446,7 +463,8 @@ public abstract class GenericHandler : IHandler
         QueueRecord record,
         IReadOnlyList<IDownloadService> downloadServices,
         Func<TCapable, Task<TResult>> check,
-        Func<TResult, bool> isFound
+        Func<TResult, bool> isFound,
+        CancellationToken cancellationToken = default
     )
         where TCapable : IDownloadService
         where TResult : new()
@@ -472,6 +490,8 @@ public abstract class GenericHandler : IHandler
 
         foreach (TCapable downloadService in matchingClients)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 TResult result = await check(downloadService);
@@ -480,6 +500,10 @@ public abstract class GenericHandler : IHandler
                 {
                     return (result, downloadService.ClientConfig);
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

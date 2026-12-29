@@ -47,7 +47,7 @@ public class EventCleanupService : BackgroundService
                     break;
                 }
 
-                bool purgeFailed = await PerformCleanupAsync();
+                bool purgeFailed = await PerformCleanupAsync(stoppingToken);
                 purgeFailures = purgeFailed ? purgeFailures + 1 : 0;
                 TimeSpan wait = purgeFailed ? GetRetryDelay(purgeFailures) : _cleanupInterval;
 
@@ -141,19 +141,21 @@ public class EventCleanupService : BackgroundService
     /// Runs one cleanup pass.
     /// </summary>
     /// <returns>True when the dry-run purge threw.</returns>
-    internal async Task<bool> PerformCleanupAsync()
+    internal async Task<bool> PerformCleanupAsync(CancellationToken cancellationToken = default)
     {
         bool purgeFailed = false;
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             await using var scope = _scopeFactory.CreateAsyncScope();
             var eventsContext = scope.ServiceProvider.GetRequiredService<EventsContext>();
             var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
 
             GeneralConfig config = await dataContext.GeneralConfigs
                 .AsNoTracking()
-                .FirstAsync();
+                .FirstAsync(cancellationToken);
 
             if (!config.DryRun)
             {
@@ -172,21 +174,25 @@ public class EventCleanupService : BackgroundService
             DateTimeOffset eventCutoff = _timeProvider.GetUtcNow().AddDays(-_eventRetentionDays);
 
             // Resolved manual events are transient
-            await DeleteResolvedManualEventsAsync(eventsContext, eventCutoff);
+            await DeleteResolvedManualEventsAsync(eventsContext, eventCutoff, cancellationToken);
 
             // Prune events older than the configured retention window
-            await PruneEventsAsync(eventsContext, config.HistoryRetentionDays);
+            await PruneEventsAsync(eventsContext, config.HistoryRetentionDays, cancellationToken);
 
             // An active rest counts cycles for up to RestMaxDays, so keep them that long
             int restDays = await dataContext.SeekerInstanceConfigs
                 .Where(c => c.RestUnitsEnabled)
-                .MaxAsync(c => (int?)c.RestMaxDays) ?? 0;
-            await PruneSeekerCyclesAsync(eventsContext, Math.Max(config.HistoryRetentionDays, restDays));
+                .MaxAsync(c => (int?)c.RestMaxDays, cancellationToken) ?? 0;
+            await PruneSeekerCyclesAsync(eventsContext, Math.Max(config.HistoryRetentionDays, restDays), cancellationToken);
 
-            await CleanupStrikesAsync(eventsContext, config.StrikeInactivityWindowHours);
+            await CleanupStrikesAsync(eventsContext, config.StrikeInactivityWindowHours, cancellationToken);
 
             // Prune old job runs no longer referenced by any active strike or event
-            await PruneJobRunsAsync(eventsContext, eventCutoff);
+            await PruneJobRunsAsync(eventsContext, eventCutoff, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -196,12 +202,12 @@ public class EventCleanupService : BackgroundService
         return purgeFailed;
     }
 
-    internal async Task DeleteResolvedManualEventsAsync(EventsContext eventsContext, DateTimeOffset cutoff)
+    internal async Task DeleteResolvedManualEventsAsync(EventsContext eventsContext, DateTimeOffset cutoff, CancellationToken cancellationToken = default)
     {
         int deleted = await eventsContext.ManualEvents
             .Where(e => e.IsResolved)
             .Where(e => (e.ResolvedAt ?? e.Timestamp) < cutoff)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         if (deleted > 0)
         {
@@ -209,12 +215,12 @@ public class EventCleanupService : BackgroundService
         }
     }
 
-    internal async Task PruneEventsAsync(EventsContext eventsContext, ushort retentionDays)
+    internal async Task PruneEventsAsync(EventsContext eventsContext, ushort retentionDays, CancellationToken cancellationToken = default)
     {
         DateTimeOffset cutoff = _timeProvider.GetUtcNow().AddDays(-retentionDays);
         int deleted = await eventsContext.Events
             .Where(e => e.Timestamp < cutoff)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         if (deleted > 0)
         {
@@ -222,14 +228,14 @@ public class EventCleanupService : BackgroundService
         }
     }
 
-    internal async Task PruneSeekerCyclesAsync(EventsContext eventsContext, int retentionDays)
+    internal async Task PruneSeekerCyclesAsync(EventsContext eventsContext, int retentionDays, CancellationToken cancellationToken = default)
     {
         DateTimeOffset cutoff = _timeProvider.GetUtcNow().AddDays(-retentionDays);
         int deleted = await eventsContext.SeekerCycles
             .Where(c => c.CompletedAt != null && c.CompletedAt < cutoff)
             .Where(c => eventsContext.SeekerCycles.Any(o =>
                 o.ArrInstanceId == c.ArrInstanceId && o.IsDryRun == c.IsDryRun && o.CompletedAt != null && o.CompletedAt > c.CompletedAt))
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         if (deleted > 0)
         {
@@ -237,14 +243,14 @@ public class EventCleanupService : BackgroundService
         }
     }
 
-    internal async Task PruneJobRunsAsync(EventsContext eventsContext, DateTimeOffset cutoff)
+    internal async Task PruneJobRunsAsync(EventsContext eventsContext, DateTimeOffset cutoff, CancellationToken cancellationToken = default)
     {
         int deleted = await eventsContext.JobRuns
             .Where(j => j.CompletedAt != null && j.StartedAt < cutoff)
             .Where(j => !eventsContext.Strikes.Any(s => s.JobRunId == j.Id))
             .Where(j => !eventsContext.Events.Any(e => e.JobRunId == j.Id))
             .Where(j => !eventsContext.ManualEvents.Any(m => m.JobRunId == j.Id))
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         if (deleted > 0)
         {
@@ -252,7 +258,7 @@ public class EventCleanupService : BackgroundService
         }
     }
 
-    internal async Task CleanupStrikesAsync(EventsContext eventsContext, ushort inactivityWindowHours)
+    internal async Task CleanupStrikesAsync(EventsContext eventsContext, ushort inactivityWindowHours, CancellationToken cancellationToken = default)
     {
         DateTimeOffset cutoffDate = _timeProvider.GetUtcNow().AddHours(-inactivityWindowHours);
 
@@ -263,13 +269,13 @@ public class EventCleanupService : BackgroundService
             .Where(g => g.Max(s => s.CreatedAt) < cutoffDate)
             .Select(g => g.Key);
 
-        int inactiveItemCount = await inactiveItemIds.CountAsync();
+        int inactiveItemCount = await inactiveItemIds.CountAsync(cancellationToken);
 
         if (inactiveItemCount > 0)
         {
             int deletedStrikesCount = await eventsContext.Strikes
                 .Where(s => inactiveItemIds.Contains(s.DownloadItemId))
-                .ExecuteDeleteAsync();
+                .ExecuteDeleteAsync(cancellationToken);
 
             if (deletedStrikesCount > 0)
             {
@@ -282,7 +288,7 @@ public class EventCleanupService : BackgroundService
         // Clean up orphaned DownloadItems (those with no strikes)
         int deletedDownloadItemsCount = await eventsContext.DownloadItems
             .Where(d => !d.Strikes.Any())
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         if (deletedDownloadItemsCount > 0)
         {

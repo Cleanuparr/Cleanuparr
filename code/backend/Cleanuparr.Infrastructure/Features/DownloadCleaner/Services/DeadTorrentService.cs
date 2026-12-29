@@ -35,7 +35,7 @@ public sealed class DeadTorrentService : IDeadTorrentService
         _categoryChangeService = categoryChangeService;
     }
 
-    public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads)
+    public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
     {
         DeadTorrentConfig? config = await _dataContext.DeadTorrentConfigs
             .AsNoTracking()
@@ -86,6 +86,8 @@ public sealed class DeadTorrentService : IDeadTorrentService
 
         foreach (ITorrentItemWrapper torrent in candidates)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             ContextProvider.SetDownloadClient(downloadService.ClientConfig);
             ContextProvider.Set(ContextProvider.Keys.ItemName, torrent.Name);
             ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);

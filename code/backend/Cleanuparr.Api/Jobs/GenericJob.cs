@@ -19,6 +19,8 @@ namespace Cleanuparr.Api.Jobs;
 public sealed class GenericJob<T> : IJob
     where T : IHandler
 {
+    private const string ShutdownErrorMessage = "Stopped because Cleanuparr is shutting down";
+
     private readonly ILogger<GenericJob<T>> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
@@ -76,6 +78,12 @@ public sealed class GenericJob<T> : IJob
             await handler.ExecuteAsync(context.CancellationToken);
 
             status = JobRunStatus.Completed;
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation(ShutdownErrorMessage);
+            status = JobRunStatus.Failed;
+            errorMessage = ShutdownErrorMessage;
         }
         catch (Exception ex)
         {

@@ -31,6 +31,7 @@ public sealed class GenericJobTests : IDisposable
     private readonly ServiceProvider _serviceProvider;
     private readonly Seeker _handler = new();
     private readonly IClientProxy _clientProxy = Substitute.For<IClientProxy>();
+    private readonly ILogger<GenericJob<Seeker>> _logger = Substitute.For<ILogger<GenericJob<Seeker>>>();
 
     public GenericJobTests()
     {
@@ -66,7 +67,7 @@ public sealed class GenericJobTests : IDisposable
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     private GenericJob<Seeker> BuildJob() => new(
-        Substitute.For<ILogger<GenericJob<Seeker>>>(),
+        _logger,
         _serviceProvider.GetRequiredService<IServiceScopeFactory>(),
         new FakeTimeProvider(Now),
         _dryRunActivity);
@@ -134,6 +135,52 @@ public sealed class GenericJobTests : IDisposable
 
         (await _eventsContext.JobRuns.AnyAsync()).ShouldBeFalse();
         await _clientProxy.Received(2).SendCoreAsync("JobStatusUpdate", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Execute_WhenTheShutdownCancelsTheHandler_SavesFailedWithTheStopMessage()
+    {
+        using CancellationTokenSource cts = new();
+        _handler.OnExecute = () =>
+        {
+            cts.Cancel();
+            return Task.FromException(new OperationCanceledException(cts.Token));
+        };
+        IJobExecutionContext context = Substitute.For<IJobExecutionContext>();
+        context.CancellationToken.Returns(cts.Token);
+
+        await BuildJob().Execute(context);
+
+        JobRun run = await _eventsContext.JobRuns.SingleAsync();
+        run.Status.ShouldBe(JobRunStatus.Failed);
+        run.ErrorMessage.ShouldBe("Stopped because Cleanuparr is shutting down");
+        run.CompletedAt.ShouldNotBeNull();
+
+        List<object?[]> logs = _logger.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == "Log")
+            .Select(call => call.GetArguments())
+            .ToList();
+        logs.Any(args => args[0] is LogLevel level && level == LogLevel.Information
+                && args[2]?.ToString()?.Contains("Stopped because Cleanuparr is shutting down") == true
+                && args[3] is null)
+            .ShouldBeTrue();
+        logs.Any(args => args[0] is LogLevel level && level == LogLevel.Error).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Execute_WhenACancellationIsNotFromShutdown_LogsErrorAndKeepsTheMessage()
+    {
+        _handler.Throw = new OperationCanceledException("http timeout");
+
+        await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
+
+        JobRun run = await _eventsContext.JobRuns.SingleAsync();
+        run.Status.ShouldBe(JobRunStatus.Failed);
+        run.ErrorMessage.ShouldBe("http timeout");
+        _logger.ReceivedCalls()
+            .Any(call => call.GetMethodInfo().Name == "Log"
+                && call.GetArguments()[0] is LogLevel level && level == LogLevel.Error)
+            .ShouldBeTrue();
     }
 
     [Fact]

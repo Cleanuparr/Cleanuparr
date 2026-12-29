@@ -7,7 +7,10 @@ public static class QuartzDI
 {
     public static IServiceCollection AddQuartzServices(this IServiceCollection services, IConfiguration configuration) =>
         services
-            .AddQuartz()
+            .AddQuartz(configurator =>
+            {
+                configurator.InterruptJobsOnShutdownWithWait = true;
+            })
             .AddQuartzHostedService(opt =>
             {
                 opt.WaitForJobsToComplete = true;

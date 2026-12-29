@@ -29,9 +29,9 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
         _dryRunInterceptor = dryRunInterceptor;
     }
 
-    public async Task<IReadOnlyList<LazyLibrarianQueueItem>> GetQueueAsync(ArrInstance instance)
+    public async Task<IReadOnlyList<LazyLibrarianQueueItem>> GetQueueAsync(ArrInstance instance, CancellationToken cancellationToken = default)
     {
-        List<LazyLibrarianWantedRecord> rows = await GetHistoryAsync(instance);
+        List<LazyLibrarianWantedRecord> rows = await GetHistoryAsync(instance, cancellationToken);
         HashSet<string> adoptedHashes = FindAdoptedHashes(rows);
 
         // A shared download resets every book on it, and strikes once.
@@ -58,9 +58,9 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
             .ToList();
     }
 
-    public async Task<IReadOnlyList<string>> GetClaimedHashesAsync(ArrInstance instance)
+    public async Task<IReadOnlyList<string>> GetClaimedHashesAsync(ArrInstance instance, CancellationToken cancellationToken = default)
     {
-        List<LazyLibrarianWantedRecord> rows = await GetHistoryAsync(instance);
+        List<LazyLibrarianWantedRecord> rows = await GetHistoryAsync(instance, cancellationToken);
 
         return rows
             .Where(IsQueryableSnatch)
@@ -144,12 +144,12 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
         _logger.LogDebug("Connection test successful for {Url}", instance.Url);
     }
 
-    private async Task<List<LazyLibrarianWantedRecord>> GetHistoryAsync(ArrInstance instance)
+    private async Task<List<LazyLibrarianWantedRecord>> GetHistoryAsync(ArrInstance instance, CancellationToken cancellationToken)
     {
         Uri uri = BuildApiUri(instance, "getHistory");
 
         using HttpRequestMessage request = new(HttpMethod.Get, uri);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         try
         {
@@ -161,7 +161,7 @@ public sealed class LazyLibrarianService : ILazyLibrarianService
             throw;
         }
 
-        string body = await response.Content.ReadAsStringAsync();
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         EnsureNoApiError(body, instance, "queue list");
 

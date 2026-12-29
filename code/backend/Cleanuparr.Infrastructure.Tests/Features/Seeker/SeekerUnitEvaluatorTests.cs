@@ -3588,4 +3588,122 @@ public class SeekerUnitEvaluatorTests : IDisposable
     }
 
     #endregion
+
+    [Fact]
+    public async Task EvaluateAsync_RadarrPendingTagsRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<Tag>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _radarrClient.GetAllTagsAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_radarr), _radarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_RadarrPendingQualityProfilesRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<ArrQualityProfile>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _radarrClient.GetQualityProfilesAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_radarr, c => c.UseCustomFormatScore = true), _radarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_SonarrPendingTagsRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<Tag>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sonarrClient.GetAllTagsAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_sonarr), _sonarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_SonarrPendingQualityProfilesRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<ArrQualityProfile>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sonarrClient.GetQualityProfilesAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_sonarr, c => c.UseCustomFormatScore = true), _sonarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_LidarrPendingTagsRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<Tag>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _lidarrClient.GetAllTagsAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_lidarr), _lidarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_LidarrPendingQualityProfilesRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<ArrQualityProfile>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _lidarrClient.GetQualityProfilesAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_lidarr, c => c.UseCustomFormatScore = true), _lidarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_ChaptarrPendingTagsRead_CancelsWithoutMakingChanges()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<List<Tag>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _chaptarrClient.GetAllTagsAsync(Arg.Any<ArrInstance>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        await AssertPendingReadCancelsAsync(cts => _sut.EvaluateAsync(
+            _config, InstanceConfig(_chaptarr), _chaptarr, [], new SeekerRecentGrabs(), [], cts), started);
+    }
+
+    private async Task AssertPendingReadCancelsAsync(
+        Func<CancellationToken, Task<SeekerEvaluation>> evaluate,
+        TaskCompletionSource started)
+    {
+        using CancellationTokenSource cts = new();
+        Task<SeekerEvaluation> run = evaluate(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(30)));
+        _eventsContext.ChangeTracker.HasChanges().ShouldBeFalse();
+    }
 }

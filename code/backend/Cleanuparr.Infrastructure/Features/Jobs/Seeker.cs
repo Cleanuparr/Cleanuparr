@@ -80,9 +80,11 @@ public sealed class Seeker : IHandler
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         SeekerConfig config = await _dataContext.SeekerConfigs
             .AsNoTracking()
-            .FirstAsync();
+            .FirstAsync(cancellationToken);
 
         if (!config.SearchEnabled)
         {
@@ -98,11 +100,12 @@ public sealed class Seeker : IHandler
         SearchQueueItem? replacementItem = await _eventsContext.SearchQueue
             .Where(q => q.IsDryRun == isDryRun)
             .OrderBy(q => q.CreatedAt)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (replacementItem is not null)
         {
-            await ProcessReplacementItemAsync(replacementItem, isDryRun);
+            await ProcessReplacementItemAsync(replacementItem, isDryRun, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             await _statusNotifier.NotifySearchStatsUpdatedAsync(cancellationToken);
             return;
         }
@@ -142,7 +145,7 @@ public sealed class Seeker : IHandler
         }
     }
 
-    private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun)
+    private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)
     {
         ArrInstance? arrInstance = await _dataContext.ArrInstances
             .Include(a => a.ArrConfig)
@@ -191,6 +194,10 @@ public sealed class Seeker : IHandler
 
             _logger.LogInformation("Replacement search triggered for '{Title}' on {InstanceName}",
                 item.Title, arrInstance.Name);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -241,7 +248,7 @@ public sealed class Seeker : IHandler
         List<SeekerInstanceConfig> instanceConfigs = await _dataContext.SeekerInstanceConfigs
             .Include(s => s.ArrInstance.ArrConfig)
             .Where(s => s.Enabled && s.ArrInstance.Enabled)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         instanceConfigs = instanceConfigs
             .Where(s => SeekerApps.IsSupported(s.ArrInstance))
@@ -264,6 +271,7 @@ public sealed class Seeker : IHandler
 
             foreach (SeekerInstanceConfig instance in ordered)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 bool searched = await ProcessSingleInstanceAsync(config, instance, isDryRun, cancellationToken);
 
                 if (searched)
@@ -277,6 +285,7 @@ public sealed class Seeker : IHandler
             // Process all enabled instances sequentially
             foreach (SeekerInstanceConfig instanceConfig in instanceConfigs)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await ProcessSingleInstanceAsync(config, instanceConfig, isDryRun, cancellationToken);
             }
         }
@@ -323,9 +332,9 @@ public sealed class Seeker : IHandler
 
         try
         {
-            queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, arrInstance);
+            queueRecords = await _arrQueueReader.ReadAllAsync(arrClient, arrInstance, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -364,7 +373,7 @@ public sealed class Seeker : IHandler
         {
             recentGrabs = await _evaluator.ReadRecentGrabsAsync(instanceConfig, arrInstance, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -381,7 +390,7 @@ public sealed class Seeker : IHandler
             searched = await ProcessInstanceAsync(config, instanceConfig, arrInstance, instanceType, isDryRun, queueRecords,
                 recentGrabs, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -395,7 +404,7 @@ public sealed class Seeker : IHandler
         if (searched || !IsQuietNow(config))
         {
             instanceConfig.LastProcessedAt = _timeProvider.GetUtcNow();
-            await _dataContext.SaveChangesAsync();
+            await _dataContext.SaveChangesAsync(CancellationToken.None);
         }
 
         return searched;
@@ -483,7 +492,7 @@ public sealed class Seeker : IHandler
             RecordFunnel(result.Cycle, result.Evaluation);
         }
 
-        await _eventsContext.SaveChangesAsync(cancellationToken);
+        await _eventsContext.SaveChangesAsync(CancellationToken.None);
 
         if (result.Candidates.Count == 0)
         {
@@ -502,6 +511,8 @@ public sealed class Seeker : IHandler
 
         foreach (SeekerSearchCandidate candidate in result.Candidates)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (IsQuietNow(config))
             {
                 _logger.LogDebug("Quiet hours started, stopping proactive search on {InstanceName}", arrInstance.Name);
@@ -552,6 +563,8 @@ public sealed class Seeker : IHandler
                     candidate.ItemId, candidate.Name, candidate.SeasonNumber, candidate.EpisodeId);
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!isDryRun)
         {

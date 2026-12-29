@@ -51,7 +51,9 @@ public class QueueCleanerTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private QueueCleanerJob CreateSut()
+    private QueueCleanerJob CreateSut(
+        IArrQueueReader? arrQueueReader = null,
+        ILazyLibrarianEvaluator? lazyLibrarianEvaluator = null)
     {
         return new QueueCleanerJob(
             _logger,
@@ -59,14 +61,14 @@ public class QueueCleanerTests : IDisposable
             _fixture.Cache,
             _fixture.RemovalQueue.Writer,
             _fixture.ArrClientFactory,
-            _fixture.ArrQueueReader,
+            arrQueueReader ?? _fixture.ArrQueueReader,
             _fixture.DownloadServiceFactory,
             _fixture.EventPublisher,
             _fixture.DryRunInterceptor,
             _connectivityChecker,
             _fixture.ForceImportService,
             _fixture.QueueCheckService,
-            _fixture.LazyLibrarianServiceQC
+            lazyLibrarianEvaluator ?? _fixture.LazyLibrarianServiceQC
         );
     }
 
@@ -2309,6 +2311,333 @@ public class QueueCleanerTests : IDisposable
 
         // Assert
         await _fixture.ArrQueueReader.DidNotReceive().ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LazyLibrarian_CancelledAfterFirstDecision_QueuesThatRemovalAndStops()
+    {
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        using CancellationTokenSource cts = new();
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.FindQueueItemAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns(ci =>
+            {
+                string downloadId = ci.ArgAt<string>(0);
+                if (downloadId == "hash-one")
+                {
+                    cts.Cancel();
+                }
+
+                return new DecidedLookup(new DownloadCheckResult
+                {
+                    Found = true,
+                    ShouldRemove = true,
+                    DeleteFromClient = true,
+                    DeleteReason = DeleteReason.Stalled,
+                    Item = Substitute.For<ITorrentItemWrapper>(),
+                });
+            });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(ci => ((Func<Task>)ci[0])());
+
+        _fixture.LazyLibrarianService
+            .GetQueueAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                CreateBookItem() with { DownloadId = "hash-one", Title = "First" },
+                CreateBookItem() with { DownloadId = "hash-two", Title = "Second" },
+            ]);
+
+        ILazyLibrarianEvaluator evaluator = new LazyLibrarianServiceQC(
+            Substitute.For<ILogger<LazyLibrarianServiceQC>>(),
+            _fixture.LazyLibrarianService,
+            _fixture.QueueCheckService);
+
+        var sut = CreateSut(lazyLibrarianEvaluator: evaluator);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+
+        QueueItemRemoveRequest removal = _fixture.RemovalQueue.ShouldHaveSingle();
+        removal.LazyTarget().Item.DownloadId.ShouldBe("hash-one");
+        await downloadService.Received(1).FindQueueItemAsync("hash-one", Arg.Any<IReadOnlyList<string>>());
+        await downloadService.DidNotReceive().FindQueueItemAsync("hash-two", Arg.Any<IReadOnlyList<string>>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LazyLibrarian_CancelledDuringRemoval_PublishesEveryDecidedRemovalThenEndsCanceled()
+    {
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        using CancellationTokenSource cts = new();
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        ITorrentItemWrapper firstTorrent = Substitute.For<ITorrentItemWrapper>();
+        firstTorrent.DownloadId.Returns("hash-one");
+        ITorrentItemWrapper secondTorrent = Substitute.For<ITorrentItemWrapper>();
+        secondTorrent.DownloadId.Returns("hash-two");
+        downloadService.DeleteDownload(Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .Returns(ci =>
+            {
+                if (ReferenceEquals(ci.ArgAt<ITorrentItemWrapper>(0), firstTorrent))
+                {
+                    cts.Cancel();
+                }
+
+                return Task.CompletedTask;
+            });
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .Returns(ci => ((Func<Task>)ci[0])());
+
+        DownloadClientConfig clientConfig = downloadService.ClientConfig;
+        LazyLibrarianRemovalDecision first = new()
+        {
+            Item = CreateBookItem() with { DownloadId = "hash-one", Title = "First" },
+            DeleteReason = DeleteReason.Stalled,
+            RemoveFromClient = true,
+            DownloadClient = clientConfig,
+            DownloadService = downloadService,
+            Download = firstTorrent,
+        };
+        LazyLibrarianRemovalDecision second = new()
+        {
+            Item = CreateBookItem() with { DownloadId = "hash-two", Title = "Second" },
+            DeleteReason = DeleteReason.Stalled,
+            RemoveFromClient = true,
+            DownloadClient = clientConfig,
+            DownloadService = downloadService,
+            Download = secondTorrent,
+        };
+
+        _fixture.LazyLibrarianServiceQC
+            .EvaluateAsync(
+                Arg.Any<ArrInstance>(),
+                Arg.Any<IReadOnlyList<IDownloadService>>(),
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>())
+            .Returns([first, second]);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        var sut = CreateSut();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+
+        List<QueueItemRemoveRequest> removals = [];
+        while (_fixture.RemovalQueue.Reader.TryRead(out QueueItemRemoveRequest? removal))
+        {
+            removals.Add(removal);
+        }
+
+        removals.Select(r => r.LazyTarget().Item.DownloadId).ShouldBe(["hash-one", "hash-two"]);
+    }
+
+    #endregion
+
+    #region Cancellation Tests
+
+    private (IArrClient ArrClient, IMockDownloadService DownloadService) SetupCancellableQueue()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        arrClient.IsRecordValid(Arg.Any<QueueRecord>()).Returns(true);
+        arrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
+        arrClient.ShouldRemoveFromQueue(
+            Arg.Any<InstanceType>(),
+            Arg.Any<QueueRecord>(),
+            Arg.Any<bool>(),
+            Arg.Any<short>()).Returns(false);
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+
+        QueueRecord first = new()
+        {
+            Id = 1,
+            DownloadId = "first-download-id",
+            Title = "First Download",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 1
+        };
+        QueueRecord second = new()
+        {
+            Id = 2,
+            DownloadId = "second-download-id",
+            Title = "Second Download",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 2
+        };
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
+            .Returns([first, second]);
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        return (arrClient, downloadService);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelledDuringFirstItem_CompletesFirstAndSkipsSecond()
+    {
+        (_, IMockDownloadService downloadService) = SetupCancellableQueue();
+        using CancellationTokenSource cts = new();
+
+        downloadService
+            .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<List<string>>())
+            .Returns(ci =>
+            {
+                string downloadId = ci.ArgAt<string>(0);
+                if (downloadId == "first-download-id")
+                {
+                    cts.Cancel();
+                    return new DecidedLookup(new DownloadCheckResult
+                    {
+                        Found = true,
+                        ShouldRemove = true,
+                        DeleteFromClient = true,
+                        DeleteReason = DeleteReason.Stalled
+                    });
+                }
+
+                return new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false });
+            });
+
+        var sut = CreateSut();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => sut.ExecuteAsync(cts.Token));
+
+        QueueItemRemoveRequest request = _fixture.RemovalQueue.ShouldHaveSingle();
+        request.Target.DownloadId.ShouldBe("first-download-id");
+        await downloadService.Received(1).FindQueueItemAsync("first-download-id", Arg.Any<List<string>>());
+        await downloadService.DidNotReceive().FindQueueItemAsync("second-download-id", Arg.Any<List<string>>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimeoutOnFirstItem_StillProcessesSecond()
+    {
+        (_, IMockDownloadService downloadService) = SetupCancellableQueue();
+
+        downloadService
+            .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<List<string>>())
+            .Returns(ci =>
+            {
+                string downloadId = ci.ArgAt<string>(0);
+                if (downloadId == "first-download-id")
+                {
+                    throw new TaskCanceledException("http timeout");
+                }
+
+                return new DecidedLookup(new DownloadCheckResult
+                {
+                    Found = true,
+                    ShouldRemove = true,
+                    DeleteFromClient = true,
+                    DeleteReason = DeleteReason.Stalled
+                });
+            });
+
+        var sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        QueueItemRemoveRequest request = _fixture.RemovalQueue.ShouldHaveSingle();
+        request.Target.DownloadId.ShouldBe("second-download-id");
+        await downloadService.Received(1).FindQueueItemAsync("second-download-id", Arg.Any<List<string>>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingLogin_CancelsAtOnceWithoutLoggingClientError()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.LoginAsync().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        var sut = CreateSut();
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "Error creating download service").ShouldBeTrue();
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PendingQueueRead_CancelsAtOnceWithoutLoggingArrError()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<QueueListResponse> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+        using CancellationTokenSource cts = new();
+        Task execute = sut.ExecuteAsync(cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => execute.WaitAsync(TimeSpan.FromSeconds(30)));
+        _logger.HasNoLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_QueueReadTimeout_LogsErrorAndContinues()
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>())
+            .Returns(Task.FromException<QueueListResponse>(new TaskCanceledException("http timeout")));
+
+        var sut = CreateSut(new ArrQueueReader(Substitute.For<ILogger<ArrQueueReader>>()));
+
+        await sut.ExecuteAsync();
+
+        _logger.HasLogContaining(LogLevel.Error, "failed to process").ShouldBeTrue();
     }
 
     #endregion

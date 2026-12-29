@@ -564,4 +564,27 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
     }
 
     #endregion
+
+    [Fact]
+    public async Task ScanHang_Stop_CancelsWithoutChangingCategory()
+    {
+        AddConfig();
+        IPlainUnlinkedClient client = CreateClient();
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        ITorrentItemWrapper torrent = CreateTorrent();
+        using CancellationTokenSource cts = new();
+
+        Task process = _sut.ProcessAsync(client, [torrent], cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => process.WaitAsync(TimeSpan.FromSeconds(30)));
+        await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default!);
+    }
 }

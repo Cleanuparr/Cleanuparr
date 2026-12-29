@@ -60,13 +60,12 @@ public sealed class AppStatusRefreshService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            await RefreshAsync(stoppingToken);
-
             try
             {
+                await RefreshAsync(stoppingToken);
                 await Task.Delay(PollInterval, _timeProvider, stoppingToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
@@ -144,10 +143,10 @@ public sealed class AppStatusRefreshService : BackgroundService
         }
 
         INotificationPublisher publisher = scope.ServiceProvider.GetRequiredService<INotificationPublisher>();
-        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion);
+        await publisher.NotifyUpdateAvailable(status.CurrentVersion, status.LatestVersion).WaitAsync(cancellationToken);
 
         config.LastNotifiedUpdateVersion = status.LatestVersion;
-        await dataContext.SaveChangesAsync(cancellationToken);
+        await dataContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task<bool> IsStatusCheckEnabledAsync(CancellationToken cancellationToken)
@@ -164,7 +163,7 @@ public sealed class AppStatusRefreshService : BackgroundService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return false;
+            throw;
         }
         catch (Exception ex)
         {

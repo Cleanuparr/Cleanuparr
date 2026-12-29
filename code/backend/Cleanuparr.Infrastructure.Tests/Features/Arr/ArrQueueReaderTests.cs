@@ -137,6 +137,51 @@ public class ArrQueueReaderTests
     }
 
     [Fact]
+    public async Task ReadAllAsync_PendingPageRead_CancelsAtOnce()
+    {
+        // Arrange
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<QueueListResponse> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _arrClient.GetQueueItemsAsync(_arrInstance, 1)
+            .Returns(_ =>
+            {
+                started.SetResult();
+                return pending.Task;
+            });
+        using CancellationTokenSource cts = new();
+
+        // Act
+        Task<List<QueueRecord>> read = _reader.ReadAllAsync(_arrClient, _arrInstance, cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cts.Cancel();
+
+        // Assert
+        await Should.ThrowAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(30)));
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(_arrInstance, 2);
+    }
+
+    [Fact]
+    public async Task ReadAllAsync_CancelledBetweenPages_DoesNotRequestTheNextPage()
+    {
+        // Arrange
+        using CancellationTokenSource cts = new();
+        _arrClient.GetQueueItemsAsync(_arrInstance, 1)
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return new QueueListResponse { TotalRecords = 3, Records = [BuildRecord(1)] };
+            });
+
+        // Act
+        await Should.ThrowAsync<OperationCanceledException>(
+            () => _reader.ReadAllAsync(_arrClient, _arrInstance, cts.Token));
+
+        // Assert
+        await _arrClient.Received(1).GetQueueItemsAsync(_arrInstance, 1);
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(_arrInstance, 2);
+    }
+
+    [Fact]
     public async Task ReadAllAsync_ReturnsRecordsInOrderWithoutMutation()
     {
         // Arrange
