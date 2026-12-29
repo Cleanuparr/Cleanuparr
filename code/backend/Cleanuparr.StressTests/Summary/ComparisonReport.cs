@@ -78,8 +78,8 @@ public static class ComparisonReport
 
         AppendRow(markdown, "Peak memory", cells.Select(cell => FormatAggregateOrHeadline(cell, "peakAnonBytes", cell?.PeakAnonBytes, FormatBytes)).ToList());
         AppendRow(markdown, "Settled memory", cells.Select(cell => FormatAggregateOrHeadline(cell, "settledAnonBytes", cell?.SettledAnonBytes, FormatBytes)).ToList());
-        AppendRow(markdown, "CPU time", cells.Select(cell => FormatAggregateOrHeadline(cell, "cpuTimeMs", cell?.CpuTimeMs, FormatMilliseconds)).ToList());
-        AppendRow(markdown, "Duration", cells.Select(cell => FormatAggregateOrHeadline(cell, "durationMs", cell?.DurationMs, FormatMilliseconds)).ToList());
+        AppendRow(markdown, "CPU time", cells.Select(cell => FormatScenarioMeasurement(cell, "cpuTimeMs", "apiCpuTimeMs", cell?.CpuTimeMs, FormatMilliseconds)).ToList());
+        AppendRow(markdown, "Duration", cells.Select(cell => FormatScenarioMeasurement(cell, "durationMs", "apiDurationMs", cell?.DurationMs, FormatMilliseconds)).ToList());
 
         bool hasRequests = cells.Any(cell => cell is not null && cell.ScenarioMetrics.ContainsKey("apiRequests"));
         if (hasRequests)
@@ -177,6 +177,23 @@ public static class ComparisonReport
     private static string FormatValue(double? value, Func<double, string> formatter)
     {
         return value is null ? "-" : formatter(value.Value);
+    }
+
+    private static string FormatScenarioMeasurement(
+        ComparisonScenario? scenario,
+        string aggregateKey,
+        string apiMetricKey,
+        double? fallback,
+        Func<double, string> formatter)
+    {
+        if (scenario is not null
+            && string.Equals(scenario.Scenario, "api-pages", StringComparison.Ordinal)
+            && scenario.ScenarioMetrics.TryGetValue(apiMetricKey, out double apiValue))
+        {
+            return formatter(apiValue);
+        }
+
+        return FormatAggregateOrHeadline(scenario, aggregateKey, fallback, formatter);
     }
 
     private static string FormatAggregateOrHeadline(
