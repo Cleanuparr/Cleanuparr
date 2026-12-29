@@ -72,6 +72,16 @@ public sealed class TorrentDataGenerator
         return GenerateTorrent(index);
     }
 
+    public TorrentData? FindTorrentByIndex(long index)
+    {
+        if (index < _offset || index >= _offset + _itemCount)
+        {
+            return null;
+        }
+
+        return GenerateTorrent(index);
+    }
+
     public TorrentData GenerateTorrent(long index)
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "torrent", index);

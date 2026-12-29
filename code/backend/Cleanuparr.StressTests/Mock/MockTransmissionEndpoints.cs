@@ -207,10 +207,10 @@ public sealed class MockTransmissionEndpoints
         {
             if (id.ValueKind is JsonValueKind.Number && id.TryGetInt64(out long numericId))
             {
-                long index = numericId - 1;
-                if (index >= 0 && index < _source.Torrents.Count)
+                TorrentData? numericTorrent = _source.FindByIndex(numericId - 1);
+                if (numericTorrent is not null)
                 {
-                    matched.Add(_source.Torrents[(int)index]);
+                    matched.Add(numericTorrent);
                 }
             }
             else if (id.ValueKind is JsonValueKind.String)
@@ -218,10 +218,10 @@ public sealed class MockTransmissionEndpoints
                 string value = id.GetString() ?? string.Empty;
                 if (long.TryParse(value, out long parsed))
                 {
-                    long index = parsed - 1;
-                    if (index >= 0 && index < _source.Torrents.Count)
+                    TorrentData? numeric = _source.FindByIndex(parsed - 1);
+                    if (numeric is not null)
                     {
-                        matched.Add(_source.Torrents[(int)index]);
+                        matched.Add(numeric);
                     }
                 }
                 else
@@ -243,10 +243,10 @@ public sealed class MockTransmissionEndpoints
         List<TorrentData> matched = [];
         if (long.TryParse(id, out long parsed))
         {
-            long index = parsed - 1;
-            if (index >= 0 && index < _source.Torrents.Count)
+            TorrentData? numericTorrent = _source.FindByIndex(parsed - 1);
+            if (numericTorrent is not null)
             {
-                matched.Add(_source.Torrents[(int)index]);
+                matched.Add(numericTorrent);
             }
 
             return matched;

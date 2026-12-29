@@ -61,6 +61,17 @@ public sealed class MockClientSource
         return torrent is null ? null : ApplyCategory(torrent);
     }
 
+    public TorrentData? FindByIndex(long index)
+    {
+        TorrentData? torrent = _generator.FindTorrentByIndex(index);
+        if (torrent is null || (_mutable && IsDeleted(torrent.Hash)))
+        {
+            return null;
+        }
+
+        return ApplyCategory(torrent);
+    }
+
     public void Delete(string hash)
     {
         if (!_mutable)
