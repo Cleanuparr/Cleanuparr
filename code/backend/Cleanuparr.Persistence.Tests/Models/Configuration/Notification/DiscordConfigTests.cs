@@ -84,6 +84,12 @@ public sealed class DiscordConfigTests
     [InlineData("http://discord.com/api/webhooks/123/abc")]
     [InlineData("not-a-url")]
     [InlineData("https://discord.com/api/something-else")]
+    [InlineData("https://fluxer.com/api/v1/webhooks/123456789")]
+    [InlineData("https://fluxer.com/api/v1/webhooks//abcdefghij")]
+    [InlineData("https://fluxer.com/api/v1/webhooks/123456789/abcdefghij/github")]
+    [InlineData("ftp://fluxer.com/api/v1/webhooks/123456789/abcdefghij")]
+    [InlineData("fluxer.com/api/v1/webhooks/123456789/abcdefghij")]
+    [InlineData("https://discord.com.example.com/api/something")]
     public void Validate_WithInvalidWebhookUrl_ThrowsValidationException(string webhookUrl)
     {
         var config = new DiscordConfig
@@ -92,12 +98,18 @@ public sealed class DiscordConfigTests
         };
 
         var ex = Should.Throw<CustomValidationException>(() => config.Validate());
-        ex.Message.ShouldContain("valid Discord webhook URL");
+        ex.Message.ShouldContain("must be a valid Discord or Fluxer webhook URL");
     }
 
     [Theory]
     [InlineData("https://discord.com/api/webhooks/123456789/abcdefghij")]
     [InlineData("https://discordapp.com/api/webhooks/123456789/abcdefghij")]
+    [InlineData("https://discord.com/api/webhooks/123456789/abcdefghij?thread_id=1")]
+    [InlineData("https://fluxer.com/api/v1/webhooks/123456789/abcdefghij")]
+    [InlineData("https://fluxer.com/api/webhooks/123456789/abcdefghij")]
+    [InlineData("http://fluxer.internal:8080/prefix/api/webhooks/123456789/abcdefghij")]
+    [InlineData("https://fluxer.com/api/v1/webhooks/123456789/abcdefghij/")]
+    [InlineData("https://fluxer.com/api/v1/webhooks/123456789/abcdefghij?thread_id=1")]
     public void Validate_WithValidWebhookUrls_DoesNotThrow(string webhookUrl)
     {
         var config = new DiscordConfig

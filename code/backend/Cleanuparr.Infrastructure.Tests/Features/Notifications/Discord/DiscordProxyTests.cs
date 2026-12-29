@@ -130,6 +130,25 @@ public class DiscordProxyTests
     }
 
     [Fact]
+    public async Task SendNotification_WithSelfHostedFluxerWebhook_SendsToUrlUnchanged()
+    {
+        // Arrange
+        var proxy = CreateProxy();
+        _httpMessageHandler.SetupResponse(HttpStatusCode.OK);
+
+        var config = new DiscordConfig
+        {
+            WebhookUrl = "http://fluxer.internal:8080/prefix/api/webhooks/123456789/abcdefghij"
+        };
+
+        // Act
+        await proxy.SendNotification(CreatePayload(), config);
+
+        // Assert
+        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("http://fluxer.internal:8080/prefix/api/webhooks/123456789/abcdefghij");
+    }
+
+    [Fact]
     public async Task SendNotification_SetsJsonContentType()
     {
         // Arrange

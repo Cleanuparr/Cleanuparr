@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.RegularExpressions;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Shared.Attributes;
@@ -41,16 +42,31 @@ public sealed record DiscordConfig : IConfig
             throw new CustomValidationException("Discord webhook URL is required");
         }
 
-        if (!WebhookUrl.StartsWith("https://discord.com/api/webhooks/", StringComparison.OrdinalIgnoreCase) &&
-            !WebhookUrl.StartsWith("https://discordapp.com/api/webhooks/", StringComparison.OrdinalIgnoreCase))
+        if (!IsValidWebhookUrl())
         {
-            throw new CustomValidationException("Discord webhook URL must be a valid Discord webhook URL");
+            throw new CustomValidationException("Webhook URL must be a valid Discord or Fluxer webhook URL");
         }
 
         if (!string.IsNullOrWhiteSpace(AvatarUrl) &&
-            !Uri.TryCreate(AvatarUrl, UriKind.Absolute, out var uri))
+            !Uri.TryCreate(AvatarUrl, UriKind.Absolute, out Uri? _))
         {
             throw new CustomValidationException("Avatar URL must be a valid URL");
         }
+    }
+
+    private bool IsValidWebhookUrl()
+    {
+        if (!Uri.TryCreate(WebhookUrl, UriKind.Absolute, out Uri? uri))
+        {
+            return false;
+        }
+
+        if (uri.Host is "discord.com" or "discordapp.com")
+        {
+            return WebhookUrl.StartsWith($"https://{uri.Host}/api/webhooks/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+               Regex.IsMatch(uri.AbsolutePath, "/webhooks/[^/]+/[^/]+/?$", RegexOptions.IgnoreCase);
     }
 }
