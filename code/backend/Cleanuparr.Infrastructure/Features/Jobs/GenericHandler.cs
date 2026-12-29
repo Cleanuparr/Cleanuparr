@@ -198,6 +198,8 @@ public abstract class GenericHandler : IHandler
         DownloadClientConfig? downloadClient = null
     )
     {
+        bool isDryRun = await _dryRunInterceptor.IsDryRunEnabled();
+
         QueueItemRemoveRequest removeRequest = new()
         {
             Instance = instance,
@@ -206,7 +208,7 @@ public abstract class GenericHandler : IHandler
             JobRunId = ContextProvider.GetJobRunId(),
             SkipSearch = skipSearch,
             DownloadClient = downloadClient,
-            IsDryRun = await _dryRunInterceptor.IsDryRunEnabled(),
+            IsDryRun = isDryRun,
         };
 
         string downloadRemovalKey = CacheKeys.DownloadMarkedForRemoval(target.DownloadId, instance.Url);
@@ -215,7 +217,10 @@ public abstract class GenericHandler : IHandler
         await _removalQueue.WriteAsync(removeRequest);
 
         // The mark above lives only while the removal is in flight, and its absence must not read as an import.
-        _forceImportService.Forget(instance, target.DownloadId);
+        if (!isDryRun)
+        {
+            _forceImportService.Forget(instance, target.DownloadId);
+        }
 
         // Set context for event
         if (downloadClient is not null)

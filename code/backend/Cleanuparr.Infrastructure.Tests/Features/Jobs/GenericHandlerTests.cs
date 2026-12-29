@@ -491,6 +491,30 @@ public class GenericHandlerTests : IClassFixture<JobHandlerFixture>
         _fixture.ForceImportService.Received(1).Forget(instance, record.DownloadId);
     }
 
+    [Fact]
+    public async Task PublishQueueItemRemoveRequest_PublishedInDryRun_KeepsThePendingForceImport()
+    {
+        // Arrange
+        ArrConfig arrConfig = new() { Type = InstanceType.Sonarr, Instances = [] };
+        ArrInstance instance = new()
+        {
+            Name = "s",
+            Url = new Uri("http://s"),
+            ApiKey = "k",
+            ArrConfig = arrConfig,
+            Version = 4f,
+        };
+        QueueRecord record = NewRecord(seriesId: 1, episodeId: 2);
+        _fixture.DryRunInterceptor.IsDryRunEnabled().Returns(true);
+
+        // Act
+        await _handler.PublicPublishQueueItemRemoveRequest(
+            instance, record, isPack: false, removeFromClient: true, DeleteReason.FailedImport);
+
+        // Assert: a simulated removal leaves the real pending import for the next live run
+        _fixture.ForceImportService.DidNotReceive().Forget(instance, record.DownloadId);
+    }
+
     #endregion
 
     #region GetInitializedDownloadServicesAsync
