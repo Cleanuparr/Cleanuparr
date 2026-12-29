@@ -62,7 +62,7 @@ public sealed class MockQBittorrentEndpoints
                 return Results.Bytes(body, "application/json");
             }
 
-            IEnumerable<TorrentData> torrents = _source.Torrents;
+            IEnumerable<TorrentData> torrents;
             if (!string.IsNullOrWhiteSpace(hashesRaw))
             {
                 HashSet<string> hashes = new(
@@ -79,6 +79,10 @@ public sealed class MockQBittorrentEndpoints
                 }
 
                 torrents = matched.OrderBy(torrent => torrent.Index);
+            }
+            else
+            {
+                torrents = _source.Torrents;
             }
 
             if (string.Equals(filter, "completed", StringComparison.OrdinalIgnoreCase))

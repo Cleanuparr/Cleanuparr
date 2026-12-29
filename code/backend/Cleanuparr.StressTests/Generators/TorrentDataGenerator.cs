@@ -6,7 +6,7 @@ namespace Cleanuparr.StressTests.Generators;
 /// Deterministic qBittorrent torrents derived from the queue records of the mock arr.
 /// Every torrent index maps to the queue record at the same index, so download ids match.
 /// </summary>
-public sealed class TorrentDataGenerator
+public class TorrentDataGenerator
 {
     private const string SavePath = "/downloads";
     private const string BlockedToken = "sample";
@@ -54,7 +54,7 @@ public sealed class TorrentDataGenerator
 
     public double BlockedFileShare => _blockedFileShare;
 
-    public IEnumerable<TorrentData> GenerateTorrents()
+    public virtual IEnumerable<TorrentData> GenerateTorrents()
     {
         for (long index = _offset; index < _offset + _itemCount; index++)
         {
