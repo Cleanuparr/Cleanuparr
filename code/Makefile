@@ -148,7 +148,9 @@ STRESS_LOG_LEVEL ?= Information
 STRESS_IDLE_SECONDS ?= 120
 STRESS_LONG_RUN_MINUTES ?= 60
 STRESS_FEATURES ?=
-STRESS_MUTATE_MOCK ?= $(if $(filter long-run,$(STRESS_SCENARIO)),1,)
+STRESS_MUTATE_MOCK ?=
+STRESS_MUTATE_USER_SET := $(if $(filter command line environment,$(origin STRESS_MUTATE_MOCK)),1,)
+STRESS_MUTATE_EFFECTIVE = $(if $(STRESS_MUTATE_USER_SET),$(STRESS_MUTATE_MOCK),$(if $(filter long-run,$(STRESS_SCENARIO)),1,))
 STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup idle
 STRESS_OUTPUT_ROOT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
 STRESS_OUTPUT ?= $(STRESS_OUTPUT_ROOT)/$(STRESS_SCENARIO)
@@ -164,7 +166,7 @@ export STRESS_ITEMS_TORRENTS STRESS_ITEMS_TORRENT_FILES STRESS_BLOCKED_FILE_SHAR
 export STRESS_PAGE_REQUESTS STRESS_PAGE_CONCURRENCY STRESS_EVENT_RETENTION_DAYS
 export STRESS_SEED STRESS_SEED_PRESET STRESS_PUID STRESS_PGID
 export STRESS_ARR_INSTANCES STRESS_CLIENT_INSTANCES STRESS_BLOCKLIST_PATTERNS STRESS_DISK_ENTRIES
-export STRESS_LOG_LEVEL STRESS_IDLE_SECONDS STRESS_LONG_RUN_MINUTES STRESS_MUTATE_MOCK STRESS_FEATURES
+export STRESS_LOG_LEVEL STRESS_IDLE_SECONDS STRESS_LONG_RUN_MINUTES STRESS_FEATURES
 export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
 
 .PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all stress-process
@@ -187,10 +189,10 @@ stress-seed:
 	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) --profile seed run --rm --user 0 --entrypoint sh seeder -c 'dotnet Cleanuparr.StressTests.dll --mode seed $(STRESS_SEED_ARGS) && chown -R $$PUID:$$PGID /config'
 
 stress-up:
-	docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) up -d --remove-orphans
+	STRESS_MUTATE_MOCK='$(STRESS_MUTATE_EFFECTIVE)' docker compose -f docker-compose.stress.yml $(STRESS_COMPOSE_PROFILES) up -d --remove-orphans
 
 stress-run:
-	cd backend && dotnet run -c Release --project Cleanuparr.StressTests -- \
+	cd backend && STRESS_MUTATE_MOCK='$(STRESS_MUTATE_EFFECTIVE)' dotnet run -c Release --project Cleanuparr.StressTests -- \
 		--mode driver --scenario $(STRESS_SCENARIO) --target $(STRESS_TARGET) \
 		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 		--queue-items $(STRESS_ITEMS_QUEUE) --client $(STRESS_CLIENT) --seed $(STRESS_SEED) \
@@ -228,7 +230,7 @@ stress-process:
 		POSTGRES_DB=$(STRESS_POSTGRES_DB) \
 		dotnet run -c Release --project Cleanuparr.StressTests -- \
 			--mode seed $(STRESS_SEED_ARGS) --config "$$config" --db $(STRESS_DB)); \
-	(cd backend && env STRESS_TARGET=process STRESS_APP_BINARY='$(STRESS_APP_BINARY_ABS)' STRESS_CONFIG_DIR="$$config" \
+	(cd backend && env STRESS_TARGET=process STRESS_APP_BINARY='$(STRESS_APP_BINARY_ABS)' STRESS_CONFIG_DIR="$$config" STRESS_MUTATE_MOCK='$(STRESS_MUTATE_EFFECTIVE)' \
 		dotnet run -c Release --project Cleanuparr.StressTests -- \
 			--mode driver --scenario $(STRESS_SCENARIO) --target process --config-dir "$$config" \
 			--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
@@ -243,17 +245,26 @@ stress-process:
 stress-all: stress-build-mock stress-build-app
 	@all_root='$(STRESS_ALL_ROOT)'; \
 	failed=0; \
+	user_mutate_set='$(STRESS_MUTATE_USER_SET)'; \
+	user_mutate='$(STRESS_MUTATE_MOCK)'; \
 	for scenario in $(STRESS_ALL_SCENARIOS); do rm -rf "$$all_root/$$scenario"; done; \
 	for scenario in $(STRESS_ALL_SCENARIOS); do \
+		if [ "$$user_mutate_set" = 1 ]; then \
+			scenario_mutate="$$user_mutate"; \
+		elif [ "$$scenario" = long-run ]; then \
+			scenario_mutate=1; \
+		else \
+			scenario_mutate=; \
+		fi; \
 		echo "=== stress-all: $$scenario"; \
 		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
 		ready=1; \
 		if ! $(MAKE) --no-print-directory stress-seed STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
 		if [ $$ready -eq 1 ]; then \
-			if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; ready=0; fi; \
+			if ! $(MAKE) --no-print-directory stress-up STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario" STRESS_MUTATE_MOCK="$$scenario_mutate"; then failed=1; ready=0; fi; \
 		fi; \
 		if [ $$ready -eq 1 ]; then \
-			if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario"; then failed=1; fi; \
+			if ! $(MAKE) --no-print-directory stress-run STRESS_SCENARIO=$$scenario STRESS_OUTPUT="$$all_root/$$scenario" STRESS_MUTATE_MOCK="$$scenario_mutate"; then failed=1; fi; \
 		fi; \
 		$(MAKE) --no-print-directory stress-down STRESS_SCENARIO=$$scenario >/dev/null 2>&1 || true; \
 	done; \
