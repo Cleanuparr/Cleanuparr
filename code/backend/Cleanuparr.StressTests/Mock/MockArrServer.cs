@@ -184,6 +184,7 @@ public sealed class MockArrServer : IAsyncDisposable
     {
         long commandCounter = 0;
         HashSet<long> deletedQueueIds = new();
+        Dictionary<QueueDataGenerator, IReadOnlyList<QueueRecord>> remainingQueues = new();
         object queueGate = new();
 
         app.MapGet("/api/v3/system/status", () => Results.Json(new { version = "4.0.0.0" }, JsonOptions));
@@ -208,21 +209,22 @@ public sealed class MockArrServer : IAsyncDisposable
             QueueDataGenerator queue = IsRadarr(ctx) ? radarrQueue : sonarrQueue;
             int page = ReadInt(ctx, "page", 1);
             int pageSize = ReadInt(ctx, "pageSize", 200);
-            QueueListResponse response = queue.GeneratePage(page, pageSize);
-            if (mutable)
+            QueueListResponse response;
+            if (!mutable)
+            {
+                response = queue.GeneratePage(page, pageSize);
+            }
+            else
             {
                 lock (queueGate)
                 {
-                    if (deletedQueueIds.Count > 0)
+                    if (!remainingQueues.TryGetValue(queue, out IReadOnlyList<QueueRecord>? remaining))
                     {
-                        List<QueueRecord> records = response.Records.Where(record => !deletedQueueIds.Contains(record.Id)).ToList();
-                        int removed = response.Records.Count - records.Count;
-                        response = response with
-                        {
-                            TotalRecords = Math.Max(0, response.TotalRecords - removed),
-                            Records = records,
-                        };
+                        remaining = BuildRemainingQueue(queue, deletedQueueIds);
+                        remainingQueues[queue] = remaining;
                     }
+
+                    response = Page(remaining, page, pageSize);
                 }
             }
 
@@ -355,11 +357,49 @@ public sealed class MockArrServer : IAsyncDisposable
                 lock (queueGate)
                 {
                     deletedQueueIds.Add(id);
+                    remainingQueues.Clear();
                 }
             }
 
             return Results.Ok();
         });
+    }
+
+    private static IReadOnlyList<QueueRecord> BuildRemainingQueue(
+        QueueDataGenerator queue,
+        HashSet<long> deletedQueueIds)
+    {
+        List<QueueRecord> records = [];
+        for (int index = 0; index < queue.QueueSize; index++)
+        {
+            QueueRecord record = queue.GenerateRecord(index);
+            if (!deletedQueueIds.Contains(record.Id))
+            {
+                records.Add(record);
+            }
+        }
+
+        return records;
+    }
+
+    private static QueueListResponse Page(IReadOnlyList<QueueRecord> records, int page, int pageSize)
+    {
+        int resolvedPage = page < 1 ? 1 : page;
+        int resolvedSize = pageSize < 1 ? 200 : pageSize;
+        long start = (long)(resolvedPage - 1) * resolvedSize;
+        if (start >= records.Count)
+        {
+            return new QueueListResponse { TotalRecords = records.Count, Records = [] };
+        }
+
+        int count = Math.Min(resolvedSize, records.Count - (int)start);
+        List<QueueRecord> pageRecords = new(count);
+        for (int offset = 0; offset < count; offset++)
+        {
+            pageRecords.Add(records[(int)start + offset]);
+        }
+
+        return new QueueListResponse { TotalRecords = records.Count, Records = pageRecords };
     }
 
     private static IResult BuildWantedResponse(
