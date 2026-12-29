@@ -70,6 +70,44 @@ public static class DockerCli
         }
     }
 
+    public static async Task RunEphemeralAsync(string image, string volumesFromContainer, IReadOnlyList<string> arguments)
+    {
+        ProcessStartInfo psi = new()
+        {
+            FileName = "docker",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        psi.ArgumentList.Add("run");
+        psi.ArgumentList.Add("--rm");
+        psi.ArgumentList.Add("--user");
+        psi.ArgumentList.Add("0");
+        psi.ArgumentList.Add("--volumes-from");
+        psi.ArgumentList.Add(volumesFromContainer);
+        psi.ArgumentList.Add("--entrypoint");
+        psi.ArgumentList.Add("dotnet");
+        psi.ArgumentList.Add(image);
+        psi.ArgumentList.Add("Cleanuparr.StressTests.dll");
+        foreach (string argument in arguments)
+        {
+            psi.ArgumentList.Add(argument);
+        }
+
+        using Process process = Process.Start(psi)
+            ?? throw new InvalidOperationException("failed to start docker");
+        Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        string stdout = await stdoutTask;
+        string stderr = await stderrTask;
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"docker run {image} failed ({process.ExitCode}): {stderr} {stdout}".Trim());
+        }
+    }
+
     public static async Task<DateTimeOffset> RestartAndReadStartedAtAsync(string container)
     {
         await RunDockerAsync("restart", container);

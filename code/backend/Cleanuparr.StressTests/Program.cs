@@ -1,4 +1,5 @@
 using Cleanuparr.StressTests.Driver;
+using Cleanuparr.StressTests.Files;
 using Cleanuparr.StressTests.Mock;
 using Cleanuparr.StressTests.Seeder;
 using Cleanuparr.StressTests.Summary;
@@ -35,7 +36,9 @@ switch (mode)
         return await SeederEntryPoint.RunAsync(rest.ToArray());
     case "summary":
         return await SummaryEntryPoint.RunAsync(rest.ToArray());
+    case "files":
+        return await FilesEntryPoint.RunAsync(rest.ToArray());
     default:
-        await Console.Error.WriteLineAsync("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary> [options]");
+        await Console.Error.WriteLineAsync("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary|files> [options]");
         return 2;
 }
