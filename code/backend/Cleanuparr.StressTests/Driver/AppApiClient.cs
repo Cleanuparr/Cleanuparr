@@ -130,7 +130,6 @@ public sealed class AppApiClient
         string token = doc.RootElement.GetProperty("tokens").GetProperty("accessToken").GetString()
             ?? throw new InvalidOperationException("login response missing accessToken");
 
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         _token = token;
         _tokenObtainedAt = _timeProvider.GetUtcNow();
     }
@@ -166,6 +165,11 @@ public sealed class AppApiClient
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request)
     {
         await EnsureFreshTokenAsync();
+        if (_token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        }
+
         return await _http.SendAsync(request);
     }
 

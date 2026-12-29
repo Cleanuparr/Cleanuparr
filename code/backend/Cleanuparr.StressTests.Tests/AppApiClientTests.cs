@@ -46,6 +46,20 @@ public sealed class AppApiClientTests
         handler.LoginCount.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task Token_travels_on_each_request_and_not_on_the_shared_client_headers()
+    {
+        StubHandler handler = new();
+        using HttpClient http = new(handler) { BaseAddress = new Uri("http://localhost") };
+        AppApiClient client = new(http, new ManualTimeProvider(Start));
+
+        await client.LoginAsync("admin", "secret");
+        (await client.GetStatusCodeAsync("/api/jobs")).ShouldBe(200);
+
+        handler.AuthorizationHeaders.ShouldBe(["Bearer token-1"]);
+        http.DefaultRequestHeaders.Authorization.ShouldBeNull();
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private int _loginCount;
