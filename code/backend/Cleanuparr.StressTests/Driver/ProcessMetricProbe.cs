@@ -114,43 +114,31 @@ public sealed class ProcessMetricProbe
 
     private async Task<ProcessSample> ReadPsAsync()
     {
-        try
+        ProcessStartInfo info = new("ps")
         {
-            ProcessStartInfo info = new("ps")
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-            };
-            info.ArgumentList.Add("-o");
-            info.ArgumentList.Add("rss=,cputime=");
-            info.ArgumentList.Add("-p");
-            info.ArgumentList.Add(_pid.ToString(CultureInfo.InvariantCulture));
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        info.ArgumentList.Add("-o");
+        info.ArgumentList.Add("rss=,cputime=");
+        info.ArgumentList.Add("-p");
+        info.ArgumentList.Add(_pid.ToString(CultureInfo.InvariantCulture));
 
-            using Process process = Process.Start(info)
-                ?? throw new InvalidOperationException("failed to start ps");
-            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
-            Task<string> stderrTask = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            string stdout = await stdoutTask;
-            string stderr = await stderrTask;
+        using Process process = Process.Start(info)
+            ?? throw new InvalidOperationException("failed to start ps");
+        Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        string stdout = await stdoutTask;
+        string stderr = await stderrTask;
 
-            if (process.ExitCode != 0)
-            {
-                throw new InvalidOperationException($"ps exited with {process.ExitCode}: {stderr.Trim()}");
-            }
-
-            return ProcessMetricParser.ParsePsOutput(stdout);
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        if (process.ExitCode != 0)
         {
-            if (_mac)
-            {
-                return MacProcessInfo.Read(_pid);
-            }
-
-            throw;
+            throw new InvalidOperationException($"ps exited with {process.ExitCode}: {stderr.Trim()}");
         }
+
+        return ProcessMetricParser.ParsePsOutput(stdout);
     }
 
     private static long ReadClockTicks()

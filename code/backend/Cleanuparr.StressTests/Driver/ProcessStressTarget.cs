@@ -26,7 +26,7 @@ public sealed class ProcessStressTarget : IStressTarget
 
     public string MemoryMeasurement => OperatingSystem.IsLinux()
         ? "process RSS from /proc/<pid>/status (VmRSS), peak VmHWM"
-        : "process RSS from ps -o rss=,cputime= (libproc fallback), highest sample is peak";
+        : "process RSS from ps -o rss=,cputime=, highest sample is peak";
 
     public string DataRoot => _dataRoot
         ?? throw new InvalidOperationException("process target has not started");
