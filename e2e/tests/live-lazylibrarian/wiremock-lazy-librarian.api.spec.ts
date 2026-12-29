@@ -336,6 +336,16 @@ test.describe.serial('WireMock LazyLibrarian: Download Cleaner claims and Queue 
         })
         .toBeGreaterThan(0);
 
+      // The purge waits for the removal to finish, so a late search is recorded by then.
+      await api.general.patch({ dryRun: false });
+      await expect
+        .poll(async () => (await eventsFor(api, 'QueueItemDeleted', torrent.infoHash)).length, {
+          message: 'the dry-run events were not purged',
+          timeout: 60_000,
+          intervals: [500],
+        })
+        .toBe(0);
+
       const requests = await mocks.arr.findRequests({ method: 'GET', urlPath: '/api' });
       expect(apiCalls(requests, 'getDownloadProgress'), 'dry run queried download progress').toEqual([]);
       expect(apiCalls(requests, 'queueBook'), 'dry run reset the book').toEqual([]);
