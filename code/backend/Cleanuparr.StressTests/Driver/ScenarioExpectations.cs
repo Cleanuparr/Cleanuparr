@@ -51,14 +51,18 @@ public static class ScenarioExpectations
             .Where(change => !change.IsTag
                 && string.Equals(change.Category, targetCategory, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        if (relevant.Count != expectedHashes.Count * repeats)
+        HashSet<string> expected = new(expectedHashes, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, int> counts = new(StringComparer.OrdinalIgnoreCase);
+        foreach (CategoryChange change in relevant)
         {
-            return false;
+            counts[change.Hash] = counts.GetValueOrDefault(change.Hash) + 1;
+            if (!expected.Contains(change.Hash))
+            {
+                return false;
+            }
         }
 
-        HashSet<string> actualHashes = relevant
-            .Select(change => change.Hash)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return actualHashes.SetEquals(expectedHashes);
+        return counts.Count == expected.Count
+            && expected.All(hash => counts.GetValueOrDefault(hash) == repeats);
     }
 }

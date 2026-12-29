@@ -48,6 +48,35 @@ public sealed class ScenarioExpectationTests
     }
 
 
+
+    [Fact]
+    public void Every_expected_hash_must_appear_exactly_repeats_times()
+    {
+        HashSet<string> expected = new(StringComparer.OrdinalIgnoreCase) { "hash-a", "hash-b" };
+
+        ScenarioExpectations.CategoryChangesMatch(
+            expected,
+            [
+                new CategoryChange("hash-a", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-a", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-a", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-b", "cleanuparr-unlinked", false),
+            ],
+            "cleanuparr-unlinked",
+            2).ShouldBeFalse();
+
+        ScenarioExpectations.CategoryChangesMatch(
+            expected,
+            [
+                new CategoryChange("hash-a", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-a", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-b", "cleanuparr-unlinked", false),
+                new CategoryChange("hash-b", "cleanuparr-unlinked", false),
+            ],
+            "cleanuparr-unlinked",
+            2).ShouldBeTrue();
+    }
+
     [Fact]
     public void Long_run_jobs_pass_only_with_a_completed_run_and_no_failed_run()
     {
