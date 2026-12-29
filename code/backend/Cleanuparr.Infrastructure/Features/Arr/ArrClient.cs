@@ -548,6 +548,7 @@ public abstract class ArrClient : IArrClient
 
     protected virtual async Task<HttpResponseMessage> SendRequestAsync(HttpRequestMessage request)
     {
+        DryRunGuard.ThrowIfDryRun();
         HttpResponseMessage response = await _httpClient.SendAsync(request);
         
         response.EnsureSuccessStatusCode();
