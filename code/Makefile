@@ -147,6 +147,7 @@ STRESS_DISK_ENTRIES ?=
 STRESS_LOG_LEVEL ?= Information
 STRESS_IDLE_SECONDS ?= 120
 STRESS_LONG_RUN_MINUTES ?= 60
+STRESS_FEATURES ?=
 STRESS_MUTATE_MOCK ?= $(if $(filter long-run,$(STRESS_SCENARIO)),1,)
 STRESS_ALL_SCENARIOS ?= seeker-sonarr seeker-radarr cfsync-sonarr cfsync-radarr queue-cleaner malware-blocker download-cleaner api-pages event-cleanup startup idle
 STRESS_OUTPUT_ROOT ?= $(CURDIR)/stress-reports/$(STRESS_PROJECT_NAME)
@@ -163,7 +164,7 @@ export STRESS_ITEMS_TORRENTS STRESS_ITEMS_TORRENT_FILES STRESS_BLOCKED_FILE_SHAR
 export STRESS_PAGE_REQUESTS STRESS_PAGE_CONCURRENCY STRESS_EVENT_RETENTION_DAYS
 export STRESS_SEED STRESS_SEED_PRESET STRESS_PUID STRESS_PGID
 export STRESS_ARR_INSTANCES STRESS_CLIENT_INSTANCES STRESS_BLOCKLIST_PATTERNS STRESS_DISK_ENTRIES
-export STRESS_LOG_LEVEL STRESS_IDLE_SECONDS STRESS_LONG_RUN_MINUTES STRESS_MUTATE_MOCK
+export STRESS_LOG_LEVEL STRESS_IDLE_SECONDS STRESS_LONG_RUN_MINUTES STRESS_MUTATE_MOCK STRESS_FEATURES
 export STRESS_POSTGRES_USER STRESS_POSTGRES_PASS STRESS_POSTGRES_DB STRESS_POSTGRES_PORT
 
 .PHONY: stress-build-mock stress-build-app stress-seed stress-up stress-run stress-down stress stress-all stress-process
@@ -193,7 +194,7 @@ stress-run:
 		--mode driver --scenario $(STRESS_SCENARIO) --target $(STRESS_TARGET) \
 		--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 		--queue-items $(STRESS_ITEMS_QUEUE) --client $(STRESS_CLIENT) --seed $(STRESS_SEED) \
-		--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
+		--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) $(if $(STRESS_FEATURES),--features $(STRESS_FEATURES),) \
 		--app-url http://localhost:$(STRESS_APP_PORT) \
 		--mock-admin-url http://localhost:$(STRESS_MOCK_PORT) \
 		--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \
@@ -232,7 +233,7 @@ stress-process:
 			--mode driver --scenario $(STRESS_SCENARIO) --target process --config-dir "$$config" \
 			--items $(if $(filter %-radarr,$(STRESS_SCENARIO)),$(STRESS_ITEMS_MOVIES),$(STRESS_ITEMS_SERIES)) --episodes-per-series $(STRESS_ITEMS_EPISODES) \
 			--queue-items $(STRESS_ITEMS_QUEUE) --client $(STRESS_CLIENT) --seed $(STRESS_SEED) \
-			--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) \
+			--repeat $(STRESS_REPEAT) --output $(abspath $(STRESS_OUTPUT)) $(if $(STRESS_FEATURES),--features $(STRESS_FEATURES),) \
 			--app-url http://localhost:$(STRESS_APP_PORT) \
 			--mock-admin-url http://localhost:$(STRESS_MOCK_PORT) \
 			--db $(STRESS_DB) --postgres-host 127.0.0.1 --postgres-port $(STRESS_POSTGRES_PORT) \

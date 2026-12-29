@@ -268,6 +268,17 @@ Every scenario writes `checks` to `summary.json` and exits non-zero when an outc
 strikes written, items removed, files matched, cleanups published, events pruned, or a healthy
 app reached after a real workload.
 
+### Feature subsets
+
+`--features` or `STRESS_FEATURES` runs a comma-separated subset of `all-features`: `queue-cleaner`,
+`malware-blocker`, `download-cleaner`, `seeker` and `cfsync`. Unset runs all five; `cfsync`
+requires `seeker`. A subset report is named after its features (`all-features (seeker+cfsync)`),
+so `--mode summary` and `--mode compare` show each subset as its own scenario.
+
+```sh
+make stress-run STRESS_SCENARIO=all-features STRESS_FEATURES=seeker,cfsync
+```
+
 ## Metrics and reports
 
 Each run writes `summary.json` and `timeline.csv` under `code/stress-reports/<project>/<scenario>/`.

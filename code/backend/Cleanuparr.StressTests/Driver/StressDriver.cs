@@ -26,6 +26,11 @@ public static class StressDriver
         }
 
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
+        if (scenario.Kind is ScenarioKind.AllFeatures)
+        {
+            scenario = scenario with { Name = AllFeaturesSelection.FormatScenarioName(options.Features) };
+        }
+
         IStressTarget target = StressTargetFactory.Create(options);
 
         string? skipReason = GetSkipReason(options.Client, scenario.Kind);
@@ -724,35 +729,51 @@ public static class StressDriver
             "/downloads",
             index => DownloadsDirectoryForClient(options, target, index));
         Guid[] instanceIds = (await CreateArrInstancesAsync(api, options, scenario)).ToArray();
-        await api.UpdateQueueCleanerConfigAsync(true, "0 0 */6 * * ?");
-        await api.EnsureStallRuleAsync(StressTorrentRules.StallRuleName, StressTorrentRules.QueueMaxStrikes);
-        await api.EnsureSlowRuleAsync(StressTorrentRules.SlowRuleName, StressTorrentRules.QueueMaxStrikes, StressTorrentRules.SlowMinSpeed);
-        await api.UpdateMalwareBlockerConfigAsync($"{options.MockUrl.TrimEnd('/')}/stress/blocklist");
-        await api.UpdateDownloadCleanerConfigAsync();
-        for (int index = 0; index < clientIds.Count; index++)
+
+        if (options.Features.Contains(AllFeaturesFeature.QueueCleaner))
         {
-            await api.UpdateOrphanedFilesConfigAsync(
-                clientIds[index],
-                [DownloadsDirectoryForClient(options, target, index)],
-                OrphanedDirectoryForClient(options, target, index),
-                minFileAgeHours: 0);
-            await api.UpdateUnlinkedConfigAsync(
-                clientIds[index],
-                StressTorrentRules.Categories,
-                UnlinkedTargetCategory,
-                enabled: false);
+            await api.UpdateQueueCleanerConfigAsync(true, "0 0 */6 * * ?");
+            await api.EnsureStallRuleAsync(StressTorrentRules.StallRuleName, StressTorrentRules.QueueMaxStrikes);
+            await api.EnsureSlowRuleAsync(StressTorrentRules.SlowRuleName, StressTorrentRules.QueueMaxStrikes, StressTorrentRules.SlowMinSpeed);
         }
 
-        await api.UpdateSeekerConfigAsync(
-            BuildSeekerRequest(instanceIds, searchEnabled: true, proactiveSearchEnabled: true, useCustomFormatScore: false, useCutoff: false));
-
-        for (int index = 0; index < options.ClientInstances; index++)
+        if (options.Features.Contains(AllFeaturesFeature.MalwareBlocker))
         {
-            FilesOptions files = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Orphaned, index, options.ClientInstances);
-            await target.RunFilesHelperAsync(files);
+            await api.UpdateMalwareBlockerConfigAsync($"{options.MockUrl.TrimEnd('/')}/stress/blocklist");
         }
 
-        await Task.Delay(TimeSpan.FromSeconds(OrphanGraceSeconds));
+        if (options.Features.Contains(AllFeaturesFeature.DownloadCleaner))
+        {
+            await api.UpdateDownloadCleanerConfigAsync();
+            for (int index = 0; index < clientIds.Count; index++)
+            {
+                await api.UpdateOrphanedFilesConfigAsync(
+                    clientIds[index],
+                    [DownloadsDirectoryForClient(options, target, index)],
+                    OrphanedDirectoryForClient(options, target, index),
+                    minFileAgeHours: 0);
+                await api.UpdateUnlinkedConfigAsync(
+                    clientIds[index],
+                    StressTorrentRules.Categories,
+                    UnlinkedTargetCategory,
+                    enabled: false);
+            }
+
+            for (int index = 0; index < options.ClientInstances; index++)
+            {
+                FilesOptions files = FilesHelperRunner.BuildOptions(options, target.DataRoot, FilesLayout.Orphaned, index, options.ClientInstances);
+                await target.RunFilesHelperAsync(files);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(OrphanGraceSeconds));
+        }
+
+        if (options.Features.Contains(AllFeaturesFeature.Seeker))
+        {
+            await api.UpdateSeekerConfigAsync(
+                BuildSeekerRequest(instanceIds, searchEnabled: true, proactiveSearchEnabled: true, useCustomFormatScore: false, useCutoff: false));
+        }
+
         return instanceIds;
     }
 
@@ -1153,9 +1174,16 @@ public static class StressDriver
     {
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
         Guid[] instanceIds = await SetupAllFeaturesAsync(options, target, scenario, api);
-        long expectedOrphans = ExpectedOrphanCount(options, target);
-        Dictionary<long, long> beforeDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
-        Dictionary<long, long> beforeOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
+        bool withDownloadCleaner = options.Features.Contains(AllFeaturesFeature.DownloadCleaner);
+        long expectedOrphans = 0;
+        Dictionary<long, long> beforeDownloads = [];
+        Dictionary<long, long> beforeOrphaned = [];
+        if (withDownloadCleaner)
+        {
+            expectedOrphans = ExpectedOrphanCount(options, target);
+            beforeDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
+            beforeOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
+        }
 
         List<MemoryTimelinePoint> runTimeline = [];
         await target.ResetPeakAsync();
@@ -1165,15 +1193,20 @@ public static class StressDriver
         long? dbSizeBefore = await databaseProbe.ReadDatabaseSizeBytesAsync();
         Stopwatch clock = Stopwatch.StartNew();
 
-        List<(string JobType, Func<Task> Trigger)> jobs =
-        [
-            ("QueueCleaner", () => api.TriggerJobAsync("QueueCleaner")),
-            ("MalwareBlocker", () => api.TriggerJobAsync("MalwareBlocker")),
-            ("DownloadCleaner", () => api.TriggerJobAsync("DownloadCleaner")),
-            ("Seeker", () => api.TriggerJobAsync("Seeker")),
-            ("CustomFormatScoreSyncer", () => api.UpdateSeekerConfigAsync(
-                BuildSeekerRequest(instanceIds, searchEnabled: true, proactiveSearchEnabled: true, useCustomFormatScore: true, useCutoff: false))),
-        ];
+        List<(string JobType, Func<Task> Trigger)> jobs = [];
+        foreach (AllFeaturesFeature feature in options.Features)
+        {
+            jobs.Add(feature switch
+            {
+                AllFeaturesFeature.QueueCleaner => ("QueueCleaner", () => api.TriggerJobAsync("QueueCleaner")),
+                AllFeaturesFeature.MalwareBlocker => ("MalwareBlocker", () => api.TriggerJobAsync("MalwareBlocker")),
+                AllFeaturesFeature.DownloadCleaner => ("DownloadCleaner", () => api.TriggerJobAsync("DownloadCleaner")),
+                AllFeaturesFeature.Seeker => ("Seeker", () => api.TriggerJobAsync("Seeker")),
+                AllFeaturesFeature.CustomFormatScoreSync => ("CustomFormatScoreSyncer", () => api.UpdateSeekerConfigAsync(
+                    BuildSeekerRequest(instanceIds, searchEnabled: true, proactiveSearchEnabled: true, useCustomFormatScore: true, useCutoff: false))),
+                _ => throw new InvalidOperationException($"unhandled feature {feature}"),
+            });
+        }
 
         foreach ((string jobType, Func<Task> trigger) in jobs)
         {
@@ -1201,52 +1234,74 @@ public static class StressDriver
             timeline.Add(point with { Run = 1 });
         }
 
-        Dictionary<long, long> afterDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
-        Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
         DateTimeOffset scenarioStartedAt = startedAt;
 
-        TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
-        int effective = StressTorrentRules.EffectiveQueueItems(options);
-        int stalledItems = generator.GenerateTorrents()
-            .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.StalledDownloading);
-        int slowItems = generator.GenerateTorrents()
-            .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.SlowDownloading);
-        long stalledStrikes = await databaseProbe.CountStrikesAsync("stalled", scenarioStartedAt);
-        long slowStrikes = await databaseProbe.CountStrikesAsync("slowspeed", scenarioStartedAt);
+        if (options.Features.Contains(AllFeaturesFeature.QueueCleaner))
+        {
+            TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
+            int effective = StressTorrentRules.EffectiveQueueItems(options);
+            int stalledItems = generator.GenerateTorrents()
+                .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.StalledDownloading);
+            int slowItems = generator.GenerateTorrents()
+                .Count(torrent => torrent.Index < effective && torrent.Profile is TorrentLoadProfile.SlowDownloading);
+            long stalledStrikes = await databaseProbe.CountStrikesAsync("stalled", scenarioStartedAt);
+            long slowStrikes = await databaseProbe.CountStrikesAsync("slowspeed", scenarioStartedAt);
 
-        int blockedTorrents = StressTorrentRules.CountBlockedTorrents(generator, effective);
-        long marked = await databaseProbe.CountEventsByTypeAsync("downloadmarkedfordeletion", scenarioStartedAt);
-        long deleted = await WaitForCountAsync(
-            () => databaseProbe.CountEventsByTypeAsync("queueitemdeleted", scenarioStartedAt),
-            blockedTorrents,
-            TimeSpan.FromSeconds(60));
-        long searches = await databaseProbe.CountEventsByTypeAsync("searchtriggered", scenarioStartedAt);
-        long syncedScores = await databaseProbe.CountSyncedScoresAsync(scenarioStartedAt);
-        long movedOrphans = beforeDownloads[-1] - afterDownloads[-1];
-        long arrivedOrphans = afterOrphaned[-1] - beforeOrphaned[-1];
+            AddCheck(checks, failures, "all-features-queue-strikes",
+                ScenarioExpectations.StrikesMatch(stalledStrikes, stalledItems)
+                    && ScenarioExpectations.StrikesMatch(slowStrikes, slowItems),
+                $"expectedStalled={stalledItems} actualStalled={stalledStrikes} expectedSlow={slowItems} actualSlow={slowStrikes}");
+            scenarioMetrics["allFeaturesQueueStrikesStalled"] = stalledStrikes;
+            scenarioMetrics["allFeaturesQueueStrikesSlow"] = slowStrikes;
+        }
 
-        AddCheck(checks, failures, "all-features-queue-strikes",
-            ScenarioExpectations.StrikesMatch(stalledStrikes, stalledItems)
-                && ScenarioExpectations.StrikesMatch(slowStrikes, slowItems),
-            $"expectedStalled={stalledItems} actualStalled={stalledStrikes} expectedSlow={slowItems} actualSlow={slowStrikes}");
-        AddCheck(checks, failures, "all-features-malware-blocked",
-            blockedTorrents > 0 && marked == blockedTorrents && deleted == blockedTorrents,
-            $"expected={blockedTorrents} marked={marked} deleted={deleted}");
-        AddCheck(checks, failures, "all-features-orphans-moved",
-            expectedOrphans > 0 && movedOrphans == expectedOrphans && arrivedOrphans == expectedOrphans,
-            $"expected={expectedOrphans} moved={movedOrphans} arrived={arrivedOrphans}");
-        AddCheck(checks, failures, "all-features-seeker-searches", searches > 0, $"searches={searches}");
-        AddCheck(checks, failures, "all-features-cfsync-scores", syncedScores > 0, $"syncedScores={syncedScores}");
+        if (options.Features.Contains(AllFeaturesFeature.MalwareBlocker))
+        {
+            TorrentDataGenerator generator = StressTorrentRules.CreateGenerator(options);
+            int effective = StressTorrentRules.EffectiveQueueItems(options);
+            int blockedTorrents = StressTorrentRules.CountBlockedTorrents(generator, effective);
+            long marked = await databaseProbe.CountEventsByTypeAsync("downloadmarkedfordeletion", scenarioStartedAt);
+            long deleted = await WaitForCountAsync(
+                () => databaseProbe.CountEventsByTypeAsync("queueitemdeleted", scenarioStartedAt),
+                blockedTorrents,
+                TimeSpan.FromSeconds(60));
+
+            AddCheck(checks, failures, "all-features-malware-blocked",
+                blockedTorrents > 0 && marked == blockedTorrents && deleted == blockedTorrents,
+                $"expected={blockedTorrents} marked={marked} deleted={deleted}");
+            scenarioMetrics["allFeaturesMalwareBlocked"] = deleted;
+        }
+
+        if (withDownloadCleaner)
+        {
+            Dictionary<long, long> afterDownloads = await CountOrphanDirectoriesAsync(options, target, "downloads");
+            Dictionary<long, long> afterOrphaned = await CountOrphanDirectoriesAsync(options, target, "orphaned");
+            long movedOrphans = beforeDownloads[-1] - afterDownloads[-1];
+            long arrivedOrphans = afterOrphaned[-1] - beforeOrphaned[-1];
+
+            AddCheck(checks, failures, "all-features-orphans-moved",
+                expectedOrphans > 0 && movedOrphans == expectedOrphans && arrivedOrphans == expectedOrphans,
+                $"expected={expectedOrphans} moved={movedOrphans} arrived={arrivedOrphans}");
+            scenarioMetrics["allFeaturesOrphansMoved"] = movedOrphans;
+        }
+
+        if (options.Features.Contains(AllFeaturesFeature.Seeker))
+        {
+            long searches = await databaseProbe.CountEventsByTypeAsync("searchtriggered", scenarioStartedAt);
+            AddCheck(checks, failures, "all-features-seeker-searches", searches > 0, $"searches={searches}");
+            scenarioMetrics["allFeaturesSearches"] = searches;
+        }
+
+        if (options.Features.Contains(AllFeaturesFeature.CustomFormatScoreSync))
+        {
+            long syncedScores = await databaseProbe.CountSyncedScoresAsync(scenarioStartedAt);
+            AddCheck(checks, failures, "all-features-cfsync-scores", syncedScores > 0, $"syncedScores={syncedScores}");
+            scenarioMetrics["allFeaturesSyncedScores"] = syncedScores;
+        }
+
         AddCheck(checks, failures, "all-features-job-durations",
             jobDurations.Count == jobs.Count,
             $"jobs={string.Join(",", jobDurations.Keys.OrderBy(key => key, StringComparer.Ordinal))}");
-
-        scenarioMetrics["allFeaturesQueueStrikesStalled"] = stalledStrikes;
-        scenarioMetrics["allFeaturesQueueStrikesSlow"] = slowStrikes;
-        scenarioMetrics["allFeaturesMalwareBlocked"] = deleted;
-        scenarioMetrics["allFeaturesOrphansMoved"] = movedOrphans;
-        scenarioMetrics["allFeaturesSearches"] = searches;
-        scenarioMetrics["allFeaturesSyncedScores"] = syncedScores;
     }
 
     private static async Task<long?> TriggerAndWaitAsync(

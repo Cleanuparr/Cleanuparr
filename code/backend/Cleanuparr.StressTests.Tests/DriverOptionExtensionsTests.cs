@@ -20,6 +20,7 @@ public sealed class DriverOptionExtensionsTests
         "STRESS_PGID",
         "STRESS_MOCK_IMAGE",
         "STRESS_MOCK_ADMIN_URL",
+        "STRESS_FEATURES",
     ];
 
     [Fact]

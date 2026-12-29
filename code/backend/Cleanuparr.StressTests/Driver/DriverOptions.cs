@@ -47,7 +47,8 @@ public sealed record DriverOptions(
     string? AppBinary,
     string AppImage,
     int AppPort,
-    string? ConfigDir)
+    string? ConfigDir,
+    IReadOnlyList<AllFeaturesFeature> Features)
 {
     public static DriverOptions? Parse(string[] args)
     {
@@ -73,7 +74,7 @@ public sealed record DriverOptions(
 
         if (!map.TryGetValue("--scenario", out string? scenario) || !map.TryGetValue("--output", out string? output))
         {
-            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--torrents N] [--files-per-torrent N] [--blocked-file-share F] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--page-requests N] [--page-concurrency N] [--event-retention-days N] [--client qbittorrent|transmission|deluge|utorrent|rtorrent|sabnzbd|amule] [--library small|medium|large] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...] [--log-level Information] [--blocklist-patterns N] [--disk-entries N] [--arr-instances N] [--client-instances N] [--idle-seconds N] [--long-run-minutes N] [--mock-admin-url ...] [--mock-image ...]");
+            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--torrents N] [--files-per-torrent N] [--blocked-file-share F] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--page-requests N] [--page-concurrency N] [--event-retention-days N] [--client qbittorrent|transmission|deluge|utorrent|rtorrent|sabnzbd|amule] [--library small|medium|large] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...] [--log-level Information] [--blocklist-patterns N] [--disk-entries N] [--arr-instances N] [--client-instances N] [--idle-seconds N] [--long-run-minutes N] [--features queue-cleaner,malware-blocker,download-cleaner,seeker,cfsync] [--mock-admin-url ...] [--mock-image ...]");
             return null;
         }
 
@@ -90,7 +91,21 @@ public sealed record DriverOptions(
         };
 
         string projectName = Environment.GetEnvironmentVariable("STRESS_PROJECT_NAME") ?? "cleanuparr-stress";
-        bool isRadarr = ScenarioDescriptor.Resolve(scenario).ArrType == "radarr";
+        ScenarioDescriptor descriptor = ScenarioDescriptor.Resolve(scenario);
+        bool isRadarr = descriptor.ArrType == "radarr";
+        string? featuresRaw = map.GetValueOrDefault("--features") ?? Environment.GetEnvironmentVariable("STRESS_FEATURES");
+        if (!string.IsNullOrWhiteSpace(featuresRaw) && descriptor.Kind is not ScenarioKind.AllFeatures)
+        {
+            Console.Error.WriteLine("--features applies to the all-features scenario only");
+            return null;
+        }
+
+        if (!AllFeaturesSelection.TryParse(featuresRaw, out IReadOnlyList<AllFeaturesFeature> features, out string featuresError))
+        {
+            Console.Error.WriteLine(featuresError);
+            return null;
+        }
+
         int repeat = ParseInt(map, "--repeat", "STRESS_REPEAT", null, 1);
         if (repeat < 1)
         {
@@ -247,7 +262,8 @@ public sealed record DriverOptions(
             appBinary,
             map.GetValueOrDefault("--app-image", Environment.GetEnvironmentVariable("STRESS_APP_IMAGE") ?? $"{projectName}-app"),
             appPort,
-            configDir);
+            configDir,
+            features);
     }
 
     private static DownloadClientTypeName ParseClient(string? raw)
