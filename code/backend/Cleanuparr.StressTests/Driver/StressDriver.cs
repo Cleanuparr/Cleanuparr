@@ -25,6 +25,7 @@ public static class StressDriver
             return 2;
         }
 
+        DateTimeOffset driverStartedAt = DateTimeOffset.UtcNow;
         ScenarioDescriptor scenario = ScenarioDescriptor.Resolve(options.Scenario);
         if (scenario.Kind is ScenarioKind.AllFeatures)
         {
@@ -50,8 +51,8 @@ public static class StressDriver
         {
             DateTimeOffset appStartedAt = await target.ReadStartedAtAsync();
             await Console.Out.WriteLineAsync($"waiting for app at {options.AppUrl}");
-            DateTimeOffset healthyAt = await api.WaitForHealthAsync(TimeSpan.FromMinutes(3));
-            double initialStartupMs = Math.Max(0, (healthyAt - appStartedAt).TotalMilliseconds);
+            HealthWaitResult health = await api.WaitForHealthResultAsync(TimeSpan.FromMinutes(3));
+            double? initialStartupMs = ComputeInitialStartupMs(driverStartedAt, appStartedAt, health);
 
             List<string> failures = [];
             List<ScenarioCheck> checks = [];
@@ -1558,6 +1559,19 @@ public static class StressDriver
             $"cleanupMs={cleanupMs:0.##} startedAt={startedAt:O} doneAt={doneAt:O}");
     }
 
+    public static double? ComputeInitialStartupMs(
+        DateTimeOffset driverStartedAt,
+        DateTimeOffset appStartedAt,
+        HealthWaitResult health)
+    {
+        if (health.FirstCheckSucceeded && appStartedAt < driverStartedAt)
+        {
+            return null;
+        }
+
+        return Math.Max(0, (health.HealthyAt - appStartedAt).TotalMilliseconds);
+    }
+
     private static async Task RunStartupScenarioAsync(
         DriverOptions options,
         IStressTarget target,
@@ -1725,11 +1739,11 @@ public static class StressDriver
         Dictionary<string, double> jobDurations,
         Dictionary<string, long> eventsBefore,
         Dictionary<string, long> eventsAfter,
-        double initialStartupMs)
+        double? initialStartupMs)
     {
         string? gitSha = await target.TryReadRevisionAsync();
         long? appSizeBytes = await TryReadAppSizeAsync(target);
-        double startupMs = scenarioMetrics.TryGetValue("startupMs", out double scenarioStartupMs)
+        double? startupMs = scenarioMetrics.TryGetValue("startupMs", out double scenarioStartupMs)
             ? scenarioStartupMs
             : initialStartupMs;
         long? memoryAfterOneMinute = scenarioMetrics.TryGetValue("startupMemoryAfterOneMinuteBytes", out double oneMinuteBytes)
@@ -1776,7 +1790,7 @@ public static class StressDriver
         Dictionary<string, long> eventsBefore,
         Dictionary<string, long> eventsAfter,
         long? appSizeBytes,
-        double startupMs,
+        double? startupMs,
         long? memoryAfterOneMinute)
     {
         StressRunMetrics? first = runs.Count > 0 ? runs[0] : null;

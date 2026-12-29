@@ -28,7 +28,14 @@ public sealed class AppApiClient
 
     public async Task<DateTimeOffset> WaitForHealthAsync(TimeSpan timeout, int pollIntervalMs = 2000)
     {
+        HealthWaitResult result = await WaitForHealthResultAsync(timeout, pollIntervalMs);
+        return result.HealthyAt;
+    }
+
+    public async Task<HealthWaitResult> WaitForHealthResultAsync(TimeSpan timeout, int pollIntervalMs = 2000)
+    {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
+        bool firstCheck = true;
         while (true)
         {
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
@@ -43,7 +50,7 @@ public sealed class AppApiClient
                 using HttpResponseMessage res = await _http.GetAsync("/health", attempt.Token);
                 if (res.IsSuccessStatusCode)
                 {
-                    return DateTimeOffset.UtcNow;
+                    return new HealthWaitResult(DateTimeOffset.UtcNow, firstCheck);
                 }
             }
             catch (HttpRequestException)
@@ -55,6 +62,7 @@ public sealed class AppApiClient
                 // slow answer, the deadline check above decides whether to retry
             }
 
+            firstCheck = false;
             remaining = deadline - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero)
             {
