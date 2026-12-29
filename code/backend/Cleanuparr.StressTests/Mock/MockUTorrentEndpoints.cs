@@ -147,7 +147,7 @@ public sealed class MockUTorrentEndpoints
         return body;
     }
 
-    private static object?[] BuildTorrentRow(TorrentData torrent)
+    private object?[] BuildTorrentRow(TorrentData torrent)
     {
         int progress = (int)Math.Round(torrent.Progress * 1000.0);
         int ratioRaw = (int)Math.Round(torrent.Ratio * 1000.0);
@@ -179,7 +179,7 @@ public sealed class MockUTorrentEndpoints
             string.Empty,
             string.Empty,
             torrent.AddedOn.ToUnixTimeSeconds(),
-            torrent.IsCompleted ? torrent.CompletedOn?.ToUnixTimeSeconds() ?? 0 : 0,
+            _source.FinishedUnix(torrent),
             string.Empty,
             torrent.SavePath,
         ];

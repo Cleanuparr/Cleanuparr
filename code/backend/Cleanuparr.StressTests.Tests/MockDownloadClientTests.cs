@@ -218,6 +218,7 @@ public sealed class MockDownloadClientTests
             files.ShouldNotBeNull();
             files.Count.ShouldBe(FilesPerTorrent);
             labels.ShouldContain("stress-cat-0");
+            ShouldKeepSeedingTimes(expected, all.ToDictionary(item => item.Hash, item => item.DateCompletedDateTime));
         }
     }
 
@@ -246,6 +247,9 @@ public sealed class MockDownloadClientTests
             single.Name.ShouldBe(expected[0].Name);
             files.Count.ShouldBe(FilesPerTorrent);
             trackers.ShouldContain(expected[0].TrackerUrl);
+            ShouldKeepSeedingTimes(expected, all.ToDictionary(
+                item => item.Hash,
+                item => item.TimestampFinished > 0 ? DateTimeOffset.FromUnixTimeSeconds(item.TimestampFinished) : (DateTimeOffset?)null));
         }
     }
 
@@ -351,6 +355,18 @@ public sealed class MockDownloadClientTests
             {
                 Collect(node.Contents, files);
             }
+        }
+    }
+
+    private static void ShouldKeepSeedingTimes(List<TorrentData> expected, Dictionary<string, DateTimeOffset?> completedByHash)
+    {
+        List<TorrentData> completed = expected.Where(torrent => torrent.IsCompleted).ToList();
+        completed.ShouldNotBeEmpty();
+        completedByHash.Count(pair => pair.Value is not null).ShouldBe(completed.Count);
+        foreach (TorrentData torrent in completed)
+        {
+            double seconds = (DateTimeOffset.UtcNow - completedByHash[torrent.Hash]!.Value).TotalSeconds;
+            seconds.ShouldBe(torrent.SeedingTimeSeconds, 60);
         }
     }
 }

@@ -279,7 +279,7 @@ public sealed class MockRTorrentEndpoints
         return new XElement("value", new XElement("array", new XElement("data", cells)));
     }
 
-    private static object GetTorrentField(TorrentData torrent, string field)
+    private object GetTorrentField(TorrentData torrent, string field)
     {
         string name = field.TrimEnd('=');
         return name switch
@@ -293,7 +293,7 @@ public sealed class MockRTorrentEndpoints
             "d.ratio" => (long)Math.Round(torrent.Ratio * 1000.0),
             "d.state" => 1L,
             "d.complete" => torrent.IsCompleted ? 1L : 0L,
-            "d.timestamp.finished" => torrent.IsCompleted ? torrent.CompletedOn?.ToUnixTimeSeconds() ?? 0L : 0L,
+            "d.timestamp.finished" => _source.FinishedUnix(torrent),
             "d.custom1" => torrent.Category,
             "d.base_path" => $"{torrent.SavePath}/{torrent.Name}",
             "d.directory" => torrent.SavePath,

@@ -13,6 +13,7 @@ public sealed class MockClientSource
     private readonly Lazy<IReadOnlyList<TorrentData>> _torrents;
     private readonly ConcurrentDictionary<string, Lazy<byte[]>> _bodyCache = new(StringComparer.Ordinal);
     private readonly bool _mutable;
+    private readonly long _nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     private readonly object _gate = new();
     private readonly HashSet<string> _deleted = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _categories = new(StringComparer.OrdinalIgnoreCase);
@@ -89,6 +90,11 @@ public sealed class MockClientSource
             _bodyCache.Clear();
         }
     }
+
+    /// <summary>
+    /// Completion time for clients whose seeding time the app derives from it.
+    /// </summary>
+    public long FinishedUnix(TorrentData torrent) => torrent.IsCompleted ? _nowUnix - torrent.SeedingTimeSeconds : 0;
 
     public IReadOnlyList<TorrentFileData> Files(long index) => _generator.GenerateFiles(index);
 
