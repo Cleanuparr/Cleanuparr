@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
@@ -87,7 +88,7 @@ public sealed class DryRunGuardClientWrapperTests
     [Fact]
     public async Task WritesInLiveRun_SendARequest()
     {
-        RecordingHandler handler = new();
+        RecordingHandler handler = new() { AnswerSetupRequests = true };
         ContextProvider.SetDryRun(false);
 
         foreach ((Type interfaceType, object wrapper, HashSet<string> reads) in CreateCases(handler))
@@ -220,14 +221,49 @@ public sealed class DryRunGuardClientWrapperTests
 
     private sealed class RecordingHandler : HttpMessageHandler
     {
+        public bool AnswerSetupRequests { get; init; }
+
         public int RequestCount { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            if (AnswerSetupRequests && CreateSetupResponse(request.RequestUri!.AbsolutePath) is { } response)
+            {
+                return Task.FromResult(response);
+            }
+
             RequestCount++;
-            throw new InvalidOperationException("a request was sent during a dry run");
+            throw new InvalidOperationException("a request was sent");
+        }
+
+        private static HttpResponseMessage? CreateSetupResponse(string path)
+        {
+            // The qBittorrent library asks the old API first, and a 404 sends it to the current one.
+            if (path.EndsWith("/version/api", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            if (path.EndsWith("/app/webapiVersion", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage { Content = new StringContent("2.11.4") };
+            }
+
+            if (path.EndsWith("/auth/login", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage { Content = new StringContent("""{"token":"token","role":"admin"}""") };
+            }
+
+            if (path.EndsWith("/gui/token.html", StringComparison.Ordinal))
+            {
+                HttpResponseMessage response = new() { Content = new StringContent("<div id='token'>token</div>") };
+                response.Headers.Add("Set-Cookie", "GUID=guid; path=/");
+                return response;
+            }
+
+            return null;
         }
     }
 }
