@@ -11,6 +11,7 @@ using Cleanuparr.Infrastructure.Features.DownloadRemover.Models;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Features.LazyLibrarian;
 using Cleanuparr.Infrastructure.Helpers;
+using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Seeker;
 using Cleanuparr.Persistence.Models.State;
@@ -29,6 +30,7 @@ public sealed class QueueItemRemover : IQueueItemRemover
     private readonly EventsContext _eventsContext;
     private readonly DataContext _dataContext;
     private readonly ILazyLibrarianService _lazyLibrarianService;
+    private readonly IDryRunInterceptor _dryRunInterceptor;
 
     public QueueItemRemover(
         ILogger<QueueItemRemover> logger,
@@ -37,7 +39,8 @@ public sealed class QueueItemRemover : IQueueItemRemover
         IEventPublisher eventPublisher,
         EventsContext eventsContext,
         DataContext dataContext,
-        ILazyLibrarianService lazyLibrarianService
+        ILazyLibrarianService lazyLibrarianService,
+        IDryRunInterceptor dryRunInterceptor
     )
     {
         _logger = logger;
@@ -47,6 +50,7 @@ public sealed class QueueItemRemover : IQueueItemRemover
         _eventsContext = eventsContext;
         _dataContext = dataContext;
         _lazyLibrarianService = lazyLibrarianService;
+        _dryRunInterceptor = dryRunInterceptor;
     }
 
     public async Task RemoveQueueItemAsync(QueueItemRemoveRequest request)
@@ -129,13 +133,16 @@ public sealed class QueueItemRemover : IQueueItemRemover
 
         SetRemovalContext(request, target, InstanceType.LazyLibrarian);
 
-        bool snatchCleared = await TryClearSnatchAsync(request, target);
+        bool isDryRun = await _dryRunInterceptor.IsDryRunEnabled();
+        bool snatchCleared = await TryClearSnatchAsync(request, target, isDryRun);
 
         bool sent = await _lazyLibrarianService.ResetItemAsync(request.Instance, item);
         await MarkDownloadRemovedAsync(target.DownloadId, sent);
 
+        string prefix = isDryRun ? "[DRY RUN] " : string.Empty;
+
         _logger.LogInformation(
-            "queue item reset in LazyLibrarian with reason {Reason} | {Url} | {Title}",
+            prefix + "queue item reset in LazyLibrarian with reason {Reason} | {Url} | {Title}",
             request.DeleteReason.ToString(), request.Instance.Url, target.Title
         );
 
@@ -155,7 +162,7 @@ public sealed class QueueItemRemover : IQueueItemRemover
         await _lazyLibrarianService.TriggerSearchAsync(request.Instance, item);
 
         _logger.LogInformation(
-            "book search triggered | {Url} | book id: {Id}",
+            prefix + "book search triggered | {Url} | book id: {Id}",
             request.Instance.Url, string.Join(',', item.Books.Select(book => book.BookId))
         );
     }
@@ -164,7 +171,7 @@ public sealed class QueueItemRemover : IQueueItemRemover
     /// LazyLibrarian marks the wanted row aborted when it polls the client and finds nothing.
     /// Progress -1 means it did. Anything else leaves the row snatched, which blocks the search.
     /// </summary>
-    private async Task<bool> TryClearSnatchAsync(QueueItemRemoveRequest request, LazyLibrarianRemovalTarget target)
+    private async Task<bool> TryClearSnatchAsync(QueueItemRemoveRequest request, LazyLibrarianRemovalTarget target, bool isDryRun)
     {
         if (!target.RemovedFromClient)
         {
@@ -174,6 +181,11 @@ public sealed class QueueItemRemover : IQueueItemRemover
             );
 
             return false;
+        }
+
+        if (isDryRun)
+        {
+            return true;
         }
 
         LazyLibrarianDownloadProgress? progress =
