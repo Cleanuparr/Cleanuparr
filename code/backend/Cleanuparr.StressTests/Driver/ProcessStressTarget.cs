@@ -291,25 +291,18 @@ public sealed class ProcessStressTarget : IStressTarget
             WorkingDirectory = Path.GetDirectoryName(binaryPath) ?? Environment.CurrentDirectory,
             UseShellExecute = false,
         };
-        info.Environment["CLEANUPARR_CONFIG_PATH"] = _configDir;
-        info.Environment["PORT"] = _options.AppPort.ToString(CultureInfo.InvariantCulture);
-        info.Environment["BIND_ADDRESS"] = "127.0.0.1";
-        info.Environment["Logging__LogLevel__Default"] = "Warning";
-        // app image uses polling too; FSEvents can stall in sandboxed runs
-        info.Environment["DOTNET_USE_POLLING_FILE_WATCHER"] = "true";
-        info.Environment.Remove("DOTNET_RUNNING_IN_CONTAINER");
-        if (_options.DatabaseProvider is DatabaseProvider.Postgres)
+        string logsDir = Path.Combine(_tempRoot ?? throw new InvalidOperationException("process target has no temp root"), "logs");
+        Directory.CreateDirectory(logsDir);
+        foreach (KeyValuePair<string, string?> pair in BuildAppEnvironment(_options, logsDir, _configDir))
         {
-            info.Environment["DATABASE_PROVIDER"] = "postgres";
-            info.Environment["POSTGRES_HOST"] = _options.PostgresHost;
-            info.Environment["POSTGRES_PORT"] = _options.PostgresPort;
-            info.Environment["POSTGRES_USER"] = _options.PostgresUser;
-            info.Environment["POSTGRES_PASS"] = _options.PostgresPassword;
-            info.Environment["POSTGRES_DB"] = _options.PostgresDatabase;
-        }
-        else
-        {
-            info.Environment["DATABASE_PROVIDER"] = "sqlite";
+            if (pair.Value is null)
+            {
+                info.Environment.Remove(pair.Key);
+            }
+            else
+            {
+                info.Environment[pair.Key] = pair.Value;
+            }
         }
 
         Process process = new() { StartInfo = info };
@@ -330,6 +323,40 @@ public sealed class ProcessStressTarget : IStressTarget
             process.Dispose();
             throw;
         }
+    }
+
+    public static Dictionary<string, string?> BuildAppEnvironment(
+        DriverOptions options,
+        string logsDir,
+        string configDir)
+    {
+        Dictionary<string, string?> environment = new(StringComparer.Ordinal)
+        {
+            ["CLEANUPARR_CONFIG_PATH"] = configDir,
+            ["CLEANUPARR_LOGS_PATH"] = logsDir,
+            ["PORT"] = options.AppPort.ToString(CultureInfo.InvariantCulture),
+            ["BIND_ADDRESS"] = "127.0.0.1",
+            ["Logging__LogLevel__Default"] = "Warning",
+            // app image uses polling too; FSEvents can stall in sandboxed runs
+            ["DOTNET_USE_POLLING_FILE_WATCHER"] = "true",
+            ["DOTNET_RUNNING_IN_CONTAINER"] = null,
+        };
+
+        if (options.DatabaseProvider is DatabaseProvider.Postgres)
+        {
+            environment["DATABASE_PROVIDER"] = "postgres";
+            environment["POSTGRES_HOST"] = options.PostgresHost;
+            environment["POSTGRES_PORT"] = options.PostgresPort;
+            environment["POSTGRES_USER"] = options.PostgresUser;
+            environment["POSTGRES_PASS"] = options.PostgresPassword;
+            environment["POSTGRES_DB"] = options.PostgresDatabase;
+        }
+        else
+        {
+            environment["DATABASE_PROVIDER"] = "sqlite";
+        }
+
+        return environment;
     }
 
     private async Task StopAppAsync()

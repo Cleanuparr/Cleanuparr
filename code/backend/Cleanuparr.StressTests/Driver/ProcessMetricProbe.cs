@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -6,12 +7,13 @@ namespace Cleanuparr.StressTests.Driver;
 
 public sealed class ProcessMetricProbe
 {
-    private static readonly Lazy<long> ClockTicks = new(ReadClockTicks);
+    private static readonly Lazy<long> ClockTicks = new(() => ReadClockTicks("getconf"));
 
     private readonly int _pid;
     private readonly bool _linux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
     private readonly bool _mac = RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
     private long _highestSampleBytes;
+    private bool _kernelPeakReset;
 
     public ProcessMetricProbe(int pid)
     {
@@ -21,11 +23,13 @@ public sealed class ProcessMetricProbe
     public async Task ResetPeakAsync()
     {
         _highestSampleBytes = 0;
+        _kernelPeakReset = false;
         if (_linux)
         {
             try
             {
                 await File.WriteAllTextAsync($"/proc/{_pid}/clear_refs", "5\n");
+                _kernelPeakReset = true;
             }
             catch (IOException)
             {
@@ -36,6 +40,11 @@ public sealed class ProcessMetricProbe
                 // clearing the high-water mark is best effort on kernels without clear_refs
             }
         }
+    }
+
+    public static long SelectPeak(bool kernelPeakReset, long kernelPeakBytes, long highestSampleBytes)
+    {
+        return kernelPeakReset ? kernelPeakBytes : highestSampleBytes;
     }
 
     public async Task<long> ReadRssBytesAsync()
@@ -63,7 +72,8 @@ public sealed class ProcessMetricProbe
         if (_linux)
         {
             string status = await ReadFileAsync($"/proc/{_pid}/status");
-            return ProcessMetricParser.ParseProcStatusBytes(status, "VmHWM");
+            long kernelPeak = ProcessMetricParser.ParseProcStatusBytes(status, "VmHWM");
+            return SelectPeak(_kernelPeakReset, kernelPeak, _highestSampleBytes);
         }
 
         if (_mac)
@@ -141,11 +151,11 @@ public sealed class ProcessMetricProbe
         return ProcessMetricParser.ParsePsOutput(stdout);
     }
 
-    private static long ReadClockTicks()
+    public static long ReadClockTicks(string executable)
     {
         try
         {
-            ProcessStartInfo info = new("getconf")
+            ProcessStartInfo info = new(executable)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -163,7 +173,7 @@ public sealed class ProcessMetricProbe
                 return ticks;
             }
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
             // getconf is unavailable, fall back to the usual Linux clock tick rate
         }

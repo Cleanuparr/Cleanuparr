@@ -203,15 +203,18 @@ public sealed record DriverOptions(
             }
         }
 
-        string appUrl = map.GetValueOrDefault(
-            "--app-url",
-            Environment.GetEnvironmentVariable("STRESS_APP_URL")
-                ?? $"http://localhost:{Environment.GetEnvironmentVariable("STRESS_APP_PORT") ?? "5000"}");
         int appPort = ParseInt(map, "--app-port", "STRESS_APP_PORT", null, 0);
+        string? explicitAppUrl = map.GetValueOrDefault("--app-url") ?? Environment.GetEnvironmentVariable("STRESS_APP_URL");
         if (appPort <= 0)
         {
-            appPort = Uri.TryCreate(appUrl, UriKind.Absolute, out Uri? appUri) && appUri.Port > 0 ? appUri.Port : 5000;
+            appPort = explicitAppUrl is not null
+                && Uri.TryCreate(explicitAppUrl, UriKind.Absolute, out Uri? appUri)
+                && appUri.Port > 0
+                ? appUri.Port
+                : 5000;
         }
+
+        string appUrl = explicitAppUrl ?? $"http://localhost:{appPort}";
 
         int mockPort = TryParseInt(Environment.GetEnvironmentVariable("STRESS_MOCK_PORT")) ?? 9100;
         string mockUrl = map.GetValueOrDefault(
