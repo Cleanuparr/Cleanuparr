@@ -57,7 +57,7 @@ public sealed class DriverOptionExtensionsTests
     }
 
     [Fact]
-    public void New_options_have_defaults_and_disk_entries_default_to_ten_times_torrents()
+    public void New_options_have_defaults_and_disk_entries_default_to_a_quarter_more_than_the_torrent_files()
     {
         Dictionary<string, string?> previous = SnapshotEnvironment();
         try
@@ -68,7 +68,7 @@ public sealed class DriverOptionExtensionsTests
             }
 
             DriverOptions? options = DriverOptions.Parse(
-                ["--scenario", "idle", "--output", "out", "--torrents", "37"]);
+                ["--scenario", "idle", "--output", "out", "--torrents", "37", "--files-per-torrent", "8"]);
 
             options.ShouldNotBeNull();
             options.ArrInstances.ShouldBe(1);

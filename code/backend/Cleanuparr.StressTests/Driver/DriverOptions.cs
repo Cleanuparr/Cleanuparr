@@ -147,7 +147,7 @@ public sealed record DriverOptions(
             queueRecords: ParseNullableInt(map, "--queue-items", "STRESS_ITEMS_QUEUE"));
 
         int diskEntries = ParseNullableInt(map, "--disk-entries", "STRESS_DISK_ENTRIES")
-            ?? checked(sizes.Torrents * 10);
+            ?? checked(sizes.Torrents * Math.Max(1, sizes.FilesPerTorrent) * 5 / 4);
         if (diskEntries < 1)
         {
             Console.Error.WriteLine("--disk-entries must be at least 1");

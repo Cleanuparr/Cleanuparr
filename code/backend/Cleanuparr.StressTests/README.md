@@ -108,7 +108,7 @@ standalone.
 | `STRESS_ARR_INSTANCES` | `1` | Arr instances registered by the driver. |
 | `STRESS_CLIENT_INSTANCES` | `1` | Download client instances registered by the driver. |
 | `STRESS_BLOCKLIST_PATTERNS` | `5000` | Lines in the generated blocklist for `malware-blocker-patterns`. |
-| `STRESS_DISK_ENTRIES` | `10 x STRESS_ITEMS_TORRENTS` | Files in the downloads folder for `orphaned-files` and `hardlinks`. |
+| `STRESS_DISK_ENTRIES` | `1.25 x STRESS_ITEMS_TORRENTS x STRESS_ITEMS_TORRENT_FILES` | Files in the downloads folder for `orphaned-files` and `hardlinks`. |
 | `STRESS_LOG_LEVEL` | `Information` | Log level set through the general settings API before every scenario; written to `summary.json` as `logLevel`. |
 | `STRESS_IDLE_SECONDS` | `120` | Sampling window of `idle`. |
 | `STRESS_LONG_RUN_MINUTES` | `60` | Duration of `long-run`. |

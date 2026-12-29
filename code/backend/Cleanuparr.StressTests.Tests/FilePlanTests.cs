@@ -1,10 +1,13 @@
 using Cleanuparr.StressTests.Common;
+using Cleanuparr.StressTests.Driver;
+using Cleanuparr.StressTests.Files;
 using Cleanuparr.StressTests.Generators;
 using Mono.Unix.Native;
 using Shouldly;
 
 namespace Cleanuparr.StressTests.Tests;
 
+[Collection("DriverOptions")]
 public sealed class FilePlanTests
 {
     [Fact]
@@ -104,6 +107,27 @@ public sealed class FilePlanTests
     public void File_plan_rejects_an_entry_count_that_cannot_cover_the_torrent_files()
     {
         Should.Throw<ArgumentException>(() => FilePlanBuilder.Build(42, 10, [0, 1, 2], 4, 0.25));
+    }
+
+    [Theory]
+    [InlineData("small", 1)]
+    [InlineData("small", 3)]
+    [InlineData("medium", 1)]
+    [InlineData("medium", 3)]
+    public void Default_entry_count_covers_the_torrent_files_of_every_client(string library, int clients)
+    {
+        DriverOptions options = DriverOptions.Parse(
+            ["--scenario", "orphaned-files", "--output", "out", "--library", library]).ShouldNotBeNull();
+
+        for (int index = 0; index < clients; index++)
+        {
+            FilesOptions files = FilesHelperRunner.BuildOptions(options, FilesLayout.Orphaned, index, clients);
+
+            FilesRunner.CreateOrphanPlan(files).OrphanCount.ShouldBeGreaterThan(0);
+        }
+
+        FilesRunner.CreateHardLinkPlan(FilesHelperRunner.BuildOptions(options, FilesLayout.Hardlinks))
+            .TorrentsWithoutHardLinks().ShouldNotBeEmpty();
     }
 
     private static void TryDelete(string path)

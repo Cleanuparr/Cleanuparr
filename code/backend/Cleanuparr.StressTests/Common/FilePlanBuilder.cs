@@ -45,9 +45,10 @@ public static class FilePlanBuilder
         List<PlannedFile> files = new(diskEntries);
         foreach (long torrentIndex in torrentIndices)
         {
+            IReadOnlyList<TorrentFileData> torrentFiles = generator.GenerateFiles(torrentIndex);
             for (int fileIndex = 0; fileIndex < filesPerTorrent; fileIndex++)
             {
-                TorrentFileData file = generator.GenerateFiles(torrentIndex)[fileIndex];
+                TorrentFileData file = torrentFiles[fileIndex];
                 bool hasHardLink = DeterministicRandom
                     .Create(seed, "file-hardlink", torrentIndex, fileIndex)
                     .NextBool(HardLinkShare);
