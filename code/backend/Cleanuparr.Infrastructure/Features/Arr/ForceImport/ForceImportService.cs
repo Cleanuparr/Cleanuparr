@@ -283,6 +283,12 @@ public sealed class ForceImportService : IForceImportService
             return;
         }
 
+        // A dry run must not consume a live pending import; the next live run reports it.
+        if (await _dryRunInterceptor.IsDryRunEnabled())
+        {
+            return;
+        }
+
         List<KeyValuePair<string, PendingForceImport>> gone = pending
             .Where(entry => !queuedDownloadIds.Contains(entry.Key))
             .ToList();

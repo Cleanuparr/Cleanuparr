@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { ArrStubs } from '../helpers/mocks';
 import type { MockServers } from '../helpers/mocks';
 import type { CleanuparrApi } from '../helpers/api';
@@ -154,13 +155,20 @@ async function runUntilImport(api: CleanuparrApi, mocks: MockServers): Promise<A
   return manualImportCommands(mocks);
 }
 
-async function forceImportedEvents(api: CleanuparrApi, downloadId: string): Promise<number> {
+async function forceImportedEventItems(
+  api: CleanuparrApi,
+  downloadId: string,
+): Promise<Array<{ isDryRun: boolean }>> {
   const res = await api.events.list({ eventType: 'ForceImported', page: 1, pageSize: 500 });
   expect(res.status, 'events query failed').toBe(200);
 
-  const body: { items?: Array<{ itemHash?: string }> } = await res.json();
+  const body: { items?: Array<{ itemHash?: string; isDryRun: boolean }> } = await res.json();
 
-  return (body.items ?? []).filter((e) => (e.itemHash ?? '').toLowerCase() === downloadId.toLowerCase()).length;
+  return (body.items ?? []).filter((e) => (e.itemHash ?? '').toLowerCase() === downloadId.toLowerCase());
+}
+
+async function forceImportedEvents(api: CleanuparrApi, downloadId: string): Promise<number> {
+  return (await forceImportedEventItems(api, downloadId)).length;
 }
 
 /** Three runs are more than the two a rescue needs, so a refusal is a real one. */
@@ -173,6 +181,8 @@ async function runThreeTimes(api: CleanuparrApi): Promise<void> {
 
 test.describe.serial('QueueCleaner force import', () => {
   test.afterEach(async ({ api }) => {
+    await api.general.patch({ dryRun: false }).catch(() => undefined);
+
     for (const id of createdInstances.splice(0)) {
       await api.arr.deleteInstance('sonarr', id);
     }
@@ -280,6 +290,41 @@ test.describe.serial('QueueCleaner force import', () => {
     await new Promise((r) => setTimeout(r, 3_000));
 
     expect(await forceImportedEvents(api, downloadId)).toBe(1);
+  });
+
+  test('reports a pending import once dry run is off', async ({ api, mocks }) => {
+    test.setTimeout(300_000);
+
+    const token = await loginAndGetToken();
+    const downloadId = 'HASH-FORCE-IMPORT-DRY-RUN';
+    await arrange(api, mocks, 'sonarr-force-import-dry-run', downloadId, [candidate({ downloadId })]);
+
+    await runUntilImport(api, mocks);
+
+    // Dry run is on while the arr drops the download and records the import.
+    await api.general.patch({ dryRun: true });
+    await mocks.arr.stub(ArrStubs.arrHistoryStub(1, downloadId));
+    await mocks.arr.stub(ArrStubs.arrRawQueueStub(emptyQueueBody()));
+
+    await runJob(token, 'QueueCleaner');
+
+    expect(await forceImportedEvents(api, downloadId)).toBe(0);
+
+    // Turning dry run off purges dry-run events; the next live run reports the pending import.
+    await api.general.patch({ dryRun: false });
+
+    await expect
+      .poll(
+        async () => {
+          await api.jobs.trigger('QueueCleaner');
+          return forceImportedEvents(api, downloadId);
+        },
+        { timeout: 120_000, intervals: [2_000] },
+      )
+      .toBe(1);
+
+    const events = await forceImportedEventItems(api, downloadId);
+    expect(events.filter((event) => !event.isDryRun)).toHaveLength(1);
   });
 
   test('reports nothing when the download left the queue without an import', async ({ api, mocks }) => {
