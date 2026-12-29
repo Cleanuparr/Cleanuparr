@@ -18,6 +18,9 @@ Its unit tests live in `Cleanuparr.StressTests.Tests`.
   from the events database, and writes a report.
 - `--mode seed`: fills the events database with deterministic sample data before the app starts.
   See [Seeding](#seeding).
+- `--mode files`: creates the downloads and media folders for the disk-based scenarios. The driver
+  starts it from the mock image with `docker run --volumes-from <app>` and root, then changes the
+  created tree to `PUID:PGID` in one `chown` pass.
 
 ## Topology
 
@@ -34,12 +37,21 @@ Its unit tests live in `Cleanuparr.StressTests.Tests`.
   `STRESS_ITEMS_TORRENT_FILES` files and a deterministic share of them
   (`STRESS_BLOCKED_FILE_SHARE`) carries the blocked-file token. All client requests the app sends
   are served (login/version, whole list, single lookup, properties, files, trackers, labels and
-  every change), including `ids`, `hashes` and `nzo_ids` filters. Replies follow the real client's
-  shape, field order and number types, and the large list and file replies are built once and
-  reused. Commands are acknowledged without mutating the list, so a deleted item stays in the
-  list and repeated runs do the same work.
+  every change), including `ids`, `hashes`, `nzo_ids` filters and the qBittorrent category
+  changes. Replies follow the real client's shape, field order and number types, and the large list
+  and file replies are built once and reused. Commands are acknowledged without mutating the list,
+  so a deleted item stays in the list and repeated runs do the same work. `STRESS_MUTATE_MOCK=1`
+  enables mutation for the scheduled `long-run` scenario: deletes and category changes update the
+  mock state so repeated runs do not keep striking and deleting the same static data.
+  `STRESS_ARR_INSTANCES` and `STRESS_CLIENT_INSTANCES` start additional mock servers in the same
+  process on consecutive ports (`base + i` for arr instances, `base + 100 + j` for client
+  instances). Queue records are divided across arr instances and downloads across client
+  instances without changing the totals. `/stress/category-changes` returns every recorded
+  qBittorrent category change, and `/stress/blocklist-patterns?patterns=N` serves the generated
+  blocklist.
 - `app` (image `cleanuparr-stress-app`): the production image, normally built from a throwaway git
-  worktree with `stress-fast.patch` applied (see below). `/config` is a named volume.
+  worktree with `stress-fast.patch` applied (see below). `/config` and `/data` are named volumes;
+  `/data` is shared with the file helper and holds the downloads, media and orphaned folders.
 - `postgres` (image `postgres:17-alpine`, profile `postgres`): optional database backend.
 - `seeder` (profile `seed`): runs `--mode seed` inside the mock image against the config volume or
   the Postgres service.
@@ -62,7 +74,7 @@ standalone.
 | `stress-up` | Starts the containers via `docker-compose.stress.yml`. |
 | `stress-run` | Runs the driver (`--mode driver`) against the running containers. |
 | `stress-down` | Tears down containers and the named volumes, removes the worktree. |
-| `stress-all` | Builds both images once, then runs every scenario in `STRESS_ALL_SCENARIOS` (`seeker-sonarr`, `seeker-radarr`, `cfsync-sonarr`, `cfsync-radarr`, `queue-cleaner`, `malware-blocker`, `download-cleaner`, `api-pages`, `event-cleanup`, `startup`) against the same `STRESS_DB` with fresh volumes per scenario. Prints one summary table and exits non-zero when any scenario fails. |
+| `stress-all` | Builds both images once, then runs every scenario in `STRESS_ALL_SCENARIOS` (`seeker-sonarr`, `seeker-radarr`, `cfsync-sonarr`, `cfsync-radarr`, `queue-cleaner`, `malware-blocker`, `download-cleaner`, `api-pages`, `event-cleanup`, `startup`, `idle`) against the same `STRESS_DB` with fresh volumes per scenario. Prints one summary table and exits non-zero when any scenario fails. |
 
 ### Configuration
 
@@ -74,6 +86,7 @@ standalone.
 | `STRESS_APP_IMAGE` | `<project>-app` | App image tag; point at any image that serves the same API. |
 | `STRESS_MOCK_IMAGE` | `<project>-mock` | Mock/seeder image tag. |
 | `STRESS_APP_PORT` | `5000` | Host port for the app. |
+| `STRESS_MOCK_PORT` | `9100` | Host port for the mock admin endpoint; the mock listens on 9100 inside the container. |
 | `STRESS_MEM_LIMIT` | `512m` | App container memory limit. |
 | `STRESS_CPU_LIMIT` | `1.0` | App container CPU limit. |
 | `STRESS_DB` | `sqlite` | `sqlite` or `postgres`. Postgres enables the `postgres` compose profile. |
@@ -92,6 +105,14 @@ standalone.
 | `STRESS_SCENARIO` | `cfsync-sonarr` | Scenario to run. |
 | `STRESS_REPEAT` | `1` | Run the scenario N times and aggregate metrics. |
 | `STRESS_PAGE_REQUESTS` | `50` | Requests per endpoint for `api-pages`. |
+| `STRESS_ARR_INSTANCES` | `1` | Arr instances registered by the driver. |
+| `STRESS_CLIENT_INSTANCES` | `1` | Download client instances registered by the driver. |
+| `STRESS_BLOCKLIST_PATTERNS` | `5000` | Lines in the generated blocklist for `malware-blocker-patterns`. |
+| `STRESS_DISK_ENTRIES` | `10 x STRESS_ITEMS_TORRENTS` | Files in the downloads folder for `orphaned-files` and `hardlinks`. |
+| `STRESS_LOG_LEVEL` | `Information` | Log level set through the general settings API before every scenario; written to `summary.json` as `logLevel`. |
+| `STRESS_IDLE_SECONDS` | `120` | Sampling window of `idle`. |
+| `STRESS_LONG_RUN_MINUTES` | `60` | Duration of `long-run`. |
+| `STRESS_MUTATE_MOCK` | `1` for `long-run`, unset otherwise | Enables mock state mutation for scheduled repeats. |
 | `STRESS_PAGE_CONCURRENCY` | `4` | Concurrent requests for `api-pages`. |
 | `STRESS_EVENT_RETENTION_DAYS` | `7` | Event retention configured by `event-cleanup`. |
 | `STRESS_OUTPUT` | `stress-reports/<project>/<scenario>` | Report output directory. |
@@ -129,7 +150,13 @@ plus `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASS`, `POSTGR
 | `cfsync-radarr` | radarr | `CustomFormatScoreSyncer` |
 | `queue-cleaner` | sonarr | `QueueCleaner` |
 | `malware-blocker` | sonarr | `MalwareBlocker` |
+| `malware-blocker-patterns` | sonarr | `MalwareBlocker` with a generated `STRESS_BLOCKLIST_PATTERNS`-line blocklist |
 | `download-cleaner` | none | `DownloadCleaner` |
+| `orphaned-files` | none | `DownloadCleaner` with only orphaned files enabled |
+| `hardlinks` | none | `DownloadCleaner` with only unlinked downloads enabled |
+| `all-features` | sonarr | Queue Cleaner, Malware Blocker, Download Cleaner, Seeker and Custom Format Score Sync once each |
+| `idle` | sonarr | nothing scheduled, sampled memory and CPU |
+| `long-run` | sonarr | all jobs on their schedules plus API page calls every minute |
 | `api-pages` | none | API page benchmark |
 | `event-cleanup` | none | startup `EventCleanupService` run |
 | `startup` | none | container start to healthy |
@@ -146,6 +173,43 @@ and for aMule (one file name per download, not a file list). `download-cleaner` 
 rules with category, tracker and tag filters over the completed torrents and checks the
 `DownloadCleaned` events; it is skipped for clients without the seeding cleanup capability such
 as SABnzbd, and aMule rules drop the tracker patterns aMule cannot match.
+
+`malware-blocker-patterns` sets the blocklist URL to `/stress/blocklist-patterns?patterns=N`. The
+generated list is deterministic: about 10% are `regex:` lines and the rest mix leading-wildcard,
+trailing-wildcard, contains and exact patterns, all matching the same `sample` token as the
+default `*sample*` list. The scenario checks the same blocked torrent count as `malware-blocker`.
+
+`orphaned-files` and `hardlinks` use the `/data` volume. The helper fills a downloads folder whose
+5% orphan share is not referenced by any mock download and whose other entries live in
+torrent-named entries that the mock client reports. `orphaned-files` enables only orphaned files
+on each client, waits out the one minute list-load grace period, triggers `DownloadCleaner`, and
+checks that exactly the orphan entries moved by counting files under the downloads and orphaned
+folders before and after. `hardlinks` runs the helper in hardlink layout, links a fixed share of
+files into `/data/media`, enables only unlinked downloads, and reads the qBittorrent category
+changes recorded by the mock to check that exactly the completed torrents without hardlinks were
+changed. `hardlinks` is skipped for clients other than qBittorrent with a printed reason.
+
+`all-features` configures the download client, arr and all five jobs at once. It seeds orphaned
+files, then triggers Queue Cleaner, Malware Blocker, Download Cleaner, Seeker and Custom Format
+Score Sync one after another while sampling memory and CPU across the whole span. The report's
+`jobDurationsMs` lists each job's duration, and each job's outcome is checked so an idle job fails
+the scenario.
+
+`idle` creates the configured instances with every job disabled and samples memory and CPU for
+`STRESS_IDLE_SECONDS` without calling the app in between; it checks the configured instance counts,
+the sampling duration and `/health` at the end.
+
+`long-run` enables Queue Cleaner, Malware Blocker, Download Cleaner, Seeker and Custom Format
+Score Sync on their normal schedules and calls every `api-pages` endpoint once per minute for
+`STRESS_LONG_RUN_MINUTES`. The report holds `longRunMemoryStartBytes`,
+`longRunMemoryAfter10MinutesBytes`, `longRunMemoryEndBytes` and
+`longRunMemoryGrowthPerHourSecondHalf`, plus `eventsTableCountsBefore` and
+`eventsTableCountsAfter` with the row count of every events table. With `STRESS_MUTATE_MOCK=1`
+the mock applies deletes and category changes so strikes and events stop growing on static data.
+`long-run` is skipped for clients other than qBittorrent with a printed reason.
+
+Every scenario sets the product log level from `STRESS_LOG_LEVEL` through the general settings API
+before the measured job and writes the applied level to `summary.json` as `logLevel`.
 
 `api-pages` sends `STRESS_PAGE_REQUESTS` requests per endpoint with `STRESS_PAGE_CONCURRENCY`
 workers to the stats, stats timeline, events, filtered events, events timeline, strikes, recent
@@ -238,7 +302,7 @@ Read `code/stress-reports/regress-before/api-pages/summary.json` and
 
 ## Running two stacks side by side
 
-Set different `STRESS_PROJECT_NAME`, `STRESS_APP_PORT` and `STRESS_POSTGRES_PORT` for each stack.
+Set different `STRESS_PROJECT_NAME`, `STRESS_APP_PORT`, `STRESS_MOCK_PORT` and `STRESS_POSTGRES_PORT` for each stack.
 Compose scopes containers, networks and named volumes by project name; the default image tags,
 build worktree and output directory also follow the project name:
 

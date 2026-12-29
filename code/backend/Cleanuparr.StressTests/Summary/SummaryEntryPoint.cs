@@ -103,7 +103,12 @@ public static class SummaryEntryPoint
             "event-cleanup" => "cleanupMs",
             "queue-cleaner" => "queueDeletedItems",
             "malware-blocker" => "malwareDeletedItems",
+            "malware-blocker-patterns" => "malwareDeletedItems",
             "download-cleaner" => "downloadCleanerCleanups",
+            "orphaned-files" => "orphanedMoved",
+            "hardlinks" => "hardlinksChanged",
+            "idle" => "idleMemoryGrowthBytes",
+            "long-run" => "longRunMemoryGrowthPerHourSecondHalf",
             _ => null,
         };
 
