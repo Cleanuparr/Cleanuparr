@@ -34,4 +34,4 @@ index 2491d990..b3daacd0 100644
 +        await Task.CompletedTask;
      }
  
-     private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun)
+     private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)
