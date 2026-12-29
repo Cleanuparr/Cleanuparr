@@ -13,7 +13,8 @@ public sealed class TorrentDataGenerator
     private const string FileExtension = ".mkv";
 
     private readonly int _seed;
-    private readonly int _torrentCount;
+    private readonly int _offset;
+    private readonly int _itemCount;
     private readonly int _filesPerTorrent;
     private readonly double _blockedFileShare;
     private readonly QueueDataGenerator _queue;
@@ -24,21 +25,30 @@ public sealed class TorrentDataGenerator
         int torrentCount,
         int filesPerTorrent,
         double blockedFileShare,
-        QueueDataGenerator queue)
+        QueueDataGenerator queue,
+        int offset = 0,
+        int? count = null)
     {
+        int resolvedCount = count ?? (torrentCount - offset);
+        if (offset < 0 || resolvedCount < 0 || offset + resolvedCount > torrentCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "torrent partition is outside the torrent count");
+        }
+
         _seed = seed;
-        _torrentCount = torrentCount;
+        _offset = offset;
+        _itemCount = resolvedCount;
         _filesPerTorrent = filesPerTorrent;
         _blockedFileShare = blockedFileShare;
         _queue = queue;
         _indexByHash = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        for (long index = 0; index < torrentCount; index++)
+        for (long index = offset; index < offset + resolvedCount; index++)
         {
             _indexByHash[queue.GetDownloadId(index)] = index;
         }
     }
 
-    public int TorrentCount => _torrentCount;
+    public int TorrentCount => _itemCount;
 
     public int FilesPerTorrent => _filesPerTorrent;
 
@@ -46,7 +56,7 @@ public sealed class TorrentDataGenerator
 
     public IEnumerable<TorrentData> GenerateTorrents()
     {
-        for (long index = 0; index < _torrentCount; index++)
+        for (long index = _offset; index < _offset + _itemCount; index++)
         {
             yield return GenerateTorrent(index);
         }

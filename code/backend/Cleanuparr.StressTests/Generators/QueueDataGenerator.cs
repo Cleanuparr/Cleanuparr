@@ -11,6 +11,8 @@ public sealed class QueueDataGenerator
 {
     private readonly int _seed;
     private readonly int _queueSize;
+    private readonly int _offset;
+    private readonly int _count;
     private readonly bool _isSonarr;
     private readonly int _librarySize;
     private readonly int _episodesPerSeries;
@@ -22,17 +24,27 @@ public sealed class QueueDataGenerator
         bool isSonarr,
         int librarySize,
         int episodesPerSeries,
-        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent)
+        DownloadClientTypeName client = DownloadClientTypeName.qBittorrent,
+        int offset = 0,
+        int? count = null)
     {
+        int resolvedCount = count ?? (queueSize - offset);
+        if (offset < 0 || resolvedCount < 0 || offset + resolvedCount > queueSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "queue partition is outside the queue size");
+        }
+
         _seed = seed;
         _queueSize = queueSize;
+        _offset = offset;
+        _count = resolvedCount;
         _isSonarr = isSonarr;
         _librarySize = librarySize;
         _episodesPerSeries = episodesPerSeries;
         _client = client;
     }
 
-    public int QueueSize => _queueSize;
+    public int QueueSize => _count;
 
     public QueueListResponse GeneratePage(int page, int pageSize)
     {
@@ -47,19 +59,19 @@ public sealed class QueueDataGenerator
         }
 
         long start = (long)(page - 1) * pageSize;
-        if (start >= _queueSize)
+        if (start >= _count)
         {
-            return new QueueListResponse { TotalRecords = _queueSize, Records = [] };
+            return new QueueListResponse { TotalRecords = _count, Records = [] };
         }
 
-        int count = (int)Math.Min(pageSize, _queueSize - start);
+        int count = (int)Math.Min(pageSize, _count - start);
         List<QueueRecord> records = new(count);
         for (int i = 0; i < count; i++)
         {
-            records.Add(GenerateRecord(start + i));
+            records.Add(GenerateRecord(_offset + start + i));
         }
 
-        return new QueueListResponse { TotalRecords = _queueSize, Records = records };
+        return new QueueListResponse { TotalRecords = _count, Records = records };
     }
 
     public QueueRecord GenerateRecord(long index)

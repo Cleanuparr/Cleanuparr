@@ -31,7 +31,18 @@ public sealed record DriverOptions(
     int PageRequests,
     int PageConcurrency,
     int EventRetentionDays,
-    DownloadClientTypeName Client)
+    DownloadClientTypeName Client,
+    string LogLevel,
+    int BlocklistPatterns,
+    int DiskEntries,
+    int ArrInstances,
+    int ClientInstances,
+    int IdleSeconds,
+    int LongRunMinutes,
+    string MockImage,
+    string MockAdminUrl,
+    int Puid,
+    int Pgid)
 {
     public static DriverOptions? Parse(string[] args)
     {
@@ -57,7 +68,7 @@ public sealed record DriverOptions(
 
         if (!map.TryGetValue("--scenario", out string? scenario) || !map.TryGetValue("--output", out string? output))
         {
-            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--torrents N] [--files-per-torrent N] [--blocked-file-share F] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--page-requests N] [--page-concurrency N] [--event-retention-days N] [--client qbittorrent|transmission|deluge|utorrent|rtorrent|sabnzbd|amule] [--library small|medium|large] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...]");
+            Console.Error.WriteLine("Usage: --mode driver --scenario <name> --output <dir> [--repeat N] [--app-url ...] [--mock-url ...] [--app-container ...] [--items N] [--episodes-per-series N] [--queue-items N] [--torrents N] [--files-per-torrent N] [--blocked-file-share F] [--seed N] [--sample-interval-ms N] [--max-wait-seconds N] [--page-requests N] [--page-concurrency N] [--event-retention-days N] [--client qbittorrent|transmission|deluge|utorrent|rtorrent|sabnzbd|amule] [--library small|medium|large] [--db sqlite|postgres] [--postgres-host ...] [--postgres-port ...] [--postgres-user ...] [--postgres-password ...] [--postgres-database ...] [--log-level Information] [--blocklist-patterns N] [--disk-entries N] [--arr-instances N] [--client-instances N] [--idle-seconds N] [--long-run-minutes N] [--mock-admin-url ...] [--mock-image ...]");
             return null;
         }
 
@@ -82,6 +93,38 @@ public sealed record DriverOptions(
             return null;
         }
 
+        int arrInstances = ParseInt(map, "--arr-instances", "STRESS_ARR_INSTANCES", null, 1);
+        int clientInstances = ParseInt(map, "--client-instances", "STRESS_CLIENT_INSTANCES", null, 1);
+        if (arrInstances < 1 || clientInstances < 1)
+        {
+            Console.Error.WriteLine("--arr-instances and --client-instances must be at least 1");
+            return null;
+        }
+
+        int idleSeconds = ParseInt(map, "--idle-seconds", "STRESS_IDLE_SECONDS", null, 120);
+        int longRunMinutes = ParseInt(map, "--long-run-minutes", "STRESS_LONG_RUN_MINUTES", null, 60);
+        if (idleSeconds < 1 || longRunMinutes < 1)
+        {
+            Console.Error.WriteLine("--idle-seconds and --long-run-minutes must be at least 1");
+            return null;
+        }
+
+        int blocklistPatterns = ParseInt(map, "--blocklist-patterns", "STRESS_BLOCKLIST_PATTERNS", null, 5000);
+        if (blocklistPatterns < 1)
+        {
+            Console.Error.WriteLine("--blocklist-patterns must be at least 1");
+            return null;
+        }
+
+        string logLevelRaw = map.GetValueOrDefault("--log-level")
+            ?? Environment.GetEnvironmentVariable("STRESS_LOG_LEVEL")
+            ?? "Information";
+        if (!TryNormalizeLogLevel(logLevelRaw, out string logLevel))
+        {
+            Console.Error.WriteLine($"unknown log level '{logLevelRaw}'");
+            return null;
+        }
+
         DownloadClientTypeName client = ParseClient(map.GetValueOrDefault("--client") ?? Environment.GetEnvironmentVariable("STRESS_CLIENT"));
         string? library = map.GetValueOrDefault("--library") ?? Environment.GetEnvironmentVariable("STRESS_LIBRARY");
 
@@ -103,10 +146,21 @@ public sealed record DriverOptions(
             episodesPerSeries: ParseNullableInt(map, "--episodes-per-series", "STRESS_ITEMS_EPISODES", "STRESS_EPISODES_PER_SERIES"),
             queueRecords: ParseNullableInt(map, "--queue-items", "STRESS_ITEMS_QUEUE"));
 
+        int diskEntries = ParseNullableInt(map, "--disk-entries", "STRESS_DISK_ENTRIES")
+            ?? checked(sizes.Torrents * 10);
+        if (diskEntries < 1)
+        {
+            Console.Error.WriteLine("--disk-entries must be at least 1");
+            return null;
+        }
+
+        string mockUrl = map.GetValueOrDefault("--mock-url", Environment.GetEnvironmentVariable("STRESS_MOCK_URL") ?? "http://mock-arr:9100");
+        int mockPort = TryParseInt(Environment.GetEnvironmentVariable("STRESS_MOCK_PORT")) ?? 9100;
+
         return new DriverOptions(
             scenario,
             map.GetValueOrDefault("--app-url", Environment.GetEnvironmentVariable("STRESS_APP_URL") ?? $"http://localhost:{Environment.GetEnvironmentVariable("STRESS_APP_PORT") ?? "5000"}"),
-            map.GetValueOrDefault("--mock-url", Environment.GetEnvironmentVariable("STRESS_MOCK_URL") ?? "http://mock-arr:9100"),
+            mockUrl,
             map.GetValueOrDefault("--app-container", Environment.GetEnvironmentVariable("STRESS_APP_CONTAINER") ?? $"{projectName}-app-1"),
             isRadarr ? sizes.Movies : sizes.Series,
             sizes.EpisodesPerSeries,
@@ -130,7 +184,18 @@ public sealed record DriverOptions(
             ParseInt(map, "--page-requests", "STRESS_PAGE_REQUESTS", null, 50),
             ParseInt(map, "--page-concurrency", "STRESS_PAGE_CONCURRENCY", null, 4),
             ParseInt(map, "--event-retention-days", "STRESS_EVENT_RETENTION_DAYS", null, 7),
-            client);
+            client,
+            logLevel,
+            blocklistPatterns,
+            diskEntries,
+            arrInstances,
+            clientInstances,
+            idleSeconds,
+            longRunMinutes,
+            map.GetValueOrDefault("--mock-image", Environment.GetEnvironmentVariable("STRESS_MOCK_IMAGE") ?? $"{projectName}-mock"),
+            map.GetValueOrDefault("--mock-admin-url", Environment.GetEnvironmentVariable("STRESS_MOCK_ADMIN_URL") ?? $"http://localhost:{mockPort}"),
+            ParseInt(map, "--puid", "STRESS_PUID", null, 1000),
+            ParseInt(map, "--pgid", "STRESS_PGID", null, 1000));
     }
 
     private static DownloadClientTypeName ParseClient(string? raw)
@@ -148,6 +213,20 @@ public sealed record DriverOptions(
         }
 
         return client;
+    }
+
+    private static bool TryNormalizeLogLevel(string raw, out string level)
+    {
+        string trimmed = raw.Trim();
+        if (Enum.TryParse<Serilog.Events.LogEventLevel>(trimmed, ignoreCase: true, out Serilog.Events.LogEventLevel parsed)
+            && Enum.IsDefined(parsed))
+        {
+            level = parsed.ToString();
+            return true;
+        }
+
+        level = string.Empty;
+        return false;
     }
 
     private static double ParseDouble(
