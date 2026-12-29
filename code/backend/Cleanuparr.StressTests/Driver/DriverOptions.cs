@@ -48,7 +48,10 @@ public sealed record DriverOptions(
     string AppImage,
     int AppPort,
     string? ConfigDir,
-    IReadOnlyList<AllFeaturesFeature> Features)
+    IReadOnlyList<AllFeaturesFeature> Features,
+    int Movies,
+    int Series,
+    bool MutateMock)
 {
     public static DriverOptions? Parse(string[] args)
     {
@@ -218,6 +221,7 @@ public sealed record DriverOptions(
         string? configDir = map.TryGetValue("--config-dir", out string? configDirValue)
             ? configDirValue
             : Environment.GetEnvironmentVariable("STRESS_CONFIG_DIR");
+        bool mutateMock = ParseBool(map.GetValueOrDefault("--mutate-mock") ?? Environment.GetEnvironmentVariable("STRESS_MUTATE_MOCK"));
 
         return new DriverOptions(
             scenario,
@@ -263,7 +267,15 @@ public sealed record DriverOptions(
             map.GetValueOrDefault("--app-image", Environment.GetEnvironmentVariable("STRESS_APP_IMAGE") ?? $"{projectName}-app"),
             appPort,
             configDir,
-            features);
+            features,
+            sizes.Movies,
+            sizes.Series,
+            mutateMock);
+    }
+
+    private static bool ParseBool(string? raw)
+    {
+        return raw is "1" or "true" or "True" or "TRUE";
     }
 
     private static DownloadClientTypeName ParseClient(string? raw)

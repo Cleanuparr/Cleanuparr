@@ -220,10 +220,7 @@ public sealed class ProcessStressTarget : IStressTarget
     private async Task StartMockAsync()
     {
         int mockPort = MockTopology.ReadBasePort(_options.MockAdminUrl);
-        Dictionary<string, string?> environment = new(StringComparer.Ordinal)
-        {
-            ["STRESS_MOCK_PORT"] = mockPort.ToString(CultureInfo.InvariantCulture),
-        };
+        Dictionary<string, string?> environment = ProcessMockEnvironment.Build(_options, mockPort);
         ProcessStartInfo info = HarnessProcess.CreateStartInfo(["--mode", "mock"], environment);
         Process process = new() { StartInfo = info };
         try
