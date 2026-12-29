@@ -47,6 +47,55 @@ public sealed class ScenarioExpectationTests
             2).ShouldBeTrue();
     }
 
+
+    [Fact]
+    public void Long_run_jobs_pass_only_with_a_completed_run_and_no_failed_run()
+    {
+        DateTimeOffset start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        string[] jobTypes = ["QueueCleaner", "MalwareBlocker"];
+        Dictionary<string, IReadOnlyList<JobRunSnapshot>> runs = new(StringComparer.Ordinal)
+        {
+            ["QueueCleaner"] =
+            [
+                new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), start.AddMinutes(2), "completed", null),
+                new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(5), null, null, null),
+            ],
+            ["MalwareBlocker"] =
+            [
+                new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), start.AddMinutes(2), "completed", null),
+                new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(3), start.AddMinutes(4), "failed", "boom"),
+            ],
+        };
+
+        IReadOnlyList<string> failed = ScenarioExpectations.LongRunJobFailures(jobTypes, runs);
+
+        failed.ShouldBe(["MalwareBlocker"]);
+    }
+
+    [Fact]
+    public void Long_run_job_with_only_an_in_progress_run_fails()
+    {
+        DateTimeOffset start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Dictionary<string, IReadOnlyList<JobRunSnapshot>> runs = new(StringComparer.Ordinal)
+        {
+            ["Seeker"] = [new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), null, null, null)],
+        };
+
+        ScenarioExpectations.LongRunJobFailures(["Seeker"], runs).ShouldBe(["Seeker"]);
+    }
+
+    [Fact]
+    public void Long_run_job_with_a_completed_run_passes()
+    {
+        DateTimeOffset start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Dictionary<string, IReadOnlyList<JobRunSnapshot>> runs = new(StringComparer.Ordinal)
+        {
+            ["DownloadCleaner"] = [new JobRunSnapshot(Guid.NewGuid(), start.AddMinutes(1), start.AddMinutes(2), "completed", null)],
+        };
+
+        ScenarioExpectations.LongRunJobFailures(["DownloadCleaner"], runs).ShouldBeEmpty();
+    }
+
     [Fact]
     public void A_job_that_strikes_nothing_fails_the_strike_expectation()
     {

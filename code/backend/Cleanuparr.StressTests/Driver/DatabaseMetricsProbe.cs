@@ -36,6 +36,73 @@ public sealed class DatabaseMetricsProbe
         return await ReadSqliteLatestJobRunAsync(jobType);
     }
 
+    public async Task<IReadOnlyList<JobRunSnapshot>> ReadJobRunsSinceAsync(
+        string jobType,
+        DateTimeOffset since,
+        CancellationToken cancellationToken = default)
+    {
+        if (_provider is DatabaseProvider.Postgres)
+        {
+            return await ReadPostgresJobRunsSinceAsync(jobType, since, cancellationToken);
+        }
+
+        return await ReadSqliteJobRunsSinceAsync(jobType, since);
+    }
+
+    private async Task<IReadOnlyList<JobRunSnapshot>> ReadSqliteJobRunsSinceAsync(string jobType, DateTimeOffset since)
+    {
+        const string sql = "select id, started_at, completed_at, status, error_message from job_runs where type = ? and started_at >= ? order by started_at asc, id asc";
+        IReadOnlyList<string?[]> rows = await _target.QuerySqliteAsync(sql, [jobType.ToLowerInvariant(), since]);
+        List<JobRunSnapshot> runs = new(rows.Count);
+        foreach (string?[] row in rows)
+        {
+            if (row.Length < 5)
+            {
+                continue;
+            }
+
+            Guid id = Guid.Parse(row[0]!);
+            DateTimeOffset startedAt = ParseSqliteTimestamp(row[1]!);
+            DateTimeOffset? completedAt = row[2] is null ? null : ParseSqliteTimestamp(row[2]!);
+            runs.Add(new JobRunSnapshot(id, startedAt, completedAt, row[3], row[4]));
+        }
+
+        return runs;
+    }
+
+    private async Task<IReadOnlyList<JobRunSnapshot>> ReadPostgresJobRunsSinceAsync(
+        string jobType,
+        DateTimeOffset since,
+        CancellationToken cancellationToken)
+    {
+        await using NpgsqlConnection connection = new(_postgresConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using NpgsqlCommand command = new(
+            "select id, started_at, completed_at, status, error_message from events.job_runs where type = @type and started_at >= @since order by started_at asc, id asc",
+            connection);
+        command.Parameters.AddWithValue("type", jobType.ToLowerInvariant());
+        command.Parameters.AddWithValue("since", since);
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<JobRunSnapshot> runs = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            Guid id = reader.GetGuid(0);
+            DateTime started = reader.GetDateTime(1);
+            DateTime? completed = reader.IsDBNull(2) ? null : reader.GetDateTime(2);
+            string? status = reader.IsDBNull(3) ? null : reader.GetString(3);
+            string? errorMessage = reader.IsDBNull(4) ? null : reader.GetString(4);
+            DateTimeOffset startedOffset = new(DateTime.SpecifyKind(started, DateTimeKind.Utc));
+            DateTimeOffset? completedOffset = completed is null
+                ? null
+                : new DateTimeOffset(DateTime.SpecifyKind(completed.Value, DateTimeKind.Utc));
+            runs.Add(new JobRunSnapshot(id, startedOffset, completedOffset, status, errorMessage));
+        }
+
+        return runs;
+    }
+
     private async Task<JobRunSnapshot?> ReadSqliteLatestJobRunAsync(string jobType)
     {
         const string sql = "select id, started_at, completed_at, status, error_message from job_runs where type = ? order by started_at desc, id desc limit 1";

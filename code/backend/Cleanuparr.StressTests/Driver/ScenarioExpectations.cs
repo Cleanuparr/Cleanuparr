@@ -4,6 +4,28 @@ namespace Cleanuparr.StressTests.Driver;
 
 public static class ScenarioExpectations
 {
+    public static IReadOnlyList<string> LongRunJobFailures(
+        IReadOnlyList<string> jobTypes,
+        IReadOnlyDictionary<string, IReadOnlyList<JobRunSnapshot>> runsByType)
+    {
+        List<string> failed = [];
+        foreach (string jobType in jobTypes)
+        {
+            IReadOnlyList<JobRunSnapshot> runs = runsByType.GetValueOrDefault(jobType) ?? [];
+            bool hasCompleted = runs.Any(run =>
+                run.CompletedAt is not null
+                && string.Equals(run.Status, "completed", StringComparison.OrdinalIgnoreCase));
+            bool hasFailed = runs.Any(run =>
+                string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase));
+            if (!hasCompleted || hasFailed)
+            {
+                failed.Add(jobType);
+            }
+        }
+
+        return failed;
+    }
+
     public static bool StrikesMatch(long actual, long expected)
     {
         return expected > 0 && actual == expected;

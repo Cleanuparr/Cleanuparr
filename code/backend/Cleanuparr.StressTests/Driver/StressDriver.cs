@@ -1145,18 +1145,15 @@ public static class StressDriver
             $"expectedMs={durationMs} actualMs={durationActualMs}");
 
         string[] jobTypes = ["QueueCleaner", "MalwareBlocker", "DownloadCleaner", "Seeker", "CustomFormatScoreSyncer"];
-        List<string> missingJobs = [];
+        Dictionary<string, IReadOnlyList<JobRunSnapshot>> runsByType = new(StringComparer.Ordinal);
         foreach (string jobType in jobTypes)
         {
-            JobRunSnapshot? latest = await databaseProbe.ReadLatestJobRunAsync(jobType);
-            if (latest is null || latest.StartedAt < startedAt)
-            {
-                missingJobs.Add(jobType);
-            }
+            runsByType[jobType] = await databaseProbe.ReadJobRunsSinceAsync(jobType, startedAt);
         }
 
-        AddCheck(checks, failures, "long-run-jobs-ran", missingJobs.Count == 0,
-            $"missing={string.Join(",", missingJobs)}");
+        IReadOnlyList<string> failedJobs = ScenarioExpectations.LongRunJobFailures(jobTypes, runsByType);
+        AddCheck(checks, failures, "long-run-jobs-ran", failedJobs.Count == 0,
+            $"failed={string.Join(",", failedJobs)}");
     }
 
     private static async Task RunAllFeaturesScenarioAsync(
