@@ -333,6 +333,8 @@ public sealed class ProcessStressTarget : IStressTarget
         Dictionary<string, string?> environment = new(StringComparer.Ordinal)
         {
             ["CLEANUPARR_CONFIG_PATH"] = configDir,
+            // The app schedules jobs in local time, and the long run check expects UTC like the containers.
+            ["TZ"] = "UTC",
             ["CLEANUPARR_LOGS_PATH"] = logsDir,
             ["PORT"] = options.AppPort.ToString(CultureInfo.InvariantCulture),
             ["BIND_ADDRESS"] = "127.0.0.1",

@@ -39,6 +39,7 @@ public sealed class ProcessTargetOptionsTests
         environment["CLEANUPARR_LOGS_PATH"]!.ShouldStartWith(tempRoot);
         environment["CLEANUPARR_CONFIG_PATH"].ShouldBe(Path.Combine(tempRoot, "config"));
         environment["PORT"].ShouldBe("5062");
+        environment["TZ"].ShouldBe("UTC");
     }
 
     [Fact]
