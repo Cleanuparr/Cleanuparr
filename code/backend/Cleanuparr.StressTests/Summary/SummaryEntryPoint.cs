@@ -62,11 +62,12 @@ public static class SummaryEntryPoint
 
     private static SummaryRow BuildRow(string scenario, JsonElement rootElement)
     {
+        string rowScenario = ReadScenarioName(rootElement) ?? scenario;
         if (rootElement.TryGetProperty("skipReason", out JsonElement skipElement)
             && skipElement.ValueKind is JsonValueKind.String
             && !string.IsNullOrWhiteSpace(skipElement.GetString()))
         {
-            return new SummaryRow(scenario, false, 0, "-", skipElement.GetString()!, Skipped: true);
+            return new SummaryRow(rowScenario, false, 0, "-", skipElement.GetString()!, Skipped: true);
         }
 
         List<string> failures = [];
@@ -92,7 +93,16 @@ public static class SummaryEntryPoint
             : default;
         string keyMetric = ReadKeyMetric(scenario, scenarioMetrics, aggregates);
 
-        return new SummaryRow(scenario, failures.Count == 0, checks, keyMetric, failures.Count == 0 ? string.Empty : failures[0]);
+        return new SummaryRow(rowScenario, failures.Count == 0, checks, keyMetric, failures.Count == 0 ? string.Empty : failures[0]);
+    }
+
+    private static string? ReadScenarioName(JsonElement rootElement)
+    {
+        return rootElement.TryGetProperty("scenario", out JsonElement scenarioElement)
+            && scenarioElement.ValueKind is JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(scenarioElement.GetString())
+            ? scenarioElement.GetString()
+            : null;
     }
 
     private static string ReadKeyMetric(string scenario, JsonElement metrics, JsonElement aggregates)

@@ -75,6 +75,19 @@ stay inside that temporary directory. `make stress-process` passes `STRESS_CONFI
 temporary folder it created and removed itself; the driver does not delete a supplied directory.
 The app process uses the same polling file watcher setting as the app image.
 
+The Seeker scenarios (`seeker-sonarr`, `seeker-radarr`) and `all-features` need a binary built
+with `stress-fast.patch` applied, because the stock app rejects a manual `Seeker` trigger and
+adds a random pre-search delay. Build a patched binary from a throwaway worktree:
+
+```sh
+git worktree add --detach /tmp/cleanuparr-stress-wt HEAD
+git -C /tmp/cleanuparr-stress-wt apply "$PWD/code/backend/Cleanuparr.StressTests/stress-fast.patch"
+dotnet publish /tmp/cleanuparr-stress-wt/code/backend/Cleanuparr.Api/Cleanuparr.Api.csproj \
+  -c Release -o /tmp/cleanuparr-stress-app
+STRESS_TARGET=process STRESS_APP_BINARY=/tmp/cleanuparr-stress-app/Cleanuparr \
+  make stress-process STRESS_SCENARIO=seeker-sonarr
+```
+
 The default target is `container`. Scenarios never branch on the target; start, stop, restart,
 memory, CPU time, database size, SQLite reads, file helper and file counting live behind one
 target interface.
@@ -275,8 +288,12 @@ app reached after a real workload.
 requires `seeker`. A subset report is named after its features (`all-features (seeker+cfsync)`),
 so `--mode summary` and `--mode compare` show each subset as its own scenario.
 
+Each subset needs its own `STRESS_OUTPUT` so its report does not overwrite the full
+`all-features` report or another subset:
+
 ```sh
-make stress-run STRESS_SCENARIO=all-features STRESS_FEATURES=seeker,cfsync
+make stress-run STRESS_SCENARIO=all-features STRESS_FEATURES=seeker,cfsync \
+  STRESS_OUTPUT=stress-reports/cleanuparr-stress/all-features-seeker-cfsync
 ```
 
 ## Metrics and reports
@@ -380,8 +397,8 @@ Compose scopes containers, networks and named volumes by project name; the defau
 build worktree and output directory also follow the project name:
 
 ```bash
-STRESS_PROJECT_NAME=stack-a STRESS_APP_PORT=5001 STRESS_POSTGRES_PORT=55433 make stress &
-STRESS_PROJECT_NAME=stack-b STRESS_APP_PORT=5002 STRESS_POSTGRES_PORT=55434 make stress &
+STRESS_PROJECT_NAME=stack-a STRESS_APP_PORT=5001 STRESS_MOCK_PORT=9101 STRESS_POSTGRES_PORT=55433 make stress &
+STRESS_PROJECT_NAME=stack-b STRESS_APP_PORT=5002 STRESS_MOCK_PORT=9102 STRESS_POSTGRES_PORT=55434 make stress &
 wait
 ```
 
