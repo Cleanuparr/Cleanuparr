@@ -34,7 +34,7 @@ public static class StressDriver
 
         IStressTarget target = StressTargetFactory.Create(options);
 
-        string? skipReason = GetSkipReason(options.Client, scenario.Kind);
+        string? skipReason = GetSkipReason(options.Client, scenario.Kind, options.Features);
         if (skipReason is not null)
         {
             return await WriteSkippedAsync(options, scenario, skipReason, target);
@@ -1603,37 +1603,22 @@ public static class StressDriver
             $"memoryAfterOneMinuteBytes={memoryAfterOneMinute}");
     }
 
-    private static string? GetSkipReason(DownloadClientTypeName client, ScenarioKind kind)
+    public static string? GetSkipReason(
+        DownloadClientTypeName client,
+        ScenarioKind kind,
+        IReadOnlyList<AllFeaturesFeature>? features = null)
     {
         string clientName = client.ToString();
         return kind switch
         {
-            ScenarioKind.QueueCleaner when !client.SupportsCapability(DownloadClientCapability.QueueCheck) =>
-                $"{clientName} has no queue check",
-            ScenarioKind.QueueCleaner when client is DownloadClientTypeName.Sabnzbd =>
-                "SABnzbd has no per-item stall or slow rules",
-            ScenarioKind.MalwareBlocker when !client.SupportsCapability(DownloadClientCapability.FileBlocking) =>
-                $"{clientName} has no file blocking",
-            ScenarioKind.MalwareBlocker when client is DownloadClientTypeName.Sabnzbd =>
-                "SABnzbd scans completed files on disk, the mock serves no files",
-            ScenarioKind.MalwareBlocker when client is DownloadClientTypeName.Amule =>
-                "aMule has one file name per download, not a file list",
-            ScenarioKind.DownloadCleaner when !client.SupportsCapability(DownloadClientCapability.SeedingCleanup) =>
-                $"{clientName} has no seeding rules",
+            ScenarioKind.QueueCleaner => QueueCleanerSkip(client, clientName),
+            ScenarioKind.MalwareBlocker or ScenarioKind.MalwareBlockerPatterns => MalwareBlockerSkip(client, clientName),
+            ScenarioKind.DownloadCleaner => DownloadCleanerSkip(client, clientName),
             ScenarioKind.OrphanedFiles when !client.SupportsCapability(DownloadClientCapability.OrphanClaims) =>
                 $"{clientName} cannot report claimed paths",
             ScenarioKind.Hardlinks when client != DownloadClientTypeName.qBittorrent =>
                 $"{clientName} is skipped; hardlinks uses qBittorrent category changes",
-            ScenarioKind.AllFeatures when !client.SupportsCapability(DownloadClientCapability.QueueCheck) =>
-                $"{clientName} has no queue check",
-            ScenarioKind.AllFeatures when !client.SupportsCapability(DownloadClientCapability.FileBlocking) =>
-                $"{clientName} has no file blocking",
-            ScenarioKind.AllFeatures when !client.SupportsCapability(DownloadClientCapability.OrphanClaims) =>
-                $"{clientName} cannot report claimed paths",
-            ScenarioKind.AllFeatures when client is DownloadClientTypeName.Sabnzbd =>
-                "SABnzbd scans completed files on disk, the mock serves no files",
-            ScenarioKind.AllFeatures when client is DownloadClientTypeName.Amule =>
-                "aMule has one file name per download, not a file list",
+            ScenarioKind.AllFeatures => AllFeaturesSkip(client, clientName, features ?? AllFeaturesSelection.All),
             ScenarioKind.LongRun when !client.SupportsCapability(DownloadClientCapability.QueueCheck) =>
                 $"{clientName} has no queue check",
             ScenarioKind.LongRun when !client.SupportsCapability(DownloadClientCapability.FileBlocking) =>
@@ -1648,6 +1633,82 @@ public static class StressDriver
                 $"{clientName} is skipped; long-run mock state mutation uses qBittorrent",
             _ => null,
         };
+    }
+
+    private static string? QueueCleanerSkip(DownloadClientTypeName client, string clientName)
+    {
+        if (!client.SupportsCapability(DownloadClientCapability.QueueCheck))
+        {
+            return $"{clientName} has no queue check";
+        }
+
+        return client is DownloadClientTypeName.Sabnzbd
+            ? "SABnzbd has no per-item stall or slow rules"
+            : null;
+    }
+
+    private static string? MalwareBlockerSkip(DownloadClientTypeName client, string clientName)
+    {
+        if (!client.SupportsCapability(DownloadClientCapability.FileBlocking))
+        {
+            return $"{clientName} has no file blocking";
+        }
+
+        if (client is DownloadClientTypeName.Sabnzbd)
+        {
+            return "SABnzbd scans completed files on disk, the mock serves no files";
+        }
+
+        return client is DownloadClientTypeName.Amule
+            ? "aMule has one file name per download, not a file list"
+            : null;
+    }
+
+    private static string? DownloadCleanerSkip(DownloadClientTypeName client, string clientName)
+    {
+        if (!client.SupportsCapability(DownloadClientCapability.SeedingCleanup))
+        {
+            return $"{clientName} has no seeding rules";
+        }
+
+        return client.SupportsCapability(DownloadClientCapability.OrphanClaims)
+            ? null
+            : $"{clientName} cannot report claimed paths";
+    }
+
+    private static string? AllFeaturesSkip(
+        DownloadClientTypeName client,
+        string clientName,
+        IReadOnlyList<AllFeaturesFeature> features)
+    {
+        if (features.Contains(AllFeaturesFeature.QueueCleaner))
+        {
+            string? reason = QueueCleanerSkip(client, clientName);
+            if (reason is not null)
+            {
+                return reason;
+            }
+        }
+
+        if (features.Contains(AllFeaturesFeature.MalwareBlocker))
+        {
+            string? reason = MalwareBlockerSkip(client, clientName);
+            if (reason is not null)
+            {
+                return reason;
+            }
+        }
+
+        if (features.Contains(AllFeaturesFeature.DownloadCleaner))
+        {
+            string? reason = DownloadCleanerSkip(client, clientName);
+            if (reason is not null)
+            {
+                return reason;
+            }
+        }
+
+        return null;
     }
 
     private static string ClientName(DownloadClientTypeName client)
