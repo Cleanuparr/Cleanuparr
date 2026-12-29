@@ -3,7 +3,7 @@ using Shouldly;
 
 namespace Cleanuparr.StressTests.Tests;
 
-[Collection("Seeder")]
+[Collection("DriverOptions")]
 public sealed class SeederValidationTests
 {
     [Theory]

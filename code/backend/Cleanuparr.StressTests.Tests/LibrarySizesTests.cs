@@ -4,6 +4,7 @@ using Shouldly;
 
 namespace Cleanuparr.StressTests.Tests;
 
+[Collection("DriverOptions")]
 public sealed class LibrarySizesTests
 {
     [Theory]
