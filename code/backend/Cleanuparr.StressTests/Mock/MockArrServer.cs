@@ -369,17 +369,9 @@ public sealed class MockArrServer : IAsyncDisposable
         QueueDataGenerator queue,
         HashSet<long> deletedQueueIds)
     {
-        List<QueueRecord> records = [];
-        for (int index = 0; index < queue.QueueSize; index++)
-        {
-            QueueRecord record = queue.GenerateRecord(index);
-            if (!deletedQueueIds.Contains(record.Id))
-            {
-                records.Add(record);
-            }
-        }
-
-        return records;
+        return queue.GeneratePage(1, queue.QueueSize).Records
+            .Where(record => !deletedQueueIds.Contains(record.Id))
+            .ToList();
     }
 
     private static QueueListResponse Page(IReadOnlyList<QueueRecord> records, int page, int pageSize)

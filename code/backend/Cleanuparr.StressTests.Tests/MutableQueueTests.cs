@@ -55,6 +55,38 @@ public sealed class MutableQueueTests
             .ShouldBe([1, 3, 4]);
     }
 
+    [Fact]
+    public async Task Each_instance_serves_its_own_part_of_the_queue()
+    {
+        QueueDataGenerator secondPart = new(42, 10, isSonarr: true, 100, 5, offset: 5, count: 5);
+        QueueDataGenerator empty = new(42, 0, isSonarr: false, 0, 0);
+        await using MockArrServer server = await MockArrServer.StartAsync(
+            new SonarrDataGenerator(42, 2),
+            new RadarrDataGenerator(42, 2),
+            new EpisodeDataGenerator(42, 2, 2),
+            secondPart,
+            empty,
+            new TorrentDataGenerator(42, 1, 1, 0.25, secondPart),
+            mutable: true);
+        using HttpClient http = new() { BaseAddress = server.BaseAddress };
+
+        JsonElement before = await GetPageAsync(http, "/api/v3/queue?page=1&pageSize=20");
+        ReadIds(before).ShouldBe([6, 7, 8, 9, 10]);
+
+        using HttpResponseMessage delete = await http.DeleteAsync("/api/v3/queue/7");
+        delete.EnsureSuccessStatusCode();
+
+        JsonElement after = await GetPageAsync(http, "/api/v3/queue?page=1&pageSize=20");
+        ReadIds(after).ShouldBe([6, 8, 9, 10]);
+    }
+
+    private static List<long> ReadIds(JsonElement page)
+    {
+        return page.GetProperty("records").EnumerateArray()
+            .Select(record => record.GetProperty("id").GetInt64())
+            .ToList();
+    }
+
     private static async Task<JsonElement> GetPageAsync(HttpClient http, string path)
     {
         using JsonDocument document = await http.GetFromJsonAsync<JsonDocument>(path)
