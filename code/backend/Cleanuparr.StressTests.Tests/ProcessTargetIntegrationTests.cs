@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
+using Cleanuparr.StressTests.Common;
 using Cleanuparr.StressTests.Driver;
 using Shouldly;
 
@@ -8,9 +10,11 @@ namespace Cleanuparr.StressTests.Tests;
 
 public sealed class ProcessTargetIntegrationTests
 {
-    [Fact]
+    [SkippableFact]
     public async Task Samples_and_stops_a_real_mock_process()
     {
+        Skip.If(OperatingSystem.IsWindows(), "process metric probes support Linux and macOS only");
+
         string harnessDll = FindHarnessDll();
         int port = FindFreePort();
         ProcessStartInfo info = new(FindDotnet())
@@ -107,11 +111,67 @@ public sealed class ProcessTargetIntegrationTests
         throw new TimeoutException("mock did not become ready");
     }
 
+    [Fact]
+    public void Finds_the_harness_built_in_the_same_configuration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"cleanuparr-harness-config-{Guid.NewGuid():N}");
+        string releaseDir = Path.Combine(root, "Cleanuparr.StressTests", "bin", "Release", "net10.0");
+        string debugDir = Path.Combine(root, "Cleanuparr.StressTests", "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(releaseDir);
+        Directory.CreateDirectory(debugDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(releaseDir, "Cleanuparr.StressTests.dll"), "release");
+            File.WriteAllText(Path.Combine(releaseDir, "Cleanuparr.StressTests.runtimeconfig.json"), "{}");
+            string debugDll = Path.Combine(debugDir, "Cleanuparr.StressTests.dll");
+            File.WriteAllText(debugDll, "debug");
+            File.WriteAllText(Path.Combine(debugDir, "Cleanuparr.StressTests.runtimeconfig.json"), "{}");
+
+            FindHarnessDllForConfiguration("Debug", root).ShouldBe(debugDll);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static int FindFreePort()
     {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            int candidate;
+            using (TcpListener probe = new(IPAddress.Loopback, 0))
+            {
+                probe.Start();
+                candidate = ((IPEndPoint)probe.LocalEndpoint).Port;
+            }
+
+            if (candidate + MockTopology.ClientPortOffset > IPEndPoint.MaxPort)
+            {
+                continue;
+            }
+
+            if (IsPortFree(candidate) && IsPortFree(candidate + MockTopology.ClientPortOffset))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException("could not find a free mock port pair");
+    }
+
+    private static bool IsPortFree(int port)
+    {
+        try
+        {
+            using TcpListener listener = new(IPAddress.Loopback, port);
+            listener.Start();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     private static string FindDotnet()
@@ -128,28 +188,34 @@ public sealed class ProcessTargetIntegrationTests
 
     private static string FindHarnessDll()
     {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        string configuration = typeof(ProcessTargetIntegrationTests)
+            .Assembly
+            .GetCustomAttribute<AssemblyConfigurationAttribute>()?
+            .Configuration ?? "Debug";
+        return FindHarnessDllForConfiguration(configuration, AppContext.BaseDirectory);
+    }
+
+    public static string FindHarnessDllForConfiguration(string configuration, string startDirectory)
+    {
+        DirectoryInfo? directory = new(startDirectory);
         while (directory is not null)
         {
-            foreach (string configuration in new[] { "Release", "Debug" })
+            string candidate = Path.Combine(
+                directory.FullName,
+                "Cleanuparr.StressTests",
+                "bin",
+                configuration,
+                "net10.0",
+                "Cleanuparr.StressTests.dll");
+            string runtimeConfig = Path.ChangeExtension(candidate, ".runtimeconfig.json");
+            if (File.Exists(candidate) && File.Exists(runtimeConfig))
             {
-                string candidate = Path.Combine(
-                    directory.FullName,
-                    "Cleanuparr.StressTests",
-                    "bin",
-                    configuration,
-                    "net10.0",
-                    "Cleanuparr.StressTests.dll");
-                string runtimeConfig = Path.ChangeExtension(candidate, ".runtimeconfig.json");
-                if (File.Exists(candidate) && File.Exists(runtimeConfig))
-                {
-                    return candidate;
-                }
+                return candidate;
             }
 
             directory = directory.Parent;
         }
 
-        throw new InvalidOperationException("could not find the built stress harness");
+        throw new InvalidOperationException($"could not find the built stress harness for configuration {configuration}");
     }
 }
