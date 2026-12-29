@@ -25,6 +25,7 @@ import {
   torrentPresent,
 } from '../helpers/live-lazylibrarian';
 import type { WireMockClient } from '../helpers/mocks/wiremock-client';
+import { eventsFor } from '../helpers/queue-check';
 import { buildFolderTorrent } from '../helpers/torrent-fixtures';
 import { mkdirShared } from '../helpers/shared-volume';
 import { adminTokens } from '../helpers/test-lifecycle';
@@ -285,6 +286,63 @@ test.describe.serial('WireMock LazyLibrarian: Download Cleaner claims and Queue 
       const searchIds = (await calls('searchBook')).map((params) => params.get('id'));
       expect(searchIds.sort()).toEqual([bookA, bookB].sort());
     } finally {
+      if (ruleId) {
+        await api.queueCleaner.deleteRule('stall', ruleId).catch(() => undefined);
+      }
+      await deleteClient(token, clientId);
+      if (instanceId) {
+        await api.arr.deleteInstance('lazylibrarian', instanceId).catch(() => undefined);
+      }
+      if (previousQueue) {
+        await api.queueCleaner.updateConfig(previousQueue).catch(() => undefined);
+      }
+      await restoreSeeker(api, previousSeeker);
+      await api.general.purgeStrikes().catch(() => undefined);
+      await qbittorrent.clearAllTorrents().catch(() => undefined);
+    }
+  });
+
+  test('dry run leaves the LazyLibrarian mock untouched and records a dry-run removal', async ({ api, mocks }) => {
+    test.setTimeout(120_000);
+    const suffix = Date.now().toString(36);
+    const book = `book-dry-${suffix}`;
+    const previousSeeker = await api.seeker.getConfig().then((res) => res.json());
+    let instanceId: string | undefined;
+    let clientId: string | undefined;
+    let ruleId: string | undefined;
+    let previousQueue: Record<string, unknown> | undefined;
+
+    try {
+      await setSearchEnabled(api, true);
+      previousQueue = await pinQueueCleanerSchedule(api);
+      await api.general.patch({ dryRun: true });
+      const arranged = await arrangeMockInstance(api, `${suffix}-dry`);
+      instanceId = arranged.instanceId;
+      clientId = arranged.clientId;
+
+      const torrent = await addStalledTorrent(`dry-${suffix}`, true);
+      await stubLazyLibrarian(mocks, [historyRow(book, 'Dry Run Book', torrent.infoHash)]);
+      ruleId = await createStallRule(api);
+
+      for (let run = 0; run < MIN_MAX_STRIKES; run++) {
+        await runJob(token, 'QueueCleaner');
+      }
+
+      await expect
+        .poll(async () => (await eventsFor(api, 'QueueItemDeleted', torrent.infoHash)).filter((event) => event.isDryRun).length, {
+          message: 'the dry-run removal was not recorded',
+          timeout: 30_000,
+          intervals: [500],
+        })
+        .toBeGreaterThan(0);
+
+      const requests = await mocks.arr.findRequests({ method: 'GET', urlPath: '/api' });
+      expect(apiCalls(requests, 'getDownloadProgress'), 'dry run queried download progress').toEqual([]);
+      expect(apiCalls(requests, 'queueBook'), 'dry run reset the book').toEqual([]);
+      expect(apiCalls(requests, 'searchBook'), 'dry run searched the book').toEqual([]);
+      expect(await torrentPresent(torrent.infoHash), 'dry run removed the torrent').toBe(true);
+    } finally {
+      await api.general.patch({ dryRun: false }).catch(() => undefined);
       if (ruleId) {
         await api.queueCleaner.deleteRule('stall', ruleId).catch(() => undefined);
       }
