@@ -9,6 +9,15 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 public static class UTorrentRequestFactory
 {
     /// <summary>
+    /// Creates a request without an action, which µTorrent answers with only its build number
+    /// </summary>
+    /// <returns>Request for the build number</returns>
+    public static UTorrentRequest CreateBuildRequest()
+    {
+        return UTorrentRequest.Create(string.Empty, string.Empty);
+    }
+
+    /// <summary>
     /// Creates a request to get the list of all torrents
     /// </summary>
     /// <returns>Request for torrent list API call</returns>

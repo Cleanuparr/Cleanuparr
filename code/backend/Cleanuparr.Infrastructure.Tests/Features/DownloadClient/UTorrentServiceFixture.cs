@@ -57,7 +57,7 @@ public class UTorrentServiceFixture : IDisposable
             .BlockUnwantedFilesAsync(sut, downloadId, ignoredDownloads);
 
 
-    public UTorrentService CreateSut(DownloadClientConfig? config = null)
+    public UTorrentService CreateSut(DownloadClientConfig? config = null, TimeProvider? timeProvider = null)
     {
         config ??= new DownloadClientConfig
         {
@@ -81,7 +81,7 @@ public class UTorrentServiceFixture : IDisposable
             Logger,
             HttpClientProvider,
             config,
-            TimeProvider.System,
+            timeProvider ?? TimeProvider.System,
             ClientWrapper
         );
     }

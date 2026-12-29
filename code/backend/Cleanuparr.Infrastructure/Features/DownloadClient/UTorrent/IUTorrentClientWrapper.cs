@@ -7,7 +7,6 @@ public interface IUTorrentClientWrapper
     Task<bool> LoginAsync();
     Task TestConnectionAsync();
     Task<List<UTorrentItem>> GetTorrentsAsync();
-    Task<UTorrentItem?> GetTorrentAsync(string hash);
     Task<List<UTorrentFile>?> GetTorrentFilesAsync(string hash);
     Task<UTorrentProperties?> GetTorrentPropertiesAsync(string hash);
     Task<List<string>> GetLabelsAsync();

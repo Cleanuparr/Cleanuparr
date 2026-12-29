@@ -14,7 +14,7 @@ public partial class UTorrentService
         List<UTorrentFile>? files = null;
         DownloadCheckResult result = new();
 
-        UTorrentItem? download = await _client.GetTorrentAsync(downloadId);
+        UTorrentItem? download = await FindTorrentAsync(downloadId);
 
         if (download?.Hash is null)
         {

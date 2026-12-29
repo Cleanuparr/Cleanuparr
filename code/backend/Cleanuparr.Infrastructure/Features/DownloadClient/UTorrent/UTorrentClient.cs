@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cleanuparr.Domain.Entities.UTorrent.Request;
 using Cleanuparr.Domain.Entities.UTorrent.Response;
 using Cleanuparr.Domain.Exceptions;
@@ -54,7 +55,16 @@ public sealed class UTorrentClient
     /// <exception cref="UTorrentException">Authentication failed or the response could not be read.</exception>
     public async Task TestConnectionAsync()
     {
-        await GetTorrentsAsync();
+        try
+        {
+            string json = await SendAuthenticatedRequestAsync(UTorrentRequestFactory.CreateBuildRequest());
+            using JsonDocument _ = JsonDocument.Parse(json);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Connection test failed for µTorrent client '{ClientName}'", _config.Name);
+            throw new UTorrentException($"Failed to connect to µTorrent: {ex.Message}", ex);
+        }
     }
 
     /// <summary>
@@ -74,26 +84,6 @@ public sealed class UTorrentClient
         {
             _logger.LogError(ex, "Failed to get torrents from µTorrent client '{ClientName}'", _config.Name);
             throw new UTorrentException($"Failed to get torrents: {ex.Message}", ex);
-        }
-    }
-
-    /// <summary>
-    /// Gets a specific torrent by hash
-    /// </summary>
-    /// <param name="hash">Torrent hash</param>
-    /// <returns>The torrent or null if not found</returns>
-    public async Task<UTorrentItem?> GetTorrentAsync(string hash)
-    {
-        try
-        {
-            var torrents = await GetTorrentsAsync();
-            return torrents.FirstOrDefault(t => 
-                string.Equals(t.Hash, hash, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to get torrent {Hash} from µTorrent client '{ClientName}'", hash, _config.Name);
-            throw new UTorrentException($"Failed to get torrent {hash}: {ex.Message}", ex);
         }
     }
 

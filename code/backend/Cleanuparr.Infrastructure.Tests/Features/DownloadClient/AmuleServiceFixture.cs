@@ -59,7 +59,7 @@ public class AmuleServiceFixture : IDisposable
             .BlockUnwantedFilesAsync(sut, downloadId, ignoredDownloads);
 
 
-    public AmuleService CreateSut(DownloadClientConfig? config = null)
+    public AmuleService CreateSut(DownloadClientConfig? config = null, TimeProvider? timeProvider = null)
     {
         config ??= new DownloadClientConfig
         {
@@ -82,7 +82,7 @@ public class AmuleServiceFixture : IDisposable
             Logger,
             HttpClientProvider,
             config,
-            TimeProvider.System,
+            timeProvider ?? TimeProvider.System,
             ClientWrapper
         );
     }

@@ -20,9 +20,6 @@ public sealed class UTorrentClientWrapper : IUTorrentClientWrapper
     public Task<List<UTorrentItem>> GetTorrentsAsync()
         => _client.GetTorrentsAsync();
 
-    public Task<UTorrentItem?> GetTorrentAsync(string hash)
-        => _client.GetTorrentAsync(hash);
-
     public Task<List<UTorrentFile>?> GetTorrentFilesAsync(string hash)
         => _client.GetTorrentFilesAsync(hash);
 

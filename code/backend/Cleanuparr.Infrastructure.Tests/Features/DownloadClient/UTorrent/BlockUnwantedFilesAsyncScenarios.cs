@@ -51,7 +51,7 @@ public class BlockUnwantedFilesAsyncScenarios : UTorrentServiceTests
             Trackers = string.Empty,
         };
 
-        _fixture.ClientWrapper.GetTorrentAsync(hash).Returns(item);
+        _fixture.ClientWrapper.GetTorrentsAsync().Returns(new List<UTorrentItem> { item });
         _fixture.ClientWrapper.GetTorrentPropertiesAsync(hash).Returns(properties);
         _fixture.ClientWrapper.GetTorrentFilesAsync(hash).Returns(files.ToList());
     }
@@ -226,8 +226,8 @@ public class BlockUnwantedFilesAsyncScenarios : UTorrentServiceTests
         SetMalwareBlockerContext();
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(new UTorrentItem { Hash = hash, Name = "Deleted Torrent", Status = 9 });
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { new UTorrentItem { Hash = hash, Name = "Deleted Torrent", Status = 9 } });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
@@ -248,8 +248,8 @@ public class BlockUnwantedFilesAsyncScenarios : UTorrentServiceTests
         SetMalwareBlockerContext();
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns((UTorrentItem?)null);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem>());
 
         BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
 

@@ -132,6 +132,7 @@ public partial class AmuleService
         if (finished is null)
         {
             await _client.DeleteDownloadAsync(hash);
+            ClearLists();
             return;
         }
 
@@ -142,6 +143,7 @@ public partial class AmuleService
             Directory = finished.Directory ?? string.Empty,
             Incomplete = false,
         });
+        ClearLists();
     }
 
     /// <summary>
@@ -151,12 +153,14 @@ public partial class AmuleService
     public async Task StopDownload(IDownloadItem item)
     {
         await _client.SetActionAsync(GetHash(item), "stop");
+        ClearLists();
     }
 
     /// <inheritdoc cref="IErrorRecoveryCapable.ResumeDownload"/>
     public async Task ResumeDownload(IDownloadItem item)
     {
         await _client.SetActionAsync(GetHash(item), "resume");
+        ClearLists();
     }
 
     private static string GetHash(IDownloadItem item) =>

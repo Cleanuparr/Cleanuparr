@@ -21,8 +21,8 @@ public class FindQueueItemAsync_BasicScenarios : UTorrentServiceTests
         var sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns((UTorrentItem?)null);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem>());
 
         QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
         lookup.ShouldBeOfType<DecidedLookup>();
@@ -40,8 +40,8 @@ public class FindQueueItemAsync_BasicScenarios : UTorrentServiceTests
         UTorrentService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(new UTorrentItem { Hash = hash, Name = "Deleted Torrent", Status = 9 });
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { new UTorrentItem { Hash = hash, Name = "Deleted Torrent", Status = 9 } });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
@@ -78,8 +78,8 @@ public class FindQueueItemAsync_BasicScenarios : UTorrentServiceTests
         };
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(torrentItem);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { torrentItem });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
@@ -121,8 +121,8 @@ public class FindQueueItemAsync_BasicScenarios : UTorrentServiceTests
         };
 
         _fixture.ClientWrapper
-            .GetTorrentAsync(hash)
-            .Returns(torrentItem);
+            .GetTorrentsAsync()
+            .Returns(new List<UTorrentItem> { torrentItem });
 
         _fixture.ClientWrapper
             .GetTorrentPropertiesAsync(hash)
