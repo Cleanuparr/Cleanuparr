@@ -1076,6 +1076,22 @@ public static class StressDriver
         int pageRequests = 0;
         int pageErrors = 0;
         ApiPageEndpoint[] endpoints = ApiPageEndpoints();
+
+        async Task RunPageRoundAsync()
+        {
+            foreach (ApiPageEndpoint endpoint in endpoints)
+            {
+                int status = await api.GetStatusCodeAsync(endpoint.Path);
+                pageRequests++;
+                if (status != 200)
+                {
+                    pageErrors++;
+                }
+            }
+
+            nextPageAtMs += 60_000;
+        }
+
         while (clock.ElapsedMilliseconds < durationMs)
         {
             MemoryTimelinePoint? point = await target.TrySampleOnceAsync(clock);
@@ -1084,19 +1100,9 @@ public static class StressDriver
                 runTimeline.Add(point);
             }
 
-            if (clock.ElapsedMilliseconds >= nextPageAtMs && clock.ElapsedMilliseconds < durationMs)
+            if (IsPageRoundDue(clock.ElapsedMilliseconds, nextPageAtMs, durationMs))
             {
-                foreach (ApiPageEndpoint endpoint in endpoints)
-                {
-                    int status = await api.GetStatusCodeAsync(endpoint.Path);
-                    pageRequests++;
-                    if (status != 200)
-                    {
-                        pageErrors++;
-                    }
-                }
-
-                nextPageAtMs += 60_000;
+                await RunPageRoundAsync();
             }
 
             long remaining = durationMs - clock.ElapsedMilliseconds;
@@ -1106,6 +1112,11 @@ public static class StressDriver
             }
 
             await Task.Delay((int)Math.Min(options.SampleIntervalMs, remaining));
+        }
+
+        if (IsPageRoundDue(clock.ElapsedMilliseconds, nextPageAtMs, durationMs))
+        {
+            await RunPageRoundAsync();
         }
 
         MemoryTimelinePoint? finalPoint = await target.TrySampleOnceAsync(clock);
@@ -1417,6 +1428,11 @@ public static class StressDriver
             databaseSizeBeforeBytes,
             databaseSizeAfterBytes,
             startedAtUtc);
+    }
+
+    public static bool IsPageRoundDue(long elapsedMs, long nextPageAtMs, long durationMs)
+    {
+        return elapsedMs >= nextPageAtMs && nextPageAtMs <= durationMs;
     }
 
     private static ApiPageEndpoint[] ApiPageEndpoints() =>
