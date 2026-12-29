@@ -1,7 +1,10 @@
+using Cleanuparr.Domain.Enums;
+
 namespace Cleanuparr.StressTests.Files;
 
 public sealed record FilesOptions(
     FilesLayout Layout,
+    DownloadClientTypeName Client,
     string Root,
     int Seed,
     int TorrentCount,
@@ -11,7 +14,9 @@ public sealed record FilesOptions(
     int ClientIndex,
     int ClientCount,
     int Puid,
-    int Pgid)
+    int Pgid,
+    int Items,
+    int EpisodesPerSeries)
 {
     public static FilesOptions Parse(string[] args)
     {
@@ -37,6 +42,7 @@ public sealed record FilesOptions(
 
         return new FilesOptions(
             layout,
+            ParseClient(map.GetValueOrDefault("--client", "qbittorrent")),
             map.GetValueOrDefault("--root", "/data"),
             ParseInt(map, "--seed", 42),
             ParseInt(map, "--torrents", 100),
@@ -46,7 +52,21 @@ public sealed record FilesOptions(
             ParseInt(map, "--client-index", 0),
             ParseInt(map, "--client-count", 1),
             ParseInt(map, "--puid", 1000),
-            ParseInt(map, "--pgid", 1000));
+            ParseInt(map, "--pgid", 1000),
+            ParseInt(map, "--items", 1000),
+            ParseInt(map, "--episodes-per-series", 20));
+    }
+
+    private static DownloadClientTypeName ParseClient(string raw)
+    {
+        if (Enum.TryParse(raw.Trim(), ignoreCase: true, out DownloadClientTypeName client)
+            && client is not DownloadClientTypeName.Unknown
+            && Enum.IsDefined(client))
+        {
+            return client;
+        }
+
+        throw new ArgumentException($"unknown download client '{raw}'");
     }
 
     private static int ParseInt(Dictionary<string, string> map, string key, int fallback)

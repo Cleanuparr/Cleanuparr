@@ -295,7 +295,7 @@ public sealed class MockRTorrentEndpoints
             "d.complete" => torrent.IsCompleted ? 1L : 0L,
             "d.timestamp.finished" => _source.FinishedUnix(torrent),
             "d.custom1" => torrent.Category,
-            "d.base_path" => $"{torrent.SavePath}/{torrent.Name}",
+            "d.base_path" => $"{torrent.SavePath}/{TorrentDataGenerator.TorrentFolder(torrent.Index)}",
             "d.directory" => torrent.SavePath,
             "d.is_active" => 1L,
             "d.is_multi_file" => 1L,

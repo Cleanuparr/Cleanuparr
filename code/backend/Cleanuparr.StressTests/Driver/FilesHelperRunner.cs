@@ -14,6 +14,7 @@ public static class FilesHelperRunner
     {
         return new FilesOptions(
             layout,
+            options.Client,
             dataRoot,
             options.Seed,
             options.TorrentCount,
@@ -23,7 +24,9 @@ public static class FilesHelperRunner
             clientIndex,
             clientCount,
             options.Puid,
-            options.Pgid);
+            options.Pgid,
+            options.Items,
+            options.EpisodesPerSeries);
     }
 
     public static IReadOnlyList<string> BuildArguments(FilesOptions files)
@@ -32,6 +35,7 @@ public static class FilesHelperRunner
         [
             "--mode", "files",
             "--layout", files.Layout == FilesLayout.Orphaned ? "orphaned" : "hardlinks",
+            "--client", files.Client.ToString(),
             "--root", files.Root,
             "--seed", files.Seed.ToString(CultureInfo.InvariantCulture),
             "--torrents", files.TorrentCount.ToString(CultureInfo.InvariantCulture),
@@ -42,6 +46,8 @@ public static class FilesHelperRunner
             "--client-count", files.ClientCount.ToString(CultureInfo.InvariantCulture),
             "--puid", files.Puid.ToString(CultureInfo.InvariantCulture),
             "--pgid", files.Pgid.ToString(CultureInfo.InvariantCulture),
+            "--items", files.Items.ToString(CultureInfo.InvariantCulture),
+            "--episodes-per-series", files.EpisodesPerSeries.ToString(CultureInfo.InvariantCulture),
         ];
     }
 

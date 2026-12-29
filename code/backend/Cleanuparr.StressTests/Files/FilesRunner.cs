@@ -84,7 +84,7 @@ public static class FilesRunner
         ResetDirectory(downloadsDirectory);
         ResetDirectory(orphanedDirectory);
 
-        FilePlan plan = CreateOrphanPlan(options);
+        FilePlan plan = FileSeedLayout.Apply(CreateOrphanPlan(options), options);
         if (plan.EntryCount > 0)
         {
             FilePlanWriter.Write(downloadsDirectory, null, plan);

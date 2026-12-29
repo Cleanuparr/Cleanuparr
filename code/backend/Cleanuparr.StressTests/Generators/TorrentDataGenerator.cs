@@ -119,9 +119,10 @@ public sealed class TorrentDataGenerator
         {
             DeterministicRandom random = DeterministicRandom.Create(_seed, "torrent-file", torrentIndex, fileIndex);
             bool blocked = IsFileBlocked(torrentIndex, fileIndex);
+            string folder = TorrentFolder(torrentIndex);
             string name = blocked
-                ? $"torrent-{torrentIndex:D4}/{BlockedToken}-{fileIndex:D3}{FileExtension}"
-                : $"torrent-{torrentIndex:D4}/file-{fileIndex:D3}{FileExtension}";
+                ? $"{folder}/{BlockedToken}-{fileIndex:D3}{FileExtension}"
+                : $"{folder}/file-{fileIndex:D3}{FileExtension}";
             long size = (100L + random.NextInt(0, 1500)) * 1024L * 1024L;
             files.Add(new TorrentFileData(fileIndex, name, size));
         }
@@ -133,6 +134,11 @@ public sealed class TorrentDataGenerator
     {
         DeterministicRandom random = DeterministicRandom.Create(_seed, "torrent-file-blocked", torrentIndex, fileIndex);
         return random.NextBool(_blockedFileShare);
+    }
+
+    public static string TorrentFolder(long torrentIndex)
+    {
+        return $"torrent-{torrentIndex:D4}";
     }
 
     public static IReadOnlyList<string> GenerateBlocklist()
