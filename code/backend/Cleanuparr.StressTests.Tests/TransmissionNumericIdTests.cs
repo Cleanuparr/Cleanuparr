@@ -26,8 +26,11 @@ public sealed class TransmissionNumericIdTests
         string unknown = await RequestAsync(http, "{\"method\":\"torrent-get\",\"arguments\":{\"ids\":[1],\"fields\":[\"hashString\",\"id\"]}}");
 
         SingleHash(arrayNumber).ShouldBe(torrents[0].Hash);
+        SingleId(arrayNumber).ShouldBe(4);
         SingleHash(arrayString).ShouldBe(torrents[1].Hash);
+        SingleId(arrayString).ShouldBe(5);
         SingleHash(single).ShouldBe(torrents[2].Hash);
+        SingleId(single).ShouldBe(6);
         HashCount(unknown).ShouldBe(0);
     }
 
@@ -43,6 +46,12 @@ public sealed class TransmissionNumericIdTests
     {
         using JsonDocument document = JsonDocument.Parse(response);
         return document.RootElement.GetProperty("arguments").GetProperty("torrents")[0].GetProperty("hashString").GetString()!;
+    }
+
+    private static long SingleId(string response)
+    {
+        using JsonDocument document = JsonDocument.Parse(response);
+        return document.RootElement.GetProperty("arguments").GetProperty("torrents")[0].GetProperty("id").GetInt64();
     }
 
     private static int HashCount(string response)
