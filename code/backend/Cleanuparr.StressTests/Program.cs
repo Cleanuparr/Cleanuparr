@@ -36,9 +36,11 @@ switch (mode)
         return await SeederEntryPoint.RunAsync(rest.ToArray());
     case "summary":
         return await SummaryEntryPoint.RunAsync(rest.ToArray());
+    case "compare":
+        return await CompareEntryPoint.RunAsync(rest.ToArray());
     case "files":
         return await FilesEntryPoint.RunAsync(rest.ToArray());
     default:
-        await Console.Error.WriteLineAsync("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary|files> [options]");
+        await Console.Error.WriteLineAsync("Usage: Cleanuparr.StressTests --mode <mock|driver|seed|summary|compare|files> [options]");
         return 2;
 }
