@@ -1,4 +1,5 @@
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
+import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { ArrStubs } from '../helpers/mocks';
 import type { MockServers } from '../helpers/mocks';
 import type { CleanuparrApi } from '../helpers/api';
@@ -294,6 +295,7 @@ test.describe.serial('QueueCleaner force import', () => {
   test('reports a pending import once dry run is off', async ({ api, mocks }) => {
     test.setTimeout(300_000);
 
+    const token = await loginAndGetToken();
     const downloadId = 'HASH-FORCE-IMPORT-DRY-RUN';
     await arrange(api, mocks, 'sonarr-force-import-dry-run', downloadId, [candidate({ downloadId })]);
 
@@ -304,8 +306,7 @@ test.describe.serial('QueueCleaner force import', () => {
     await mocks.arr.stub(ArrStubs.arrHistoryStub(1, downloadId));
     await mocks.arr.stub(ArrStubs.arrRawQueueStub(emptyQueueBody()));
 
-    await api.jobs.trigger('QueueCleaner');
-    await new Promise((r) => setTimeout(r, 3_000));
+    await runJob(token, 'QueueCleaner');
 
     expect(await forceImportedEvents(api, downloadId)).toBe(0);
 
