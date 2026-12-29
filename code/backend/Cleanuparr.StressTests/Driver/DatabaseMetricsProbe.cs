@@ -449,6 +449,35 @@ public sealed class DatabaseMetricsProbe
             cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, long>> ReadEventTableCountsAsync(CancellationToken cancellationToken = default)
+    {
+        string[] tables =
+        [
+            "events",
+            "manual_events",
+            "strikes",
+            "download_items",
+            "job_runs",
+            "seeker_history",
+            "seeker_cycles",
+            "search_queue",
+            "custom_format_score_entries",
+            "custom_format_score_history",
+            "seeker_command_trackers",
+        ];
+
+        Dictionary<string, long> counts = new(StringComparer.Ordinal);
+        foreach (string table in tables)
+        {
+            counts[table] = await ScalarAsync(
+                $"SELECT COUNT(*) FROM {EventsTable(table)}",
+                [],
+                cancellationToken);
+        }
+
+        return counts;
+    }
+
     private string EventsTable(string table)
     {
         return _provider is DatabaseProvider.Postgres ? $"events.{table}" : table;

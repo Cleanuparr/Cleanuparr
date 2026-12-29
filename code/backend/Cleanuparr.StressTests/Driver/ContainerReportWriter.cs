@@ -32,7 +32,7 @@ public static class ContainerReportWriter
         string timelinePath = Path.Combine(outputDir, "timeline.csv");
         await File.WriteAllTextAsync(timelinePath, csv.ToString());
 
-        await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat}");
+        await Console.Out.WriteLineAsync($"scenario={report.Scenario} arr={report.ArrType} items={report.Items} episodes={report.EpisodesPerSeries} queue={report.QueueItems} repeat={report.Repeat} logLevel={report.LogLevel ?? "-"}");
         if (!string.IsNullOrWhiteSpace(report.SkipReason))
         {
             await Console.Out.WriteLineAsync($"skipped: {report.Scenario} | {report.SkipReason}");
@@ -51,6 +51,24 @@ public static class ContainerReportWriter
         foreach (KeyValuePair<string, double> pair in report.ScenarioMetrics.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             await Console.Out.WriteLineAsync($"metric {pair.Key}: {FormatMetric(pair.Value)}");
+        }
+
+        if (report.JobDurationsMs is not null)
+        {
+            foreach (KeyValuePair<string, double> pair in report.JobDurationsMs.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                await Console.Out.WriteLineAsync($"job {pair.Key} duration: {FormatMetric(pair.Value)} ms");
+            }
+        }
+
+        if (report.EventsTableCountsBefore is not null && report.EventsTableCountsAfter is not null)
+        {
+            foreach (string table in report.EventsTableCountsBefore.Keys.OrderBy(key => key, StringComparer.Ordinal))
+            {
+                long before = report.EventsTableCountsBefore[table];
+                long after = report.EventsTableCountsAfter.GetValueOrDefault(table);
+                await Console.Out.WriteLineAsync($"table {table}: before={before} after={after}");
+            }
         }
 
         foreach (ScenarioCheck check in report.Checks)

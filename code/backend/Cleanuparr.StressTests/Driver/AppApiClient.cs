@@ -139,7 +139,12 @@ public sealed class AppApiClient
         throw new InvalidOperationException($"created {type} instance '{name}' not found in config");
     }
 
-    public async Task<Guid> EnsureDownloadClientAsync(string name, string url, DownloadClientTypeName client)
+    public async Task<Guid> EnsureDownloadClientAsync(
+        string name,
+        string url,
+        DownloadClientTypeName client,
+        string? downloadDirectorySource = null,
+        string? downloadDirectoryTarget = null)
     {
         JsonNode config = await SendJsonAsync(HttpMethod.Get, "/api/configuration/download_client", null, "get download clients");
         if (config["clients"] is JsonArray clients)
@@ -178,8 +183,8 @@ public sealed class AppApiClient
                 password,
                 apiKey,
                 externalUrl = (string?)null,
-                downloadDirectorySource = (string?)null,
-                downloadDirectoryTarget = (string?)null,
+                downloadDirectorySource,
+                downloadDirectoryTarget,
                 useFloodTags = false,
             },
             "create download client");
@@ -193,22 +198,58 @@ public sealed class AppApiClient
         await SendJsonAsync(HttpMethod.Put, "/api/configuration/general", config, "update general config");
     }
 
-    public async Task UpdateDownloadCleanerConfigAsync()
+    public async Task<string> UpdateLogLevelAsync(string level)
+    {
+        JsonNode config = await SendJsonAsync(HttpMethod.Get, "/api/configuration/general", null, "get general config");
+        if (config["log"] is not JsonObject log)
+        {
+            throw new InvalidOperationException("general config is missing log settings");
+        }
+
+        log["level"] = level;
+        await SendJsonAsync(HttpMethod.Put, "/api/configuration/general", config, "update general config");
+        JsonNode updated = await SendJsonAsync(HttpMethod.Get, "/api/configuration/general", null, "get general config");
+        return updated["log"]?["level"]?.GetValue<string>() ?? level;
+    }
+
+    public async Task UpdateQueueCleanerConfigAsync(bool enabled, string cronExpression)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/queue_cleaner",
+            new
+            {
+                enabled,
+                cronExpression,
+                useAdvancedScheduling = false,
+                failedImport = new { },
+                downloadingMetadataMaxStrikes = 0,
+                errored = new { },
+                processNoContentId = false,
+                ignoredDownloads = Array.Empty<string>(),
+            },
+            "update queue cleaner config");
+    }
+
+    public async Task UpdateDownloadCleanerConfigAsync(bool enabled = true, string cronExpression = "0 0 */6 * * ?")
     {
         await SendJsonAsync(
             HttpMethod.Put,
             "/api/configuration/download_cleaner",
             new
             {
-                enabled = true,
-                cronExpression = "0 0 */6 * * ?",
+                enabled,
+                cronExpression,
                 useAdvancedScheduling = false,
                 ignoredDownloads = Array.Empty<string>(),
             },
             "update download cleaner config");
     }
 
-    public async Task UpdateMalwareBlockerConfigAsync(string blocklistUrl)
+    public async Task UpdateMalwareBlockerConfigAsync(
+        string blocklistUrl,
+        bool enabled = true,
+        string cronExpression = "0 0 */6 * * ?")
     {
         object disabled = new { enabled = false, blocklistType = "Blacklist", blocklistPath = (string?)null };
         await SendJsonAsync(
@@ -216,14 +257,14 @@ public sealed class AppApiClient
             "/api/configuration/malware_blocker",
             new
             {
-                enabled = true,
-                cronExpression = "0 0 */6 * * ?",
+                enabled,
+                cronExpression,
                 useAdvancedScheduling = false,
                 ignorePrivate = false,
                 deletePrivate = false,
                 processNoContentId = false,
                 deleteIfAnyFileBlocked = true,
-                sonarr = new { enabled = true, blocklistType = "Blacklist", blocklistPath = blocklistUrl },
+                sonarr = new { enabled, blocklistType = "Blacklist", blocklistPath = blocklistUrl },
                 radarr = disabled,
                 lidarr = disabled,
                 readarr = disabled,
@@ -234,6 +275,99 @@ public sealed class AppApiClient
                 ignoredDownloads = Array.Empty<string>(),
             },
             "update malware blocker config");
+    }
+
+    public async Task UpdateBlacklistSyncConfigAsync(bool enabled)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/blacklist_sync",
+            new { enabled, blacklistPath = (string?)null },
+            "update blacklist sync config");
+    }
+
+    public async Task UpdateOrphanedFilesConfigAsync(
+        Guid clientId,
+        IReadOnlyList<string> scanDirectories,
+        string orphanedDirectory,
+        int minFileAgeHours = 0)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/orphaned-files-config/{clientId}",
+            new
+            {
+                enabled = true,
+                scanDirectories,
+                orphanedDirectory,
+                excludePatterns = Array.Empty<string>(),
+                minFileAgeHours,
+                purgeAfterHours = (int?)null,
+            },
+            "update orphaned files config");
+    }
+
+    public async Task UpdateUnlinkedConfigAsync(
+        Guid clientId,
+        IReadOnlyList<string> categories,
+        string targetCategory,
+        bool enabled = true)
+    {
+        await SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/unlinked-config/{clientId}",
+            new
+            {
+                enabled,
+                targetCategory,
+                useTag = false,
+                recheckHardLinksBeforeCleanup = false,
+                ignoredRootDirs = Array.Empty<string>(),
+                categories,
+            },
+            "update unlinked config");
+    }
+
+    public async Task SetAllJobsDisabledAsync()
+    {
+        await UpdateQueueCleanerConfigAsync(false, "0 0/5 * * * ?");
+        object disabledBlocklist = new { enabled = false, blocklistType = "Blacklist", blocklistPath = (string?)null };
+        await SendJsonAsync(
+            HttpMethod.Put,
+            "/api/configuration/malware_blocker",
+            new
+            {
+                enabled = false,
+                cronExpression = "0/5 * * * * ?",
+                useAdvancedScheduling = false,
+                ignorePrivate = false,
+                deletePrivate = false,
+                processNoContentId = false,
+                deleteIfAnyFileBlocked = true,
+                sonarr = disabledBlocklist,
+                radarr = disabledBlocklist,
+                lidarr = disabledBlocklist,
+                readarr = disabledBlocklist,
+                whisparr = disabledBlocklist,
+                sportarr = disabledBlocklist,
+                lazyLibrarian = disabledBlocklist,
+                chaptarr = disabledBlocklist,
+                ignoredDownloads = Array.Empty<string>(),
+            },
+            "disable malware blocker");
+        await UpdateDownloadCleanerConfigAsync(false, "0 0 * * * ?");
+        await UpdateBlacklistSyncConfigAsync(false);
+        await UpdateSeekerConfigAsync(new
+        {
+            searchEnabled = false,
+            searchInterval = 360,
+            proactiveSearchEnabled = false,
+            selectionStrategy = "BalancedWeighted",
+            useRoundRobin = true,
+            postReleaseGraceHours = 0,
+            quietHoursEnabled = false,
+            instances = Array.Empty<object>(),
+        });
     }
 
     public async Task EnsureStallRuleAsync(string name, int maxStrikes)

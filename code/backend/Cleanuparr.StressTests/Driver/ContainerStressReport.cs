@@ -25,4 +25,8 @@ public sealed record ContainerStressReport(
     IReadOnlyDictionary<string, double> ScenarioMetrics,
     IReadOnlyList<ScenarioCheck> Checks,
     IReadOnlyList<string> Failures,
-    string? SkipReason);
+    string? SkipReason,
+    string? LogLevel = null,
+    IReadOnlyDictionary<string, double>? JobDurationsMs = null,
+    IReadOnlyDictionary<string, long>? EventsTableCountsBefore = null,
+    IReadOnlyDictionary<string, long>? EventsTableCountsAfter = null);
