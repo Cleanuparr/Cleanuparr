@@ -153,7 +153,7 @@ public static class StressDriver
         {
             case ScenarioKind.Seeker:
             case ScenarioKind.CustomFormatScoreSync:
-                await SetupSeekerLikeScenarioAsync(options, scenario, api, useCustomFormatScore: scenario.UseCustomFormatScore);
+                await SetupSeekerLikeScenarioAsync(options, scenario, api);
                 break;
             case ScenarioKind.QueueCleaner:
                 await CreateDownloadClientsAsync(api, options);
@@ -187,16 +187,18 @@ public static class StressDriver
         }
     }
 
-    private static async Task SetupSeekerLikeScenarioAsync(
+    public static async Task SetupSeekerLikeScenarioAsync(
         DriverOptions options,
         ScenarioDescriptor scenario,
-        AppApiClient api,
-        bool useCustomFormatScore,
-        bool searchEnabled = true,
-        bool proactiveSearchEnabled = true)
+        AppApiClient api)
     {
         Guid[] instanceIds = (await CreateArrInstancesAsync(api, options, scenario)).ToArray();
-        object seekerRequest = BuildSeekerRequest(instanceIds, searchEnabled, proactiveSearchEnabled, useCustomFormatScore, scenario.UseCutoff);
+        object seekerRequest = BuildSeekerRequest(
+            instanceIds,
+            scenario.SearchEnabled,
+            scenario.ProactiveSearchEnabled,
+            scenario.UseCustomFormatScore,
+            scenario.UseCutoff);
         await api.UpdateSeekerConfigAsync(seekerRequest);
     }
 
