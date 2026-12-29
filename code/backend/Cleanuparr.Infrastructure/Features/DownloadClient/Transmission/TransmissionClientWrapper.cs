@@ -1,3 +1,4 @@
+using Cleanuparr.Infrastructure.Interceptors;
 using Transmission.API.RPC;
 using Transmission.API.RPC.Arguments;
 using Transmission.API.RPC.Entity;
@@ -30,17 +31,32 @@ public sealed class TransmissionClientWrapper : ITransmissionClientWrapper
     }
 
     public Task TorrentSetAsync(TorrentSettings settings)
-        => _client.TorrentSetAsync(settings);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.TorrentSetAsync(settings);
+    }
 
     public Task TorrentSetLocationAsync(long[] ids, string location, bool move)
-        => _client.TorrentSetLocationAsync(ids, location, move);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.TorrentSetLocationAsync(ids, location, move);
+    }
 
     public Task TorrentRemoveAsync(long[] ids, bool deleteLocalData)
-        => _client.TorrentRemoveAsync(ids, deleteLocalData);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.TorrentRemoveAsync(ids, deleteLocalData);
+    }
 
     public Task TorrentStopAsync(long[] ids)
-        => _client.TorrentStopAsync(Array.ConvertAll(ids, id => (object)id));
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.TorrentStopAsync(Array.ConvertAll(ids, id => (object)id));
+    }
 
     public Task TorrentStartAsync(long[] ids)
-        => _client.TorrentStartAsync(Array.ConvertAll(ids, id => (object)id));
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.TorrentStartAsync(Array.ConvertAll(ids, id => (object)id));
+    }
 }

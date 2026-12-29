@@ -1,3 +1,4 @@
+using Cleanuparr.Infrastructure.Interceptors;
 using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
@@ -36,28 +37,52 @@ public sealed class QBittorrentClientWrapper : IQBittorrentClientWrapper
         => _client.GetCategoriesAsync();
 
     public Task AddCategoryAsync(string category)
-        => _client.AddCategoryAsync(category);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.AddCategoryAsync(category);
+    }
 
     public Task DeleteAsync(IEnumerable<string> hashes, bool deleteDownloadedData)
-        => _client.DeleteAsync(hashes, deleteDownloadedData);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteAsync(hashes, deleteDownloadedData);
+    }
 
     public Task PauseAsync(IEnumerable<string> hashes)
-        => _client.PauseAsync(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.PauseAsync(hashes);
+    }
 
     public Task ResumeAsync(IEnumerable<string> hashes)
-        => _client.ResumeAsync(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.ResumeAsync(hashes);
+    }
 
     public Task AddTorrentTagAsync(IEnumerable<string> hashes, string tag)
-        => _client.AddTorrentTagAsync(hashes, tag);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.AddTorrentTagAsync(hashes, tag);
+    }
 
     public Task SetTorrentCategoryAsync(IEnumerable<string> hashes, string category)
-        => _client.SetTorrentCategoryAsync(hashes, category);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetTorrentCategoryAsync(hashes, category);
+    }
 
     public Task SetFilePriorityAsync(string hash, int fileIndex, TorrentContentPriority priority)
-        => _client.SetFilePriorityAsync(hash, fileIndex, priority);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetFilePriorityAsync(hash, fileIndex, priority);
+    }
 
     public Task SetPreferencesAsync(Preferences preferences)
-        => _client.SetPreferencesAsync(preferences);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetPreferencesAsync(preferences);
+    }
 
     public Task<bool> GetAlternativeSpeedLimitsEnabledAsync()
         => _client.GetAlternativeSpeedLimitsEnabledAsync();

@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Entities.UTorrent.Response;
+using Cleanuparr.Infrastructure.Interceptors;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 
@@ -30,17 +31,32 @@ public sealed class UTorrentClientWrapper : IUTorrentClientWrapper
         => _client.GetLabelsAsync();
 
     public Task SetTorrentLabelAsync(string hash, string label)
-        => _client.SetTorrentLabelAsync(hash, label);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetTorrentLabelAsync(hash, label);
+    }
 
     public Task SetFilesPriorityAsync(string hash, List<int> fileIndexes, int priority)
-        => _client.SetFilesPriorityAsync(hash, fileIndexes, priority);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetFilesPriorityAsync(hash, fileIndexes, priority);
+    }
 
     public Task RemoveTorrentsAsync(List<string> hashes, bool deleteData)
-        => _client.RemoveTorrentsAsync(hashes, deleteData);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.RemoveTorrentsAsync(hashes, deleteData);
+    }
 
     public Task StopTorrentsAsync(List<string> hashes)
-        => _client.StopTorrentsAsync(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.StopTorrentsAsync(hashes);
+    }
 
     public Task StartTorrentsAsync(List<string> hashes)
-        => _client.StartTorrentsAsync(hashes);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.StartTorrentsAsync(hashes);
+    }
 }

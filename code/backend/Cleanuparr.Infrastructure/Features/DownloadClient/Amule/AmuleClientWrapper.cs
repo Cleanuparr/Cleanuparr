@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities.Amule.Request;
 using Cleanuparr.Domain.Entities.Amule.Response;
+using Cleanuparr.Infrastructure.Interceptors;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.Amule;
 
@@ -37,11 +38,20 @@ public sealed class AmuleClientWrapper : IAmuleClientWrapper
         => _client.GetCategoriesAsync();
 
     public Task SetActionAsync(string hash, string action)
-        => _client.SetActionAsync(hash, action);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.SetActionAsync(hash, action);
+    }
 
     public Task DeleteDownloadAsync(string hash)
-        => _client.DeleteDownloadAsync(hash);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteDownloadAsync(hash);
+    }
 
     public Task DeleteSharedFileAsync(string hash, AmuleSharedConfirmedTarget target)
-        => _client.DeleteSharedFileAsync(hash, target);
+    {
+        DryRunGuard.ThrowIfDryRun();
+        return _client.DeleteSharedFileAsync(hash, target);
+    }
 }
