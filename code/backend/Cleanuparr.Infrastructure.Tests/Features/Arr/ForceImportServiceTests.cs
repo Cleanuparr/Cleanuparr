@@ -853,6 +853,34 @@ public class ForceImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReconcileAsync_DryRun_LeavesTheLiveImportForTheNextLiveRun()
+    {
+        // Arrange: a live import is pending when dry run turns on
+        QueueRecord record = BuildRecord(state: "importBlocked");
+        StubCandidates(BuildCandidate(SafeReason));
+        await _sut.TryImportAsync(_arrClient, _instance, record);
+        _arrClient.ClearReceivedCalls();
+
+        // Act: the download leaves the queue during dry run
+        EnableDryRun();
+        await _sut.ReconcileAsync(_arrClient, _instance, new HashSet<string>());
+
+        // Assert: nothing is confirmed, and the arr history is not asked
+        await _arrClient.DidNotReceive().GetImportedCountAsync(Arg.Any<ArrInstance>(), Arg.Any<string>());
+        await _striker.DidNotReceive().ResetStrikeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<StrikeType>());
+        await _eventPublisher.DidNotReceive().PublishForceImported(Arg.Any<string>(), Arg.Any<string>());
+
+        // Act: the next live run confirms the same import
+        _dryRunInterceptor.IsDryRunEnabled().Returns(false);
+        await _sut.ReconcileAsync(_arrClient, _instance, new HashSet<string>());
+
+        // Assert: it is reported once
+        await _arrClient.Received(1).GetImportedCountAsync(_instance, record.DownloadId);
+        await _striker.Received(1).ResetStrikeAsync(record.DownloadId, record.Title, StrikeType.FailedImport);
+        await _eventPublisher.Received(1).PublishForceImported(record.Title, record.DownloadId);
+    }
+
+    [Fact]
     public async Task ReconcileAsync_TheDownloadIsStillQueued_ReportsNothing()
     {
         // Arrange
