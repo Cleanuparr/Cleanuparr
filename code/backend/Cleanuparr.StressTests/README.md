@@ -75,7 +75,7 @@ stay inside that temporary directory. `make stress-process` passes `STRESS_CONFI
 temporary folder it created and removed itself; the driver does not delete a supplied directory.
 The app process uses the same polling file watcher setting as the app image.
 
-The Seeker scenarios (`seeker-sonarr`, `seeker-radarr`) and `all-features` need a binary built
+The Seeker scenarios (`seeker-sonarr`, `seeker-radarr`) and `all-features` with Seeker need a binary built
 with `stress-fast.patch` applied, because the stock app rejects a manual `Seeker` trigger and
 adds a random pre-search delay. Build a patched binary from a throwaway worktree:
 
