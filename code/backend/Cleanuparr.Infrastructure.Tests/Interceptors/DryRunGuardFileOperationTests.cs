@@ -80,8 +80,9 @@ public sealed class DryRunGuardFileOperationTests
         downloadService.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
             .Returns(Task.FromResult<IReadOnlyList<string>>([]));
 
+        ILogger<OrphanedFilesCleanupService> logger = Substitute.For<ILogger<OrphanedFilesCleanupService>>();
         OrphanedFilesCleanupService service = new(
-            Substitute.For<ILogger<OrphanedFilesCleanupService>>(),
+            logger,
             dataContext,
             timeProvider,
             new PassThroughDryRunInterceptor(),
@@ -96,6 +97,15 @@ public sealed class DryRunGuardFileOperationTests
             File.Exists(scanEntry).ShouldBeTrue();
             File.Exists(agedEntry).ShouldBeTrue();
             File.Exists(Path.Combine(orphanedDir, "orphan.mkv")).ShouldBeFalse();
+            logger.ReceivedCalls()
+                .SelectMany(call => call.GetArguments())
+                .OfType<DryRunViolationException>()
+                .Select(exception => exception.Message)
+                .ShouldBe(
+                [
+                    "MoveToOrphanedDirectory was refused because this run is a dry run",
+                    "DeleteOrphanedEntry was refused because this run is a dry run",
+                ]);
         }
         finally
         {
