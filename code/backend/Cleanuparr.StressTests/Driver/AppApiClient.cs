@@ -10,12 +10,20 @@ namespace Cleanuparr.StressTests.Driver;
 public sealed class AppApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan TokenRefreshAge = TimeSpan.FromMinutes(45);
 
     private readonly HttpClient _http;
+    private readonly TimeProvider _timeProvider;
+    private readonly SemaphoreSlim _loginLock = new(1, 1);
+    private string? _username;
+    private string? _password;
+    private string? _token;
+    private DateTimeOffset _tokenObtainedAt;
 
-    public AppApiClient(HttpClient http)
+    public AppApiClient(HttpClient http, TimeProvider? timeProvider = null)
     {
         _http = http;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<DateTimeOffset> WaitForHealthAsync(TimeSpan timeout, int pollIntervalMs = 2000)
@@ -86,57 +94,114 @@ public sealed class AppApiClient
 
     public async Task<string> LoginAsync(string user, string pass)
     {
-        HttpResponseMessage res = await _http.PostAsJsonAsync(
+        _username = user;
+        _password = pass;
+
+        await _loginLock.WaitAsync();
+        try
+        {
+            await AuthenticateAsync(user, pass);
+        }
+        finally
+        {
+            _loginLock.Release();
+        }
+
+        return _token!;
+    }
+
+    private async Task AuthenticateAsync(string user, string pass)
+    {
+        using HttpResponseMessage res = await _http.PostAsJsonAsync(
             "/api/auth/login",
             new { username = user, password = pass },
             JsonOptions);
         res.EnsureSuccessStatusCode();
 
-        JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        using JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
         string token = doc.RootElement.GetProperty("tokens").GetProperty("accessToken").GetString()
             ?? throw new InvalidOperationException("login response missing accessToken");
 
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return token;
+        _token = token;
+        _tokenObtainedAt = _timeProvider.GetUtcNow();
+    }
+
+    private async Task EnsureFreshTokenAsync()
+    {
+        if (_token is null || _username is null || _password is null)
+        {
+            return;
+        }
+
+        if (_timeProvider.GetUtcNow() - _tokenObtainedAt < TokenRefreshAge)
+        {
+            return;
+        }
+
+        await _loginLock.WaitAsync();
+        try
+        {
+            if (_timeProvider.GetUtcNow() - _tokenObtainedAt < TokenRefreshAge)
+            {
+                return;
+            }
+
+            await AuthenticateAsync(_username, _password);
+        }
+        finally
+        {
+            _loginLock.Release();
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request)
+    {
+        await EnsureFreshTokenAsync();
+        return await _http.SendAsync(request);
     }
 
     public async Task<Guid> CreateArrInstanceAsync(string type, string name, string url, string apiKey, float version)
     {
-        HttpResponseMessage config = await _http.GetAsync($"/api/configuration/{type}");
-        config.EnsureSuccessStatusCode();
-        JsonDocument doc = JsonDocument.Parse(await config.Content.ReadAsStringAsync());
-
-        foreach (JsonElement instance in doc.RootElement.GetProperty("instances").EnumerateArray())
+        JsonNode config = await SendJsonAsync(HttpMethod.Get, $"/api/configuration/{type}", null, $"get {type} config");
+        Guid? existing = FindArrInstanceId(config, name);
+        if (existing is not null)
         {
-            if (instance.GetProperty("name").GetString() == name)
-            {
-                return instance.GetProperty("id").GetGuid();
-            }
+            return existing.Value;
         }
 
-        HttpResponseMessage create = await _http.PostAsJsonAsync(
+        await SendJsonAsync(
+            HttpMethod.Post,
             $"/api/configuration/{type}/instances",
             new { enabled = true, name, url, apiKey, version },
-            JsonOptions);
-        if (!create.IsSuccessStatusCode)
-        {
-            string body = await create.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"create {type} instance failed: {(int)create.StatusCode} {body}");
-        }
+            $"create {type} instance");
 
-        config = await _http.GetAsync($"/api/configuration/{type}");
-        config.EnsureSuccessStatusCode();
-        doc = JsonDocument.Parse(await config.Content.ReadAsStringAsync());
-
-        foreach (JsonElement instance in doc.RootElement.GetProperty("instances").EnumerateArray())
+        config = await SendJsonAsync(HttpMethod.Get, $"/api/configuration/{type}", null, $"get {type} config");
+        Guid? created = FindArrInstanceId(config, name);
+        if (created is not null)
         {
-            if (instance.GetProperty("name").GetString() == name)
-            {
-                return instance.GetProperty("id").GetGuid();
-            }
+            return created.Value;
         }
 
         throw new InvalidOperationException($"created {type} instance '{name}' not found in config");
+    }
+
+    private static Guid? FindArrInstanceId(JsonNode config, string name)
+    {
+        if (config["instances"] is not JsonArray instances)
+        {
+            return null;
+        }
+
+        foreach (JsonNode? instance in instances)
+        {
+            if (instance?["name"]?.GetValue<string>() == name)
+            {
+                return instance["id"]!.GetValue<Guid>();
+            }
+        }
+
+        return null;
     }
 
     public async Task<Guid> EnsureDownloadClientAsync(
@@ -428,7 +493,8 @@ public sealed class AppApiClient
 
     public async Task<int> GetStatusCodeAsync(string path)
     {
-        using HttpResponseMessage response = await _http.GetAsync(path);
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        using HttpResponseMessage response = await SendAsync(request);
         return (int)response.StatusCode;
     }
 
@@ -466,7 +532,7 @@ public sealed class AppApiClient
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         }
 
-        using HttpResponseMessage response = await _http.SendAsync(request);
+        using HttpResponseMessage response = await SendAsync(request);
         string text = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
         {
@@ -478,29 +544,17 @@ public sealed class AppApiClient
 
     public async Task UpdateSeekerConfigAsync(object request)
     {
-        HttpResponseMessage res = await _http.PutAsJsonAsync("/api/configuration/seeker", request, JsonOptions);
-        if (!res.IsSuccessStatusCode)
-        {
-            string body = await res.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"update seeker config failed: {(int)res.StatusCode} {body}");
-        }
+        await SendJsonAsync(HttpMethod.Put, "/api/configuration/seeker", request, "update seeker config");
     }
 
     public async Task TriggerJobAsync(string jobType)
     {
-        HttpResponseMessage res = await _http.PostAsync($"/api/jobs/{jobType}/trigger", null);
-        if (!res.IsSuccessStatusCode)
-        {
-            string body = await res.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"trigger {jobType} failed: {(int)res.StatusCode} {body}");
-        }
+        await SendJsonAsync(HttpMethod.Post, $"/api/jobs/{jobType}/trigger", null, $"trigger {jobType}");
     }
 
     public async Task<string> GetJobStatusAsync(string jobType)
     {
-        HttpResponseMessage res = await _http.GetAsync($"/api/jobs/{jobType}");
-        res.EnsureSuccessStatusCode();
-        JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-        return doc.RootElement.GetProperty("status").GetString() ?? "Unknown";
+        JsonNode response = await SendJsonAsync(HttpMethod.Get, $"/api/jobs/{jobType}", null, $"get job {jobType}");
+        return response["status"]?.GetValue<string>() ?? "Unknown";
     }
 }
