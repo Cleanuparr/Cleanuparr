@@ -295,4 +295,49 @@ public sealed class QueueTrackerRequestTests
         lookup.Result.Found.ShouldBeTrue();
         await fixture.ClientWrapper.DidNotReceive().GetTrackersAsync(Arg.Any<string>());
     }
+
+    [Fact]
+    public async Task RTorrentQueueLookup_WithTrackerOnIgnoreList_SkipsDownload()
+    {
+        RTorrentServiceFixture fixture = CreateRTorrentFixtureWithTracker();
+        RTorrentService sut = fixture.CreateSut();
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(Hash, ["tracker.example.com"]);
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        await fixture.ClientWrapper.DidNotReceive().GetTorrentFilesAsync(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task RTorrentFileBlockingLookup_WithTrackerOnIgnoreList_SkipsDownload()
+    {
+        RTorrentServiceFixture fixture = CreateRTorrentFixtureWithTracker();
+        RTorrentService sut = fixture.CreateSut();
+
+        FileBlockingLookup lookup = await sut.FindForFileBlockingAsync(Hash, ["tracker.example.com"]);
+
+        lookup.ShouldBeOfType<DecidedFileBlocking>();
+        lookup.Result.Found.ShouldBeTrue();
+    }
+
+    private static RTorrentServiceFixture CreateRTorrentFixtureWithTracker()
+    {
+        RTorrentServiceFixture fixture = new();
+        string upperHash = Hash.ToUpperInvariant();
+        fixture.ClientWrapper
+            .GetTorrentAsync(upperHash)
+            .Returns(new RTorrentTorrent
+            {
+                Hash = upperHash,
+                Name = "Test Torrent",
+                IsPrivate = 0,
+                State = 1,
+                Complete = 0
+            });
+        fixture.ClientWrapper
+            .GetTrackersAsync(upperHash)
+            .Returns(new List<string> { "https://tracker.example.com/announce" });
+        return fixture;
+    }
 }
