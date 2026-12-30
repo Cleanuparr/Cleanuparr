@@ -246,6 +246,22 @@ describe('NotificationsComponent', () => {
     expect(texts(root(fixture), '.modal__title')).toContain('Edit Telegram Provider');
   });
 
+  it('reloads the provider list when the provider modal emits saved', () => {
+    const { fixture, api } = setup();
+
+    rowButton(fixture, 0, 'Edit').click();
+    fixture.detectChanges();
+    const modal: NotificationProviderModalComponent = fixture.debugElement.query(
+      By.directive(NotificationProviderModalComponent),
+    ).componentInstance;
+    api.getProviders.mockReturnValue(of({ providers: [TELEGRAM_PROVIDER] }));
+    modal.saved.emit();
+    fixture.detectChanges();
+
+    expect(api.getProviders).toHaveBeenCalledTimes(2);
+    expect(texts(root(fixture), '.item-row__name')).toEqual(['Telegram alerts']);
+  });
+
   it('deletes a provider only after the confirmation is accepted', async () => {
     const { fixture, component, api, toast, confirm } = setup();
 

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { of, Subject, throwError } from 'rxjs';
 import { DownloadCleanerApi } from '@core/api/download-cleaner.api';
@@ -18,6 +19,7 @@ import {
   ScheduleUnit, SeedingRuleAction, TorrentPrivacyType,
 } from '@shared/models/enums';
 import { DownloadCleanerComponent } from './download-cleaner.component';
+import { SeedingRuleModalComponent } from './seeding-rule-modal.component';
 
 const RULE_A: SeedingRule = {
   id: 'rule-a',
@@ -662,6 +664,21 @@ describe('DownloadCleanerComponent', () => {
     expect(component.ruleModalVisible()).toBe(true);
 
     component.onSeedingRuleSaved();
+    fixture.detectChanges();
+
+    expect(api.getSeedingRules).toHaveBeenCalledWith('client-qb');
+    expect(component.selectedClient()?.seedingRules).toEqual([RULE_B]);
+  });
+
+  it('reloads the seeding rules when the seeding rule modal emits saved', async () => {
+    const { fixture, component, api } = await setup();
+
+    component.openRuleModal(RULE_B);
+    fixture.detectChanges();
+    const modal: SeedingRuleModalComponent = fixture.debugElement.query(
+      By.directive(SeedingRuleModalComponent),
+    ).componentInstance;
+    modal.saved.emit();
     fixture.detectChanges();
 
     expect(api.getSeedingRules).toHaveBeenCalledWith('client-qb');
