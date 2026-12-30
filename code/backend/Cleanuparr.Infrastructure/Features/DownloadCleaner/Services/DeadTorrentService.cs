@@ -5,7 +5,6 @@ using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
@@ -37,11 +36,10 @@ public sealed class DeadTorrentService : IDeadTorrentService
 
     public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
     {
-        DeadTorrentConfig? config = await _dataContext.DeadTorrentConfigs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d => d.DownloadClientConfigId == downloadService.ClientConfig.Id);
+        DeadTorrentConfig? config = await DownloadCleanerClientSettings.GetEnabledDeadTorrentConfigAsync(
+            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
 
-        if (config is not { Enabled: true })
+        if (config is null)
         {
             return;
         }

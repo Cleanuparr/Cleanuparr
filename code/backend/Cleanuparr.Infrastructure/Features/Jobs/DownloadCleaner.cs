@@ -99,6 +99,11 @@ public sealed class DownloadCleaner : GenericHandler
                     continue;
                 }
 
+                if (!await DownloadCleanerClientSettings.HasEnabledSettingsAsync(_dataContext, seedingCapableService, cancellationToken))
+                {
+                    continue;
+                }
+
                 List<ITorrentItemWrapper> clientDownloads = await seedingCapableService.GetSeedingDownloads().WaitAsync(cancellationToken);
 
                 if (clientDownloads.Count > 0)

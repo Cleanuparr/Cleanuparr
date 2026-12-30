@@ -471,6 +471,33 @@ public static class TestDataContextFactory
         return config;
     }
 
+    /// <summary>
+    /// Adds a dead torrent config for a download client
+    /// </summary>
+    public static DeadTorrentConfig AddDeadTorrentConfig(
+        DataContext context,
+        bool enabled = true,
+        string targetCategory = "cleanuparr-dead",
+        List<string>? categories = null,
+        ushort maxStrikes = 3)
+    {
+        var downloadClient = context.DownloadClients.First();
+        var config = new DeadTorrentConfig
+        {
+            Id = Guid.NewGuid(),
+            DownloadClientConfigId = downloadClient.Id,
+            Enabled = enabled,
+            TargetCategory = targetCategory,
+            MaxStrikes = maxStrikes,
+            Categories = categories ?? ["completed"]
+        };
+
+        context.DeadTorrentConfigs.Add(config);
+        context.SaveChanges();
+
+        return config;
+    }
+
     public static OrphanedFilesConfig AddOrphanedFilesConfig(
         DataContext context,
         DownloadClientConfig downloadClient,

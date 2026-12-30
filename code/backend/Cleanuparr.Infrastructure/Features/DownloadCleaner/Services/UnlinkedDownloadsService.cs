@@ -5,7 +5,6 @@ using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
@@ -35,11 +34,10 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 
     public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
     {
-        UnlinkedConfig? unlinkedConfig = await _dataContext.UnlinkedConfigs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.DownloadClientConfigId == downloadService.ClientConfig.Id);
+        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
+            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
 
-        if (unlinkedConfig is not { Enabled: true })
+        if (unlinkedConfig is null)
         {
             return;
         }

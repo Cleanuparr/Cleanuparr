@@ -202,6 +202,7 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.IsIgnored(Arg.Any<List<string>>()).Returns(true);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -234,6 +235,7 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -286,6 +288,7 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.Category.Returns("completed");
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -669,6 +672,7 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.Category.Returns("completed");
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -719,12 +723,15 @@ public class DownloadCleanerTests : IDisposable
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Working Client");
         TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
 
+        var clients = _fixture.DataContext.DownloadClients.OrderBy(c => c.Name).ToList();
         var failingService = _fixture.CreateMockDownloadService("Failing Client");
+        failingService.ClientConfig.Returns(clients.First(c => c.Name == "Failing Client"));
         failingService
             .GetSeedingDownloads()
             .ThrowsAsync(new Exception("Connection failed"));
 
         var workingService = _fixture.CreateMockDownloadService("Working Client");
+        workingService.ClientConfig.Returns(clients.First(c => c.Name == "Working Client"));
         workingService
             .GetSeedingDownloads()
             .Returns([]);
@@ -972,6 +979,7 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.Category.Returns("completed");
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -1221,6 +1229,7 @@ public class DownloadCleanerTests : IDisposable
 
         ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-read-hash");
         IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         service.GetSeedingDownloads().Returns([torrent]);
         service.FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
@@ -1283,10 +1292,12 @@ public class DownloadCleanerTests : IDisposable
     public async Task ExecuteAsync_PendingSeedingDownloadsRead_CancelsAtOnceWithoutDeleting()
     {
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
 
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<List<ITorrentItemWrapper>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         service.GetSeedingDownloads().Returns(_ =>
         {
             started.SetResult();
@@ -1317,6 +1328,7 @@ public class DownloadCleanerTests : IDisposable
 
         ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-hash");
         IMockDownloadService service = _fixture.CreateMockDownloadService();
+        service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         service.GetSeedingDownloads().Returns([torrent]);
         service.FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
             .Returns([]);

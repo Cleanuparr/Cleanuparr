@@ -9,9 +9,7 @@ using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
-using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
@@ -54,23 +52,8 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            DownloadClientConfig config = downloadService.ClientConfig;
-            List<ISeedingRule> seedingRules = config.TypeName switch
-            {
-                DownloadClientTypeName.qBittorrent => (await _dataContext.QBitSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                DownloadClientTypeName.Deluge => (await _dataContext.DelugeSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                DownloadClientTypeName.Transmission => (await _dataContext.TransmissionSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                DownloadClientTypeName.uTorrent => (await _dataContext.UTorrentSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                DownloadClientTypeName.rTorrent => (await _dataContext.RTorrentSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                DownloadClientTypeName.Amule => (await _dataContext.AmuleSeedingRules
-                    .Where(r => r.DownloadClientConfigId == config.Id).AsNoTracking().ToListAsync()).Cast<ISeedingRule>().ToList(),
-                _ => []
-            };
+            List<ISeedingRule> seedingRules = await DownloadCleanerClientSettings.GetSeedingRulesAsync(
+                _dataContext, downloadService.ClientConfig, cancellationToken);
 
             if (seedingRules.Count is 0)
             {
@@ -89,7 +72,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
             _logger.LogInformation("Evaluating {count} downloads for cleanup", downloadsToClean.Count);
 
-            UnlinkedConfig? recheckConfig = await GetRecheckConfigAsync(downloadService);
+            UnlinkedConfig? recheckConfig = await GetRecheckConfigAsync(downloadService, cancellationToken);
             Lazy<bool> ignoredRootsReady = new(() => recheckConfig is not null && TryPopulateFileCounts(recheckConfig));
 
             await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules, recheckConfig, ignoredRootsReady, cancellationToken);
@@ -111,18 +94,19 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             .Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
             .ToList();
 
-    private async Task<UnlinkedConfig?> GetRecheckConfigAsync(ISeedingCleanupCapable downloadService)
+    private async Task<UnlinkedConfig?> GetRecheckConfigAsync(
+        ISeedingCleanupCapable downloadService,
+        CancellationToken cancellationToken)
     {
         if (downloadService is not IUnlinkedCapable)
         {
             return null;
         }
 
-        UnlinkedConfig? unlinkedConfig = await _dataContext.UnlinkedConfigs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.DownloadClientConfigId == downloadService.ClientConfig.Id);
+        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
+            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
 
-        if (unlinkedConfig is not { Enabled: true, RecheckHardLinksBeforeCleanup: true })
+        if (unlinkedConfig is not { RecheckHardLinksBeforeCleanup: true })
         {
             return null;
         }
