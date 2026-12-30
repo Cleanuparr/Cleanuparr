@@ -37,8 +37,9 @@ test.describe.serial('Download Cleaner single login per run', () => {
           password: 'admin',
         }),
       );
-      expect(create.status, await create.text()).toBeLessThan(300);
-      clientId = (await create.json()).id as string;
+      const createBody = await create.text();
+      expect(create.status, createBody).toBeLessThan(300);
+      clientId = JSON.parse(createBody).id as string;
 
       await mocks.downloadClient.stubMany([
         DownloadClientStubs.qbitLoginOkStub(),
