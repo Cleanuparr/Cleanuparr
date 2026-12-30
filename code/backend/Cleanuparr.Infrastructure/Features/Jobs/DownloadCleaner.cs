@@ -73,24 +73,7 @@ public sealed class DownloadCleaner : GenericHandler
             return;
         }
 
-        try
-        {
-            await RunCleanupAsync(downloadServices, cancellationToken);
-        }
-        finally
-        {
-            foreach (IDownloadService downloadService in downloadServices)
-            {
-                try
-                {
-                    downloadService.Dispose();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to dispose download service {name}", downloadService.ClientConfig.Name);
-                }
-            }
-        }
+        await RunCleanupAsync(downloadServices, cancellationToken);
     }
 
     private async Task RunCleanupAsync(IReadOnlyList<IDownloadService> downloadServices, CancellationToken cancellationToken)
