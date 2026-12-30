@@ -76,7 +76,7 @@ export class AuthService {
 
   private setupToken = '';
   private sessionGeneration = 0;
-  private loginRedirected = false;
+  private redirectingToLogin = false;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight$: Observable<TokenResponse | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
@@ -307,16 +307,17 @@ export class AuthService {
   }
 
   private navigateToLogin(): void {
-    if (this.loginRedirected) {
+    if (this.redirectingToLogin) {
       return;
     }
-    this.loginRedirected = true;
-    this.router.navigate([ROUTES.login]);
+    this.redirectingToLogin = true;
+    void this.router.navigate([ROUTES.login]).finally(() => {
+      this.redirectingToLogin = false;
+    });
   }
 
   private handleTokens(tokens: TokenResponse): void {
     this.sessionGeneration++;
-    this.loginRedirected = false;
     localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     this._isAuthenticated.set(true);

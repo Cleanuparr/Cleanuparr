@@ -824,6 +824,17 @@ describe('AuthService', () => {
       expect(navigations).toEqual([]);
     });
 
+    it('redirects again on a second logout when the first redirect was refused', async () => {
+      const { service, navigations } = setup();
+
+      service.logout();
+      await Promise.resolve();
+      await Promise.resolve();
+      service.logout();
+
+      expect(navigations).toEqual([[ROUTES.login], [ROUTES.login]]);
+    });
+
     it('Control: scheduled refresh rejection after logout navigates to login once', () => {
       const reply = new Subject<TokenResponse>();
       const { service, navigations } = setup({
