@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Quartz.Logging;
 
 namespace Cleanuparr.Api.Tests.TestHelpers;
 
@@ -34,6 +36,16 @@ public sealed class StartupWebApplicationFactory : WebApplicationFactory<Program
                 services.Remove(hostedService);
             }
         });
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        IHost host = base.CreateHost(builder);
+
+        // Quartz keeps the logger factory of an earlier, disposed host in a static field
+        LogContext.SetCurrentLogProvider(NullLoggerFactory.Instance);
+
+        return host;
     }
 
     protected override void Dispose(bool disposing)
