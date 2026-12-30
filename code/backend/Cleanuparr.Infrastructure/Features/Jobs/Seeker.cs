@@ -153,21 +153,13 @@ public sealed class Seeker : IHandler
 
         if (arrInstance is null || !arrInstance.Enabled)
         {
-            if (arrInstance is null)
-            {
-                _logger.LogWarning(
-                    "Skipping replacement search for '{Title}': arr instance {InstanceId} no longer exists",
-                    item.Title, item.ArrInstanceId);
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Skipping replacement search for '{Title}': arr instance {InstanceId} is disabled",
-                    item.Title, item.ArrInstanceId);
-            }
+            int removedCount = await _eventsContext.SearchQueue
+                .Where(q => q.ArrInstanceId == item.ArrInstanceId && q.IsDryRun == item.IsDryRun)
+                .ExecuteDeleteAsync(cancellationToken);
 
-            _eventsContext.SearchQueue.Remove(item);
-            await _eventsContext.SaveChangesAsync();
+            _logger.LogWarning(
+                "Removed {Count} queued replacement searches: arr instance {InstanceId} {State}",
+                removedCount, item.ArrInstanceId, arrInstance is null ? "no longer exists" : "is disabled");
             return;
         }
 
