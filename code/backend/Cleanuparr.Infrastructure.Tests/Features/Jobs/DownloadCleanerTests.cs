@@ -130,10 +130,11 @@ public class DownloadCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_WhenNoSeedingDownloadsFound_LogsInfoAndReturns()
     {
         // Arrange
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
 
         var mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([]);
@@ -149,6 +150,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
+        await mockDownloadService.Received(1).GetSeedingDownloads();
     }
 
     [Fact]
@@ -719,19 +721,19 @@ public class DownloadCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_WhenDownloadServiceFails_LogsErrorAndContinues()
     {
         // Arrange
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Failing Client");
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Working Client");
-        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        DownloadClientConfig failingClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Failing Client");
+        DownloadClientConfig workingClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Working Client");
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, downloadClientId: failingClient.Id);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, downloadClientId: workingClient.Id);
 
-        List<DownloadClientConfig> clients = _fixture.DataContext.DownloadClients.OrderBy(c => c.Name).ToList();
         var failingService = _fixture.CreateMockDownloadService("Failing Client");
-        failingService.ClientConfig.Returns(clients.First(c => c.Name == "Failing Client"));
+        failingService.ClientConfig.Returns(failingClient);
         failingService
             .GetSeedingDownloads()
             .ThrowsAsync(new Exception("Connection failed"));
 
         var workingService = _fixture.CreateMockDownloadService("Working Client");
-        workingService.ClientConfig.Returns(clients.First(c => c.Name == "Working Client"));
+        workingService.ClientConfig.Returns(workingClient);
         workingService
             .GetSeedingDownloads()
             .Returns([]);
@@ -752,6 +754,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
+        await workingService.Received(1).GetSeedingDownloads();
     }
 
     [Fact]
