@@ -17,6 +17,7 @@ using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Arr;
+using Cleanuparr.Persistence.Models.Events;
 using Cleanuparr.Persistence.Providers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -345,6 +346,20 @@ public class QueueItemRemoverTests : IDisposable
         (await _eventsContext.SearchQueue.ToListAsync()).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task RemoveQueueItemAsync_LazyLibrarian_SnatchNotCleared_PublishesSearchNotTriggeredEvent()
+    {
+        QueueItemRemoveRequest request = CreateLazyLibrarianRequest(removedFromClient: false);
+
+        await _queueItemRemover.RemoveQueueItemAsync(request);
+
+        List<ManualEvent> events = await _eventsContext.ManualEvents.AsNoTracking().ToListAsync();
+        ManualEvent searchEvent = events.ShouldHaveSingleItem();
+        searchEvent.Type.ShouldBe(ManualEventType.SearchNotTriggered);
+        searchEvent.ItemHash.ShouldBe("hash1");
+        searchEvent.ItemTitle.ShouldBe("A Book");
+    }
+
     #endregion
 
     public void Dispose()
@@ -558,6 +573,28 @@ public class QueueItemRemoverTests : IDisposable
 
         // Assert - hash was never in recurring, should still not be there
         Striker.RecurringHashes.ContainsKey(hash).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RemoveQueueItemAsync_WhenSkipSearch_PublishesSearchNotTriggeredEvent()
+    {
+        _arrClient
+            .DeleteQueueItemAsync(
+                Arg.Any<ArrInstance>(),
+                Arg.Any<QueueRecord>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<DeleteReason>())
+            .Returns(true);
+        QueueItemRemoveRequest request = CreateRemoveRequest(skipSearch: true);
+
+        await _queueItemRemover.RemoveQueueItemAsync(request);
+
+        List<ManualEvent> events = await _eventsContext.ManualEvents.AsNoTracking().ToListAsync();
+        ManualEvent searchEvent = events.ShouldHaveSingleItem();
+        searchEvent.Type.ShouldBe(ManualEventType.SearchNotTriggered);
+        searchEvent.ItemHash.ShouldBe("abc123def456");
+        searchEvent.ItemTitle.ShouldBe("Test Record");
     }
 
     #endregion
