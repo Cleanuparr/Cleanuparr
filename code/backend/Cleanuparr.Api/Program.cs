@@ -167,6 +167,24 @@ app.Init();
 // Point the log sink at the hub adapter
 RealtimeLogSink.Instance.SetNotifier(app.Services.GetRequiredService<ILogNotifier>());
 
+// Health middleware matches its path literally, while controllers also accept trailing slashes and mixed case
+app.Use(async (context, next) =>
+{
+    string path = context.Request.Path.Value ?? string.Empty;
+    string trimmed = path.Length > 1 ? path.TrimEnd('/') : path;
+
+    if (string.Equals(trimmed, "/health", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Request.Path = "/health";
+    }
+    else if (string.Equals(trimmed, "/health/ready", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Request.Path = "/health/ready";
+    }
+
+    await next();
+});
+
 // Configure health check endpoints as middleware (before auth pipeline) so they don't require authentication
 app.UseHealthChecks("/health", new HealthCheckOptions
 {

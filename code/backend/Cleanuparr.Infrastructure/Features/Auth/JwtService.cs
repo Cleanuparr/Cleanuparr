@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -14,16 +15,20 @@ public sealed class JwtService : IJwtService
     public const string AccessTokenType = "access";
     public const string LoginTokenType = "login";
     public const string SetupTokenType = "setup";
+    public const string PlexPinTokenType = "plex_pin";
 
     private const string Issuer = "Cleanuparr";
     private const string Audience = "Cleanuparr";
+    private const string PlexPinClaim = "pin_id";
 
     // The bearer pipeline accepts only Audience, so a login token never authenticates a request
     private const string LoginAudience = "Cleanuparr-login";
     private const string SetupAudience = "Cleanuparr-setup";
+    private const string PlexPinAudience = "Cleanuparr-plex-pin";
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan LoginTokenLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SetupTokenLifetime = TimeSpan.FromHours(1);
+    private static readonly TimeSpan PlexPinTokenLifetime = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// Tight tolerance: the issuing server also validates the token.
@@ -75,6 +80,17 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims, SetupAudience, SetupTokenLifetime);
     }
 
+    public string GeneratePlexPinToken(int pinId)
+    {
+        Claim[] claims =
+        [
+            new Claim(PlexPinClaim, pinId.ToString(CultureInfo.InvariantCulture)),
+            new Claim(TokenTypeClaim, PlexPinTokenType)
+        ];
+
+        return GenerateToken(claims, PlexPinAudience, PlexPinTokenLifetime);
+    }
+
     public string GenerateRefreshToken()
     {
         var bytes = new byte[Constants.TokenByteLength];
@@ -91,6 +107,25 @@ public sealed class JwtService : IJwtService
     public Guid? ValidateSetupToken(string token)
     {
         return ValidateTokenForUser(token, SetupAudience, SetupTokenType);
+    }
+
+    public int? ValidatePlexPinToken(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        ClaimsPrincipal? principal = ValidateToken(token, PlexPinAudience);
+        if (principal is null || principal.FindFirst(TokenTypeClaim)?.Value != PlexPinTokenType)
+        {
+            return null;
+        }
+
+        string? pinClaim = principal.FindFirst(PlexPinClaim)?.Value;
+        return int.TryParse(pinClaim, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pinId)
+            ? pinId
+            : null;
     }
 
     public byte[] GetOrCreateSigningKey()

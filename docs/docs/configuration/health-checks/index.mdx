@@ -32,6 +32,8 @@ Cleanuparr provides health check endpoints that are compatible with Docker healt
 **Response**: HTTP 200 (healthy) or 503 (unhealthy)  
 **Checks**: Application startup and basic functionality
 
+`/health` and `/health/ready` ignore letter case and accept a trailing slash.
+
 ```bash
 curl http://localhost:11011/health
 ```
@@ -60,6 +62,7 @@ curl http://localhost:11011/health/ready
 **Purpose**: Health status for monitoring and debugging  
 **Use Case**: Monitoring systems and troubleshooting  
 **Response**: Detailed JSON with status of all components  
+**Authentication**: Required  
 **Checks**: All health checks with timing and detailed status
 
 ```bash

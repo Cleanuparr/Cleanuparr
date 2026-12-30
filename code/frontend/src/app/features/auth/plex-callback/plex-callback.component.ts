@@ -58,7 +58,9 @@ export class PlexCallbackComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const stored = sessionStorage.getItem('plex_login_pin_id');
+    const pinToken = sessionStorage.getItem('plex_login_pin_token');
     sessionStorage.removeItem('plex_login_pin_id');
+    sessionStorage.removeItem('plex_login_pin_token');
     const pinId = Number(stored);
 
     if (!stored || Number.isNaN(pinId)) {
@@ -66,7 +68,7 @@ export class PlexCallbackComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.pollPin(pinId);
+    this.pollPin(pinId, pinToken ?? '');
   }
 
   ngOnDestroy(): void {
@@ -74,10 +76,10 @@ export class PlexCallbackComponent implements OnInit, OnDestroy {
     this.stopPolling();
   }
 
-  private pollPin(pinId: number): void {
+  private pollPin(pinId: number, pinToken: string): void {
     const deadline = Date.now() + 120_000;
     const poll = () => {
-      this.auth.verifyPlexPin(pinId).subscribe({
+      this.auth.verifyPlexPin(pinId, pinToken).subscribe({
         next: (result) => {
           if (this.destroyed) {
             return;

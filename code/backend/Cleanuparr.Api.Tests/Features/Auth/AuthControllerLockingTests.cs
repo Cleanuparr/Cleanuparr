@@ -131,6 +131,7 @@ public sealed class AuthControllerLockingTests : IDisposable
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
         _jwtService.ValidateLoginToken(Arg.Any<string>()).Returns(_userId);
         _jwtService.ValidateSetupToken(Arg.Any<string>()).Returns(_userId);
+        _jwtService.ValidatePlexPinToken(Arg.Any<string?>()).Returns(7);
         _jwtService.GetOrCreateSigningKey().Returns([1, 2, 3, 4]);
 
         LoginAttemptTracker tracker = new(_usersContext, NullLogger<LoginAttemptTracker>.Instance, _clock);
@@ -270,7 +271,7 @@ public sealed class AuthControllerLockingTests : IDisposable
     public async Task VerifyPlexLogin_WaitsForLockAndRechecksExclusiveMode()
     {
         IActionResult result = await RunWhileHoldingLockAsync(
-            () => _controller.VerifyPlexLogin(new PlexPinRequest { PinId = 7 }),
+            () => _controller.VerifyPlexLogin(new PlexLoginVerifyRequest { PinId = 7, PinToken = "pin-token" }),
             () => MutateUserAsync(user => user.Oidc.ExclusiveMode = true));
 
         StatusOf(result).ShouldBe(StatusCodes.Status403Forbidden);
@@ -323,7 +324,7 @@ public sealed class AuthControllerLockingTests : IDisposable
             return Task.FromResult(new PlexAccountInfo { AccountId = "plex-account", Username = "plex-user", Email = "plex@example.test" });
         });
 
-        IActionResult result = await _controller.VerifyPlexLogin(new PlexPinRequest { PinId = 7 });
+        IActionResult result = await _controller.VerifyPlexLogin(new PlexLoginVerifyRequest { PinId = 7, PinToken = "pin-token" });
 
         result.ShouldBeOfType<OkObjectResult>();
         AssertLockReleased();

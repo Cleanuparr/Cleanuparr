@@ -19,6 +19,7 @@ public sealed class JwtServiceTests : IDisposable
     private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan LoginTokenLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SetupTokenLifetime = TimeSpan.FromHours(1);
+    private static readonly TimeSpan PlexPinTokenLifetime = TimeSpan.FromMinutes(15);
 
     // whole seconds, because a JWT "exp" claim carries no sub-second precision
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
@@ -152,6 +153,88 @@ public sealed class JwtServiceTests : IDisposable
         JwtService jwtService = new(TimeProvider.System);
 
         jwtService.ValidateLoginToken(jwtService.GenerateSetupToken(Guid.NewGuid())).ShouldBeNull();
+    }
+
+    [Fact]
+    public void GeneratePlexPinToken_ExpiresFifteenMinutesAfterItWasIssued()
+    {
+        string token = new JwtService(new FakeTimeProvider(Now)).GeneratePlexPinToken(42);
+
+        ExpiryOf(token).ShouldBe(Now.UtcDateTime.Add(PlexPinTokenLifetime));
+    }
+
+    [Fact]
+    public void GeneratePlexPinToken_UsesADifferentAudienceThanAccessLoginAndSetupTokens()
+    {
+        JwtService jwtService = new(new FakeTimeProvider(Now));
+        User user = new() { Id = Guid.NewGuid(), Username = "admin", PasswordHash = "hash", TotpSecret = "secret", ApiKey = "key" };
+        JwtSecurityTokenHandler handler = new();
+
+        IEnumerable<string> pinAudiences = handler.ReadJwtToken(jwtService.GeneratePlexPinToken(42)).Audiences;
+        IEnumerable<string> accessAudiences = handler.ReadJwtToken(jwtService.GenerateAccessToken(user)).Audiences;
+        IEnumerable<string> loginAudiences = handler.ReadJwtToken(jwtService.GenerateLoginToken(user.Id)).Audiences;
+        IEnumerable<string> setupAudiences = handler.ReadJwtToken(jwtService.GenerateSetupToken(user.Id)).Audiences;
+
+        pinAudiences.ShouldNotBeEmpty();
+        pinAudiences.ShouldNotContain(accessAudiences.Single());
+        pinAudiences.ShouldNotContain(loginAudiences.Single());
+        pinAudiences.ShouldNotContain(setupAudiences.Single());
+    }
+
+    [Fact]
+    public void ValidatePlexPinToken_ForAPinToken_ReturnsItsPinId()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidatePlexPinToken(jwtService.GeneratePlexPinToken(42)).ShouldBe(42);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-token")]
+    public void ValidatePlexPinToken_ForAMissingOrInvalidToken_ReturnsNull(string? token)
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidatePlexPinToken(token).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidatePlexPinToken_ForAnExpiredPinToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+        string token = new JwtService(new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(-20)))
+            .GeneratePlexPinToken(42);
+
+        jwtService.ValidatePlexPinToken(token).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidatePlexPinToken_ForAccessLoginAndSetupTokens_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+        User user = new() { Id = Guid.NewGuid(), Username = "admin", PasswordHash = "hash", TotpSecret = "secret", ApiKey = "key" };
+
+        jwtService.ValidatePlexPinToken(jwtService.GenerateAccessToken(user)).ShouldBeNull();
+        jwtService.ValidatePlexPinToken(jwtService.GenerateLoginToken(user.Id)).ShouldBeNull();
+        jwtService.ValidatePlexPinToken(jwtService.GenerateSetupToken(user.Id)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidateLoginToken_ForAPinToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidateLoginToken(jwtService.GeneratePlexPinToken(42)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ValidateSetupToken_ForAPinToken_ReturnsNull()
+    {
+        JwtService jwtService = new(TimeProvider.System);
+
+        jwtService.ValidateSetupToken(jwtService.GeneratePlexPinToken(42)).ShouldBeNull();
     }
 
     [SkippableFact]
