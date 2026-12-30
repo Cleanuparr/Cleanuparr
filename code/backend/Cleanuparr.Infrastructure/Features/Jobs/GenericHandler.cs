@@ -419,12 +419,12 @@ public abstract class GenericHandler : IHandler
             return _downloadServices;
         }
 
-        var downloadClientConfigs = ContextProvider.Get<List<DownloadClientConfig>>(nameof(DownloadClientConfig));
+        List<DownloadClientConfig> downloadClientConfigs = ContextProvider.Get<List<DownloadClientConfig>>(nameof(DownloadClientConfig));
         List<IDownloadService> downloadServices = [];
 
         try
         {
-            foreach (var config in downloadClientConfigs)
+            foreach (DownloadClientConfig config in downloadClientConfigs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
