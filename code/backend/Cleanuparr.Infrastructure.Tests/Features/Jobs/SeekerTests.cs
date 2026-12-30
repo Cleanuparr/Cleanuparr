@@ -2415,6 +2415,14 @@ public class SeekerTests : IDisposable
             },
             new SearchQueueItem
             {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 45,
+                Title = "Disabled Dry Run Movie",
+                IsDryRun = true,
+                CreatedAt = DateTime.UtcNow.AddSeconds(-1)
+            },
+            new SearchQueueItem
+            {
                 ArrInstanceId = enabledInstance.Id,
                 ItemId = 44,
                 Title = "Enabled Movie",
@@ -2430,9 +2438,7 @@ public class SeekerTests : IDisposable
         await CreateSut().ExecuteAsync();
 
         List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
-        remaining.Count.ShouldBe(1);
-        remaining[0].ArrInstanceId.ShouldBe(enabledInstance.Id);
-        remaining[0].ItemId.ShouldBe(44);
+        remaining.Select(q => q.ItemId).ShouldBe([44, 45], ignoreOrder: true);
         await mockArrClient.DidNotReceive().SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
     }
 
