@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ACCESS_TOKEN_KEY, AuthService, AuthStatus, REFRESH_TOKEN_KEY, TokenResponse } from './auth.service';
@@ -641,6 +641,91 @@ describe('AuthService', () => {
       expect(prompt.state()).not.toBeNull();
       prompt.cancel();
       await expect(pending).resolves.toBeNull();
+    });
+
+    it('keeps the session cleared when a refresh reply arrives after logout', () => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(600));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh');
+      const reply = new Subject<TokenResponse>();
+      const { service, postsTo } = setup({
+        responses: { '/api/auth/refresh': reply.asObservable() },
+      });
+      service.checkStatus().subscribe();
+      expect(service.isAuthenticated()).toBe(true);
+
+      let result: TokenResponse | null | undefined;
+      service.refreshToken().subscribe((value) => {
+        result = value;
+      });
+      service.logout();
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+      expect(service.isAuthenticated()).toBe(false);
+
+      reply.next(tokens(jwt(900), 'late-refresh'));
+      reply.complete();
+
+      expect(result).toBeNull();
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+      expect(service.isAuthenticated()).toBe(false);
+      expect(postsTo('/api/auth/logout').map((post) => post.body)).toContainEqual({
+        refreshToken: 'late-refresh',
+      });
+
+      vi.advanceTimersByTime(800_000);
+      expect(postsTo('/api/auth/refresh')).toHaveLength(1);
+    });
+
+    it('keeps a new login when the old refresh is rejected after signing out', () => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(600));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh');
+      const reply = new Subject<TokenResponse>();
+      const { service } = setup({
+        responses: {
+          '/api/auth/refresh': reply.asObservable(),
+          '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(3000), 'new-refresh') }),
+        },
+      });
+      service.checkStatus().subscribe();
+      service.refreshToken().subscribe();
+      service.logout();
+      service.login('user', 'pass').subscribe();
+
+      reply.error(apiError(401));
+
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(jwt(3000));
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-refresh');
+      expect(service.isAuthenticated()).toBe(true);
+    });
+
+    it('keeps a new login when the old refresh succeeds after signing out', () => {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(600));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh');
+      const reply = new Subject<TokenResponse>();
+      const { service, postsTo } = setup({
+        responses: {
+          '/api/auth/refresh': reply.asObservable(),
+          '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(3000), 'new-refresh') }),
+        },
+      });
+      service.checkStatus().subscribe();
+      service.refreshToken().subscribe();
+      service.logout();
+      service.login('user', 'pass').subscribe();
+
+      reply.next(tokens(jwt(900), 'late-refresh'));
+      reply.complete();
+
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(jwt(3000));
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-refresh');
+      expect(service.isAuthenticated()).toBe(true);
+      expect(postsTo('/api/auth/logout').map((post) => post.body)).toContainEqual({
+        refreshToken: 'late-refresh',
+      });
+
+      vi.advanceTimersByTime(800_000);
+      expect(postsTo('/api/auth/refresh')).toHaveLength(1);
     });
   });
 
