@@ -269,6 +269,143 @@ public class DownloadCleanerTests : IDisposable
         _logger.HasLogContaining(LogLevel.Debug, "download is used by an arr").ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(InstanceType.Radarr)]
+    [InlineData(InstanceType.Lidarr)]
+    [InlineData(InstanceType.Readarr)]
+    [InlineData(InstanceType.Whisparr)]
+    [InlineData(InstanceType.Sportarr)]
+    [InlineData(InstanceType.Chaptarr)]
+    public async Task ExecuteInternalAsync_FiltersOutDownloadsUsedByArrInstanceType(InstanceType instanceType)
+    {
+        DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        AddArrInstance(instanceType);
+
+        const string hash = "arr-managed-hash";
+        ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
+        torrent.DownloadId.Returns(hash);
+        torrent.Name.Returns("Arr managed download");
+        torrent.Category.Returns("completed");
+        torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
+        torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>())
+            .Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.ClientConfig.Returns(downloadClient);
+        downloadService.GetSeedingDownloads().Returns([torrent]);
+
+        List<ITorrentItemWrapper> cleanedCandidates = [];
+        downloadService
+            .FilterDownloadsToBeCleaned(
+                Arg.Any<List<ITorrentItemWrapper>>(),
+                Arg.Any<List<ISeedingRule>>())
+            .Returns(call =>
+            {
+                cleanedCandidates = call.ArgAt<List<ITorrentItemWrapper>>(0);
+                return [];
+            });
+
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        QueueRecord record = new()
+        {
+            Id = 1,
+            DownloadId = hash,
+            Title = "Arr managed download",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 1,
+            MovieId = 1,
+            AlbumId = 1,
+            BookId = 1,
+        };
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .Returns([record]);
+
+        DownloadCleaner sut = CreateSut();
+
+        await ExecuteWithTimeAdvance(sut);
+
+        cleanedCandidates.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ExecuteInternalAsync_FiltersOutDownloadsClaimedByLazyLibrarian()
+    {
+        DownloadClientConfig downloadClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        TestDataContextFactory.AddLazyLibrarianInstance(_fixture.DataContext);
+
+        const string hash = "lazylibrarian-managed-hash";
+        _fixture.LazyLibrarianService
+            .GetClaimedHashesAsync(Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<string>>([hash]));
+
+        ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
+        torrent.DownloadId.Returns(hash);
+        torrent.Name.Returns("LazyLibrarian managed download");
+        torrent.Category.Returns("completed");
+        torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
+        torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>())
+            .Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
+
+        IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
+        downloadService.ClientConfig.Returns(downloadClient);
+        downloadService.GetSeedingDownloads().Returns([torrent]);
+
+        List<ITorrentItemWrapper> cleanedCandidates = [];
+        downloadService
+            .FilterDownloadsToBeCleaned(
+                Arg.Any<List<ITorrentItemWrapper>>(),
+                Arg.Any<List<ISeedingRule>>())
+            .Returns(call =>
+            {
+                cleanedCandidates = call.ArgAt<List<ITorrentItemWrapper>>(0);
+                return [];
+            });
+
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(downloadService);
+
+        DownloadCleaner sut = CreateSut();
+
+        await ExecuteWithTimeAdvance(sut);
+
+        cleanedCandidates.ShouldBeEmpty();
+    }
+
+    private void AddArrInstance(InstanceType instanceType)
+    {
+        switch (instanceType)
+        {
+            case InstanceType.Radarr:
+                TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+                break;
+            case InstanceType.Lidarr:
+                TestDataContextFactory.AddLidarrInstance(_fixture.DataContext);
+                break;
+            case InstanceType.Readarr:
+                TestDataContextFactory.AddReadarrInstance(_fixture.DataContext);
+                break;
+            case InstanceType.Whisparr:
+                TestDataContextFactory.AddWhisparrInstance(_fixture.DataContext);
+                break;
+            case InstanceType.Sportarr:
+                TestDataContextFactory.AddSportarrInstance(_fixture.DataContext);
+                break;
+            case InstanceType.Chaptarr:
+                TestDataContextFactory.AddChaptarrInstance(_fixture.DataContext);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(instanceType), instanceType, null);
+        }
+    }
+
     [Fact]
     public async Task ExecuteInternalAsync_ProcessesAllArrConfigs()
     {
