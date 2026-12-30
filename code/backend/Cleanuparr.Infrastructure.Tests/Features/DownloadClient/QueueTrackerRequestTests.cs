@@ -104,6 +104,7 @@ public sealed class QueueTrackerRequestTests
 
         lookup.ShouldBeOfType<DecidedLookup>();
         lookup.Result.Found.ShouldBeFalse();
+        lookup.Result.IsPrivate.ShouldBe(isPrivate);
         lookup.Result.ShouldRemove.ShouldBeFalse();
         lookup.Result.DeleteReason.ShouldBe(DeleteReason.None);
         await fixture.ClientWrapper.DidNotReceive().GetTorrentTrackersAsync(Arg.Any<string>());

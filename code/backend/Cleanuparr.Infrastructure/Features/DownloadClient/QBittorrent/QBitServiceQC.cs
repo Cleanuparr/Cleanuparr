@@ -58,7 +58,7 @@ public partial class QBitService
         if (files is null)
         {
             _logger.LogDebug("Failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return new DecidedLookup(new DownloadCheckResult());
+            return new DecidedLookup(new DownloadCheckResult { IsPrivate = isPrivate.Value });
         }
 
         if (files.Count > 0 && files.All(x => x.Priority is TorrentContentPriority.Skip))
