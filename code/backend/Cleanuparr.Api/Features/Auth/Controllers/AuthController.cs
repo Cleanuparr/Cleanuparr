@@ -447,7 +447,7 @@ public sealed class AuthController : ControllerBase
             storedToken.RevokedAt = _timeProvider.GetUtcNow();
 
             // Generate new tokens
-            var response = await GenerateTokenResponse(storedToken.User, sessionId);
+            TokenResponse response = await GenerateTokenResponse(storedToken.User, sessionId);
             await _usersContext.SaveChangesAsync();
 
             return Ok(response);
