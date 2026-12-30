@@ -73,24 +73,7 @@ public sealed class DownloadCleaner : GenericHandler
             return;
         }
 
-        try
-        {
-            await RunCleanupAsync(downloadServices, cancellationToken);
-        }
-        finally
-        {
-            foreach (IDownloadService downloadService in downloadServices)
-            {
-                try
-                {
-                    downloadService.Dispose();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to dispose download service {name}", downloadService.ClientConfig.Name);
-                }
-            }
-        }
+        await RunCleanupAsync(downloadServices, cancellationToken);
     }
 
     private async Task RunCleanupAsync(IReadOnlyList<IDownloadService> downloadServices, CancellationToken cancellationToken)
@@ -100,7 +83,6 @@ public sealed class DownloadCleaner : GenericHandler
         List<string> ignoredDownloads = [.. ContextProvider.Get<GeneralConfig>(nameof(GeneralConfig)).IgnoredDownloads, .. config.IgnoredDownloads];
 
         Dictionary<ISeedingCleanupCapable, List<ITorrentItemWrapper>> downloadServiceToDownloadsMap = new();
-        List<IDownloadService> loggedInServices = new();
 
         foreach (IDownloadService downloadService in downloadServices)
         {
@@ -111,9 +93,6 @@ public sealed class DownloadCleaner : GenericHandler
 
             try
             {
-                await downloadService.LoginAsync().WaitAsync(cancellationToken);
-                loggedInServices.Add(downloadService);
-
                 // Usenet downloads do not seed - there is nothing for the seeding/unlinked/dead-torrent steps to evaluate.
                 if (downloadService is not ISeedingCleanupCapable seedingCapableService)
                 {
@@ -222,7 +201,7 @@ public sealed class DownloadCleaner : GenericHandler
 
         try
         {
-            await _orphanedFilesService.ProcessAsync(loggedInServices, cancellationToken);
+            await _orphanedFilesService.ProcessAsync(downloadServices, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

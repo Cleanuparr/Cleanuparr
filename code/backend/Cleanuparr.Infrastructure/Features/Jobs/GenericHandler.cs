@@ -38,6 +38,7 @@ public abstract class GenericHandler : IHandler
     protected readonly IDryRunInterceptor _dryRunInterceptor;
     private readonly IEventPublisher _eventPublisher;
     protected readonly IForceImportService _forceImportService;
+    private IReadOnlyList<IDownloadService>? _downloadServices;
 
     protected GenericHandler(
         ILogger<GenericHandler> logger,
@@ -110,7 +111,14 @@ public abstract class GenericHandler : IHandler
             DataContext.Lock.Release();
         }
 
-        await ExecuteInternalAsync(cancellationToken);
+        try
+        {
+            await ExecuteInternalAsync(cancellationToken);
+        }
+        finally
+        {
+            DisposeDownloadServices();
+        }
     }
 
     protected abstract Task ExecuteInternalAsync(CancellationToken cancellationToken = default);
@@ -406,30 +414,55 @@ public abstract class GenericHandler : IHandler
 
     protected async Task<IReadOnlyList<IDownloadService>> GetInitializedDownloadServicesAsync(CancellationToken cancellationToken = default)
     {
-        var downloadClientConfigs = ContextProvider.Get<List<DownloadClientConfig>>(nameof(DownloadClientConfig));
+        if (_downloadServices is not null)
+        {
+            return _downloadServices;
+        }
+
+        List<DownloadClientConfig> downloadClientConfigs = ContextProvider.Get<List<DownloadClientConfig>>(nameof(DownloadClientConfig));
         List<IDownloadService> downloadServices = [];
 
-        foreach (var config in downloadClientConfigs)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            foreach (DownloadClientConfig config in downloadClientConfigs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
 
-            try
-            {
-                var downloadService = _downloadServiceFactory.GetDownloadService(config);
-                await downloadService.LoginAsync().WaitAsync(cancellationToken);
-                downloadServices.Add(downloadService);
-                _logger.LogDebug("Created download service for {Name}", config.Name);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error creating download service for {Name}", config.Name);
+                IDownloadService? downloadService = null;
+
+                try
+                {
+                    downloadService = _downloadServiceFactory.GetDownloadService(config);
+                    await downloadService.LoginAsync().WaitAsync(cancellationToken);
+                    downloadServices.Add(downloadService);
+                    _logger.LogDebug("Created download service for {Name}", config.Name);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    if (downloadService is not null)
+                    {
+                        DisposeDownloadService(downloadService);
+                    }
+
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error creating download service for {Name}", config.Name);
+
+                    if (downloadService is not null)
+                    {
+                        DisposeDownloadService(downloadService);
+                    }
+                }
             }
         }
-        
+        catch
+        {
+            DisposeDownloadServices(downloadServices);
+            throw;
+        }
+
         if (downloadServices.Count is 0)
         {
             _logger.LogDebug("No valid download clients found");
@@ -439,7 +472,40 @@ public abstract class GenericHandler : IHandler
             _logger.LogDebug("Initialized {Count} download clients", downloadServices.Count);
         }
 
-        return downloadServices;
+        _downloadServices = downloadServices;
+        return _downloadServices;
+    }
+
+    private void DisposeDownloadServices()
+    {
+        if (_downloadServices is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<IDownloadService> downloadServices = _downloadServices;
+        _downloadServices = null;
+        DisposeDownloadServices(downloadServices);
+    }
+
+    private void DisposeDownloadServices(IEnumerable<IDownloadService> downloadServices)
+    {
+        foreach (IDownloadService downloadService in downloadServices)
+        {
+            DisposeDownloadService(downloadService);
+        }
+    }
+
+    private void DisposeDownloadService(IDownloadService downloadService)
+    {
+        try
+        {
+            downloadService.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to dispose download service {Name}", downloadService.ClientConfig.Name);
+        }
     }
 
     /// <summary>

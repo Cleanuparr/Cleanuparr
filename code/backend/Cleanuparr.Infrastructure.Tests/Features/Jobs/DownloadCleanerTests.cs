@@ -1252,7 +1252,7 @@ public class DownloadCleanerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_PendingSecondLogin_CancelsAtOnceWithoutLoggingClientError()
+    public async Task ExecuteAsync_PendingLogin_CancelsAtOnceWithoutLoggingClientError()
     {
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
@@ -1260,13 +1260,11 @@ public class DownloadCleanerTests : IDisposable
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IMockDownloadService service = _fixture.CreateMockDownloadService();
-        service.LoginAsync().Returns(
-            _ => Task.CompletedTask,
-            _ =>
-            {
-                started.SetResult();
-                return pending.Task;
-            });
+        service.LoginAsync().Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(service);
