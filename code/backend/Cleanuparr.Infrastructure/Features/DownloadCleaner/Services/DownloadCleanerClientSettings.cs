@@ -7,8 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 
+/// <summary>
+/// Reads the Download Cleaner settings of a single download client
+/// </summary>
 public static class DownloadCleanerClientSettings
 {
+    /// <summary>
+    /// Gets the seeding rules of the client, empty for client types without rules
+    /// </summary>
     public static async Task<List<ISeedingRule>> GetSeedingRulesAsync(
         DataContext dataContext,
         DownloadClientConfig config,
@@ -32,6 +38,9 @@ public static class DownloadCleanerClientSettings
         };
     }
 
+    /// <summary>
+    /// Gets the unlinked downloads settings, null when missing or disabled
+    /// </summary>
     public static async Task<UnlinkedConfig?> GetEnabledUnlinkedConfigAsync(
         DataContext dataContext,
         Guid downloadClientConfigId,
@@ -44,6 +53,9 @@ public static class DownloadCleanerClientSettings
         return config is { Enabled: true } ? config : null;
     }
 
+    /// <summary>
+    /// Gets the dead torrent settings, null when missing or disabled
+    /// </summary>
     public static async Task<DeadTorrentConfig?> GetEnabledDeadTorrentConfigAsync(
         DataContext dataContext,
         Guid downloadClientConfigId,
@@ -56,6 +68,9 @@ public static class DownloadCleanerClientSettings
         return config is { Enabled: true } ? config : null;
     }
 
+    /// <summary>
+    /// Whether any enabled setting needs the list of seeding downloads
+    /// </summary>
     public static async Task<bool> HasEnabledSettingsAsync(
         DataContext dataContext,
         ISeedingCleanupCapable downloadService,
