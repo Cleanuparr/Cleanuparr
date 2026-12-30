@@ -91,7 +91,7 @@ public sealed class GeneralConfigController : ControllerBase
             {
                 if (request.LoggingLevelOnlyChange)
                 {
-                    _logger.LogCritical("Setting global log level to {level}", config.Log.Level);
+                    _logger.LogCritical("Setting global log level to {Level}", config.Log.Level);
                     LoggingConfigManager.SetLogLevel(config.Log.Level);
                 }
                 else

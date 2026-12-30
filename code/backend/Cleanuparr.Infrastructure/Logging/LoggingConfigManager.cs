@@ -94,10 +94,14 @@ public static class LoggingConfigManager
             }
         }
 
+        TimeSpan? archiveTimeLimit = config.ArchiveTimeLimitHours > 0
+            ? TimeSpan.FromHours(config.ArchiveTimeLimitHours)
+            : null;
+
         ArchiveHooks? archiveHooks = config.ArchiveEnabled
             ? new ArchiveHooks(
                 retainedFileCountLimit: config.ArchiveRetainedCount,
-                retainedFileTimeLimit: config.ArchiveTimeLimitHours > 0 ? TimeSpan.FromHours(config.ArchiveTimeLimitHours) : null,
+                retainedFileTimeLimit: archiveTimeLimit,
                 // Serilog is configured outside the container, so the clock comes from the system directly.
                 timeProvider: TimeProvider.System,
                 compressionLevel: CompressionLevel.SmallestSize

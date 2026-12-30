@@ -73,7 +73,7 @@ public sealed record UpdateGeneralConfigRequest
         return existingConfig;
     }
 
-    private void ApplySideEffects(GeneralConfig config, IServiceProvider services, ILogger logger)
+    private static void ApplySideEffects(GeneralConfig config, IServiceProvider services, ILogger logger)
     {
         var dynamicHttpClientFactory = services.GetRequiredService<IDynamicHttpClientFactory>();
         dynamicHttpClientFactory.UpdateAllClientsFromGeneralConfig(config);
