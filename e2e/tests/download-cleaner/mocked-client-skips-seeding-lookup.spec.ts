@@ -9,6 +9,7 @@ import {
   runJob,
   updateDownloadCleanerConfig,
 } from '../helpers/app-api';
+import { DownloadClientStubs } from '../helpers/mocks';
 import { WireMockClient } from '../helpers/mocks/wiremock-client';
 import { TEST_CONFIG } from '../helpers/test-config';
 
@@ -52,6 +53,8 @@ test.describe.serial('Download Cleaner with no seeded features', () => {
 
     const hash = randomBytes(20).toString('hex');
     await dlc.stubMany([
+      DownloadClientStubs.qbitLoginOkStub(),
+      DownloadClientStubs.qbitVersionStub(),
       {
         priority: 1,
         request: { method: 'GET', urlPath: '/api/v2/torrents/info' },
@@ -83,14 +86,6 @@ test.describe.serial('Download Cleaner with no seeded features', () => {
           jsonBody: [{ url: 'http://tracker.example/announce', status: 2, num_peers: 0, num_seeds: 0, msg: '' }],
         },
       },
-      {
-        priority: 1,
-        request: { method: 'GET', urlPath: '/api/v2/torrents/properties' },
-        response: {
-          status: 200,
-          jsonBody: { save_path: '/downloads', total_size: 1000, is_private: false },
-        },
-      },
     ]);
 
     const createRes = await createDownloadClient(token, {
@@ -98,12 +93,19 @@ test.describe.serial('Download Cleaner with no seeded features', () => {
       name: 'qBittorrent no-feature lookup e2e',
       typeName: 'qBittorrent',
       host: TEST_CONFIG.mocks.downloadClientUrl,
+      username: 'admin',
+      password: 'adminadmin',
     });
     expect(createRes.status, `createDownloadClient: ${createRes.status}`).toBeLessThan(300);
     clientId = (await createRes.json()).id as string;
 
+    await dlc.resetRequests();
     await runJob(token, 'DownloadCleaner');
 
+    expect(
+      await dlc.findRequests({ method: 'POST', urlPath: '/api/v2/auth/login' }),
+      'the job never reached the client',
+    ).not.toHaveLength(0);
     expect(await dlc.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/trackers' })).toHaveLength(0);
   });
 });
