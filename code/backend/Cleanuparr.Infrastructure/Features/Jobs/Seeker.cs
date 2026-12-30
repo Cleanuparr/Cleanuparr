@@ -151,11 +151,21 @@ public sealed class Seeker : IHandler
             .Include(a => a.ArrConfig)
             .FirstOrDefaultAsync(a => a.Id == item.ArrInstanceId);
 
-        if (arrInstance is null)
+        if (arrInstance is null || !arrInstance.Enabled)
         {
-            _logger.LogWarning(
-                "Skipping replacement search for '{Title}' — arr instance {InstanceId} no longer exists",
-                item.Title, item.ArrInstanceId);
+            if (arrInstance is null)
+            {
+                _logger.LogWarning(
+                    "Skipping replacement search for '{Title}': arr instance {InstanceId} no longer exists",
+                    item.Title, item.ArrInstanceId);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Skipping replacement search for '{Title}': arr instance {InstanceId} is disabled",
+                    item.Title, item.ArrInstanceId);
+            }
+
             _eventsContext.SearchQueue.Remove(item);
             await _eventsContext.SaveChangesAsync();
             return;
