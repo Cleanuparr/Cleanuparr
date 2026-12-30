@@ -298,9 +298,8 @@ describe('LoginComponent', () => {
 
   it('stores the plex pin id and pin token before redirecting to Plex', () => {
     const { fixture } = setup({ plexLinked: true });
-    const component = fixture.componentInstance;
 
-    component.startPlexLogin();
+    (fixture.nativeElement.querySelector('.plex-login-btn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(sessionStorage.getItem('plex_login_pin_id')).toBe('42');
