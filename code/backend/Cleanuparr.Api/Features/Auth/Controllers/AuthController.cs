@@ -466,12 +466,30 @@ public sealed class AuthController : ControllerBase
             var tokenHash = HashRefreshToken(request.RefreshToken);
 
             var storedToken = await _usersContext.RefreshTokens
-                .FirstOrDefaultAsync(r => r.TokenHash == tokenHash && r.RevokedAt == null);
+                .FirstOrDefaultAsync(r => r.TokenHash == tokenHash);
 
             if (storedToken is not null)
             {
-                storedToken.RevokedAt = _timeProvider.GetUtcNow();
-                await _usersContext.SaveChangesAsync();
+                DateTimeOffset now = _timeProvider.GetUtcNow();
+
+                if (storedToken.RevokedAt is null)
+                {
+                    storedToken.RevokedAt = now;
+                    await _usersContext.SaveChangesAsync();
+                }
+                else if (storedToken.ExpiresAt >= now)
+                {
+                    List<RefreshToken> activeTokens = await _usersContext.RefreshTokens
+                        .Where(r => r.UserId == storedToken.UserId && r.RevokedAt == null)
+                        .ToListAsync();
+
+                    foreach (RefreshToken token in activeTokens)
+                    {
+                        token.RevokedAt = now;
+                    }
+
+                    await _usersContext.SaveChangesAsync();
+                }
             }
 
             return Ok(new { Message = "Logged out" });
