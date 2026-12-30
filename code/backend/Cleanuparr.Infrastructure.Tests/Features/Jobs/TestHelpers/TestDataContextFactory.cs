@@ -481,8 +481,8 @@ public static class TestDataContextFactory
         List<string>? categories = null,
         ushort maxStrikes = 3)
     {
-        var downloadClient = context.DownloadClients.First();
-        var config = new DeadTorrentConfig
+        DownloadClientConfig downloadClient = context.DownloadClients.First();
+        DeadTorrentConfig config = new()
         {
             Id = Guid.NewGuid(),
             DownloadClientConfigId = downloadClient.Id,

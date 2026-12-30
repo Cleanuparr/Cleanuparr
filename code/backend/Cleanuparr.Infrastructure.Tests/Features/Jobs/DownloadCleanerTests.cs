@@ -428,7 +428,7 @@ public class DownloadCleanerTests : IDisposable
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Client 2");
 
         // Add unlinked config for each client
-        var clients = _fixture.DataContext.DownloadClients.ToList();
+        List<DownloadClientConfig> clients = _fixture.DataContext.DownloadClients.ToList();
         foreach (var client in clients)
         {
             _fixture.DataContext.UnlinkedConfigs.Add(new UnlinkedConfig
