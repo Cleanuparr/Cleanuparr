@@ -53,6 +53,10 @@ public class BackgroundJobManager : IHostedService
         
             _logger.LogDebug("BackgroundJobManager started");
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to start BackgroundJobManager");
@@ -111,12 +115,49 @@ public class BackgroundJobManager : IHostedService
             .AnyAsync(s => s.Enabled && s.ArrInstance.Enabled && s.UseCustomFormatScore, cancellationToken);
 
         // Always register jobs, regardless of enabled status
-        await RegisterQueueCleanerJob(queueCleanerConfig, cancellationToken);
-        await RegisterMalwareBlockerJob(malwareBlockerConfig, cancellationToken);
-        await RegisterDownloadCleanerJob(downloadCleanerConfig, cancellationToken);
-        await RegisterBlacklistSyncJob(blacklistSyncConfig, cancellationToken);
-        await RegisterSeekerJob(seekerConfig, cancellationToken);
-        await RegisterCustomFormatScoreSyncJob(seekerConfig, anyUseCustomFormatScore, cancellationToken);
+        await RegisterJobSafely(
+            nameof(QueueCleaner),
+            ct => RegisterQueueCleanerJob(queueCleanerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(MalwareBlocker),
+            ct => RegisterMalwareBlockerJob(malwareBlockerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(DownloadCleaner),
+            ct => RegisterDownloadCleanerJob(downloadCleanerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(BlacklistSynchronizer),
+            ct => RegisterBlacklistSyncJob(blacklistSyncConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            typeof(SeekerJob).Name,
+            ct => RegisterSeekerJob(seekerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(CustomFormatScoreSyncer),
+            ct => RegisterCustomFormatScoreSyncJob(seekerConfig, anyUseCustomFormatScore, ct),
+            cancellationToken);
+    }
+
+    private async Task RegisterJobSafely(
+        string jobName,
+        Func<CancellationToken, Task> register,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await register(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to register job {JobName}", jobName);
+        }
     }
     
     /// <summary>
