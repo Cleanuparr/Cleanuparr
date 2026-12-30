@@ -37,15 +37,15 @@ public partial class QBitService
             ? await GetTrackersAsync(downloadId)
             : [];
 
+        // Create ITorrentItem wrapper for consistent interface usage
+        QBitItemWrapper torrent = new(download, trackers ?? [], isPrivate.Value);
+        result.Item = torrent;
+
         if (trackers is null)
         {
             _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", download.Name);
             return new DecidedLookup(result);
         }
-
-        // Create ITorrentItem wrapper for consistent interface usage
-        QBitItemWrapper torrent = new(download, trackers, isPrivate.Value);
-        result.Item = torrent;
 
         if (torrent.IsIgnored(ignoredDownloads))
         {

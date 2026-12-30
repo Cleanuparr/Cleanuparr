@@ -138,6 +138,7 @@ public sealed class QueueTrackerRequestTests
 
         lookup.ShouldBeOfType<DecidedLookup>();
         lookup.Result.Found.ShouldBeTrue();
+        lookup.Result.Item.ShouldNotBeNull().DownloadId.ShouldBe(Hash);
         lookup.Result.IsPrivate.ShouldBe(isPrivate);
         lookup.Result.ShouldRemove.ShouldBeFalse();
         await fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
