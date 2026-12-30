@@ -29,8 +29,6 @@ namespace Cleanuparr.Api.Tests.Features.General;
 
 public sealed class LoggingReconfigureTests : IDisposable
 {
-    private sealed class LoggingProbe;
-
     private sealed class FailingSaveDataContext : DataContext
     {
         public FailingSaveDataContext(DbContextOptions<DataContext> options) : base(options)
@@ -69,6 +67,10 @@ public sealed class LoggingReconfigureTests : IDisposable
 
     public void Dispose()
     {
+        Environment.SetEnvironmentVariable(ConfigurationKeys.ConfigPath, _previousConfigPathEnv);
+        Environment.SetEnvironmentVariable(ConfigurationKeys.LogsPath, _previousLogsPathEnv);
+        ConfigurationPathProvider.SetConfigPath(_previousConfigPath);
+
         Serilog.Log.Logger = _previousLogger;
         LoggingConfigManager.LevelSwitch.MinimumLevel = _previousLevel;
 
@@ -81,9 +83,6 @@ public sealed class LoggingReconfigureTests : IDisposable
         }
 
         SqliteConnection.ClearAllPools();
-        Environment.SetEnvironmentVariable(ConfigurationKeys.ConfigPath, _previousConfigPathEnv);
-        Environment.SetEnvironmentVariable(ConfigurationKeys.LogsPath, _previousLogsPathEnv);
-        ConfigurationPathProvider.SetConfigPath(_previousConfigPath);
         if (Directory.Exists(_tempDir))
         {
             Directory.Delete(_tempDir, recursive: true);
@@ -217,25 +216,34 @@ public sealed class LoggingReconfigureTests : IDisposable
     };
 
     [Fact]
-    public async Task UpdateGeneralConfig_AppliesTheNewRollingSizeToTheNewLogger()
+    public async Task UpdateGeneralConfig_AppliesTheNewRollingSizeToTheReloadedLogger()
     {
         LoggingConfig seeded = DefaultLoggingConfig();
         seeded.RollingSizeMB = 0;
         SeedDatabase(seeded);
 
+        using ServiceProvider provider = StartContainerLogging();
+
         LoggingConfig updated = DefaultLoggingConfig();
         updated.RollingSizeMB = 1;
         await UpdateGeneralConfigAsync(updated);
 
-        SerilogLogger newLogger = Serilog.Log.Logger;
         string logsPath = ConfigurationPathProvider.GetLogPath();
-        string activeLog = Path.Combine(logsPath, $"cleanuparr-{DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.txt");
+        string today = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        string activeLog = Path.Combine(logsPath, $"cleanuparr-{today}.txt");
+        string rolledLog = Path.Combine(logsPath, $"cleanuparr-{today}_001.txt");
         // File sink opens lazily and reads the size on open.
         File.WriteAllBytes(activeLog, new byte[1024 * 1024]);
 
-        newLogger.Information("after size limit");
+        Serilog.Log.Logger.Information("after size limit");
 
-        Directory.GetFiles(logsPath, "*.txt").Length.ShouldBeGreaterThan(1);
+        File.Exists(rolledLog).ShouldBeTrue();
+
+        await UpdateGeneralConfigAsync(seeded);
+        File.WriteAllBytes(rolledLog, new byte[1024 * 1024]);
+        Serilog.Log.Logger.Information("after reloading old settings");
+
+        Directory.GetFiles(logsPath, "*.txt").Length.ShouldBe(2);
     }
 
     [Fact]
@@ -244,8 +252,8 @@ public sealed class LoggingReconfigureTests : IDisposable
         SeedDatabase(DefaultLoggingConfig());
 
         using ServiceProvider provider = StartContainerLogging();
-        Microsoft.Extensions.Logging.ILogger<LoggingProbe> containerLogger =
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingProbe>>();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
         containerLogger.LogInformation("startup");
 
         string logsPath = ConfigurationPathProvider.GetLogPath();
@@ -345,8 +353,8 @@ public sealed class LoggingReconfigureTests : IDisposable
         SeedDatabase(DefaultLoggingConfig());
 
         using ServiceProvider provider = StartContainerLogging();
-        Microsoft.Extensions.Logging.ILogger<LoggingProbe> containerLogger =
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingProbe>>();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
         string beforeMarker = $"before-{Guid.NewGuid():N}";
         containerLogger.LogInformation("{Marker}", beforeMarker);
 
@@ -374,8 +382,8 @@ public sealed class LoggingReconfigureTests : IDisposable
         SeedDatabase(DefaultLoggingConfig());
 
         using ServiceProvider provider = StartContainerLogging();
-        Microsoft.Extensions.Logging.ILogger<LoggingProbe> containerLogger =
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingProbe>>();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
 
         LoggingConfig updated = DefaultLoggingConfig();
         updated.RollingSizeMB = 1;
@@ -400,8 +408,8 @@ public sealed class LoggingReconfigureTests : IDisposable
         SeedDatabase(DefaultLoggingConfig());
 
         using ServiceProvider provider = StartContainerLogging();
-        Microsoft.Extensions.Logging.ILogger<LoggingProbe> containerLogger =
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingProbe>>();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
 
         LoggingConfig updated = DefaultLoggingConfig();
         updated.RetainedFileCount = 3;
@@ -425,8 +433,8 @@ public sealed class LoggingReconfigureTests : IDisposable
         SeedDatabase(DefaultLoggingConfig());
 
         using ServiceProvider provider = StartContainerLogging();
-        Microsoft.Extensions.Logging.ILogger<LoggingProbe> containerLogger =
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingProbe>>();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
         string beforeMarker = $"before-{Guid.NewGuid():N}";
         containerLogger.LogInformation("{Marker}", beforeMarker);
 
