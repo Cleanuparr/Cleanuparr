@@ -25,15 +25,23 @@ public static class LoggingConfigManager
     public static LoggingLevelSwitch LevelSwitch { get; } = new();
     
     /// <summary>
-    /// Creates a logger configuration for startup before DI is available
+    /// Loads the logging settings from the database
     /// </summary>
-    /// <returns>Configured LoggerConfiguration</returns>
-    public static LoggerConfiguration CreateLoggerConfiguration()
+    /// <returns>Current logging configuration</returns>
+    public static LoggingConfig LoadLoggingConfig()
     {
-        using var context = DataContext.CreateStaticInstance();
-        var config = context.GeneralConfigs.AsNoTracking().First();
-        SetLogLevel(config.Log.Level);
-        
+        using DataContext context = DataContext.CreateStaticInstance();
+        GeneralConfig config = context.GeneralConfigs.AsNoTracking().First();
+        return config.Log;
+    }
+
+    /// <summary>
+    /// Creates a logger configuration from the supplied settings
+    /// </summary>
+    /// <param name="config">Logging settings to apply</param>
+    /// <returns>Configured LoggerConfiguration</returns>
+    public static LoggerConfiguration CreateLoggerConfiguration(LoggingConfig config)
+    {
         const string categoryTemplate = "{#if Category is not null} {Concat('[',Category,']'),CAT_PAD}{#end}";
         const string jobNameTemplate = "{#if JobName is not null} {Concat('[',JobName,']'),JOB_PAD}{#end}";
 
@@ -86,10 +94,10 @@ public static class LoggingConfigManager
             }
         }
 
-        ArchiveHooks? archiveHooks = config.Log.ArchiveEnabled
+        ArchiveHooks? archiveHooks = config.ArchiveEnabled
             ? new ArchiveHooks(
-                retainedFileCountLimit: config.Log.ArchiveRetainedCount,
-                retainedFileTimeLimit: config.Log.ArchiveTimeLimitHours > 0 ? TimeSpan.FromHours(config.Log.ArchiveTimeLimitHours) : null,
+                retainedFileCountLimit: config.ArchiveRetainedCount,
+                retainedFileTimeLimit: config.ArchiveTimeLimitHours > 0 ? TimeSpan.FromHours(config.ArchiveTimeLimitHours) : null,
                 // Serilog is configured outside the container, so the clock comes from the system directly.
                 timeProvider: TimeProvider.System,
                 compressionLevel: CompressionLevel.SmallestSize
@@ -100,11 +108,11 @@ public static class LoggingConfigManager
         logConfig.WriteTo.File(
             path: Path.Combine(logsPath, "cleanuparr-.txt"),
             formatter: new ExpressionTemplate(fileTemplate),
-            fileSizeLimitBytes: config.Log.RollingSizeMB is 0 ? null : config.Log.RollingSizeMB * 1024L * 1024L,
+            fileSizeLimitBytes: config.RollingSizeMB is 0 ? null : config.RollingSizeMB * 1024L * 1024L,
             rollingInterval: RollingInterval.Day,
-            rollOnFileSizeLimit: config.Log.RollingSizeMB > 0,
-            retainedFileCountLimit: config.Log.RetainedFileCount is 0 ? null : config.Log.RetainedFileCount,
-            retainedFileTimeLimit: config.Log.TimeLimitHours is 0 ? null : TimeSpan.FromHours(config.Log.TimeLimitHours),
+            rollOnFileSizeLimit: config.RollingSizeMB > 0,
+            retainedFileCountLimit: config.RetainedFileCount is 0 ? null : config.RetainedFileCount,
+            retainedFileTimeLimit: config.TimeLimitHours is 0 ? null : TimeSpan.FromHours(config.TimeLimitHours),
             hooks: archiveHooks
         );
 
@@ -131,29 +139,5 @@ public static class LoggingConfigManager
     {
         // Change the level in the switch
         LevelSwitch.MinimumLevel = level;
-    }
-
-    /// <summary>
-    /// Reconfigures the entire logging system with new settings
-    /// </summary>
-    /// <param name="config">The new general configuration</param>
-    public static void ReconfigureLogging(GeneralConfig config)
-    {
-        try
-        {
-            // Create new logger configuration
-            var newLoggerConfig = CreateLoggerConfiguration();
-            
-            // Apply the new configuration to the global logger
-            Log.Logger = newLoggerConfig.CreateLogger();
-            
-            // Update the level switch with the new level
-            LevelSwitch.MinimumLevel = config.Log.Level;
-        }
-        catch (Exception ex)
-        {
-            // Log the error but don't throw to avoid breaking the application
-            Log.Error(ex, "Failed to reconfigure logger");
-        }
     }
 }
