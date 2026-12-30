@@ -11,6 +11,7 @@ import {
   updateGeneralConfig,
   triggerJob,
 } from '../helpers/app-api';
+import { addSeedingRule } from '../helpers/download-cleaner';
 import { appLogsSince } from '../helpers/test-lifecycle';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { buildSingleFileTorrent, resetDirectory } from '../helpers/torrent-fixtures';
@@ -146,7 +147,15 @@ test.describe.serial('Download Cleaner with torrents deleted mid-pass', () => {
     });
     expect(createRes.status).toBeGreaterThanOrEqual(200);
     expect(createRes.status).toBeLessThan(300);
-    clientId = (await createRes.json()).id;
+    const createdId = (await createRes.json()).id as string;
+    clientId = createdId;
+
+    // The cleaner lists torrents only when the client has a rule to apply.
+    await addSeedingRule(token, createdId, {
+      name: 'vanish-race-unused',
+      categories: ['vanish-race-unused'],
+      maxRatio: 999,
+    });
   });
 
   test('skips the vanished torrents instead of aborting the pass', async () => {
