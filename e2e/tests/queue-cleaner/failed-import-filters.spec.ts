@@ -149,6 +149,36 @@ test.describe.serial('Queue Cleaner failed import filters and client limits', ()
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7046)).toBe(false);
   });
 
+  test('ignorePrivate skips a private download that the client deletes before the tracker request', async ({ api, mocks }) => {
+    const privateHash = uniqueHash();
+    const publicHash = uniqueHash();
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: privateHash, name: 'private-vanished-trackers', progress: 0.5, isPrivate: true },
+      { hash: publicHash, name: 'public-vanished-trackers-control', progress: 0.5, isPrivate: false },
+    ]);
+    await mocks.downloadClient.stub({
+      request: { method: 'GET', urlPath: '/api/v2/torrents/trackers' },
+      response: { status: 404 },
+      priority: 1,
+    });
+    await stubArrQueue(mocks, [
+      failedImportRecord(7048, 'private-vanished-trackers', privateHash),
+      failedImportRecord(7049, 'public-vanished-trackers-control', publicHash),
+    ]);
+    await setQueueCleaner({ skipIfNotFoundInClient: false, ignorePrivate: true });
+    await admin.queueCleaner.patch({ ignoredDownloads: ['an-unused-category'] });
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', publicHash, 3);
+
+    expect(await eventsFor(api, 'FailedImportStrike', privateHash), 'a private download must be skipped')
+      .toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7048)).toBe(false);
+  });
+
   test('Exclude mode skips a matching pattern while a non-matching control is struck', async ({ api, mocks }) => {
     const excludedHash = uniqueHash();
     const controlHash = uniqueHash();

@@ -21,16 +21,6 @@ public partial class QBitService
             return new DecidedLookup(result);
         }
 
-        IReadOnlyList<TorrentTracker>? trackers = ignoredDownloads.Count > 0
-            ? await GetTrackersAsync(downloadId)
-            : [];
-
-        if (trackers is null)
-        {
-            _logger.LogDebug("Failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
-            return new DecidedLookup(result);
-        }
-
         bool? isPrivate = await GetIsPrivateAsync(download);
 
         if (isPrivate is null)
@@ -42,6 +32,16 @@ public partial class QBitService
         result.IsPrivate = isPrivate.Value;
         result.Found = true;
         SetDownloadClientContext();
+
+        IReadOnlyList<TorrentTracker>? trackers = ignoredDownloads.Count > 0
+            ? await GetTrackersAsync(downloadId)
+            : [];
+
+        if (trackers is null)
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", download.Name);
+            return new DecidedLookup(result);
+        }
 
         // Create ITorrentItem wrapper for consistent interface usage
         QBitItemWrapper torrent = new(download, trackers, isPrivate.Value);

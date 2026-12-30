@@ -111,6 +111,38 @@ public sealed class QueueTrackerRequestTests
         await fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QBitQueueLookup_TorrentDeletedBeforeTrackerRequest_KeepsPrivateFlagWithoutChecks(bool isPrivate)
+    {
+        QBitServiceFixture fixture = new();
+        QBitService sut = fixture.CreateSut();
+        fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(Hash)))
+            .Returns(
+            [
+                new TorrentInfo
+                {
+                    Hash = Hash,
+                    Name = "Deleted Torrent",
+                    State = TorrentState.Downloading,
+                    AdditionalData = new Dictionary<string, JToken> { ["private"] = JToken.FromObject(isPrivate) }
+                }
+            ]);
+        fixture.ClientWrapper
+            .GetTorrentTrackersAsync(Hash)
+            .Returns((IReadOnlyList<TorrentTracker>?)null);
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(Hash, ["other-category"]);
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        lookup.Result.IsPrivate.ShouldBe(isPrivate);
+        lookup.Result.ShouldRemove.ShouldBeFalse();
+        await fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
+    }
+
     [Fact]
     public async Task QBitQueueLookup_DeletedTorrent_WithPropertiesFallback_ReturnsNotFoundWithoutTrackers()
     {
