@@ -793,6 +793,54 @@ describe('AuthService', () => {
       expect(calls.filter((url) => url === '/api/auth/refresh')).toHaveLength(1);
     });
 
+    it('redirects to login when a scheduled refresh is rejected', () => {
+      const { service, navigations } = setup({
+        responses: {
+          '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(1000)) }),
+          '/api/auth/refresh': throwError(() => apiError(401)),
+        },
+      });
+
+      service.login('user', 'pass').subscribe();
+      vi.advanceTimersByTime(800_000);
+
+      expect(service.isAuthenticated()).toBe(false);
+      expect(navigations).toEqual([[ROUTES.login]]);
+    });
+
+    it.each([0, 503])('keeps the page when a scheduled refresh fails with status %i', (status) => {
+      const { service, navigations } = setup({
+        responses: {
+          '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(1000)) }),
+          '/api/auth/refresh': throwError(() => apiError(status)),
+        },
+      });
+
+      service.login('user', 'pass').subscribe();
+      vi.advanceTimersByTime(800_000);
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-token');
+      expect(navigations).toEqual([]);
+    });
+
+    it('Control: scheduled refresh rejection after logout navigates to login once', () => {
+      const reply = new Subject<TokenResponse>();
+      const { service, navigations } = setup({
+        responses: {
+          '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(1000)) }),
+          '/api/auth/refresh': reply.asObservable(),
+        },
+      });
+
+      service.login('user', 'pass').subscribe();
+      vi.advanceTimersByTime(800_000);
+      service.logout();
+      reply.error(apiError(401));
+
+      expect(navigations).toEqual([[ROUTES.login]]);
+    });
+
     it('does not schedule anything from an undecodable access token', () => {
       const { service, postsTo } = setup({
         responses: {

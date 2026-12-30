@@ -76,6 +76,7 @@ export class AuthService {
 
   private setupToken = '';
   private sessionGeneration = 0;
+  private loginRedirected = false;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight$: Observable<TokenResponse | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
@@ -106,7 +107,7 @@ export class AuthService {
                 this._isAuthenticated.set(true);
                 this.setupVisibilityListener();
               } else if (!this._isAuthenticated()) {
-                this.router.navigate([ROUTES.login]);
+                this.navigateToLogin();
               }
               this._isLoading.set(false);
             });
@@ -252,6 +253,7 @@ export class AuthService {
         catchError((err) => {
           if ((err as ApiError).statusCode === 401 && this.sessionGeneration === sessionGeneration) {
             this.clearAuth();
+            this.navigateToLogin();
           }
           return of(null);
         }),
@@ -273,7 +275,7 @@ export class AuthService {
       this.revokeRefreshToken(refreshToken);
     }
     this.clearAuth();
-    this.router.navigate([ROUTES.login]);
+    this.navigateToLogin();
   }
 
   private revokeRefreshToken(refreshToken: string): void {
@@ -304,8 +306,17 @@ export class AuthService {
     return Date.now() / 1000 >= exp - bufferSeconds;
   }
 
+  private navigateToLogin(): void {
+    if (this.loginRedirected) {
+      return;
+    }
+    this.loginRedirected = true;
+    this.router.navigate([ROUTES.login]);
+  }
+
   private handleTokens(tokens: TokenResponse): void {
     this.sessionGeneration++;
+    this.loginRedirected = false;
     localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     this._isAuthenticated.set(true);
@@ -379,7 +390,7 @@ export class AuthService {
         // Token expired during sleep — refresh immediately
         this.refreshToken().subscribe((result) => {
           if (!result && !this._isAuthenticated()) {
-            this.router.navigate([ROUTES.login]);
+            this.navigateToLogin();
           }
         });
       } else {
