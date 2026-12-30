@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Email;
 using Cleanuparr.Infrastructure.Services;
@@ -139,7 +141,7 @@ public class EmailProxyTests
         (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
         await using (provider)
         {
-            await Should.ThrowAsync<Exception>(() => proxy.SendNotification(CreatePayload(), config));
+            await Should.ThrowAsync<NotSupportedException>(() => proxy.SendNotification(CreatePayload(), config));
         }
     }
 
@@ -172,12 +174,11 @@ public class EmailProxyTests
     [Fact]
     public async Task SendNotification_WithUntrustedCertificate_Throws()
     {
-        (int port, IDisposable server) = SmtpTlsServerFactory.StartTlsServer();
-        using IDisposable _ = server;
+        using TestSmtpServer server = new(supportStartTls: true, advertiseAuth: false, CreateSelfSignedCertificate());
         EmailConfig config = new()
         {
             Host = "127.1",
-            Port = port,
+            Port = server.Port,
             Encryption = EmailEncryption.Always,
             From = "cleanuparr@example.com",
             To = ["admin@example.com"],
@@ -191,8 +192,17 @@ public class EmailProxyTests
         (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
         await using (provider)
         {
-            await Should.ThrowAsync<EmailException>(() => proxy.SendNotification(CreatePayload(), config));
+            EmailException exception = await Should.ThrowAsync<EmailException>(() => proxy.SendNotification(CreatePayload(), config));
+            exception.InnerException.ShouldBeOfType<SslHandshakeException>();
         }
+    }
+
+    private static X509Certificate2 CreateSelfSignedCertificate()
+    {
+        using RSA rsa = RSA.Create(2048);
+        CertificateRequest request = new("CN=cleanuparr-test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using X509Certificate2 certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pfx), password: null);
     }
 
     private static (EmailProxy Proxy, ServiceProvider Provider) CreateProxy(DataContext seed)
