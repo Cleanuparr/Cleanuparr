@@ -51,7 +51,8 @@ test.describe('General: live log settings', () => {
         .poll(() => appShell(`test -e ${OLD_LOG}`).status !== 0, { timeout: 15_000 })
         .toBe(true);
     } finally {
-      await api.general.updateConfig(original).catch(() => undefined);
+      const restore = await api.general.updateConfig(original);
+      expect(restore.ok).toBe(true);
       appShell(`rm -f ${OLD_LOG} ${OLD_ARCHIVE}`);
     }
   });
