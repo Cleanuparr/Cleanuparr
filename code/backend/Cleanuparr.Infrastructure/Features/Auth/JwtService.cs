@@ -82,11 +82,11 @@ public sealed class JwtService : IJwtService
 
     public string GeneratePlexPinToken(int pinId)
     {
-        var claims = new[]
-        {
+        Claim[] claims =
+        [
             new Claim(PlexPinClaim, pinId.ToString(CultureInfo.InvariantCulture)),
             new Claim(TokenTypeClaim, PlexPinTokenType)
-        };
+        ];
 
         return GenerateToken(claims, PlexPinAudience, PlexPinTokenLifetime);
     }
