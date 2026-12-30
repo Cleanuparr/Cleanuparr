@@ -2,7 +2,9 @@ using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Email;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration.General;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
@@ -117,5 +119,94 @@ public class EmailProxyTests
         await Should.ThrowAsync<EmailException>(first);
         await Should.ThrowAsync<EmailException>(second);
         contextsCreated.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task SendNotification_ConfiguredStartTlsWithoutServerSupport_Throws()
+    {
+        using TestSmtpServer server = new(supportStartTls: false, advertiseAuth: false);
+        EmailConfig config = new()
+        {
+            Host = "127.0.0.1",
+            Port = server.Port,
+            Encryption = EmailEncryption.Always,
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            await Should.ThrowAsync<Exception>(() => proxy.SendNotification(CreatePayload(), config));
+        }
+    }
+
+    [Fact]
+    public async Task SendNotification_WithUsername_AuthenticatesBeforeSending()
+    {
+        using TestSmtpServer server = new(supportStartTls: false, advertiseAuth: true);
+        EmailConfig config = new()
+        {
+            Host = "127.0.0.1",
+            Port = server.Port,
+            Encryption = EmailEncryption.Never,
+            Username = "user",
+            Password = "secret",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            await proxy.SendNotification(CreatePayload(), config);
+        }
+
+        server.SawAuth.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SendNotification_WithUntrustedCertificate_Throws()
+    {
+        (int port, IDisposable server) = SmtpTlsServerFactory.StartTlsServer();
+        using IDisposable _ = server;
+        EmailConfig config = new()
+        {
+            Host = "127.1",
+            Port = port,
+            Encryption = EmailEncryption.Always,
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        GeneralConfig general = await seed.GeneralConfigs.FirstAsync();
+        general.HttpCertificateValidation = CertificateValidationType.Enabled;
+        await seed.SaveChangesAsync();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            await Should.ThrowAsync<EmailException>(() => proxy.SendNotification(CreatePayload(), config));
+        }
+    }
+
+    private static (EmailProxy Proxy, ServiceProvider Provider) CreateProxy(DataContext seed)
+    {
+        DbContextOptions<DataContext> options = new DbContextOptionsBuilder<DataContext>()
+            .UseSqlite(seed.Database.GetDbConnection())
+            .Options;
+        ServiceCollection services = new();
+        services.AddScoped(_ => new DataContext(options));
+        ServiceProvider provider = services.BuildServiceProvider();
+        EmailProxy proxy = new(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new CertificateValidationService(NullLogger<CertificateValidationService>.Instance),
+            NullLogger<EmailProxy>.Instance);
+        return (proxy, provider);
     }
 }
