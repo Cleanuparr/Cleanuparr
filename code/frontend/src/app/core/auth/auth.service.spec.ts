@@ -259,6 +259,19 @@ describe('AuthService', () => {
       });
     });
 
+    it('sends the plex pin id and pin token when verifying', () => {
+      const { service, posts } = setup({
+        responses: { '/api/auth/login/plex/verify': of({ completed: false }) },
+      });
+
+      service.verifyPlexPin(42, 'pin-token').subscribe();
+
+      expect(posts).toContainEqual({
+        url: '/api/auth/login/plex/verify',
+        body: { pinId: 42, pinToken: 'pin-token' },
+      });
+    });
+
     it('authenticates when the plex pin verification completes with tokens', () => {
       const { service } = setup({
         responses: {
@@ -266,7 +279,7 @@ describe('AuthService', () => {
         },
       });
 
-      service.verifyPlexPin(42).subscribe();
+      service.verifyPlexPin(42, 'pin-token').subscribe();
 
       expect(service.isAuthenticated()).toBe(true);
     });
@@ -276,7 +289,7 @@ describe('AuthService', () => {
         responses: { '/api/auth/login/plex/verify': of({ completed: false }) },
       });
 
-      service.verifyPlexPin(42).subscribe();
+      service.verifyPlexPin(42, 'pin-token').subscribe();
 
       expect(service.isAuthenticated()).toBe(false);
       expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();

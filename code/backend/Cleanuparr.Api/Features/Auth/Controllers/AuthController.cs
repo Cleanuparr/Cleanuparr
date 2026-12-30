@@ -602,19 +602,28 @@ public sealed class AuthController : ControllerBase
         string forwardUrl = $"{baseUrl}/auth/plex/callback";
         PlexPinResult pin = await _plexAuthService.RequestPin(forwardUrl);
 
-        return Ok(new PlexPinStatusResponse
+        return Ok(new PlexLoginPinResponse
         {
             PinId = pin.PinId,
-            AuthUrl = pin.AuthUrl
+            AuthUrl = pin.AuthUrl,
+            PinToken = _jwtService.GeneratePlexPinToken(pin.PinId)
         });
     }
 
     [HttpPost("login/plex/verify")]
-    public async Task<IActionResult> VerifyPlexLogin([FromBody] PlexPinRequest request)
+    public async Task<IActionResult> VerifyPlexLogin([FromBody] PlexLoginVerifyRequest request)
     {
         if (await IsOidcExclusiveModeActive())
         {
             return this.ProblemResult(StatusCodes.Status403Forbidden, "Plex login is disabled. Use OIDC to sign in.");
+        }
+
+        int? tokenPinId = string.IsNullOrWhiteSpace(request.PinToken)
+            ? null
+            : _jwtService.ValidatePlexPinToken(request.PinToken);
+        if (tokenPinId is null || tokenPinId.Value != request.PinId)
+        {
+            return this.ProblemResult(StatusCodes.Status401Unauthorized, "Plex login expired. Start again.");
         }
 
         User? user = await _usersContext.Users.AsNoTracking().FirstOrDefaultAsync();

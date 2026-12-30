@@ -177,6 +177,7 @@ export class LoginComponent implements OnInit {
     this.auth.requestPlexPin().subscribe({
       next: (result) => {
         sessionStorage.setItem('plex_login_pin_id', String(result.pinId));
+        sessionStorage.setItem('plex_login_pin_token', result.pinToken);
         window.location.href = result.authUrl;
       },
       error: (err) => {

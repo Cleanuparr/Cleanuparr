@@ -40,6 +40,10 @@ export interface PlexPinResponse {
   authUrl: string;
 }
 
+export interface PlexLoginPinResponse extends PlexPinResponse {
+  pinToken: string;
+}
+
 export interface SetupAccountResponse {
   userId: string;
   setupToken: string;
@@ -191,12 +195,12 @@ export class AuthService {
   }
 
   // Plex login
-  requestPlexPin(): Observable<PlexPinResponse> {
-    return this.http.post<PlexPinResponse>('/api/auth/login/plex/pin', {});
+  requestPlexPin(): Observable<PlexLoginPinResponse> {
+    return this.http.post<PlexLoginPinResponse>('/api/auth/login/plex/pin', {});
   }
 
-  verifyPlexPin(pinId: number): Observable<PlexVerifyResponse> {
-    return this.http.post<PlexVerifyResponse>('/api/auth/login/plex/verify', { pinId }).pipe(
+  verifyPlexPin(pinId: number, pinToken: string): Observable<PlexVerifyResponse> {
+    return this.http.post<PlexVerifyResponse>('/api/auth/login/plex/verify', { pinId, pinToken }).pipe(
       tap((result) => {
         if (result.completed && result.tokens) {
           this.handleTokens(result.tokens);

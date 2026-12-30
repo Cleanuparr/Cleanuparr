@@ -2,17 +2,17 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { AuthService, LoginResponse, PlexPinResponse, TokenResponse } from '@core/auth/auth.service';
+import { AuthService, LoginResponse, PlexLoginPinResponse, TokenResponse } from '@core/auth/auth.service';
 import { LoginComponent } from './login.component';
 import { ROUTES } from '@shared/routes';
 
 const TOKENS: TokenResponse = { accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 };
-const PIN: PlexPinResponse = { pinId: 42, authUrl: 'https://plex.tv/link' };
+const PIN: PlexLoginPinResponse = { pinId: 42, authUrl: 'https://plex.tv/link', pinToken: 'pin-token' };
 
 interface SetupOptions {
   login?: Observable<LoginResponse>;
   verify2fa?: Observable<TokenResponse>;
-  plexPin?: Observable<PlexPinResponse>;
+  plexPin?: Observable<PlexLoginPinResponse>;
   oidcStart?: Observable<{ authorizationUrl: string }>;
   plexLinked?: boolean;
   oidcEnabled?: boolean;
@@ -30,6 +30,7 @@ interface Harness {
 describe('LoginComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
+    sessionStorage.clear();
   });
 
   function setup(options: SetupOptions = {}): Harness {
@@ -293,6 +294,17 @@ describe('LoginComponent', () => {
 
     expect(errorText(fixture)).toBe('Provider unreachable');
     expect(fixture.componentInstance.oidcLoading()).toBe(false);
+  });
+
+  it('stores the plex pin id and pin token before redirecting to Plex', () => {
+    const { fixture } = setup({ plexLinked: true });
+    const component = fixture.componentInstance;
+
+    component.startPlexLogin();
+    fixture.detectChanges();
+
+    expect(sessionStorage.getItem('plex_login_pin_id')).toBe('42');
+    expect(sessionStorage.getItem('plex_login_pin_token')).toBe('pin-token');
   });
 
   it('drops the password form in OIDC exclusive mode', () => {
