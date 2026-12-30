@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import type { HubConnection } from '@microsoft/signalr';
+import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { buildHubConnection } from '../helpers/api/signalr';
 import { readAppConfigFile } from '../helpers/test-lifecycle';
@@ -52,9 +52,12 @@ test.describe('Auth: live connections end with their access token', () => {
 
     try {
       await connection.start();
+      expect(connection.state).toBe(HubConnectionState.Connected);
+
       const closed = connectionClosed(connection, 15_000);
       await connection.invoke('GetRecentLogs');
       await closed;
+      expect(connection.state).toBe(HubConnectionState.Disconnected);
 
       await expect
         .poll(

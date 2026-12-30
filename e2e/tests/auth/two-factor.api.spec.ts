@@ -42,14 +42,15 @@ async function forceDisable(api: CleanuparrApi, setup: TwoFactorSetup): Promise<
     return;
   }
 
-  const first = await api.account.disable2fa(TEST_CONFIG.adminPassword, generateTotpCode(setup.secret));
+  const recoveryCode = setup.recoveryCodes[setup.recoveryCodes.length - 1];
+  const first = await api.account.disable2fa(TEST_CONFIG.adminPassword, recoveryCode);
   if (first.ok) {
     return;
   }
 
   await waitOutLockout(first);
 
-  const second = await api.account.disable2fa(TEST_CONFIG.adminPassword, generateTotpCode(setup.secret));
+  const second = await api.account.disable2fa(TEST_CONFIG.adminPassword, recoveryCode);
   expect(second.ok).toBe(true);
 }
 
