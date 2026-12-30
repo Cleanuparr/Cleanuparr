@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
+using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
@@ -57,6 +58,18 @@ public sealed class DownloadCleanerClientSettingsTests : IDisposable
 
         (await HasEnabledSettingsAsync(first)).ShouldBe(config.DownloadClientConfigId == first.Id);
         (await HasEnabledSettingsAsync(second)).ShouldBe(config.DownloadClientConfigId == second.Id);
+    }
+
+    [Fact]
+    public async Task HasEnabledSettings_WithSettingsTheClientCannotUse_IsFalse()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+        TestDataContextFactory.AddUnlinkedConfig(_dataContext);
+        TestDataContextFactory.AddDeadTorrentConfig(_dataContext);
+        ISeedingCleanupCapable downloadService = Substitute.For<ISeedingCleanupCapable>();
+        downloadService.ClientConfig.Returns(client);
+
+        (await DownloadCleanerClientSettings.HasEnabledSettingsAsync(_dataContext, downloadService)).ShouldBeFalse();
     }
 
     private Task<bool> HasEnabledSettingsAsync(DownloadClientConfig client)
