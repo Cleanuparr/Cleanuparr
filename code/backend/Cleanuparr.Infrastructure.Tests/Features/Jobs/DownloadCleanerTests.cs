@@ -885,6 +885,64 @@ public class DownloadCleanerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteInternalAsync_WhenFirstClientFails_SecondClientIsStillProcessed()
+    {
+        DownloadClientConfig failingClient = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            name: "Failing Client");
+        DownloadClientConfig workingClient = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            name: "Working Client");
+        QBitSeedingRule seedingRule = TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+        seedingRule.DownloadClientConfigId = workingClient.Id;
+        _fixture.DataContext.SaveChanges();
+
+        IMockDownloadService failingService = _fixture.CreateMockDownloadService("Failing Client");
+        failingService.ClientConfig.Returns(failingClient);
+        failingService
+            .GetSeedingDownloads()
+            .ThrowsAsync(new Exception("connection refused"));
+
+        const string hash = "working-hash";
+        ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
+        torrent.DownloadId.Returns(hash);
+        torrent.Name.Returns("Working download");
+        torrent.Category.Returns("completed");
+        torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
+        torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(false);
+
+        IMockDownloadService workingService = _fixture.CreateMockDownloadService("Working Client");
+        workingService.ClientConfig.Returns(workingClient);
+        workingService.GetSeedingDownloads().Returns([torrent]);
+
+        List<ITorrentItemWrapper> cleanedCandidates = [];
+        workingService
+            .FilterDownloadsToBeCleaned(
+                Arg.Any<List<ITorrentItemWrapper>>(),
+                Arg.Any<List<ISeedingRule>>())
+            .Returns(call =>
+            {
+                cleanedCandidates = call.ArgAt<List<ITorrentItemWrapper>>(0);
+                return [];
+            });
+
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(call =>
+            {
+                DownloadClientConfig config = call.Arg<DownloadClientConfig>();
+                return config.Id == failingClient.Id ? failingService : workingService;
+            });
+
+        DownloadCleaner sut = CreateSut();
+
+        await ExecuteWithTimeAdvance(sut);
+
+        cleanedCandidates.Count.ShouldBe(1);
+        cleanedCandidates[0].DownloadId.ShouldBe(hash);
+    }
+
+    [Fact]
     public async Task ChangeUnlinkedCategoriesAsync_WhenFilterDownloadsThrows_LogsErrorAndContinues()
     {
         // Arrange
