@@ -52,11 +52,6 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 
         try
         {
-            if (unlinkedConfig.IgnoredRootDirs.Count > 0)
-            {
-                _hardLinkFileService.PopulateFileCounts(unlinkedConfig.IgnoredRootDirs);
-            }
-
             List<ITorrentItemWrapper>? downloadsToChangeCategory = downloadService is IUnlinkedFilterCapable filterCapable
                 ? filterCapable.FilterDownloadsToChangeCategory(clientDownloads, unlinkedConfig)
                 : FilterDownloadsToChangeCategory(clientDownloads, unlinkedConfig);
@@ -64,6 +59,11 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
             if (downloadsToChangeCategory?.Count is null or 0)
             {
                 return;
+            }
+
+            if (unlinkedConfig.IgnoredRootDirs.Count > 0)
+            {
+                _hardLinkFileService.PopulateFileCounts(unlinkedConfig.IgnoredRootDirs);
             }
 
             _logger.LogInformation("Evaluating {count} downloads for hardlinks", downloadsToChangeCategory.Count);
