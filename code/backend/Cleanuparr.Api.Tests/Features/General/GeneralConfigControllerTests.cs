@@ -3,12 +3,14 @@ using Cleanuparr.Api.Features.General.Contracts.Requests;
 using Cleanuparr.Api.Features.General.Contracts.Responses;
 using Cleanuparr.Api.Features.General.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
+using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Infrastructure.Features.DryRun;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.General;
+using Cleanuparr.Persistence.Models.State;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -287,6 +289,50 @@ public class GeneralConfigControllerTests : IDisposable
         // Assert — initially empty, but the endpoint still succeeds with zero counts
         var ok = result.ShouldBeOfType<OkObjectResult>();
         ok.Value.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task PurgeAllStrikes_DeletesStrikesAndDownloadItems()
+    {
+        JobRun jobRun = new() { Id = Guid.NewGuid(), Type = JobType.QueueCleaner };
+        DownloadItem first = new() { DownloadId = "hash1", Title = "First" };
+        DownloadItem second = new() { DownloadId = "hash2", Title = "Second" };
+        DownloadItem third = new() { DownloadId = "hash3", Title = "Third" };
+        _eventsContext.JobRuns.Add(jobRun);
+        _eventsContext.DownloadItems.AddRange(first, second, third);
+        _eventsContext.Strikes.AddRange(
+            new Strike
+            {
+                DownloadItemId = first.Id,
+                JobRunId = jobRun.Id,
+                Type = StrikeType.Stalled,
+            },
+            new Strike
+            {
+                DownloadItemId = first.Id,
+                JobRunId = jobRun.Id,
+                Type = StrikeType.Stalled,
+            },
+            new Strike
+            {
+                DownloadItemId = second.Id,
+                JobRunId = jobRun.Id,
+                Type = StrikeType.FailedImport,
+            });
+        await _eventsContext.SaveChangesAsync();
+
+        IActionResult result = await _controller.PurgeAllStrikes(_eventsContext);
+
+        OkObjectResult ok = result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldNotBeNull();
+        int deletedStrikes = (int)ok.Value.GetType().GetProperty("DeletedStrikes")!.GetValue(ok.Value)!;
+        int deletedItems = (int)ok.Value.GetType().GetProperty("DeletedItems")!.GetValue(ok.Value)!;
+        deletedStrikes.ShouldBe(3);
+        deletedItems.ShouldBe(3);
+
+        _eventsContext.ChangeTracker.Clear();
+        (await _eventsContext.Strikes.CountAsync()).ShouldBe(0);
+        (await _eventsContext.DownloadItems.CountAsync()).ShouldBe(0);
     }
 
     private static UpdateLoggingConfigRequest MatchingLogRequest(LoggingConfig existing) => new()
