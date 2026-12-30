@@ -107,6 +107,7 @@ describe('AppHubService', () => {
     accessToken?: string | null;
     expired?: boolean;
     refreshResult?: TokenResponse | null;
+    signedIn?: () => boolean;
   }
 
   function log(message: string): LogEntry {
@@ -169,6 +170,7 @@ describe('AppHubService', () => {
     const auth = {
       getAccessToken: (): string | null => options.accessToken ?? null,
       isTokenExpired: (): boolean => options.expired ?? false,
+      isAuthenticated: (): boolean => options.signedIn?.() ?? false,
       refreshToken: (): Observable<TokenResponse | null> => {
         refreshCalls.push(1);
         return of(options.refreshResult ?? null);
@@ -256,6 +258,54 @@ describe('AppHubService', () => {
       expect(service.isConnected()).toBe(false);
     });
 
+    it('reconnects with a fresh token after the server closes the connection while signed in', async () => {
+      vi.useFakeTimers();
+      const rotated: TokenResponse = { accessToken: 'rotated', refreshToken: 'r', expiresIn: 900 };
+      const { service } = await connected({
+        signedIn: () => true,
+        accessToken: 'stale',
+        expired: true,
+        refreshResult: rotated,
+      });
+
+      fire('close');
+      expect(service.isConnected()).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(hub.built.count).toBe(2);
+      expect(service.isConnected()).toBe(true);
+      const factory = hub.built.options?.accessTokenFactory;
+      expect(await factory?.()).toBe('rotated');
+      await service.stop();
+    });
+
+    it('does not reconnect after the server closed the connection and the user signed out', async () => {
+      vi.useFakeTimers();
+      let signedIn = true;
+      const { service } = await connected({ signedIn: () => signedIn });
+
+      fire('close');
+      signedIn = false;
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(hub.built.count).toBe(1);
+      expect(service.isConnected()).toBe(false);
+    });
+
+    it('does not reconnect after the server closed the connection and the service stopped', async () => {
+      vi.useFakeTimers();
+      const { service } = await connected({ signedIn: () => true });
+
+      fire('close');
+      await service.stop();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(hub.built.count).toBe(1);
+      expect(service.isConnected()).toBe(false);
+    });
+
     it('re-requests the initial payloads after a successful reconnect', async () => {
       const { service } = await connected();
       hub.invocations.length = 0;
@@ -275,7 +325,7 @@ describe('AppHubService', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       vi.useFakeTimers();
       hub.failNextStarts(new Error('boom'));
-      const { service } = setup();
+      const { service } = setup({ signedIn: () => true });
 
       await service.start();
 
@@ -294,7 +344,7 @@ describe('AppHubService', () => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       vi.useFakeTimers();
       hub.failNextStarts(new Error('boom'));
-      const { service } = setup();
+      const { service } = setup({ signedIn: () => true });
       await service.start();
 
       await service.stop();

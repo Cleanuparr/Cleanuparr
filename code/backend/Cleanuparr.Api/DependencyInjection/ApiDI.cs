@@ -143,8 +143,8 @@ public static class ApiDI
         }).AllowAnonymous();
         
         // Map SignalR hubs
-        app.MapHub<HealthStatusHub>("/api/hubs/health").RequireAuthorization();
-        app.MapHub<AppHub>("/api/hubs/app").RequireAuthorization();
+        app.MapHub<HealthStatusHub>("/api/hubs/health", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
+        app.MapHub<AppHub>("/api/hubs/app", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
         
         app.MapGet("/manifest.webmanifest", (HttpContext context) =>
         {
