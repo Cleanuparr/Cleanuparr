@@ -1,10 +1,12 @@
 using System.Linq;
 using System.Threading.Tasks;
 
+using Cleanuparr.Api.DependencyInjection;
 using Cleanuparr.Api.Features.Auth;
 using Cleanuparr.Api.Features.General.Contracts.Requests;
 using Cleanuparr.Api.Features.General.Contracts.Responses;
 using Cleanuparr.Infrastructure.Features.DryRun;
+using Cleanuparr.Infrastructure.Logging;
 using Cleanuparr.Persistence.Models.Configuration.General;
 using Cleanuparr.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -84,6 +86,20 @@ public sealed class GeneralConfigController : ControllerBase
             bool dryRunTurnedOff = wasDryRun && !config.DryRun;
 
             await _dataContext.SaveChangesAsync();
+
+            if (request.LoggingChanged)
+            {
+                if (request.LoggingLevelOnlyChange)
+                {
+                    _logger.LogCritical("Setting global log level to {Level}", config.Log.Level);
+                    LoggingConfigManager.SetLogLevel(config.Log.Level);
+                }
+                else
+                {
+                    _logger.LogCritical("Reconfiguring logger due to configuration changes");
+                    LoggingDI.ReconfigureLogging(config.Log);
+                }
+            }
 
             if (dryRunTurnedOff)
             {

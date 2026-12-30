@@ -1,6 +1,6 @@
+using System.Text.Json.Serialization;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Http.DynamicHttpClientSystem;
-using Cleanuparr.Infrastructure.Logging;
 using Cleanuparr.Persistence.Models.Configuration.General;
 
 namespace Cleanuparr.Api.Features.General.Contracts.Requests;
@@ -35,6 +35,18 @@ public sealed record UpdateGeneralConfigRequest
 
     public UpdateAuthConfigRequest Auth { get; init; } = new();
 
+    /// <summary>
+    /// Whether <see cref="ApplyTo"/> changed any log setting
+    /// </summary>
+    [JsonIgnore]
+    public bool LoggingChanged { get; private set; }
+
+    /// <summary>
+    /// Whether the log level is the only log setting that <see cref="ApplyTo"/> changed
+    /// </summary>
+    [JsonIgnore]
+    public bool LoggingLevelOnlyChange { get; private set; }
+
     public GeneralConfig ApplyTo(GeneralConfig existingConfig, IServiceProvider services, ILogger logger)
     {
         existingConfig.DisplaySupportBanner = DisplaySupportBanner;
@@ -50,36 +62,22 @@ public sealed record UpdateGeneralConfigRequest
         existingConfig.StrikeInactivityWindowHours = StrikeInactivityWindowHours;
         existingConfig.HistoryRetentionDays = HistoryRetentionDays;
 
-        bool loggingChanged = Log.ApplyTo(existingConfig.Log);
+        LoggingChanged = Log.ApplyTo(existingConfig.Log);
+        LoggingLevelOnlyChange = Log.LevelOnlyChange;
         (Auth ?? new UpdateAuthConfigRequest()).ApplyTo(existingConfig.Auth);
 
         existingConfig.Validate();
 
-        ApplySideEffects(existingConfig, services, logger, loggingChanged);
+        ApplySideEffects(existingConfig, services, logger);
 
         return existingConfig;
     }
 
-    private void ApplySideEffects(GeneralConfig config, IServiceProvider services, ILogger logger, bool loggingChanged)
+    private static void ApplySideEffects(GeneralConfig config, IServiceProvider services, ILogger logger)
     {
         var dynamicHttpClientFactory = services.GetRequiredService<IDynamicHttpClientFactory>();
         dynamicHttpClientFactory.UpdateAllClientsFromGeneralConfig(config);
 
         logger.LogInformation("Updated all HTTP client configurations with new general settings");
-
-        if (!loggingChanged)
-        {
-            return;
-        }
-
-        if (Log.LevelOnlyChange)
-        {
-            logger.LogCritical("Setting global log level to {level}", config.Log.Level);
-            LoggingConfigManager.SetLogLevel(config.Log.Level);
-            return;
-        }
-
-        logger.LogCritical("Reconfiguring logger due to configuration changes");
-        LoggingConfigManager.ReconfigureLogging(config);
     }
 }

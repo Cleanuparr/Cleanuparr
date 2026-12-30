@@ -23,11 +23,6 @@ public class ArchiveHooks : FileLifecycleHooks
             throw new ArgumentException($"{nameof(compressionLevel)} cannot be {CompressionLevel.NoCompression}");
         }
         
-        if (retainedFileCountLimit is 0 && retainedFileTimeLimit is null)
-        {
-            throw new ArgumentException($"At least one of {nameof(retainedFileCountLimit)} or {nameof(retainedFileTimeLimit)} must be set");
-        }
-        
         _retainedFileCountLimit = retainedFileCountLimit;
         _retainedFileTimeLimit = retainedFileTimeLimit;
         _timeProvider = timeProvider;
@@ -59,52 +54,30 @@ public class ArchiveHooks : FileLifecycleHooks
     private void RemoveExcessFiles(string folder)
     {
         string searchPattern = _compressionLevel != CompressionLevel.NoCompression ? "*.gz" : "*.*";
-        IEnumerable<FileInfo> filesToDeleteQuery = Directory.GetFiles(folder, searchPattern)
+        List<FileInfo> files = Directory.GetFiles(folder, searchPattern)
             .Select((Func<string, FileInfo>)(f => new FileInfo(f)))
-            .OrderByDescending((Func<FileInfo, FileInfo>)(f => f), LogFileComparer.Default);
+            .OrderByDescending((Func<FileInfo, FileInfo>)(f => f), LogFileComparer.Default)
+            .ToList();
 
+        HashSet<string> filesToDelete = new(StringComparer.Ordinal);
         if (_retainedFileCountLimit > 0)
         {
-            filesToDeleteQuery = filesToDeleteQuery
-                .Skip(_retainedFileCountLimit);
+            filesToDelete.UnionWith(files
+                .Skip(_retainedFileCountLimit)
+                .Select(file => file.FullName));
         }
 
-        if (_retainedFileTimeLimit is not null)
+        if (_retainedFileTimeLimit is { } retainedFileTimeLimit)
         {
-            filesToDeleteQuery = filesToDeleteQuery
-                .Where(file => file.LastWriteTimeUtc < _timeProvider.GetUtcNow() - _retainedFileTimeLimit);
+            DateTimeOffset cutoff = _timeProvider.GetUtcNow() - retainedFileTimeLimit;
+            filesToDelete.UnionWith(files
+                .Where(file => file.LastWriteTimeUtc < cutoff)
+                .Select(file => file.FullName));
         }
-        
-        List<FileInfo> filesToDelete = filesToDeleteQuery.ToList();
-        
-        foreach (FileInfo fileInfo in filesToDelete)
+
+        foreach (string filePath in filesToDelete)
         {
-            fileInfo.Delete();
-        }
-    }
-
-    private class LogFileComparer : IComparer<FileInfo>
-    {
-        public static readonly IComparer<FileInfo> Default = new LogFileComparer();
-
-        public int Compare(FileInfo? x, FileInfo? y)
-        {
-            if (x == null && y == null)
-            {
-                return 0;
-            }
-
-            if (x == null)
-            {
-                return -1;
-            }
-
-            if (y == null || x.LastWriteTimeUtc > y.LastWriteTimeUtc)
-            {
-                return 1;
-            }
-            
-            return x.LastWriteTimeUtc < y.LastWriteTimeUtc ? -1 : 0;
+            File.Delete(filePath);
         }
     }
 }
