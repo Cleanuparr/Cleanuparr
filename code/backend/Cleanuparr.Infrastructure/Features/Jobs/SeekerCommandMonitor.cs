@@ -361,9 +361,10 @@ public class SeekerCommandMonitor : BackgroundService
             if (!instancesById.TryGetValue(tracker.ArrInstanceId, out ArrInstance? arrInstance))
             {
                 _logger.LogWarning(
-                    "Failing search command {CommandId} for '{Title}': arr instance {ArrInstanceId} no longer exists (event {EventId})",
+                    "Failing search command {CommandId} for '{Title}': arr instance {ArrInstanceId} no longer exists or is disabled (event {EventId})",
                     tracker.CommandId, tracker.ItemTitle, tracker.ArrInstanceId, tracker.EventId);
                 await eventPublisher.PublishSearchCompleted(tracker.EventId, SearchCommandStatus.Failed, default, string.Empty);
+                await RecordUnitOutcomeAsync(eventsContext, tracker, SeekerSearchOutcome.Failed, stoppingToken);
                 return true;
             }
 
@@ -495,7 +496,7 @@ public class SeekerCommandMonitor : BackgroundService
         List<Guid> ids = trackers.Select(t => t.ArrInstanceId).Distinct().ToList();
         return await dataContext.ArrInstances
             .Include(a => a.ArrConfig)
-            .Where(a => ids.Contains(a.Id))
+            .Where(a => ids.Contains(a.Id) && a.Enabled)
             .ToDictionaryAsync(a => a.Id, stoppingToken);
     }
 

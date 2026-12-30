@@ -2256,6 +2256,192 @@ public class SeekerTests : IDisposable
                 Arg.Any<SeekerContentKind?>());
     }
 
+    [Fact]
+    public async Task ExecuteAsync_ReplacementItem_DisabledArrInstance_RemovesItemWithoutSearching()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        await _fixture.DataContext.SaveChangesAsync();
+
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, enabled: false);
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ItemId = 42,
+            Title = "Disabled Movie",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        await CreateSut().ExecuteAsync();
+
+        await mockArrClient.DidNotReceive().SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
+        await _fixture.EventPublisher.DidNotReceive()
+            .PublishSearchTriggered(
+                Arg.Any<string>(),
+                Arg.Any<SeekerSearchType>(),
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementQueue_SkipsDisabledInstanceThenSearchesEnabledItemOnNextRun()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        await _fixture.DataContext.SaveChangesAsync();
+
+        ArrInstance disabledInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, enabled: false);
+        ArrInstance enabledInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr2:7878");
+
+        _fixture.EventsContext.SearchQueue.AddRange(
+            new SearchQueueItem
+            {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 41,
+                Title = "Disabled Movie",
+                CreatedAt = DateTime.UtcNow.AddSeconds(-1)
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = enabledInstance.Id,
+                ItemId = 42,
+                Title = "Enabled Movie",
+                CreatedAt = DateTime.UtcNow
+            });
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.DidNotReceive().SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(1);
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(
+            Arg.Is<ArrInstance>(a => a.Id == enabledInstance.Id), Arg.Any<SearchItem>());
+        await mockArrClient.DidNotReceive().SearchItemAsync(
+            Arg.Is<ArrInstance>(a => a.Id == disabledInstance.Id), Arg.Any<SearchItem>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementItem_EnabledInstanceWithDisabledSeekerConfig_StillSearches_Control()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        await _fixture.DataContext.SaveChangesAsync();
+
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, enabled: true);
+        _fixture.DataContext.SeekerInstanceConfigs.Add(new SeekerInstanceConfig
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ArrInstance = radarrInstance,
+            Enabled = false
+        });
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ItemId = 42,
+            Title = "Enabled Movie",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        await CreateSut().ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(radarrInstance, Arg.Any<SearchItem>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementQueue_DisabledInstance_DropsAllItsItemsInOneRun()
+    {
+        SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
+        config.SearchEnabled = true;
+        await _fixture.DataContext.SaveChangesAsync();
+
+        ArrInstance disabledInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, enabled: false);
+        ArrInstance enabledInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext, "http://radarr2:7878");
+
+        _fixture.EventsContext.SearchQueue.AddRange(
+            new SearchQueueItem
+            {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 41,
+                Title = "Disabled Movie 1",
+                CreatedAt = DateTime.UtcNow.AddSeconds(-3)
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 42,
+                Title = "Disabled Movie 2",
+                CreatedAt = DateTime.UtcNow.AddSeconds(-2)
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 43,
+                Title = "Disabled Movie 3",
+                CreatedAt = DateTime.UtcNow.AddSeconds(-1)
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = disabledInstance.Id,
+                ItemId = 45,
+                Title = "Disabled Dry Run Movie",
+                IsDryRun = true,
+                CreatedAt = DateTime.UtcNow.AddSeconds(-1)
+            },
+            new SearchQueueItem
+            {
+                ArrInstanceId = enabledInstance.Id,
+                ItemId = 44,
+                Title = "Enabled Movie",
+                CreatedAt = DateTime.UtcNow
+            });
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        await CreateSut().ExecuteAsync();
+
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
+        remaining.Select(q => q.ItemId).ShouldBe([44, 45], ignoreOrder: true);
+        await mockArrClient.DidNotReceive().SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
+    }
+
     #endregion
 
     #region MinCycleTimeDays

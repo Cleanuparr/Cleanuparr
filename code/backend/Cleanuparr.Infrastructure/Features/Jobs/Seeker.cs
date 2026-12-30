@@ -151,13 +151,15 @@ public sealed class Seeker : IHandler
             .Include(a => a.ArrConfig)
             .FirstOrDefaultAsync(a => a.Id == item.ArrInstanceId);
 
-        if (arrInstance is null)
+        if (arrInstance is null || !arrInstance.Enabled)
         {
+            int removedCount = await _eventsContext.SearchQueue
+                .Where(q => q.ArrInstanceId == item.ArrInstanceId && q.IsDryRun == item.IsDryRun)
+                .ExecuteDeleteAsync(cancellationToken);
+
             _logger.LogWarning(
-                "Skipping replacement search for '{Title}' — arr instance {InstanceId} no longer exists",
-                item.Title, item.ArrInstanceId);
-            _eventsContext.SearchQueue.Remove(item);
-            await _eventsContext.SaveChangesAsync();
+                "Removed {Count} queued replacement searches: arr instance {InstanceId} {State}",
+                removedCount, item.ArrInstanceId, arrInstance is null ? "no longer exists" : "is disabled");
             return;
         }
 

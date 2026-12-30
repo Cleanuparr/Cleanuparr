@@ -642,6 +642,98 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Fails_tracker_of_disabled_instance_without_polling_and_polls_enabled_instance()
+    {
+        ArrInstance disabledInstance = TestDataContextFactory.AddRadarrInstance(_dataContext, "http://radarr-disabled:7878", enabled: false);
+        ArrInstance enabledInstance = TestDataContextFactory.AddSonarrInstance(_dataContext);
+        Guid disabledEventId = Guid.NewGuid();
+        Guid enabledEventId = Guid.NewGuid();
+        AddTracker(disabledInstance.Id, disabledEventId, commandId: 1, externalItemId: 300);
+        AddTracker(enabledInstance.Id, enabledEventId, commandId: 2, externalItemId: 400);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        _arrClient.GetCommandsAsync(Arg.Is<ArrInstance>(a => a.Id == enabledInstance.Id))
+            .Returns([new ArrCommandStatus(2, ArrCommandState.Completed, null)]);
+        _arrClient.GetQueueItemsAsync(Arg.Is<ArrInstance>(a => a.Id == enabledInstance.Id), Arg.Any<int>())
+            .Returns(new QueueListResponse
+            {
+                TotalRecords = 1,
+                Records =
+                [
+                    new QueueRecord
+                    {
+                        Id = 1,
+                        SeriesId = 400,
+                        SeasonNumber = 0,
+                        Title = "Grabbed.Show",
+                        DownloadId = "HASH400",
+                        Protocol = "torrent",
+                        Status = "downloading"
+                    }
+                ]
+            });
+
+        Dictionary<Guid, SearchCommandStatus> published = [];
+        TaskCompletionSource allPublished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _eventPublisher
+            .PublishSearchCompleted(
+                Arg.Any<Guid>(), Arg.Any<SearchCommandStatus>(), Arg.Any<InstanceType>(), Arg.Any<string>(), Arg.Any<List<string>?>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(ci =>
+            {
+                lock (published)
+                {
+                    published[ci.ArgAt<Guid>(0)] = ci.ArgAt<SearchCommandStatus>(1);
+                    if (published.Count == 2)
+                    {
+                        allPublished.TrySetResult();
+                    }
+                }
+            });
+
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(allPublished.Task);
+        await allPublished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        published[disabledEventId].ShouldBe(SearchCommandStatus.Failed);
+        published[enabledEventId].ShouldBe(SearchCommandStatus.Completed);
+
+        await _arrClient.DidNotReceive().GetCommandsAsync(Arg.Is<ArrInstance>(a => a.Id == disabledInstance.Id));
+        await _arrClient.DidNotReceive().GetCommandStatusAsync(Arg.Is<ArrInstance>(a => a.Id == disabledInstance.Id), Arg.Any<long>());
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(Arg.Is<ArrInstance>(a => a.Id == disabledInstance.Id), Arg.Any<int>());
+        await _arrClient.Received(1).GetCommandsAsync(Arg.Is<ArrInstance>(a => a.Id == enabledInstance.Id));
+
+        await WaitForTrackerCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Fails_completed_tracker_of_disabled_instance_without_reading_its_queue()
+    {
+        ArrInstance disabledInstance = TestDataContextFactory.AddRadarrInstance(_dataContext, enabled: false);
+        Guid eventId = Guid.NewGuid();
+        AddTracker(disabledInstance.Id, eventId, status: SearchCommandStatus.Completed);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        _arrClient.GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>())
+            .Returns(new QueueListResponse());
+
+        Task<SearchCommandStatus> publishTask = CaptureNextPublishedStatus(out Task savedAfterPublish);
+
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(publishTask);
+        SearchCommandStatus publishedStatus = await publishTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        publishedStatus.ShouldBe(SearchCommandStatus.Failed);
+        await _arrClient.DidNotReceive().GetCommandsAsync(Arg.Any<ArrInstance>());
+        await _arrClient.DidNotReceive().GetQueueItemsAsync(Arg.Any<ArrInstance>(), Arg.Any<int>());
+
+        await savedAfterPublish.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitForTrackerCountAsync(0);
+    }
+
+    [Fact]
     public async Task Polls_every_command_of_an_instance_in_a_single_request()
     {
         // Arrange
@@ -1469,6 +1561,56 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
         // Assert
         await _sut.StopAsync(CancellationToken.None);
         SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
+        unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
+    }
+
+    [Fact]
+    public async Task Disabled_instance_failure_marks_the_unit_failed()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext, enabled: false);
+        Guid cycleId = Guid.NewGuid();
+        Guid eventId = SetUpUnitOutcomeScenario(radarrInstance.Id, cycleId, externalItemId: 502);
+
+        AddTracker(radarrInstance.Id, eventId, externalItemId: 502);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        Task<SearchCommandStatus> publishTask = CaptureNextPublishedStatus();
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(publishTask);
+        await WaitForTrackerCountAsync(0);
+
+        // Assert
+        await _sut.StopAsync(CancellationToken.None);
+        SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
+        unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
+    }
+
+    [Fact]
+    public async Task Removed_instance_failure_marks_the_unit_failed()
+    {
+        // Arrange
+        Guid removedInstanceId = Guid.NewGuid();
+        Guid cycleId = Guid.NewGuid();
+        Guid eventId = SetUpUnitOutcomeScenario(removedInstanceId, cycleId, externalItemId: 509);
+
+        AddTracker(removedInstanceId, eventId, externalItemId: 509);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        Task<SearchCommandStatus> publishTask = CaptureNextPublishedStatus();
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(publishTask);
+        await WaitForTrackerCountAsync(0);
+
+        // Assert
+        await _sut.StopAsync(CancellationToken.None);
+        SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == removedInstanceId);
         unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
     }
 
