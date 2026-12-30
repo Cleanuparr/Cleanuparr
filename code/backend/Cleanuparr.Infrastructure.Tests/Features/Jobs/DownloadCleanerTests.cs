@@ -291,9 +291,10 @@ public class DownloadCleanerTests : IDisposable
         torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>())
             .Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
 
+        ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent]);
+        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -330,7 +331,7 @@ public class DownloadCleanerTests : IDisposable
 
         await ExecuteWithTimeAdvance(sut);
 
-        cleanedCandidates.ShouldBeEmpty();
+        cleanedCandidates.ShouldHaveSingleItem().DownloadId.ShouldBe("unused-hash");
     }
 
     [Fact]
@@ -353,9 +354,10 @@ public class DownloadCleanerTests : IDisposable
         torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>())
             .Returns(call => call.Arg<IReadOnlySet<string>>().Contains(hash));
 
+        ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent]);
+        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -376,7 +378,18 @@ public class DownloadCleanerTests : IDisposable
 
         await ExecuteWithTimeAdvance(sut);
 
-        cleanedCandidates.ShouldBeEmpty();
+        cleanedCandidates.ShouldHaveSingleItem().DownloadId.ShouldBe("unused-hash");
+    }
+
+    private static ITorrentItemWrapper CreateUnusedTorrent()
+    {
+        ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
+        torrent.DownloadId.Returns("unused-hash");
+        torrent.Name.Returns("Unused download");
+        torrent.Category.Returns("completed");
+        torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
+        torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(false);
+        return torrent;
     }
 
     private void AddArrInstance(InstanceType instanceType)
