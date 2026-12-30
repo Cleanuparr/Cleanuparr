@@ -17,6 +17,15 @@ test.describe('Core: health endpoints', () => {
     expect((await res.text()).trim()).toBe('healthy');
   });
 
+  test('health paths ignore trailing slashes and letter case (anonymous)', async ({ anonymousApi }) => {
+    for (const path of ['/health/', '/HEALTH', '/health/ready/', '/HeAlTh/ReAdY/']) {
+      const res = await anonymousApi.client.get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('content-type'), path).toContain('text/plain');
+      expect((await res.text()).trim(), path).toBe('healthy');
+    }
+  });
+
   test('GET /health/detailed returns full health info', async ({ api }) => {
     await api.health.checkAll();
 

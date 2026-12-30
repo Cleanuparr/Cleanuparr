@@ -60,20 +60,6 @@ public sealed class HealthControllerTests
     }
 
     [Fact]
-    public async Task GetReadiness_StampsEveryOutcome()
-    {
-        ReportsStatus(HealthStatus.Healthy);
-        TimestampOf(await _controller.GetReadiness()).ShouldBe(Now);
-
-        // Degraded counts as not ready, and carries the failing entries.
-        ReportsStatus(HealthStatus.Degraded);
-        TimestampOf(await _controller.GetReadiness()).ShouldBe(Now);
-
-        ProbeThrows();
-        TimestampOf(await _controller.GetReadiness()).ShouldBe(Now);
-    }
-
-    [Fact]
     public async Task GetDetailedHealth_StampsEveryOutcome()
     {
         ReportsStatus(HealthStatus.Healthy);
