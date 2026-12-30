@@ -85,7 +85,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         var svc = Substitute.For<IMockDownloadService>();
         svc.ClientConfig.Returns(clientConfig);
         svc.LoginAsync().Returns(Task.CompletedTask);
-        svc.GetSeedingDownloads().Returns([]);
+        svc.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svc.GetAllDownloadsLite().Returns(torrents);
         svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
             .Returns(Task.FromResult<IReadOnlyCollection<string>>([]));
@@ -744,7 +744,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         IMockDownloadService svc = Substitute.For<IMockDownloadService>();
         svc.ClientConfig.Returns(dbClient);
         svc.LoginAsync().Returns(Task.CompletedTask);
-        svc.GetSeedingDownloads().Returns([]);
+        svc.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svc.GetAllDownloadsLite().ThrowsAsync(new HttpRequestException("connection refused"));
         _fixture.DownloadServiceFactory.GetDownloadService(dbClient).Returns(svc);
 
@@ -914,7 +914,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         IMockDownloadService svcA = Substitute.For<IMockDownloadService>();
         svcA.ClientConfig.Returns(clientA);
         svcA.LoginAsync().Returns(Task.CompletedTask);
-        svcA.GetSeedingDownloads().Returns([]);
+        svcA.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svcA.GetAllDownloadsLite().ThrowsAsync(new HttpRequestException("connection refused"));
         _fixture.DownloadServiceFactory.GetDownloadService(clientA).Returns(svcA);
 
@@ -956,7 +956,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         IMockDownloadService svcA = Substitute.For<IMockDownloadService>();
         svcA.ClientConfig.Returns(clientA);
         svcA.LoginAsync().Returns(Task.CompletedTask);
-        svcA.GetSeedingDownloads().Returns([]);
+        svcA.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svcA.GetAllDownloadsLite().ThrowsAsync(new HttpRequestException("connection refused"));
         _fixture.DownloadServiceFactory.GetDownloadService(clientA).Returns(svcA);
 
@@ -999,7 +999,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         IMockDownloadService svcA = Substitute.For<IMockDownloadService>();
         svcA.ClientConfig.Returns(clientA);
         svcA.LoginAsync().Returns(Task.CompletedTask);
-        svcA.GetSeedingDownloads().Returns([]);
+        svcA.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svcA.GetAllDownloadsLite().Returns(torrentsA);
         svcA.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
             .ThrowsAsync(new InvalidOperationException("get_config failed"));
@@ -1117,7 +1117,7 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         IMockDownloadService svc = Substitute.For<IMockDownloadService>();
         svc.ClientConfig.Returns(dbClient);
         svc.LoginAsync().Returns(Task.CompletedTask);
-        svc.GetSeedingDownloads().Returns([]);
+        svc.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         svc.GetAllDownloadsLite().ThrowsAsync(new HttpRequestException("connection refused"));
         _fixture.DownloadServiceFactory.GetDownloadService(dbClient).Returns(svc);
 

@@ -222,8 +222,8 @@ public class UTorrentServiceListReuseTests : UTorrentServiceTests
         _fixture.ClientWrapper.GetTorrentsAsync().Returns([seeding]);
 
         await sut.FindQueueItemAsync("hash-a", []);
-        await sut.GetSeedingDownloads();
-        await sut.GetSeedingDownloads();
+        await sut.GetSeedingDownloads(true);
+        await sut.GetSeedingDownloads(true);
         await sut.GetAllDownloadsLite();
         await sut.GetAllDownloadsLite();
 

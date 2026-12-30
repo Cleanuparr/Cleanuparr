@@ -32,7 +32,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.Count.ShouldBe(2);
@@ -50,7 +50,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns((TransmissionTorrents?)null);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -76,7 +76,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -99,7 +99,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -124,7 +124,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -150,7 +150,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -175,7 +175,7 @@ public class GetSeedingDownloads_Tests : TransmissionServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();

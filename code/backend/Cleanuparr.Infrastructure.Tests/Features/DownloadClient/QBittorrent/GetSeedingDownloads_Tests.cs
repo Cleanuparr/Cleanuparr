@@ -49,7 +49,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.Count.ShouldBe(2);
@@ -86,7 +86,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -123,7 +123,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -158,7 +158,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .GetTorrentTrackersAsync("hash1")
             .Returns(Array.Empty<TorrentTracker>());
 
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().IsPrivate.ShouldBe(isPrivate);
         await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
@@ -191,7 +191,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .GetTorrentPropertiesAsync("hash1")
             .Returns(PrivateProperties());
 
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
         await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
@@ -227,7 +227,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .GetTorrentPropertiesAsync("hash1")
             .Returns(PrivateProperties());
 
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
         await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
@@ -263,7 +263,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .GetTorrentPropertiesAsync("hash1")
             .Returns(PrivateProperties());
 
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
         await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
@@ -280,7 +280,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .Returns((TorrentInfo[]?)null);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -317,7 +317,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -353,7 +353,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .Returns(PublicProperties());
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -384,7 +384,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .Returns((TorrentProperties?)null);
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -419,7 +419,7 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .Returns(PublicProperties());
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -455,11 +455,70 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
             .Returns(PublicProperties());
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
         result[0].TrackerDomains.ShouldHaveSingleItem();
+    }
+
+
+    [Fact]
+    public async Task DoesNotRequestTrackers_WhenTrackersAreNotRequested()
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "No Tracker Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>
+                {
+                    { "private", Newtonsoft.Json.Linq.JToken.FromObject(false) }
+                }
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(false);
+
+        result.ShouldHaveSingleItem().TrackerDomains.ShouldBeEmpty();
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentTrackersAsync(Arg.Any<string>());
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task ReadsPrivateFlagFromProperties_WhenTrackersAreNotRequested()
+    {
+        QBitService sut = _fixture.CreateSut();
+        TorrentInfo[] torrentList =
+        [
+            new TorrentInfo
+            {
+                Hash = "hash1",
+                Name = "Private Torrent",
+                State = TorrentState.Uploading,
+                AdditionalData = new Dictionary<string, Newtonsoft.Json.Linq.JToken>()
+            }
+        ];
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns(torrentList);
+        _fixture.ClientWrapper
+            .GetTorrentPropertiesAsync("hash1")
+            .Returns(PrivateProperties());
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(false);
+
+        result.ShouldHaveSingleItem().IsPrivate.ShouldBeTrue();
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentTrackersAsync(Arg.Any<string>());
+        await _fixture.ClientWrapper.Received(1).GetTorrentPropertiesAsync("hash1");
     }
 
     private static TorrentProperties PublicProperties() => new()

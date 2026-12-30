@@ -36,7 +36,24 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
     {
         UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
             _dataContext, downloadService.ClientConfig.Id, cancellationToken);
+        await ProcessAsync(downloadService, clientDownloads, unlinkedConfig, cancellationToken);
+    }
 
+    public async Task ProcessAsync(
+        IUnlinkedCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
+    {
+        await ProcessAsync(downloadService, clientDownloads, settings.UnlinkedConfig, cancellationToken);
+    }
+
+    private async Task ProcessAsync(
+        IUnlinkedCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        UnlinkedConfig? unlinkedConfig,
+        CancellationToken cancellationToken)
+    {
         if (unlinkedConfig is null)
         {
             return;

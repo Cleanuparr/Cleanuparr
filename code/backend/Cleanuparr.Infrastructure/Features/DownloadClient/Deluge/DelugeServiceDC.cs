@@ -11,7 +11,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 public partial class DelugeService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var downloads = await _client.GetStatusForAllTorrents();
         if (downloads is null)

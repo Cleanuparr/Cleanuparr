@@ -48,12 +48,22 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     public async Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
     {
+        DownloadCleanerClientSettingsSnapshot settings = await DownloadCleanerClientSettings.LoadAsync(
+            _dataContext, downloadService, cancellationToken);
+        await CleanAsync(downloadService, clientDownloads, settings, cancellationToken);
+    }
+
+    public async Task CleanAsync(
+        ISeedingCleanupCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
+    {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            List<ISeedingRule> seedingRules = await DownloadCleanerClientSettings.GetSeedingRulesAsync(
-                _dataContext, downloadService.ClientConfig, cancellationToken);
+            List<ISeedingRule> seedingRules = settings.SeedingRules;
 
             if (seedingRules.Count is 0)
             {
@@ -72,7 +82,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
             _logger.LogInformation("Evaluating {count} downloads for cleanup", downloadsToClean.Count);
 
-            UnlinkedConfig? recheckConfig = await GetRecheckConfigAsync(downloadService, cancellationToken);
+            UnlinkedConfig? recheckConfig = GetRecheckConfig(downloadService, settings);
             Lazy<bool> ignoredRootsReady = new(() => recheckConfig is not null && TryPopulateFileCounts(recheckConfig));
 
             await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules, recheckConfig, ignoredRootsReady, cancellationToken);
@@ -94,24 +104,18 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             .Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
             .ToList();
 
-    private async Task<UnlinkedConfig?> GetRecheckConfigAsync(
+    private static UnlinkedConfig? GetRecheckConfig(
         ISeedingCleanupCapable downloadService,
-        CancellationToken cancellationToken)
+        DownloadCleanerClientSettingsSnapshot settings)
     {
         if (downloadService is not IUnlinkedCapable)
         {
             return null;
         }
 
-        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
-
-        if (unlinkedConfig is not { RecheckHardLinksBeforeCleanup: true })
-        {
-            return null;
-        }
-
-        return unlinkedConfig;
+        return settings.UnlinkedConfig is { RecheckHardLinksBeforeCleanup: true } unlinkedConfig
+            ? unlinkedConfig
+            : null;
     }
 
     private bool TryPopulateFileCounts(UnlinkedConfig config)

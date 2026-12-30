@@ -99,8 +99,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         var orphanedDownload = CreateMockTorrentItem(orphanedHash, "Orphaned.Movie.2024");
 
         var mockDownloadService = CreateMockDownloadServiceWithDbConfig(downloadClient);
-        mockDownloadService.GetSeedingDownloads()
-            .Returns([arrManagedDownload, orphanedDownload]);
+        mockDownloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([arrManagedDownload, orphanedDownload]);
 
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(mockDownloadService);
@@ -145,8 +144,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         var normalDownload = CreateMockTorrentItem("normal_hash", "Normal.Movie.2024");
 
         var mockDownloadService = CreateMockDownloadServiceWithDbConfig(downloadClient);
-        mockDownloadService.GetSeedingDownloads()
-            .Returns([ignoredDownload, normalDownload]);
+        mockDownloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([ignoredDownload, normalDownload]);
 
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(mockDownloadService);
@@ -239,7 +237,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
         var torrent = CreateMockTorrentItem("unlinked_hash_xyz", "NoLinks.Movie.2024", category: "completed");
 
         var mockDownloadService = CreateMockDownloadServiceWithDbConfig(downloadClient);
-        mockDownloadService.GetSeedingDownloads().Returns([torrent]);
+        mockDownloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent]);
         mockDownloadService.FilterDownloadsToChangeCategory(
             Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns(ci => ci.Arg<List<ITorrentItemWrapper>>());
@@ -701,7 +699,7 @@ public class DownloadCleanerIntegrationTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<List<ITorrentItemWrapper>> GetSeedingDownloads() => _seedingDownloads();
+        public Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers) => _seedingDownloads();
 
         public void Dispose()
         {

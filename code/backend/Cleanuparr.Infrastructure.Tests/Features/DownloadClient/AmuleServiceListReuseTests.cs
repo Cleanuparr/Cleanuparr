@@ -257,8 +257,8 @@ public class AmuleServiceListReuseTests : IDisposable
         _fixture.ClientWrapper.GetSharedAsync().Returns([]);
 
         await sut.FindQueueItemAsync(HashA, []);
-        await sut.GetSeedingDownloads();
-        await sut.GetSeedingDownloads();
+        await sut.GetSeedingDownloads(true);
+        await sut.GetSeedingDownloads(true);
         await sut.GetAllDownloadsLite();
         await sut.GetAllDownloadsLite();
 

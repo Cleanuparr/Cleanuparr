@@ -81,7 +81,9 @@ public sealed class DownloadCleaner : GenericHandler
         DownloadCleanerConfig config = ContextProvider.Get<DownloadCleanerConfig>();
 
         List<string> ignoredDownloads = [.. ContextProvider.Get<GeneralConfig>(nameof(GeneralConfig)).IgnoredDownloads, .. config.IgnoredDownloads];
+        bool hasIgnoredDownloads = ignoredDownloads.Count > 0;
 
+        Dictionary<ISeedingCleanupCapable, DownloadCleanerClientSettingsSnapshot> clientSettingsMap = new();
         Dictionary<ISeedingCleanupCapable, List<ITorrentItemWrapper>> downloadServiceToDownloadsMap = new();
 
         foreach (IDownloadService downloadService in downloadServices)
@@ -99,12 +101,17 @@ public sealed class DownloadCleaner : GenericHandler
                     continue;
                 }
 
-                if (!await DownloadCleanerClientSettings.HasEnabledSettingsAsync(_dataContext, seedingCapableService, cancellationToken))
+                DownloadCleanerClientSettingsSnapshot settings = await DownloadCleanerClientSettings.LoadAsync(
+                    _dataContext, seedingCapableService, cancellationToken);
+
+                if (!settings.HasEnabledSettings)
                 {
                     continue;
                 }
 
-                List<ITorrentItemWrapper> clientDownloads = await seedingCapableService.GetSeedingDownloads().WaitAsync(cancellationToken);
+                clientSettingsMap[seedingCapableService] = settings;
+                bool includeTrackers = settings.NeedsTrackers(hasIgnoredDownloads);
+                List<ITorrentItemWrapper> clientDownloads = await seedingCapableService.GetSeedingDownloads(includeTrackers).WaitAsync(cancellationToken);
 
                 if (clientDownloads.Count > 0)
                 {
@@ -173,10 +180,12 @@ public sealed class DownloadCleaner : GenericHandler
                 using IDisposable _ = LogContext.PushProperty(LogProperties.DownloadClientType, downloadService.ClientConfig.Type.ToString());
                 using IDisposable _2 = LogContext.PushProperty(LogProperties.DownloadClientName, downloadService.ClientConfig.Name);
 
+                DownloadCleanerClientSettingsSnapshot settings = clientSettingsMap[downloadService];
+
                 // aMule cannot move a finished file between categories, so it is not IUnlinkedCapable.
                 if (downloadService is IUnlinkedCapable unlinkedCapableService)
                 {
-                    await _unlinkedService.ProcessAsync(unlinkedCapableService, clientDownloads, cancellationToken);
+                    await _unlinkedService.ProcessAsync(unlinkedCapableService, clientDownloads, settings, cancellationToken);
                 }
 
                 // rTorrent is IUnlinkedCapable but never reports a seeder count, so it is excluded here.
@@ -184,7 +193,7 @@ public sealed class DownloadCleaner : GenericHandler
                 {
                     try
                     {
-                        await _deadTorrentService.ProcessAsync(deadTorrentCapable, clientDownloads, cancellationToken);
+                        await _deadTorrentService.ProcessAsync(deadTorrentCapable, clientDownloads, settings, cancellationToken);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
@@ -196,7 +205,7 @@ public sealed class DownloadCleaner : GenericHandler
                     }
                 }
 
-                await _seedingRulesService.CleanAsync(downloadService, clientDownloads, cancellationToken);
+                await _seedingRulesService.CleanAsync(downloadService, clientDownloads, settings, cancellationToken);
             }
         }
         else

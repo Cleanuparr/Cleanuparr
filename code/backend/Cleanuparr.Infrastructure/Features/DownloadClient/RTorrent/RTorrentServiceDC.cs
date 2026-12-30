@@ -8,7 +8,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 public partial class RTorrentService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var downloads = await _client.GetAllTorrentsAsync();
 
@@ -17,7 +17,9 @@ public partial class RTorrentService
             .Where(x => !string.IsNullOrEmpty(x.Hash))
             .Where(x => x.Complete == 1))
         {
-            var trackers = await _client.GetTrackersAsync(torrent.Hash);
+            List<string> trackers = includeTrackers
+                ? await _client.GetTrackersAsync(torrent.Hash)
+                : [];
             result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider, _downloadClientConfig.UseFloodTags));
         }
 

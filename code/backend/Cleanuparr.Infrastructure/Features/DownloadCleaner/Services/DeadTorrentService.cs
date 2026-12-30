@@ -38,7 +38,24 @@ public sealed class DeadTorrentService : IDeadTorrentService
     {
         DeadTorrentConfig? config = await DownloadCleanerClientSettings.GetEnabledDeadTorrentConfigAsync(
             _dataContext, downloadService.ClientConfig.Id, cancellationToken);
+        await ProcessAsync(downloadService, clientDownloads, config, cancellationToken);
+    }
 
+    public async Task ProcessAsync(
+        IDeadTorrentCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
+    {
+        await ProcessAsync(downloadService, clientDownloads, settings.DeadTorrentConfig, cancellationToken);
+    }
+
+    private async Task ProcessAsync(
+        IDeadTorrentCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DeadTorrentConfig? config,
+        CancellationToken cancellationToken)
+    {
         if (config is null)
         {
             return;

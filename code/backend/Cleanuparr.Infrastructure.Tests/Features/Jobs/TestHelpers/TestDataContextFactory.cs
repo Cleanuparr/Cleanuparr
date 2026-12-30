@@ -422,18 +422,21 @@ public static class TestDataContextFactory
         TorrentPrivacyType privacyType = TorrentPrivacyType.Both,
         List<string>? categories = null,
         SeedingRuleAction action = SeedingRuleAction.Delete,
-        Guid? downloadClientId = null)
+        Guid? downloadClientId = null,
+        List<string>? trackerPatterns = null,
+        bool deleteSourceFiles = true)
     {
         var rule = new QBitSeedingRule
         {
             Id = Guid.NewGuid(),
             Name = name,
             Categories = categories ?? ["completed"],
+            TrackerPatterns = trackerPatterns ?? [],
             MaxRatio = maxRatio,
             MinSeedTime = minSeedTime,
             MaxSeedTime = maxSeedTime,
             PrivacyType = privacyType,
-            DeleteSourceFiles = true,
+            DeleteSourceFiles = deleteSourceFiles,
             Action = action,
             DownloadClientConfigId = downloadClientId ?? context.DownloadClients.First().Id
         };

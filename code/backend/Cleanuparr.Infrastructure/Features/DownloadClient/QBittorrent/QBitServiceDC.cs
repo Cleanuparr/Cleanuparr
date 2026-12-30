@@ -10,7 +10,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 public partial class QBitService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var torrentList = await _client.GetTorrentListAsync(new TorrentListQuery { Filter = TorrentListFilter.Completed });
         if (torrentList is null)
@@ -21,7 +21,9 @@ public partial class QBitService
         var result = new List<ITorrentItemWrapper>();
         foreach (var torrent in torrentList.Where(x => !string.IsNullOrEmpty(x.Hash)))
         {
-            IReadOnlyList<TorrentTracker>? trackers = await GetTrackersAsync(torrent.Hash);
+            IReadOnlyList<TorrentTracker>? trackers = includeTrackers
+                ? await GetTrackersAsync(torrent.Hash)
+                : [];
             bool? isPrivate = await GetIsPrivateAsync(torrent);
 
             if (trackers is null || isPrivate is null)

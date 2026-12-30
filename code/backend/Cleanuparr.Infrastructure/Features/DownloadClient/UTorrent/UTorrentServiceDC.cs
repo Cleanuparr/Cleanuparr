@@ -10,7 +10,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 public partial class UTorrentService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var torrents = await _client.GetTorrentsAsync();
         var result = new List<ITorrentItemWrapper>();

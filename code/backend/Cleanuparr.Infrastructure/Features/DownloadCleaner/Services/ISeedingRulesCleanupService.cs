@@ -12,4 +12,10 @@ public interface ISeedingRulesCleanupService
     /// Evaluates the seeding rules against the client's downloads and removes those that match.
     /// </summary>
     Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Evaluates the seeding rules against the client's downloads and removes those that match.
+    /// </summary>
+    /// <param name="settings">The settings loaded for the client in this run.</param>
+    Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads, DownloadCleanerClientSettingsSnapshot settings, CancellationToken cancellationToken = default);
 }

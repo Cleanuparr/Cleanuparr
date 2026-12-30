@@ -54,7 +54,7 @@ public class AmuleServiceDCTests : IDisposable
         ]);
         ArrangeShared(AmuleTestData.SharedDetail(hash: "aa", directory: "/downloads/incoming/radarr", sharedSince: 100, uploadedTotal: 4000, size: 2000));
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         ITorrentItemWrapper item = result.ShouldHaveSingleItem();
         item.DownloadId.ShouldBe("aa");
@@ -74,7 +74,7 @@ public class AmuleServiceDCTests : IDisposable
             new AmuleSharedFile { Hash = null, Incomplete = false },
         ]);
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         result.ShouldBeEmpty();
         await _fixture.ClientWrapper.DidNotReceive().GetSharedFileAsync(Arg.Any<string>());
@@ -88,7 +88,7 @@ public class AmuleServiceDCTests : IDisposable
         _fixture.ClientWrapper.GetSharedFileAsync("gone").Returns((AmuleSharedFileDetail?)null);
         _fixture.ClientWrapper.GetSharedFileAsync("here").Returns(AmuleTestData.SharedDetail(hash: "here"));
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().DownloadId.ShouldBe("here");
     }
@@ -99,7 +99,7 @@ public class AmuleServiceDCTests : IDisposable
         _fixture.ClientWrapper.GetCategoriesAsync().Returns([AmuleTestData.Category(0, "Default", "/downloads/incoming")]);
         ArrangeShared(AmuleTestData.SharedDetail(directory: "/elsewhere"));
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().Category.ShouldBe(string.Empty);
     }
@@ -115,7 +115,7 @@ public class AmuleServiceDCTests : IDisposable
         ]);
         ArrangeShared(AmuleTestData.SharedDetail(directory: "/downloads/incoming"));
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().Category.ShouldBe("Default");
     }
@@ -126,7 +126,7 @@ public class AmuleServiceDCTests : IDisposable
         _fixture.ClientWrapper.GetCategoriesAsync().Returns([AmuleTestData.Category(0, "Default", "/Downloads/Incoming")]);
         ArrangeShared(AmuleTestData.SharedDetail(directory: "/downloads/incoming"));
 
-        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await _fixture.CreateSut().GetSeedingDownloads(true);
 
         result.ShouldHaveSingleItem().Category.ShouldBe(string.Empty);
     }
@@ -136,7 +136,7 @@ public class AmuleServiceDCTests : IDisposable
     {
         _fixture.ClientWrapper.GetSharedAsync().Returns((List<AmuleSharedFile>?)null);
 
-        (await _fixture.CreateSut().GetSeedingDownloads()).ShouldBeEmpty();
+        (await _fixture.CreateSut().GetSeedingDownloads(true)).ShouldBeEmpty();
     }
 
     #endregion

@@ -11,8 +11,9 @@ public interface ISeedingCleanupCapable : IDownloadService
     /// <summary>
     /// Fetches all seeding downloads.
     /// </summary>
+    /// <param name="includeTrackers">Whether the caller needs the trackers of each download.</param>
     /// <returns>A list of downloads that are seeding.</returns>
-    Task<List<ITorrentItemWrapper>> GetSeedingDownloads();
+    Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers);
 
     /// <summary>
     /// Stops a download, leaving it in the client.

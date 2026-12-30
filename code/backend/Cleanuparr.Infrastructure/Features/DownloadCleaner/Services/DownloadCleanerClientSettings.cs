@@ -69,32 +69,22 @@ public static class DownloadCleanerClientSettings
     }
 
     /// <summary>
-    /// Whether any enabled setting needs the list of seeding downloads
+    /// Reads the settings of a single download client for a run
     /// </summary>
-    public static async Task<bool> HasEnabledSettingsAsync(
+    public static async Task<DownloadCleanerClientSettingsSnapshot> LoadAsync(
         DataContext dataContext,
         ISeedingCleanupCapable downloadService,
         CancellationToken cancellationToken = default)
     {
         DownloadClientConfig config = downloadService.ClientConfig;
+        List<ISeedingRule> seedingRules = await GetSeedingRulesAsync(dataContext, config, cancellationToken);
+        UnlinkedConfig? unlinkedConfig = downloadService is IUnlinkedCapable
+            ? await GetEnabledUnlinkedConfigAsync(dataContext, config.Id, cancellationToken)
+            : null;
+        DeadTorrentConfig? deadTorrentConfig = downloadService is IDeadTorrentCapable
+            ? await GetEnabledDeadTorrentConfigAsync(dataContext, config.Id, cancellationToken)
+            : null;
 
-        if ((await GetSeedingRulesAsync(dataContext, config, cancellationToken)).Count > 0)
-        {
-            return true;
-        }
-
-        if (downloadService is IUnlinkedCapable &&
-            await GetEnabledUnlinkedConfigAsync(dataContext, config.Id, cancellationToken) is not null)
-        {
-            return true;
-        }
-
-        if (downloadService is IDeadTorrentCapable &&
-            await GetEnabledDeadTorrentConfigAsync(dataContext, config.Id, cancellationToken) is not null)
-        {
-            return true;
-        }
-
-        return false;
+        return new DownloadCleanerClientSettingsSnapshot(seedingRules, unlinkedConfig, deadTorrentConfig);
     }
 }
