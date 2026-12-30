@@ -1565,6 +1565,56 @@ public class SeekerCommandMonitorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Disabled_instance_failure_marks_the_unit_failed()
+    {
+        // Arrange
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_dataContext, enabled: false);
+        Guid cycleId = Guid.NewGuid();
+        Guid eventId = SetUpUnitOutcomeScenario(radarrInstance.Id, cycleId, externalItemId: 502);
+
+        AddTracker(radarrInstance.Id, eventId, externalItemId: 502);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        Task<SearchCommandStatus> publishTask = CaptureNextPublishedStatus();
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(publishTask);
+        await WaitForTrackerCountAsync(0);
+
+        // Assert
+        await _sut.StopAsync(CancellationToken.None);
+        SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == radarrInstance.Id);
+        unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
+    }
+
+    [Fact]
+    public async Task Removed_instance_failure_marks_the_unit_failed()
+    {
+        // Arrange
+        Guid removedInstanceId = Guid.NewGuid();
+        Guid cycleId = Guid.NewGuid();
+        Guid eventId = SetUpUnitOutcomeScenario(removedInstanceId, cycleId, externalItemId: 509);
+
+        AddTracker(removedInstanceId, eventId, externalItemId: 509);
+        await _dataContext.SaveChangesAsync();
+        await _eventsContext.SaveChangesAsync();
+
+        Task<SearchCommandStatus> publishTask = CaptureNextPublishedStatus();
+
+        // Act
+        await _sut.StartAsync(_cts.Token);
+        await AdvanceUntilAsync(publishTask);
+        await WaitForTrackerCountAsync(0);
+
+        // Assert
+        await _sut.StopAsync(CancellationToken.None);
+        SeekerHistory unit = await _eventsContext.SeekerHistory.AsNoTracking().SingleAsync(h => h.ArrInstanceId == removedInstanceId);
+        unit.LastOutcome.ShouldBe(SeekerSearchOutcome.Failed);
+    }
+
+    [Fact]
     public async Task Timed_out_command_marks_the_unit_failed()
     {
         // Arrange

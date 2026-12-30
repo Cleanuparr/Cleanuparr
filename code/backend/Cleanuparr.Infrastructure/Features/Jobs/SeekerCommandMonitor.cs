@@ -364,6 +364,7 @@ public class SeekerCommandMonitor : BackgroundService
                     "Failing search command {CommandId} for '{Title}': arr instance {ArrInstanceId} no longer exists or is disabled (event {EventId})",
                     tracker.CommandId, tracker.ItemTitle, tracker.ArrInstanceId, tracker.EventId);
                 await eventPublisher.PublishSearchCompleted(tracker.EventId, SearchCommandStatus.Failed, default, string.Empty);
+                await RecordUnitOutcomeAsync(eventsContext, tracker, SeekerSearchOutcome.Failed, stoppingToken);
                 return true;
             }
 
