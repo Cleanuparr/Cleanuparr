@@ -21,7 +21,9 @@ public partial class QBitService
             return new DecidedLookup(result);
         }
 
-        IReadOnlyList<TorrentTracker>? trackers = await GetTrackersAsync(downloadId);
+        IReadOnlyList<TorrentTracker>? trackers = ignoredDownloads.Count > 0
+            ? await GetTrackersAsync(downloadId)
+            : [];
 
         if (trackers is null)
         {
@@ -53,7 +55,13 @@ public partial class QBitService
 
         IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(downloadId);
 
-        if (files?.Count is > 0 && files.All(x => x.Priority is TorrentContentPriority.Skip))
+        if (files is null)
+        {
+            _logger.LogDebug("Failed to find torrent {DownloadId} in the {Name} download client", downloadId, _downloadClientConfig.Name);
+            return new DecidedLookup(new DownloadCheckResult());
+        }
+
+        if (files.Count > 0 && files.All(x => x.Priority is TorrentContentPriority.Skip))
         {
             result.ShouldRemove = true;
 

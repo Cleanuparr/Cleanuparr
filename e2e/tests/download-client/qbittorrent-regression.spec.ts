@@ -120,6 +120,33 @@ test.describe.serial('qBittorrent regressions', () => {
     );
   });
 
+  test('a queued download with no ignore entries does not request trackers', async ({ mocks }) => {
+    const hash = uniqueHash();
+
+    await stubArrQueue(mocks, [
+      { id: 7721, title: 'qbit-no-trackers', downloadId: hash, seriesId: 1, episodeId: 4 },
+    ]);
+    await stubQbitMock(mocks.downloadClient, [
+      {
+        hash,
+        name: 'qbit-no-trackers',
+        progress: 0.5,
+        files: [{ name: 'video.mkv', priority: 0 }],
+      },
+    ]);
+
+    await configureQuietQueueCleaner(admin, { ignoredDownloads: [] });
+    await runJob(token, 'QueueCleaner');
+
+    await expect
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7721), {
+        message: 'the download was never removed',
+        timeout: 30_000,
+      })
+      .toBe(true);
+    expect(await mocks.downloadClient.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/trackers' })).toHaveLength(0);
+  });
+
   test('a malformed tracker URL next to pseudo trackers does not stop the run', async ({ mocks }) => {
     const hash = uniqueHash();
 

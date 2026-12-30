@@ -444,6 +444,8 @@ test.describe.serial('Queue Cleaner mocked client checks', () => {
           timeout: 30_000,
         })
         .toBe(true);
+      const rpcRequests = await mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/RPC2' });
+      expect(rpcRequests.some((request) => (request.body ?? '').includes('t.multicall'))).toBe(false);
     } finally {
       await cleanupEnv(baselineQc);
     }

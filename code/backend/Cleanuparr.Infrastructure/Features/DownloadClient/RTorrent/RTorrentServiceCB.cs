@@ -25,8 +25,9 @@ public partial class RTorrentService
         result.Found = true;
         SetDownloadClientContext();
 
-        // Get trackers for ignore check
-        var trackers = await _client.GetTrackersAsync(downloadId);
+        List<string> trackers = ignoredDownloads.Count > 0
+            ? await _client.GetTrackersAsync(downloadId)
+            : [];
         var torrentWrapper = new RTorrentItemWrapper(download, trackers, _timeProvider, _downloadClientConfig.UseFloodTags);
         result.Item = torrentWrapper;
 
