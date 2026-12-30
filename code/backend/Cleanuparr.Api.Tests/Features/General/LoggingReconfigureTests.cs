@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cleanuparr.Api.DependencyInjection;
 using Cleanuparr.Api.Features.Auth;
 using Cleanuparr.Api.Features.General.Contracts.Requests;
@@ -227,13 +228,13 @@ public sealed class LoggingReconfigureTests : IDisposable
         await UpdateGeneralConfigAsync(updated);
 
         SerilogLogger newLogger = Serilog.Log.Logger;
-        string payload = new('x', 600_000);
-        for (int index = 0; index < 3; index++)
-        {
-            newLogger.Information("{Payload}", payload);
-        }
-
         string logsPath = ConfigurationPathProvider.GetLogPath();
+        string activeLog = Path.Combine(logsPath, $"cleanuparr-{DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.txt");
+        // File sink opens lazily and reads the size on open.
+        File.WriteAllBytes(activeLog, new byte[1024 * 1024]);
+
+        newLogger.Information("after size limit");
+
         Directory.GetFiles(logsPath, "*.txt").Length.ShouldBeGreaterThan(1);
     }
 
