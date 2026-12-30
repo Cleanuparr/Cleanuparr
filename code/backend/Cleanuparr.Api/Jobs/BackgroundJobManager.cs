@@ -8,6 +8,7 @@ using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
 using Cleanuparr.Persistence.Models.Configuration.BlacklistSync;
 using Cleanuparr.Persistence.Models.Configuration.Seeker;
 using SeekerJob = Cleanuparr.Infrastructure.Features.Jobs.Seeker;
+using Cleanuparr.Infrastructure.Utilities;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Quartz;
@@ -51,6 +52,10 @@ public class BackgroundJobManager : IHostedService
             await InitializeJobsFromConfiguration(cancellationToken);
         
             _logger.LogDebug("BackgroundJobManager started");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -110,12 +115,49 @@ public class BackgroundJobManager : IHostedService
             .AnyAsync(s => s.Enabled && s.ArrInstance.Enabled && s.UseCustomFormatScore, cancellationToken);
 
         // Always register jobs, regardless of enabled status
-        await RegisterQueueCleanerJob(queueCleanerConfig, cancellationToken);
-        await RegisterMalwareBlockerJob(malwareBlockerConfig, cancellationToken);
-        await RegisterDownloadCleanerJob(downloadCleanerConfig, cancellationToken);
-        await RegisterBlacklistSyncJob(blacklistSyncConfig, cancellationToken);
-        await RegisterSeekerJob(seekerConfig, cancellationToken);
-        await RegisterCustomFormatScoreSyncJob(seekerConfig, anyUseCustomFormatScore, cancellationToken);
+        await RegisterJobSafely(
+            nameof(QueueCleaner),
+            ct => RegisterQueueCleanerJob(queueCleanerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(MalwareBlocker),
+            ct => RegisterMalwareBlockerJob(malwareBlockerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(DownloadCleaner),
+            ct => RegisterDownloadCleanerJob(downloadCleanerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(BlacklistSynchronizer),
+            ct => RegisterBlacklistSyncJob(blacklistSyncConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            typeof(SeekerJob).Name,
+            ct => RegisterSeekerJob(seekerConfig, ct),
+            cancellationToken);
+        await RegisterJobSafely(
+            nameof(CustomFormatScoreSyncer),
+            ct => RegisterCustomFormatScoreSyncJob(seekerConfig, anyUseCustomFormatScore, ct),
+            cancellationToken);
+    }
+
+    private async Task RegisterJobSafely(
+        string jobName,
+        Func<CancellationToken, Task> register,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await register(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to register job {JobName}", jobName);
+        }
     }
     
     /// <summary>
@@ -227,20 +269,10 @@ public class BackgroundJobManager : IHostedService
         // Validate the cron expression
         if (!string.IsNullOrEmpty(cronExpression))
         {
-            IOperableTrigger triggerObj = (IOperableTrigger)TriggerBuilder.Create()
-                .WithIdentity("ValidationTrigger")
-                .StartNow()
-                .WithCronSchedule(cronExpression, x => x.WithMisfireHandlingInstructionDoNothing())
-                .Build();
+            (TimeSpan triggerValue, TimeSpan localClockValue) = CronValidationHelper.GetTriggerIntervals(cronExpression);
 
-            IReadOnlyList<DateTimeOffset> nextFireTimes = TriggerUtils.ComputeFireTimes(triggerObj, null, 2);
-            TimeSpan triggerValue = nextFireTimes[1] - nextFireTimes[0];
-            
-            if (triggerValue > Constants.TriggerMaxLimit)
-            {
-                throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
-            }
-            
+            CronValidationHelper.ValidateMaxTriggerInterval(cronExpression, triggerValue, localClockValue);
+
             if (typeof(T) == typeof(SeekerJob) && triggerValue < Constants.SeekerMinLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of minimum {Constants.SeekerMinLimit.TotalMinutes} minutes");
