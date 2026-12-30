@@ -74,13 +74,30 @@ public sealed class CronScheduleDstTests : IDisposable
         SetBerlinTime(new DateTimeOffset(2026, 10, 24, 21, 0, 0, TimeSpan.Zero));
         TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
 
+        await StartBackgroundJobManagerAndAssertTriggersAsync("0 0 0/6 * * ?", TimeSpan.FromHours(7));
+    }
+
+    [Fact]
+    public async Task BackgroundJobManagerStart_OffsetSixHourScheduleOnSpringClockChange_SchedulesTriggers()
+    {
+        // Saturday 28 March 2026, 19:00 CET, the evening before the clocks spring forward.
+        SetBerlinTime(new DateTimeOffset(2026, 3, 28, 18, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        await StartBackgroundJobManagerAndAssertTriggersAsync("0 0 2/6 * * ?", TimeSpan.FromHours(6));
+    }
+
+    private static async Task StartBackgroundJobManagerAndAssertTriggersAsync(
+        string queueCleanerCron,
+        TimeSpan expectedTriggerValue)
+    {
         TimeSpan previousTriggerValue = StaticConfiguration.TriggerValue;
-        StaticConfiguration.TriggerValue = TimeSpan.Zero;
         DataContext dataContext = ConfigControllerTestDataFactory.CreateDataContext();
         ServiceProvider? provider = null;
         IScheduler? scheduler = null;
         try
         {
+            StaticConfiguration.TriggerValue = TimeSpan.Zero;
             dataContext.SeekerConfigs.Add(new SeekerConfig
             {
                 Id = Guid.NewGuid(),
@@ -89,7 +106,7 @@ public sealed class CronScheduleDstTests : IDisposable
             });
             QueueCleanerConfig queueCleaner = await dataContext.QueueCleanerConfigs.FirstAsync();
             queueCleaner.Enabled = true;
-            queueCleaner.CronExpression = "0 0 0/6 * * ?";
+            queueCleaner.CronExpression = queueCleanerCron;
             DownloadCleanerConfig downloadCleaner = await dataContext.DownloadCleanerConfigs.FirstAsync();
             downloadCleaner.Enabled = true;
             downloadCleaner.CronExpression = "0 0/5 * * * ?";
@@ -119,7 +136,7 @@ public sealed class CronScheduleDstTests : IDisposable
 
             (await scheduler.GetTriggersOfJob(new JobKey("QueueCleaner"))).Count.ShouldBe(1);
             (await scheduler.GetTriggersOfJob(new JobKey("DownloadCleaner"))).Count.ShouldBe(1);
-            StaticConfiguration.TriggerValue.ShouldBe(TimeSpan.FromHours(7));
+            StaticConfiguration.TriggerValue.ShouldBe(expectedTriggerValue);
         }
         finally
         {

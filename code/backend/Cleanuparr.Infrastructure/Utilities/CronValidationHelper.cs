@@ -35,11 +35,8 @@ public static class CronValidationHelper
         {
             (TimeSpan triggerValue, TimeSpan localClockValue) = GetTriggerIntervals(cronExpression);
 
-            if (triggerValue > Constants.TriggerMaxLimit && localClockValue > Constants.TriggerMaxLimit)
-            {
-                throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
-            }
-            
+            ValidateMaxTriggerInterval(cronExpression, triggerValue, localClockValue);
+
             if (jobType is JobType.Seeker && triggerValue < Constants.SeekerMinLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of minimum {Constants.SeekerMinLimit.TotalMinutes} minutes");
@@ -62,9 +59,25 @@ public static class CronValidationHelper
     }
 
     /// <summary>
+    /// Validates that the trigger interval stays within the maximum limit on either the elapsed or the local clock time.
+    /// </summary>
+    /// <param name="cronExpression">The cron expression being validated</param>
+    /// <param name="elapsed">The elapsed time between the next two fire times</param>
+    /// <param name="localClock">The local clock time between the next two fire times</param>
+    /// <exception cref="CustomValidationException">Thrown when both intervals exceed the maximum limit</exception>
+    public static void ValidateMaxTriggerInterval(string cronExpression, TimeSpan elapsed, TimeSpan localClock)
+    {
+        if (elapsed > Constants.TriggerMaxLimit && localClock > Constants.TriggerMaxLimit)
+        {
+            throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
+        }
+    }
+
+    /// <summary>
     /// Computes the elapsed time and the local clock time between the next two fire times.
     /// </summary>
     /// <param name="cronExpression">The cron expression to evaluate</param>
+    /// <returns>The elapsed and local clock intervals between the next two fire times</returns>
     /// <exception cref="CustomValidationException">Thrown when the cron expression yields fewer than two fire times</exception>
     public static (TimeSpan Elapsed, TimeSpan LocalClock) GetTriggerIntervals(string cronExpression)
     {

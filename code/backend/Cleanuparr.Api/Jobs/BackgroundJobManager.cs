@@ -271,11 +271,8 @@ public class BackgroundJobManager : IHostedService
         {
             (TimeSpan triggerValue, TimeSpan localClockValue) = CronValidationHelper.GetTriggerIntervals(cronExpression);
 
-            if (localClockValue > Constants.TriggerMaxLimit)
-            {
-                throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
-            }
-            
+            CronValidationHelper.ValidateMaxTriggerInterval(cronExpression, triggerValue, localClockValue);
+
             if (typeof(T) == typeof(SeekerJob) && triggerValue < Constants.SeekerMinLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of minimum {Constants.SeekerMinLimit.TotalMinutes} minutes");
