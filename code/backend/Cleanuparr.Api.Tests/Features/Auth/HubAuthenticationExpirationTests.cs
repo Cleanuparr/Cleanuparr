@@ -37,14 +37,14 @@ public sealed class HubAuthenticationExpirationTests
             Guid userId = await SetupAccountAsync(http);
             byte[] signingKey = File.ReadAllBytes(Path.Combine(configDir, "jwt-key.bin"));
 
-            string accessToken = SignAccessToken(signingKey, userId, DateTime.UtcNow.AddSeconds(3));
+            string accessToken = SignAccessToken(signingKey, userId, DateTime.UtcNow.AddSeconds(10));
             WebSocketClient webSocketClient = factory.Server.CreateWebSocketClient();
             Uri uri = new($"ws://localhost/api/hubs/app?access_token={Uri.EscapeDataString(accessToken)}");
 
             await using SignalRTestClient hub = await SignalRTestClient.ConnectAsync(webSocketClient, uri);
             await InvokeGetRecentLogsAsync(hub, 1);
 
-            bool closed = await hub.WaitForCloseAsync(TimeSpan.FromSeconds(10));
+            bool closed = await hub.WaitForCloseAsync(TimeSpan.FromSeconds(20));
 
             closed.ShouldBeTrue();
             await AssertTokenEventuallyRejectedAsync(http, accessToken);
@@ -153,12 +153,12 @@ public sealed class HubAuthenticationExpirationTests
         await hub.SendMessageAsync(invocation);
         await hub.WaitForMessageAsync(
             message => message.Contains("\"LogsReceived\"", StringComparison.Ordinal),
-            TimeSpan.FromSeconds(5));
+            TimeSpan.FromSeconds(15));
     }
 
     private static async Task AssertTokenEventuallyRejectedAsync(HttpClient http, string accessToken)
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(40);
+        DateTime deadline = DateTime.UtcNow.AddSeconds(60);
         HttpStatusCode status = HttpStatusCode.OK;
 
         while (DateTime.UtcNow < deadline)

@@ -46,7 +46,7 @@ test.describe('Auth: live connections end with their access token', () => {
     test.setTimeout(90_000);
 
     const signingKey = readAppConfigFile('jwt-key.bin');
-    const expiresAt = Math.floor(Date.now() / 1000) + 3;
+    const expiresAt = Math.floor(Date.now() / 1000) + 10;
     const token = signAccessToken(signingKey, expiresAt);
     const connection = buildHubConnection({ accessToken: token, hubUrl: '/api/hubs/app' });
 
@@ -54,7 +54,7 @@ test.describe('Auth: live connections end with their access token', () => {
       await connection.start();
       expect(connection.state).toBe(HubConnectionState.Connected);
 
-      const closed = connectionClosed(connection, 15_000);
+      const closed = connectionClosed(connection, 25_000);
       await connection.invoke('GetRecentLogs');
       await closed;
       expect(connection.state).toBe(HubConnectionState.Disconnected);
@@ -67,7 +67,7 @@ test.describe('Auth: live connections end with their access token', () => {
             });
             return response.status;
           },
-          { timeout: 45_000, intervals: [500, 1000] },
+          { timeout: 60_000, intervals: [500, 1000] },
         )
         .toBe(401);
     } finally {

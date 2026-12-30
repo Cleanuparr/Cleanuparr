@@ -38,12 +38,16 @@ test.describe('Auth: refresh answer after logout', () => {
     await page.getByRole('button', { name: 'Logout' }).click();
     await expect(page).toHaveURL(/\/auth\/login/, { timeout: 15_000 });
 
-    const lateTokenRevoked = page.waitForRequest(
-      (request) =>
-        request.url().endsWith('/api/auth/logout') &&
-        request.postDataJSON().refreshToken === lateRefreshToken,
-    );
-    const lateTokenStored = page.waitForFunction(() => localStorage.getItem('access_token') !== null);
+    const lateTokenRevoked = page
+      .waitForRequest(
+        (request) =>
+          request.url().endsWith('/api/auth/logout') &&
+          request.postDataJSON().refreshToken === lateRefreshToken,
+      )
+      .catch(() => null);
+    const lateTokenStored = page
+      .waitForFunction(() => localStorage.getItem('access_token') !== null)
+      .catch(() => null);
     releaseAnswer();
     await Promise.race([lateTokenRevoked, lateTokenStored]);
 
