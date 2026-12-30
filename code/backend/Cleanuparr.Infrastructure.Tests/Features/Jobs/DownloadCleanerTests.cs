@@ -723,7 +723,7 @@ public class DownloadCleanerTests : IDisposable
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Working Client");
         TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
 
-        var clients = _fixture.DataContext.DownloadClients.OrderBy(c => c.Name).ToList();
+        List<DownloadClientConfig> clients = _fixture.DataContext.DownloadClients.OrderBy(c => c.Name).ToList();
         var failingService = _fixture.CreateMockDownloadService("Failing Client");
         failingService.ClientConfig.Returns(clients.First(c => c.Name == "Failing Client"));
         failingService
