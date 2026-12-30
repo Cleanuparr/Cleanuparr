@@ -109,6 +109,35 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task OrphanedFiles_ClientWithoutOrphanClaimsCapability_IsSkipped()
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string orphan = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(orphan, "x");
+
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext,
+            client,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+
+        IDownloadService downloadService = Substitute.For<IDownloadService>();
+        downloadService.ClientConfig.Returns(client);
+        downloadService.LoginAsync().Returns(Task.CompletedTask);
+
+        await _fixture.OrphanedFilesService.ProcessAsync([downloadService], CancellationToken.None);
+
+        File.Exists(orphan).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
+        _fixture.OrphanedFilesLogger
+            .HasLogContainingAtLeastOnce(LogLevel.Warning, "torrents are unavailable")
+            .ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task OrphanedFiles_OrphanedEntry_IsMovedWhenOrphanedDirectorySet()
     {
         var scanDir = Path.Combine(_tempRoot, "downloads");
