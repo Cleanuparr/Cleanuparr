@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using Cleanuparr.Infrastructure.Features.Auth;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Providers;
@@ -98,10 +99,21 @@ public static class HostExtensions
 
         upgradeLock.Dispose();
 
+        await DeleteSigningKeyWithoutAccountAsync(usersContext);
         await ApplyConfiguredApiKeyAsync(usersContext);
         RestrictConfigFilePermissions();
 
         return builder;
+    }
+
+    private static async Task DeleteSigningKeyWithoutAccountAsync(UsersContext context)
+    {
+        if (await context.Users.AnyAsync())
+        {
+            return;
+        }
+
+        JwtService.DeleteSigningKey();
     }
 
     private static void RestrictConfigFilePermissions()

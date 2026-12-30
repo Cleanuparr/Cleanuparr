@@ -95,7 +95,7 @@ public sealed class JwtService : IJwtService
 
     public byte[] GetOrCreateSigningKey()
     {
-        string keyPath = Path.GetFullPath(Path.Combine(ConfigurationPathProvider.GetConfigPath(), "jwt-key.bin"));
+        string keyPath = GetSigningKeyPath();
         string tempPath = keyPath + ".tmp";
 
         if (File.Exists(tempPath))
@@ -123,6 +123,22 @@ public sealed class JwtService : IJwtService
         WriteSigningKey(keyPath, tempPath, key);
         return key;
     }
+
+    /// <summary>
+    /// Deletes the signing key, so that the next read creates a new one and every older token is rejected.
+    /// </summary>
+    public static void DeleteSigningKey()
+    {
+        string keyPath = GetSigningKeyPath();
+
+        if (File.Exists(keyPath))
+        {
+            File.Delete(keyPath);
+        }
+    }
+
+    private static string GetSigningKeyPath() =>
+        Path.GetFullPath(Path.Combine(ConfigurationPathProvider.GetConfigPath(), "jwt-key.bin"));
 
     private void LogKeyReplaced(string keyPath, int actualLength)
     {
