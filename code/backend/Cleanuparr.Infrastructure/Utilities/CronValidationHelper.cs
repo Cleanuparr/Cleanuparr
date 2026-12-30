@@ -35,7 +35,7 @@ public static class CronValidationHelper
         {
             (TimeSpan triggerValue, TimeSpan localClockValue) = GetTriggerIntervals(cronExpression);
 
-            if (localClockValue > Constants.TriggerMaxLimit)
+            if (triggerValue > Constants.TriggerMaxLimit && localClockValue > Constants.TriggerMaxLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
             }

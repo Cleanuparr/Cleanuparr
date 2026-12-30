@@ -152,6 +152,91 @@ public sealed class CronScheduleDstTests : IDisposable
     }
 
     [Fact]
+    public void ValidateCronExpression_OffsetSixHourScheduleOnSpringClockChange_IsAccepted()
+    {
+        // Saturday 28 March 2026, 19:00 CET, the evening before the clocks spring forward.
+        SetBerlinTime(new DateTimeOffset(2026, 3, 28, 18, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        (TimeSpan elapsed, TimeSpan localClock) = CronValidationHelper.GetTriggerIntervals("0 0 2/6 * * ?");
+        elapsed.ShouldBe(TimeSpan.FromHours(6));
+        localClock.ShouldBe(TimeSpan.FromHours(7));
+
+        Should.NotThrow(() => CronValidationHelper.ValidateCronExpression("0 0 2/6 * * ?"));
+    }
+
+    [Fact]
+    public void ValidateCronExpression_HalfHourOffsetSixHourScheduleOnSpringClockChange_IsAccepted()
+    {
+        // Saturday 28 March 2026, 19:00 CET, the evening before the clocks spring forward.
+        SetBerlinTime(new DateTimeOffset(2026, 3, 28, 18, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        (TimeSpan elapsed, TimeSpan localClock) = CronValidationHelper.GetTriggerIntervals("0 30 2/6 * * ?");
+        elapsed.ShouldBe(TimeSpan.FromHours(6));
+        localClock.ShouldBe(TimeSpan.FromHours(7));
+
+        Should.NotThrow(() => CronValidationHelper.ValidateCronExpression("0 30 2/6 * * ?"));
+    }
+
+    [Fact]
+    public void Control_ValidateCronExpression_OffsetSixHourScheduleOnAutumnClockChange_IsAccepted()
+    {
+        // Saturday 24 October 2026, 23:00 CEST, the evening before the clocks fall back.
+        SetBerlinTime(new DateTimeOffset(2026, 10, 24, 21, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        Should.NotThrow(() => CronValidationHelper.ValidateCronExpression("0 0 2/6 * * ?"));
+    }
+
+    [Fact]
+    public void Control_ValidateCronExpression_SevenHourScheduleOnSpringClockChange_IsRefused()
+    {
+        // Saturday 28 March 2026, 19:00 CET, the evening before the clocks spring forward.
+        SetBerlinTime(new DateTimeOffset(2026, 3, 28, 18, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(
+            () => CronValidationHelper.ValidateCronExpression("0 0 6/7 * * ?"));
+        exception.Message.ShouldContain("maximum 6 hours");
+    }
+
+    [Fact]
+    public void Control_ValidateCronExpression_EightHourScheduleOnOrdinaryDay_IsRefused()
+    {
+        SetBerlinTime(new DateTimeOffset(2026, 10, 20, 10, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(
+            () => CronValidationHelper.ValidateCronExpression("0 0 0/8 * * ?"));
+        exception.Message.ShouldContain("maximum 6 hours");
+    }
+
+    [Fact]
+    public void Control_ValidateCronExpression_EightHourScheduleOnSpringClockChange_IsRefused()
+    {
+        // Saturday 28 March 2026, 19:00 CET, the evening before the clocks spring forward.
+        SetBerlinTime(new DateTimeOffset(2026, 3, 28, 18, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(
+            () => CronValidationHelper.ValidateCronExpression("0 0 0/8 * * ?"));
+        exception.Message.ShouldContain("maximum 6 hours");
+    }
+
+    [Fact]
+    public void Control_ValidateCronExpression_EightHourScheduleOnAutumnClockChange_IsRefused()
+    {
+        // Saturday 24 October 2026, 23:00 CEST, the evening before the clocks fall back.
+        SetBerlinTime(new DateTimeOffset(2026, 10, 24, 21, 0, 0, TimeSpan.Zero));
+        TimeZoneInfo.Local.Id.ShouldBe("Europe/Berlin");
+
+        CustomValidationException exception = Should.Throw<CustomValidationException>(
+            () => CronValidationHelper.ValidateCronExpression("0 0 0/8 * * ?"));
+        exception.Message.ShouldContain("maximum 6 hours");
+    }
+
+    [Fact]
     public void ValidateCronExpression_SixHourScheduleWithoutClockChange_IsAccepted()
     {
         DateTimeOffset start = new(2026, 10, 24, 21, 0, 0, TimeSpan.Zero);
