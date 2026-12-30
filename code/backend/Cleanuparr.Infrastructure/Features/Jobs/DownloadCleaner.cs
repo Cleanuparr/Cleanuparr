@@ -84,7 +84,6 @@ public sealed class DownloadCleaner : GenericHandler
         ignoredDownloads.AddRange(config.IgnoredDownloads);
 
         Dictionary<ISeedingCleanupCapable, List<ITorrentItemWrapper>> downloadServiceToDownloadsMap = new();
-        List<IDownloadService> loggedInServices = new();
 
         foreach (IDownloadService downloadService in downloadServices)
         {
@@ -95,9 +94,6 @@ public sealed class DownloadCleaner : GenericHandler
 
             try
             {
-                await downloadService.LoginAsync().WaitAsync(cancellationToken);
-                loggedInServices.Add(downloadService);
-
                 // Usenet downloads do not seed - there is nothing for the seeding/unlinked/dead-torrent steps to evaluate.
                 if (downloadService is not ISeedingCleanupCapable seedingCapableService)
                 {
@@ -206,7 +202,7 @@ public sealed class DownloadCleaner : GenericHandler
 
         try
         {
-            await _orphanedFilesService.ProcessAsync(loggedInServices, cancellationToken);
+            await _orphanedFilesService.ProcessAsync(downloadServices, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
