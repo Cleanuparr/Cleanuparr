@@ -1,7 +1,22 @@
 const hub = vi.hoisted(() => {
-  const handlers = new Map<string, (...args: unknown[]) => void>();
+  type Handler = (...args: unknown[]) => void;
+  interface MockConnection {
+    state: string;
+    handlers: Map<string, Handler>;
+    lifecycle: Map<string, () => void>;
+    on(name: string, handler: Handler): void;
+    onreconnecting(callback: () => void): void;
+    onreconnected(callback: () => void): void;
+    onclose(callback: () => void): void;
+    start(): Promise<void>;
+    stop(): Promise<void>;
+    invoke(method: string, ...args: unknown[]): Promise<void>;
+  }
+
+  let handlers = new Map<string, Handler>();
+  let lifecycle = new Map<string, () => void>();
+  const connections: MockConnection[] = [];
   const invocations: { method: string; args: unknown[] }[] = [];
-  const lifecycle = new Map<string, () => void>();
   const built: {
     url: string | null;
     options: { accessTokenFactory?: () => Promise<string> } | null;
@@ -10,56 +25,85 @@ const hub = vi.hoisted(() => {
     count: number;
   } = { url: null, options: null, retry: null, logLevel: null, count: 0 };
 
-  const connection = {
-    state: 'Connected',
-    on: (name: string, handler: (...args: unknown[]) => void): void => {
-      handlers.set(name, handler);
-    },
-    onreconnecting: (callback: () => void): void => {
-      lifecycle.set('reconnecting', callback);
-    },
-    onreconnected: (callback: () => void): void => {
-      lifecycle.set('reconnected', callback);
-    },
-    onclose: (callback: () => void): void => {
-      lifecycle.set('close', callback);
-    },
-    start: (): Promise<void> => (startError ? Promise.reject(startError) : Promise.resolve()),
-    stop: (): Promise<void> => {
-      stopped++;
-      return Promise.resolve();
-    },
-    invoke: (method: string, ...args: unknown[]): Promise<void> => {
-      invocations.push({ method, args });
-      return Promise.resolve();
-    },
-  };
-
   let startError: unknown = null;
   let stopped = 0;
+  let deferredStop: Promise<void> | null = null;
+
+  function createConnection(): MockConnection {
+    const connectionHandlers = new Map<string, Handler>();
+    const connectionLifecycle = new Map<string, () => void>();
+    const connection: MockConnection = {
+      state: 'Connected',
+      handlers: connectionHandlers,
+      lifecycle: connectionLifecycle,
+      on: (name, handler) => {
+        connectionHandlers.set(name, handler);
+      },
+      onreconnecting: (callback) => {
+        connectionLifecycle.set('reconnecting', callback);
+      },
+      onreconnected: (callback) => {
+        connectionLifecycle.set('reconnected', callback);
+      },
+      onclose: (callback) => {
+        connectionLifecycle.set('close', callback);
+      },
+      start: () => (startError ? Promise.reject(startError) : Promise.resolve()),
+      stop: () => {
+        stopped++;
+        const pending = deferredStop;
+        deferredStop = null;
+        return pending ?? Promise.resolve();
+      },
+      invoke: (method, ...args) => {
+        invocations.push({ method, args });
+        return Promise.resolve();
+      },
+    };
+    connections.push(connection);
+    handlers = connectionHandlers;
+    lifecycle = connectionLifecycle;
+    return connection;
+  }
 
   return {
-    handlers,
+    get handlers(): Map<string, Handler> {
+      return handlers;
+    },
+    get lifecycle(): Map<string, () => void> {
+      return lifecycle;
+    },
+    get connection(): MockConnection {
+      return connections[connections.length - 1]!;
+    },
+    connections,
     invocations,
-    lifecycle,
     built,
-    connection,
+    createConnection,
     failNextStarts: (error: unknown): void => {
       startError = error;
     },
     stopCount: (): number => stopped,
+    deferNextStop: (): (() => void) => {
+      let release: () => void = () => undefined;
+      deferredStop = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return release;
+    },
     reset: (): void => {
-      handlers.clear();
+      handlers = new Map();
+      lifecycle = new Map();
+      connections.length = 0;
       invocations.length = 0;
-      lifecycle.clear();
       built.url = null;
       built.options = null;
       built.retry = null;
       built.logLevel = null;
       built.count = 0;
-      connection.state = 'Connected';
       startError = null;
       stopped = 0;
+      deferredStop = null;
     },
   };
 });
@@ -83,7 +127,7 @@ vi.mock('@microsoft/signalr', () => ({
     }
     build() {
       hub.built.count++;
-      return hub.connection;
+      return hub.createConnection();
     }
   },
   LogLevel: { Warning: 'Warning' },
@@ -154,6 +198,14 @@ describe('AppHubService', () => {
 
   function fire(name: string): void {
     const callback = hub.lifecycle.get(name);
+    if (!callback) {
+      throw new Error(`no lifecycle callback registered for ${name}`);
+    }
+    callback();
+  }
+
+  function fireOn(connection: { lifecycle: Map<string, () => void> }, name: string): void {
+    const callback = connection.lifecycle.get(name);
     if (!callback) {
       throw new Error(`no lifecycle callback registered for ${name}`);
     }
@@ -292,6 +344,45 @@ describe('AppHubService', () => {
 
       expect(hub.built.count).toBe(1);
       expect(service.isConnected()).toBe(false);
+    });
+
+    it('stays connected while the previous connection finishes stopping after a newer one connects', async () => {
+      const { service } = await connected({ signedIn: () => true });
+      const releaseStop = hub.deferNextStop();
+      const stopping = service.stop();
+
+      await service.start();
+      expect(service.isConnected()).toBe(true);
+
+      releaseStop();
+      await stopping;
+
+      expect(service.isConnected()).toBe(true);
+    });
+
+    it('ignores lifecycle events from a previous connection', async () => {
+      const { service } = await connected({ signedIn: () => true });
+      vi.useFakeTimers();
+      const releaseStop = hub.deferNextStop();
+      const stopping = service.stop();
+
+      await service.start();
+      hub.invocations.length = 0;
+      const previous = hub.connections[0];
+
+      fireOn(previous, 'reconnecting');
+      expect(service.isConnected()).toBe(true);
+
+      fireOn(previous, 'reconnected');
+      expect(service.isConnected()).toBe(true);
+      expect(hub.invocations).toHaveLength(0);
+
+      fireOn(previous, 'close');
+      expect(service.isConnected()).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      releaseStop();
+      await stopping;
     });
 
     it('does not reconnect after the server closed the connection and the service stopped', async () => {

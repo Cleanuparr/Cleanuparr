@@ -79,16 +79,25 @@ export class AppHubService implements OnDestroy {
       .build();
     this.connection = connection;
 
-    connection.onreconnecting(() => this.connected.set(false));
+    connection.onreconnecting(() => {
+      if (this.connection !== connection) {
+        return;
+      }
+      this.connected.set(false);
+    });
     connection.onreconnected(() => {
+      if (this.connection !== connection) {
+        return;
+      }
       this.connected.set(true);
       this.requestInitialData();
     });
     connection.onclose(() => {
-      this.connected.set(false);
-      if (this.connection === connection) {
-        this.connection = null;
+      if (this.connection !== connection) {
+        return;
       }
+      this.connection = null;
+      this.connected.set(false);
       this.scheduleReconnect();
     });
 
@@ -96,14 +105,17 @@ export class AppHubService implements OnDestroy {
 
     try {
       await connection.start();
+      if (this.connection !== connection) {
+        return;
+      }
       this.connected.set(true);
       this.requestInitialData();
     } catch (err) {
       console.warn('[SignalR] Connection failed:', err);
       if (this.connection === connection) {
         this.connection = null;
+        this.scheduleReconnect();
       }
-      this.scheduleReconnect();
     }
   }
 
@@ -115,10 +127,10 @@ export class AppHubService implements OnDestroy {
     }
     const connection = this.connection;
     this.connection = null;
+    this.connected.set(false);
     if (connection) {
       await connection.stop();
     }
-    this.connected.set(false);
   }
 
   private scheduleReconnect(): void {
