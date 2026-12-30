@@ -457,4 +457,50 @@ public sealed class LoggingReconfigureTests : IDisposable
         content.ShouldContain(afterMarker);
         content.ShouldContain("Failed to reconfigure logger");
     }
+    [Fact]
+    public async Task UpdateGeneralConfig_LevelOnlyChangeSetsTheLevelAndKeepsTheOpenFile()
+    {
+        SeedDatabase(DefaultLoggingConfig());
+
+        using ServiceProvider provider = StartContainerLogging();
+        Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests> containerLogger =
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingReconfigureTests>>();
+        containerLogger.LogInformation("startup");
+
+        string logsPath = ConfigurationPathProvider.GetLogPath();
+        string originalFile = Directory.GetFiles(logsPath, "*.txt").ShouldHaveSingleItem();
+        string renamedFile = Path.Combine(logsPath, "before-level-change.txt");
+        File.Move(originalFile, renamedFile);
+
+        LoggingConfig updated = DefaultLoggingConfig();
+        updated.Level = LogEventLevel.Debug;
+        await UpdateGeneralConfigAsync(updated);
+
+        string marker = $"debug-{Guid.NewGuid():N}";
+        containerLogger.LogDebug("{Marker}", marker);
+
+        LoggingConfigManager.LevelSwitch.MinimumLevel.ShouldBe(LogEventLevel.Debug);
+        File.ReadAllText(renamedFile).ShouldContain(marker);
+        File.Exists(originalFile).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ReconfigureLogging_ReplacesALoggerThatCannotReload()
+    {
+        using Serilog.Core.Logger plainLogger = new LoggerConfiguration().CreateLogger();
+        Serilog.Log.Logger = plainLogger;
+
+        LoggingConfig updated = DefaultLoggingConfig();
+        updated.Level = LogEventLevel.Warning;
+        LoggingDI.ReconfigureLogging(updated);
+        TrackLogger(Serilog.Log.Logger);
+
+        string marker = $"marker-{Guid.NewGuid():N}";
+        Serilog.Log.Logger.Warning("{Marker}", marker);
+
+        Serilog.Log.Logger.ShouldNotBeSameAs(plainLogger);
+        LoggingConfigManager.LevelSwitch.MinimumLevel.ShouldBe(LogEventLevel.Warning);
+        string logFile = Directory.GetFiles(ConfigurationPathProvider.GetLogPath(), "*.txt").ShouldHaveSingleItem();
+        File.ReadAllText(logFile).ShouldContain(marker);
+    }
 }
