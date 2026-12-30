@@ -8,6 +8,7 @@ using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
 using Cleanuparr.Persistence.Models.Configuration.BlacklistSync;
 using Cleanuparr.Persistence.Models.Configuration.Seeker;
 using SeekerJob = Cleanuparr.Infrastructure.Features.Jobs.Seeker;
+using Cleanuparr.Infrastructure.Utilities;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Quartz;
@@ -227,16 +228,9 @@ public class BackgroundJobManager : IHostedService
         // Validate the cron expression
         if (!string.IsNullOrEmpty(cronExpression))
         {
-            IOperableTrigger triggerObj = (IOperableTrigger)TriggerBuilder.Create()
-                .WithIdentity("ValidationTrigger")
-                .StartNow()
-                .WithCronSchedule(cronExpression, x => x.WithMisfireHandlingInstructionDoNothing())
-                .Build();
+            (TimeSpan triggerValue, TimeSpan localClockValue) = CronValidationHelper.GetTriggerIntervals(cronExpression);
 
-            IReadOnlyList<DateTimeOffset> nextFireTimes = TriggerUtils.ComputeFireTimes(triggerObj, null, 2);
-            TimeSpan triggerValue = nextFireTimes[1] - nextFireTimes[0];
-            
-            if (triggerValue > Constants.TriggerMaxLimit)
+            if (localClockValue > Constants.TriggerMaxLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
             }

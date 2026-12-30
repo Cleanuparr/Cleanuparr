@@ -33,22 +33,9 @@ public static class CronValidationHelper
         // Validate the trigger timing limits
         try
         {
-            IOperableTrigger triggerObj = (IOperableTrigger)TriggerBuilder.Create()
-                .WithIdentity("ValidationTrigger")
-                .StartNow()
-                .WithCronSchedule(cronExpression, x => x.WithMisfireHandlingInstructionDoNothing())
-                .Build();
+            (TimeSpan triggerValue, TimeSpan localClockValue) = GetTriggerIntervals(cronExpression);
 
-            IReadOnlyList<DateTimeOffset> nextFireTimes = TriggerUtils.ComputeFireTimes(triggerObj, null, 2);
-            
-            if (nextFireTimes.Count < 2)
-            {
-                throw new CustomValidationException($"Could not compute fire times for cron expression: {cronExpression}");
-            }
-            
-            TimeSpan triggerValue = nextFireTimes[1] - nextFireTimes[0];
-            
-            if (triggerValue > Constants.TriggerMaxLimit)
+            if (localClockValue > Constants.TriggerMaxLimit)
             {
                 throw new CustomValidationException($"{cronExpression} should have a fire time of maximum {Constants.TriggerMaxLimit.TotalHours} hours");
             }
@@ -73,4 +60,31 @@ public static class CronValidationHelper
             throw new CustomValidationException($"Error validating cron expression '{cronExpression}'", ex);
         }
     }
-} 
+
+    /// <summary>
+    /// Computes the elapsed time and the local clock time between the next two fire times.
+    /// </summary>
+    /// <param name="cronExpression">The cron expression to evaluate</param>
+    /// <exception cref="CustomValidationException">Thrown when the cron expression yields fewer than two fire times</exception>
+    public static (TimeSpan Elapsed, TimeSpan LocalClock) GetTriggerIntervals(string cronExpression)
+    {
+        IOperableTrigger triggerObj = (IOperableTrigger)TriggerBuilder.Create()
+            .WithIdentity("ValidationTrigger")
+            .StartNow()
+            .WithCronSchedule(cronExpression, x => x.WithMisfireHandlingInstructionDoNothing())
+            .Build();
+
+        IReadOnlyList<DateTimeOffset> nextFireTimes = TriggerUtils.ComputeFireTimes(triggerObj, null, 2);
+
+        if (nextFireTimes.Count < 2)
+        {
+            throw new CustomValidationException($"Could not compute fire times for cron expression: {cronExpression}");
+        }
+
+        TimeSpan elapsed = nextFireTimes[1] - nextFireTimes[0];
+        DateTime firstLocal = TimeZoneInfo.ConvertTime(nextFireTimes[0], TimeZoneInfo.Local).DateTime;
+        DateTime secondLocal = TimeZoneInfo.ConvertTime(nextFireTimes[1], TimeZoneInfo.Local).DateTime;
+
+        return (elapsed, secondLocal - firstLocal);
+    }
+}
