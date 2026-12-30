@@ -808,7 +808,7 @@ describe('AuthService', () => {
       expect(navigations).toEqual([[ROUTES.login]]);
     });
 
-    it.each([0, 503])('keeps the page when a scheduled refresh fails with status %i', (status) => {
+    it.each([0, 503])('Control: keeps the page when a scheduled refresh fails with status %i', (status) => {
       const { service, navigations } = setup({
         responses: {
           '/api/auth/login': of({ requiresTwoFactor: false, tokens: tokens(jwt(1000)) }),
