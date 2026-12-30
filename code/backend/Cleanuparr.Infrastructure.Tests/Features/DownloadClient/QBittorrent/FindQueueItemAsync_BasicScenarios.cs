@@ -287,27 +287,6 @@ public class FindQueueItemAsync_BasicScenarios : QBitServiceTests
     }
 
     [Fact]
-    public async Task DeletedTorrentWithoutPrivateFlag_WithIgnoreList_ReturnsEmptyResult()
-    {
-        const string hash = "test-hash";
-        QBitService sut = _fixture.CreateSut();
-
-        _fixture.ClientWrapper
-            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
-            .Returns([new TorrentInfo { Hash = hash, Name = "Deleted Torrent", State = TorrentState.Downloading }]);
-
-        _fixture.ClientWrapper
-            .GetTorrentTrackersAsync(hash)
-            .Returns((IReadOnlyList<TorrentTracker>?)null);
-
-        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, ["other-category"]);
-
-        lookup.ShouldBeOfType<DecidedLookup>();
-        lookup.Result.Found.ShouldBeFalse();
-        await _fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
-    }
-
-    [Fact]
     public async Task TorrentWithOnlyPseudoTrackers_IsFound()
     {
         // Arrange

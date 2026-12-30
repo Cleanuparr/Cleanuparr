@@ -102,12 +102,13 @@ public class DownloadCleanerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteInternalAsync_WhenNoFeaturesEnabled_LogsWarningAndReturns()
+    public async Task ExecuteInternalAsync_WhenNoFeaturesEnabled_SkipsSeedingLookup()
     {
         // Arrange
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
 
-        var mockDownloadService = _fixture.CreateMockDownloadService();
+        IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([]);
@@ -121,9 +122,9 @@ public class DownloadCleanerTests : IDisposable
         // Act
         await sut.ExecuteAsync();
 
-        // Assert - should warn about no seeding downloads or no features enabled
-        // The exact message depends on the order of checks
-        _logger.ReceivedCalls().ShouldNotBeEmpty();
+        // Assert
+        _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
+        await mockDownloadService.DidNotReceive().GetSeedingDownloads();
     }
 
     [Fact]
@@ -1030,8 +1031,8 @@ public class DownloadCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_ClientWithNoSeedingRules_SkipsCleanup()
     {
         // Arrange
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
-        // No seeding rules added — only unlinked config disabled
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true);
 
         var mockTorrent = Substitute.For<ITorrentItemWrapper>();
         mockTorrent.DownloadId.Returns("test-hash");
@@ -1039,7 +1040,8 @@ public class DownloadCleanerTests : IDisposable
         mockTorrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
         mockTorrent.Category.Returns("completed");
 
-        var mockDownloadService = _fixture.CreateMockDownloadService();
+        IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
             .GetSeedingDownloads()
             .Returns([mockTorrent]);
@@ -1054,6 +1056,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - no download is evaluated against rules
+        await mockDownloadService.Received(1).GetSeedingDownloads();
         _fixture.SeedingRuleEvaluator.DidNotReceiveWithAnyArgs()
             .GetMatchingRule(default!, default!);
     }
