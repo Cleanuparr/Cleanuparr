@@ -101,6 +101,35 @@ public sealed class JobLoginPerRunTests : IDisposable
     }
 
     [Fact]
+    public async Task QueueCleaner_WhenOneClientFailsToDispose_StillDisposesTheOthers()
+    {
+        DownloadClientConfig firstClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        DownloadClientConfig secondClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext, "http://sonarr-one:8989");
+
+        IMockDownloadService firstService = CreateDownloadService(firstClient);
+        firstService.When(service => service.Dispose()).Do(_ => throw new InvalidOperationException("dispose failed"));
+        IMockDownloadService secondService = CreateDownloadService(secondClient);
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(firstService, secondService);
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .Returns([]);
+
+        QueueCleanerJob sut = CreateQueueCleaner();
+
+        await sut.ExecuteAsync();
+
+        firstService.Received(1).Dispose();
+        secondService.Received(1).Dispose();
+        _queueCleanerLogger.HasLogContaining(LogLevel.Error, "Failed to dispose download service", count: 1).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task QueueCleaner_WhenClientLoginFails_SkipsClientForWholeRunAndLogsOnce()
     {
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
