@@ -158,6 +158,7 @@ public class DownloadCleanerTests : IDisposable
     {
         // Arrange
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, downloadClientId: client.Id);
         TestDataContextFactory.AddOrphanedFilesConfig(
             _fixture.DataContext, client,
             scanDirectories: [Path.Combine(Path.GetTempPath(), "cleanuparr-tests", Guid.NewGuid().ToString("N"))],
@@ -183,6 +184,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert - the scan reached its directory loop, so the orphaned pass is not gated on seeding downloads
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
+        await mockDownloadService.Received(1).GetSeedingDownloads();
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Warning, "Scan directory does not exist").ShouldBeTrue();
     }
 
@@ -1062,6 +1064,7 @@ public class DownloadCleanerTests : IDisposable
         // Arrange
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: false);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
 
         var mockTorrent = Substitute.For<ITorrentItemWrapper>();
         mockTorrent.DownloadId.Returns("test-hash");
@@ -1086,6 +1089,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - FilterDownloadsToChangeCategory should never be called
+        await mockDownloadService.Received(1).GetSeedingDownloads();
         mockDownloadService.DidNotReceive()
             .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
