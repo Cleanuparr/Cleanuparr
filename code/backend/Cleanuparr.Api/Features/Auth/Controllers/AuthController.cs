@@ -440,11 +440,14 @@ public sealed class AuthController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status401Unauthorized, "Invalid or expired refresh token");
             }
 
+            Guid sessionId = storedToken.SessionId ?? Guid.NewGuid();
+            storedToken.SessionId = sessionId;
+
             // Revoke the old token (rotation)
             storedToken.RevokedAt = _timeProvider.GetUtcNow();
 
             // Generate new tokens
-            var response = await GenerateTokenResponse(storedToken.User);
+            var response = await GenerateTokenResponse(storedToken.User, sessionId);
             await _usersContext.SaveChangesAsync();
 
             return Ok(response);
@@ -477,10 +480,12 @@ public sealed class AuthController : ControllerBase
                     storedToken.RevokedAt = now;
                     await _usersContext.SaveChangesAsync();
                 }
-                else if (storedToken.ExpiresAt >= now)
+                else if (storedToken.ExpiresAt >= now && storedToken.SessionId is Guid sessionId)
                 {
                     List<RefreshToken> activeTokens = await _usersContext.RefreshTokens
-                        .Where(r => r.UserId == storedToken.UserId && r.RevokedAt == null)
+                        .Where(r => r.UserId == storedToken.UserId &&
+                                    r.SessionId == sessionId &&
+                                    r.RevokedAt == null)
                         .ToListAsync();
 
                     foreach (RefreshToken token in activeTokens)
@@ -839,7 +844,7 @@ public sealed class AuthController : ControllerBase
         return $"{baseUrl}/api/auth/oidc/callback";
     }
 
-    private async Task<TokenResponse> GenerateTokenResponse(User user)
+    private async Task<TokenResponse> GenerateTokenResponse(User user, Guid? sessionId = null)
     {
         var accessToken = _jwtService.GenerateAccessToken(user);
         var refreshToken = _jwtService.GenerateRefreshToken();
@@ -848,6 +853,7 @@ public sealed class AuthController : ControllerBase
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            SessionId = sessionId ?? Guid.NewGuid(),
             TokenHash = HashRefreshToken(refreshToken),
             ExpiresAt = _timeProvider.GetUtcNow().AddDays(7),
             CreatedAt = _timeProvider.GetUtcNow()

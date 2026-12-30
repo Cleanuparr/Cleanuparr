@@ -54,6 +54,87 @@ public sealed class LogoutReplacedTokenTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task Control_ReplacementChainOfTwoRefreshes_EndsWithLogoutOfOriginal()
+    {
+        string firstRefreshToken = await LoginAsync();
+        string secondRefreshToken = await RotateAsync(firstRefreshToken);
+        string thirdRefreshToken = await RotateAsync(secondRefreshToken);
+
+        await AssertLoggedOutAsync(await LogoutAsync(firstRefreshToken));
+
+        HttpResponseMessage refresh = await RefreshAsync(thirdRefreshToken);
+        refresh.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Logout_WithReplacedToken_LeavesSecondLoginAlive()
+    {
+        string firstLoginToken = await LoginAsync();
+        string secondLoginToken = await LoginAsync();
+        string replacementToken = await RotateAsync(firstLoginToken);
+
+        await AssertLoggedOutAsync(await LogoutAsync(firstLoginToken));
+
+        (await RefreshAsync(replacementToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await RefreshAsync(secondLoginToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Logout_WithReplacedTokenTwice_AfterNewLogin_LeavesNewLoginAlive()
+    {
+        string firstLoginToken = await LoginAsync();
+        string replacementToken = await RotateAsync(firstLoginToken);
+
+        await AssertLoggedOutAsync(await LogoutAsync(firstLoginToken));
+
+        string newLoginToken = await LoginAsync();
+
+        await AssertLoggedOutAsync(await LogoutAsync(firstLoginToken));
+
+        (await RefreshAsync(newLoginToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Logout_WithRevokedTokenWithoutSessionId_RevokesNothingElse()
+    {
+        string originalToken = await LoginAsync();
+        string replacementToken = await RotateAsync(originalToken);
+        await SetSessionIdAsync(originalToken, null);
+
+        await AssertLoggedOutAsync(await LogoutAsync(originalToken));
+
+        (await RefreshAsync(replacementToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Logout_WithReplacedTokenWithoutSessionId_RevokesReplacementAfterFirstRefresh()
+    {
+        string legacyToken = await LoginAsync();
+        await SetSessionIdAsync(legacyToken, null);
+
+        string replacementToken = await RotateAsync(legacyToken);
+
+        await AssertLoggedOutAsync(await LogoutAsync(legacyToken));
+
+        (await RefreshAsync(replacementToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Logout_WithReplacedAndReplacementTokens_AfterSecondLogin_LeavesSecondLoginAlive()
+    {
+        string firstLoginToken = await LoginAsync();
+        string replacementToken = await RotateAsync(firstLoginToken);
+
+        await AssertLoggedOutAsync(await LogoutAsync(firstLoginToken));
+
+        string secondLoginToken = await LoginAsync();
+
+        await AssertLoggedOutAsync(await LogoutAsync(replacementToken));
+
+        (await RefreshAsync(secondLoginToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Control_Logout_WithActiveToken_RevokesOnlyThatToken()
     {
         string firstRefreshToken = await LoginAsync();
@@ -125,6 +206,52 @@ public sealed class LogoutReplacedTokenTests : IClassFixture<CustomWebApplicatio
         });
 
         refresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task<string> RotateAsync(string refreshToken)
+    {
+        HttpResponseMessage response = await RefreshAsync(refreshToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("refreshToken")
+            .GetString()!;
+    }
+
+    private async Task<HttpResponseMessage> RefreshAsync(string refreshToken)
+    {
+        return await _factory.CreateClient().PostAsJsonAsync("/api/auth/refresh", new
+        {
+            refreshToken
+        });
+    }
+
+    private async Task<HttpResponseMessage> LogoutAsync(string refreshToken)
+    {
+        return await _factory.CreateClient().PostAsJsonAsync("/api/auth/logout", new
+        {
+            refreshToken
+        });
+    }
+
+    private async Task SetSessionIdAsync(string refreshToken, Guid? sessionId)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        UsersContext context = scope.ServiceProvider.GetRequiredService<UsersContext>();
+        string tokenHash = HashRefreshToken(refreshToken);
+        RefreshToken token = await context.RefreshTokens.SingleAsync(t => t.TokenHash == tokenHash);
+        if (sessionId.HasValue)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE refresh_tokens SET session_id = {0} WHERE id = {1}",
+                sessionId.Value,
+                token.Id);
+        }
+        else
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE refresh_tokens SET session_id = NULL WHERE id = {0}",
+                token.Id);
+        }
     }
 
     private async Task<string> LoginAsync()
