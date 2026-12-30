@@ -20,6 +20,7 @@ export class AppHubService implements OnDestroy {
   private readonly authService = inject(AuthService);
   private connection: signalR.HubConnection | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private stopped = false;
 
   private readonly connected = signal(false);
   readonly isConnected = this.connected.asReadonly();
@@ -47,9 +48,14 @@ export class AppHubService implements OnDestroy {
   async start(): Promise<void> {
     if (this.connection) return;
 
-    const hubUrl = this.pathService.buildHubUrl(HUB_URL);
+    this.stopped = false;
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
 
-    this.connection = new signalR.HubConnectionBuilder()
+    const hubUrl = this.pathService.buildHubUrl(HUB_URL);
+    const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
         accessTokenFactory: async () => {
           if (!this.authService.getAccessToken() && !localStorage.getItem(REFRESH_TOKEN_KEY)) {
@@ -71,37 +77,75 @@ export class AppHubService implements OnDestroy {
       })
       .configureLogging(signalR.LogLevel.Warning)
       .build();
+    this.connection = connection;
 
-    this.connection.onreconnecting(() => this.connected.set(false));
-    this.connection.onreconnected(() => {
+    connection.onreconnecting(() => {
+      if (this.connection !== connection) {
+        return;
+      }
+      this.connected.set(false);
+    });
+    connection.onreconnected(() => {
+      if (this.connection !== connection) {
+        return;
+      }
       this.connected.set(true);
       this.requestInitialData();
     });
-    this.connection.onclose(() => this.connected.set(false));
+    connection.onclose(() => {
+      if (this.connection !== connection) {
+        return;
+      }
+      this.connection = null;
+      this.connected.set(false);
+      this.scheduleReconnect();
+    });
 
-    this.registerHandlers(this.connection);
+    this.registerHandlers(connection);
 
     try {
-      await this.connection.start();
+      await connection.start();
+      if (this.connection !== connection) {
+        return;
+      }
       this.connected.set(true);
       this.requestInitialData();
     } catch (err) {
       console.warn('[SignalR] Connection failed:', err);
-      this.connection = null;
-      this.reconnectTimeout = setTimeout(() => this.start(), RECONNECT_DELAY_MS);
+      if (this.connection === connection) {
+        this.connection = null;
+        this.scheduleReconnect();
+      }
     }
   }
 
   async stop(): Promise<void> {
+    this.stopped = true;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
     }
-    if (this.connection) {
-      await this.connection.stop();
-      this.connection = null;
-    }
+    const connection = this.connection;
+    this.connection = null;
     this.connected.set(false);
+    if (connection) {
+      await connection.stop();
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || !this.authService.isAuthenticated()) {
+      return;
+    }
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+    }
+    this.reconnectTimeout = setTimeout(() => {
+      this.reconnectTimeout = null;
+      if (!this.stopped && this.authService.isAuthenticated()) {
+        void this.start();
+      }
+    }, RECONNECT_DELAY_MS);
   }
 
   ngOnDestroy(): void {

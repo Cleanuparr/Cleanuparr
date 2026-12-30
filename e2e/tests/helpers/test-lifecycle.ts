@@ -38,6 +38,13 @@ export function appLogsSince(since: string): string {
   });
 }
 
+/** Reads a file from the app container's /config directory. The exec user is root, so restricted files are readable. */
+export function readAppConfigFile(fileName: string): Buffer {
+  return execSync(`docker compose -f ${COMPOSE_FILE} exec -T app cat /config/${fileName}`, {
+    env: process.env,
+  });
+}
+
 /**
  * Restarts one compose service and returns once the command exits.
  *

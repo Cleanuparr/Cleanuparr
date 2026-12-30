@@ -214,6 +214,8 @@ public sealed class AccountController : ControllerBase
             else
             {
                 setup = TwoFactorSecretRotation.Rotate(_totpService, _usersContext, user, _timeProvider);
+                DateTimeOffset now = _timeProvider.GetUtcNow();
+                await RevokeActiveRefreshTokens(user.Id, now);
 
                 await _usersContext.SaveChangesAsync();
             }
@@ -314,8 +316,10 @@ public sealed class AccountController : ControllerBase
                 return this.ProblemResult(StatusCodes.Status400BadRequest, "Invalid verification code");
             }
 
+            DateTimeOffset now = _timeProvider.GetUtcNow();
             user.TotpEnabled = true;
-            user.UpdatedAt = _timeProvider.GetUtcNow();
+            user.UpdatedAt = now;
+            await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
 
             _logger.LogInformation("2FA enabled for user {Username}", user.Username);
@@ -546,11 +550,13 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            DateTimeOffset now = _timeProvider.GetUtcNow();
             user.PlexAccountId = null;
             user.PlexUsername = null;
             user.PlexEmail = null;
             user.PlexAuthToken = null;
-            user.UpdatedAt = _timeProvider.GetUtcNow();
+            user.UpdatedAt = now;
+            await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
 
             _logger.LogInformation("Plex account unlinked for user {Username}", user.Username);
@@ -589,9 +595,15 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            bool wasEnabled = user.Oidc.Enabled;
             request.ApplyTo(user.Oidc);
             user.Oidc.Validate();
-            user.UpdatedAt = _timeProvider.GetUtcNow();
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+            user.UpdatedAt = now;
+            if (wasEnabled && !user.Oidc.Enabled)
+            {
+                await RevokeActiveRefreshTokens(user.Id, now);
+            }
             await _usersContext.SaveChangesAsync();
 
             return Ok(new { Message = "OIDC configuration updated" });
@@ -746,9 +758,11 @@ public sealed class AccountController : ControllerBase
                 return Unauthorized();
             }
 
+            DateTimeOffset now = _timeProvider.GetUtcNow();
             user.Oidc.AuthorizedSubject = string.Empty;
             user.Oidc.ExclusiveMode = false;
-            user.UpdatedAt = _timeProvider.GetUtcNow();
+            user.UpdatedAt = now;
+            await RevokeActiveRefreshTokens(user.Id, now);
             await _usersContext.SaveChangesAsync();
 
             _logger.LogInformation("OIDC account unlinked for user {Username}", user.Username);

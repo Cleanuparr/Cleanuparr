@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, of, catchError, finalize, shareReplay } from 'rxjs';
+import { Observable, tap, map, of, catchError, finalize, shareReplay } from 'rxjs';
 import { Router } from '@angular/router';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
@@ -75,6 +75,8 @@ export class AuthService {
   readonly oidcExclusiveMode = this._oidcExclusiveMode.asReadonly();
 
   private setupToken = '';
+  private sessionGeneration = 0;
+  private redirectingToLogin = false;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight$: Observable<TokenResponse | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
@@ -104,9 +106,8 @@ export class AuthService {
               if (result) {
                 this._isAuthenticated.set(true);
                 this.setupVisibilityListener();
-              } else {
-                this._isAuthenticated.set(false);
-                this.router.navigate([ROUTES.login]);
+              } else if (!this._isAuthenticated()) {
+                this.navigateToLogin();
               }
               this._isLoading.set(false);
             });
@@ -232,37 +233,57 @@ export class AuthService {
       return of(null);
     }
 
-    this.refreshInFlight$ = this.http
+    const sessionGeneration = this.sessionGeneration;
+    let request$: Observable<TokenResponse | null> | null = null;
+    request$ = this.http
       .post<TokenResponse>('/api/auth/refresh', { refreshToken: storedRefreshToken })
       .pipe(
-        tap((tokens) => this.handleTokens(tokens)),
+        map((tokens) => {
+          if (this.sessionGeneration !== sessionGeneration) {
+            this.revokeRefreshToken(tokens.refreshToken);
+            return null;
+          }
+          return tokens;
+        }),
+        tap((tokens) => {
+          if (tokens) {
+            this.handleTokens(tokens);
+          }
+        }),
         catchError((err) => {
-          if ((err as ApiError).statusCode === 401) {
+          if ((err as ApiError).statusCode === 401 && this.sessionGeneration === sessionGeneration) {
             this.clearAuth();
+            this.navigateToLogin();
           }
           return of(null);
         }),
         finalize(() => {
-          this.refreshInFlight$ = null;
+          if (this.refreshInFlight$ === request$) {
+            this.refreshInFlight$ = null;
+          }
         }),
         shareReplay(1),
       );
 
-    return this.refreshInFlight$;
+    this.refreshInFlight$ = request$;
+    return request$;
   }
 
   logout(): void {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
     if (refreshToken) {
-      // Best-effort server-side token revocation; the local session is cleared
-      // regardless, so a failed call must not surface as an unhandled error.
-      this.http
-        .post('/api/auth/logout', { refreshToken })
-        .pipe(catchError(() => of(null)))
-        .subscribe();
+      this.revokeRefreshToken(refreshToken);
     }
     this.clearAuth();
-    this.router.navigate([ROUTES.login]);
+    this.navigateToLogin();
+  }
+
+  private revokeRefreshToken(refreshToken: string): void {
+    // Best-effort revocation; the local session clears regardless.
+    this.http
+      .post('/api/auth/logout', { refreshToken })
+      .pipe(catchError(() => of(null)))
+      .subscribe();
   }
 
   getAccessToken(): string | null {
@@ -285,7 +306,18 @@ export class AuthService {
     return Date.now() / 1000 >= exp - bufferSeconds;
   }
 
+  private navigateToLogin(): void {
+    if (this.redirectingToLogin) {
+      return;
+    }
+    this.redirectingToLogin = true;
+    void this.router.navigate([ROUTES.login]).finally(() => {
+      this.redirectingToLogin = false;
+    });
+  }
+
   private handleTokens(tokens: TokenResponse): void {
+    this.sessionGeneration++;
     localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     this._isAuthenticated.set(true);
@@ -319,6 +351,7 @@ export class AuthService {
   }
 
   private clearAuth(): void {
+    this.sessionGeneration++;
     this.passwordPrompt.cancel();
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
@@ -357,8 +390,8 @@ export class AuthService {
       if (this.isTokenExpired(60)) {
         // Token expired during sleep — refresh immediately
         this.refreshToken().subscribe((result) => {
-          if (!result) {
-            this.router.navigate([ROUTES.login]);
+          if (!result && !this._isAuthenticated()) {
+            this.navigateToLogin();
           }
         });
       } else {

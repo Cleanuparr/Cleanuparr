@@ -34,7 +34,7 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_used");
 
-                    b.Property<DateTimeOffset?>("UsedAt")
+                    b.Property<string>("UsedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("used_at");
 
@@ -58,17 +58,23 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
-                    b.Property<DateTimeOffset>("ExpiresAt")
+                    b.Property<string>("ExpiresAt")
+                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("expires_at");
 
-                    b.Property<DateTimeOffset?>("RevokedAt")
+                    b.Property<string>("RevokedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -104,7 +110,8 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("TEXT")
                         .HasColumnName("api_key");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
@@ -112,7 +119,7 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("INTEGER")
                         .HasColumnName("failed_login_attempts");
 
-                    b.Property<DateTimeOffset?>("LockoutEnd")
+                    b.Property<string>("LockoutEnd")
                         .HasColumnType("TEXT")
                         .HasColumnName("lockout_end");
 
@@ -153,7 +160,8 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("TEXT")
                         .HasColumnName("totp_secret");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
 
@@ -245,7 +253,8 @@ namespace Cleanuparr.Persistence.Migrations.Users
                         .HasColumnType("TEXT")
                         .HasColumnName("feature_id");
 
-                    b.Property<DateTimeOffset>("FirstSeenAt")
+                    b.Property<string>("FirstSeenAt")
+                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("first_seen_at");
 

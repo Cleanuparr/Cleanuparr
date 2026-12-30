@@ -42,14 +42,15 @@ async function forceDisable(api: CleanuparrApi, setup: TwoFactorSetup): Promise<
     return;
   }
 
-  const first = await api.account.disable2fa(TEST_CONFIG.adminPassword, generateTotpCode(setup.secret));
+  const recoveryCode = setup.recoveryCodes[setup.recoveryCodes.length - 1];
+  const first = await api.account.disable2fa(TEST_CONFIG.adminPassword, recoveryCode);
   if (first.ok) {
     return;
   }
 
   await waitOutLockout(first);
 
-  const second = await api.account.disable2fa(TEST_CONFIG.adminPassword, generateTotpCode(setup.secret));
+  const second = await api.account.disable2fa(TEST_CONFIG.adminPassword, recoveryCode);
   expect(second.ok).toBe(true);
 }
 
@@ -67,6 +68,56 @@ async function loginWithRecoveryCode(anonymousApi: CleanuparrApi, recoveryCode: 
   const tokens: TokenResponse = await verify.json();
   return new CleanuparrApi({ token: tokens.accessToken });
 }
+
+test.describe('Account: 2FA session revocation', () => {
+  test('enabling 2FA revokes an existing refresh token', async ({ api, anonymousApi }) => {
+    const tokens = await anonymousApi.auth.loginAndCaptureTokens(
+      TEST_CONFIG.adminUsername,
+      TEST_CONFIG.adminPassword,
+    );
+    const setup = await enableTwoFactor(api);
+
+    try {
+      const refresh = await anonymousApi.auth.refresh(tokens.refreshToken);
+      expect(refresh.status).toBe(401);
+    } finally {
+      await forceDisable(api, setup);
+    }
+  });
+
+  test('regenerating 2FA revokes an existing refresh token', async ({ api, anonymousApi }) => {
+    let setup = await enableTwoFactor(api);
+
+    try {
+      const login = await anonymousApi.auth.login(
+        TEST_CONFIG.adminUsername,
+        TEST_CONFIG.adminPassword,
+      );
+      expect(login.status).toBe(200);
+      const loginBody = await login.json();
+      expect(loginBody.requiresTwoFactor).toBe(true);
+
+      const verify = await anonymousApi.auth.loginTwoFactor(
+        loginBody.loginToken,
+        generateTotpCode(setup.secret),
+      );
+      expect(verify.status).toBe(200);
+      const tokens: TokenResponse = await verify.json();
+
+      const regenerate = await api.account.regenerate2fa(
+        TEST_CONFIG.adminPassword,
+        setup.recoveryCodes[0],
+      );
+      expect(regenerate.status).toBe(200);
+      setup = await regenerate.json();
+
+      const refresh = await anonymousApi.auth.refresh(tokens.refreshToken);
+      expect(refresh.status).toBe(401);
+    } finally {
+      await forceDisable(api, setup);
+    }
+  });
+});
 
 test.describe('Account — 2FA with recovery codes', () => {
   test('a recovery code disables 2FA after signing in with another one', async ({ api, anonymousApi }) => {
