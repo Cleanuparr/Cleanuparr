@@ -77,7 +77,7 @@ public sealed class QueueTrackerRequestTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task QBitQueueLookup_DeletedTorrent_WithPrivateFlagInList_ReturnsNotFoundWithoutTrackers(bool isPrivate)
+    public async Task QBitQueueLookup_DeletedTorrent_WithPrivateFlagInList_KeepsFlagWithoutChecks(bool isPrivate)
     {
         QBitServiceFixture fixture = new();
         QBitService sut = fixture.CreateSut();
@@ -103,7 +103,7 @@ public sealed class QueueTrackerRequestTests
         QueueItemLookup lookup = await sut.FindQueueItemAsync(Hash, Array.Empty<string>());
 
         lookup.ShouldBeOfType<DecidedLookup>();
-        lookup.Result.Found.ShouldBeFalse();
+        lookup.Result.Found.ShouldBeTrue();
         lookup.Result.IsPrivate.ShouldBe(isPrivate);
         lookup.Result.ShouldRemove.ShouldBeFalse();
         lookup.Result.DeleteReason.ShouldBe(DeleteReason.None);
