@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/base';
+import { chipInput, ensureAccordionExpanded, ensureToggle, toggle } from '../helpers/ui';
 
 const LOOKS = ['clear-glass', 'accent-light', 'accent-edges', 'cool-slate'] as const;
 
@@ -302,17 +303,49 @@ test.describe('General: looks', () => {
   test('the active menu entry and buttons stay readable with a bright custom accent', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => {
       localStorage.setItem('cleanuparr-accent', 'custom');
-      localStorage.setItem('cleanuparr-custom-accent', '#fde68a');
-      localStorage.setItem('cleanuparr-look', 'cool-slate');
+      localStorage.setItem('cleanuparr-custom-accent', '#ffffe6');
     });
 
-    for (const theme of ['dark', 'light'] as const) {
-      await authenticatedPage.evaluate((value) => localStorage.setItem('cleanuparr-theme', value), theme);
-      await authenticatedPage.goto('/settings/general');
-      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
-      await assertContrasts(authenticatedPage, `bright accent ${theme}`);
+    for (const look of LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+        await authenticatedPage.goto('/settings/general');
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+        await assertContrasts(authenticatedPage, `bright accent ${look} ${theme}`);
+      }
     }
+  });
+
+  test('text on accent colored controls stays readable with a bright custom accent', async ({ authenticatedPage }) => {
+    await authenticatedPage.evaluate(() => {
+      localStorage.setItem('cleanuparr-accent', 'custom');
+      localStorage.setItem('cleanuparr-custom-accent', '#fde68a');
+    });
+    const white: Rgba = { r: 255, g: 255, b: 255, a: 1 };
+
+    await authenticatedPage.goto('/settings/queue-cleaner');
+    await ensureToggle(toggle(authenticatedPage, 'Enabled'), true);
+    const addRule = authenticatedPage.getByRole('button', { name: 'Add Slow Rule' });
+    await ensureAccordionExpanded(authenticatedPage, 'Slow Download Rules', addRule);
+    await addRule.click();
+    const unit = '.size-unit-btn--active';
+    await expect(authenticatedPage.locator(unit).first()).toBeVisible();
+    const unitStyle = await readStyles(authenticatedPage, unit);
+    expect(contrastRatio(unitStyle.color, resolveBackground(unitStyle, white)), 'size unit').toBeGreaterThanOrEqual(4.5);
+
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    await authenticatedPage.goto('/settings/general');
+    await chipInput(authenticatedPage, 'Ignored Downloads').fill('pattern');
+    const add = authenticatedPage.locator('.chip-add').first();
+    await add.hover();
+    await add.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    const addStyle = await readStyles(authenticatedPage, '.chip-add');
+    expect(contrastRatio(addStyle.color, resolveBackground(addStyle, white)), 'chip add button').toBeGreaterThanOrEqual(4.5);
   });
 
   test('the open phone menu hides the dimmed page in every look and theme', async ({ authenticatedPage }) => {
