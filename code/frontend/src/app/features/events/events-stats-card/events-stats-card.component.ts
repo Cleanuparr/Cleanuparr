@@ -28,7 +28,7 @@ const TYPE_COLORS: Record<string, string> = {
   [EventType.DownloadingMetadataStrike]: '#06b6d4',
   [EventType.ErroredStrike]: '#f97316',
   [EventType.CategoryChanged]: '#3b82f6',
-  [EventType.SearchTriggered]: '#8b5cf6',
+  [EventType.SearchTriggered]: '#8f45e6',
   [EventType.DownloadMarkedForDeletion]: '#ec4899',
   [EventType.DownloadCleaned]: '#22c55e',
   [EventType.DownloadStopped]: '#6366f1',

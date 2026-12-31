@@ -2,6 +2,7 @@
 
 @use 'styles/tokens';
 @use 'styles/themes';
+@use 'styles/looks';
 @use 'styles/accents';
 @use 'styles/reset';
 @use 'styles/typography';
@@ -65,7 +66,7 @@ app-accordion:has(.select-dropdown) {
 // Drawer backdrop — CDK renders the backdrop element outside the drawer component,
 // so it can't be styled from the component stylesheet.
 .drawer-backdrop {
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--backdrop-bg);
   backdrop-filter: blur(2px);
 }
 

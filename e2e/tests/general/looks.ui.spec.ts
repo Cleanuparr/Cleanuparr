@@ -1,0 +1,342 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from '../fixtures/base';
+
+const LOOKS = ['clear-glass', 'accent-light', 'accent-edges', 'cool-slate'] as const;
+
+interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+interface ComputedColors {
+  color: string;
+  backgroundColor: string;
+  backgroundImage: string;
+}
+
+function alphaValue(value: string | undefined): number {
+  if (value === undefined) {
+    return 1;
+  }
+  return value.endsWith('%') ? Number(value.slice(0, -1)) / 100 : Number(value);
+}
+
+function parseColor(value: string): Rgba {
+  const trimmed = value.trim();
+  if (trimmed === 'transparent') {
+    return { r: 0, g: 0, b: 0, a: 0 };
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)(?:,\s*|\s+)([\d.]+)(?:,\s*|\s+)([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(trimmed);
+  if (rgb) {
+    return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: alphaValue(rgb[4]) };
+  }
+  const srgb = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/i.exec(trimmed);
+  if (srgb) {
+    return {
+      r: Number(srgb[1]) * 255,
+      g: Number(srgb[2]) * 255,
+      b: Number(srgb[3]) * 255,
+      a: alphaValue(srgb[4]),
+    };
+  }
+  const hex = /^#([0-9a-f]{6})$/i.exec(trimmed);
+  if (hex) {
+    const packed = parseInt(hex[1], 16);
+    return { r: (packed >> 16) & 0xff, g: (packed >> 8) & 0xff, b: packed & 0xff, a: 1 };
+  }
+  throw new Error(`Unsupported color: ${value}`);
+}
+
+function firstGradientColor(image: string): Rgba {
+  const tokens = image.match(/rgba?\([^)]*\)|color\([^)]*\)|#[0-9a-f]{3,8}/gi) ?? [];
+  for (const token of tokens) {
+    try {
+      return parseColor(token);
+    } catch {
+      continue;
+    }
+  }
+  throw new Error(`No color found in gradient: ${image}`);
+}
+
+function blendOver(foreground: Rgba, background: Rgba): Rgba {
+  const alpha = foreground.a + background.a * (1 - foreground.a);
+  if (alpha === 0) {
+    return { r: 0, g: 0, b: 0, a: 0 };
+  }
+  return {
+    r: (foreground.r * foreground.a + background.r * background.a * (1 - foreground.a)) / alpha,
+    g: (foreground.g * foreground.a + background.g * background.a * (1 - foreground.a)) / alpha,
+    b: (foreground.b * foreground.a + background.b * background.a * (1 - foreground.a)) / alpha,
+    a: alpha,
+  };
+}
+
+function relativeLuminance(color: Rgba): number {
+  const channel = (value: number): number => {
+    const normalized = value / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+}
+
+function resolveBackground(style: ComputedColors, behind: Rgba): Rgba {
+  const layer = style.backgroundImage.includes('gradient(')
+    ? firstGradientColor(style.backgroundImage)
+    : parseColor(style.backgroundColor);
+  return blendOver(layer, behind);
+}
+
+function contrastRatio(foreground: string, background: Rgba): number {
+  const fg = blendOver(parseColor(foreground), background);
+  const first = relativeLuminance(fg);
+  const second = relativeLuminance(background);
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function hasOwnBackground(style: ComputedColors): boolean {
+  return style.backgroundImage.includes('gradient(') || parseColor(style.backgroundColor).a > 0;
+}
+
+async function readStyles(page: Page, selector: string): Promise<ComputedColors & { backdropFilter: string }> {
+  return page.evaluate((target) => {
+    const element = document.querySelector(target);
+    if (!element) {
+      throw new Error(`Missing element: ${target}`);
+    }
+    const style = getComputedStyle(element);
+    return {
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      backdropFilter: style.backdropFilter,
+    };
+  }, selector);
+}
+
+async function assertContrasts(page: Page, label: string): Promise<void> {
+  const data = await page.evaluate(() => {
+    const grab = (element: Element): ComputedColors => {
+      const style = getComputedStyle(element);
+      return {
+        color: style.color,
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage,
+      };
+    };
+    const sidebar = document.querySelector('.sidebar');
+    const section = document.querySelector('.sidebar__section-label');
+    const title = document.querySelector('.page-header__title');
+    const card = document.querySelector('.card');
+    const button = document.querySelector('.btn--primary');
+    const items = Array.from(document.querySelectorAll('.sidebar__item'));
+    if (!sidebar || !section || !title || !card || !button || items.length === 0) {
+      throw new Error('Missing contrast targets');
+    }
+    const cardBody = card.querySelector('.card__body') ?? card;
+    return {
+      ground: grab(document.body),
+      sidebar: grab(sidebar),
+      items: items.map((item) => ({ style: grab(item), text: item.textContent?.trim() ?? '' })),
+      section: grab(section),
+      title: grab(title),
+      card: grab(card),
+      cardBody: grab(cardBody),
+      button: grab(button),
+    };
+  });
+
+  const ground = parseColor(data.ground.backgroundColor);
+  const sidebarBackground = resolveBackground(data.sidebar, ground);
+
+  for (const item of data.items) {
+    const background = hasOwnBackground(item.style)
+      ? resolveBackground(item.style, sidebarBackground)
+      : sidebarBackground;
+    expect(contrastRatio(item.style.color, background), `${label}: menu entry ${item.text}`)
+      .toBeGreaterThanOrEqual(4.5);
+  }
+
+  expect(contrastRatio(data.section.color, sidebarBackground), `${label}: section label`)
+    .toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(data.title.color, ground), `${label}: page title`)
+    .toBeGreaterThanOrEqual(4.5);
+
+  const cardBackground = resolveBackground(data.card, ground);
+  expect(contrastRatio(data.cardBody.color, cardBackground), `${label}: card text`)
+    .toBeGreaterThanOrEqual(4.5);
+
+  const buttonBackground = resolveBackground(data.button, ground);
+  expect(contrastRatio(data.button.color, buttonBackground), `${label}: primary button`)
+    .toBeGreaterThanOrEqual(4.5);
+}
+
+async function setStored(page: Page, key: string, value: string): Promise<void> {
+  await page.evaluate(({ storageKey, storageValue }) => {
+    localStorage.setItem(storageKey, storageValue);
+  }, { storageKey: key, storageValue: value });
+  await page.reload();
+}
+
+async function logoAccentColor(page: Page): Promise<Rgba> {
+  const color = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--logo-accent)';
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
+  return parseColor(color);
+}
+
+test.describe('General: looks', () => {
+  test('a chosen look survives a reload', async ({ authenticatedPage }) => {
+    await authenticatedPage.goto('/settings/appearance');
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Appearance', exact: true }),
+    ).toBeVisible();
+
+    const html = authenticatedPage.locator('html');
+    await expect(html).toHaveAttribute('data-look', 'accent-light');
+
+    const coolSlate = authenticatedPage.getByRole('button', { name: 'Cool slate', exact: true });
+    await expect(coolSlate).toHaveAttribute('aria-pressed', 'false');
+    await coolSlate.click();
+    await expect(html).toHaveAttribute('data-look', 'cool-slate');
+    await expect(coolSlate).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      await authenticatedPage.evaluate(() => localStorage.getItem('cleanuparr-look')),
+    ).toBe('cool-slate');
+
+    await authenticatedPage.reload();
+    await expect(html).toHaveAttribute('data-look', 'cool-slate');
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Cool slate', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('ground, menu and modal differ between looks', async ({ authenticatedPage }) => {
+    await authenticatedPage.goto('/settings/download-clients');
+
+    const grounds = new Set<string>();
+    const menus = new Set<string>();
+    const modals = new Set<string>();
+
+    for (const look of LOOKS) {
+      await setStored(authenticatedPage, 'cleanuparr-look', look);
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+
+      await authenticatedPage.getByRole('button', { name: 'Add Client', exact: true }).click();
+      await expect(authenticatedPage.locator('.modal')).toBeVisible();
+
+      const snapshot = await authenticatedPage.evaluate(() => {
+        const active = document.querySelector('.sidebar__item--active');
+        const sidebar = document.querySelector('.sidebar');
+        const modal = document.querySelector('.modal');
+        if (!active || !sidebar || !modal) {
+          throw new Error('Missing look targets');
+        }
+        const activeStyle = getComputedStyle(active);
+        const sidebarStyle = getComputedStyle(sidebar);
+        const modalStyle = getComputedStyle(modal);
+        return {
+          ground: getComputedStyle(document.body).backgroundColor,
+          menu: `${activeStyle.backgroundColor}|${activeStyle.backgroundImage}|${sidebarStyle.backgroundColor}|${sidebarStyle.backgroundImage}`,
+          modal: `${modalStyle.backgroundColor}|${modalStyle.backgroundImage}`,
+        };
+      });
+
+      grounds.add(snapshot.ground);
+      menus.add(snapshot.menu);
+      modals.add(snapshot.modal);
+    }
+
+    expect(grounds.size).toBe(LOOKS.length);
+    expect(menus.size).toBe(LOOKS.length);
+    expect(modals.size).toBe(LOOKS.length);
+  });
+
+  test('text reaches 4.5:1 in every look and theme', async ({ authenticatedPage }) => {
+    await authenticatedPage.goto('/settings/general');
+
+    for (const look of LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+        await authenticatedPage.reload();
+
+        const html = authenticatedPage.locator('html');
+        await expect(html).toHaveAttribute('data-look', look);
+        await expect(html).toHaveAttribute('data-theme', theme);
+        await expect(authenticatedPage.getByRole('heading', { name: 'General Settings', exact: true })).toBeVisible();
+        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+
+        await assertContrasts(authenticatedPage, `${look} ${theme}`);
+      }
+    }
+  });
+
+  test('performance mode makes overlay surfaces opaque', async ({ authenticatedPage }) => {
+    await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-performance-mode', 'true'));
+
+    await authenticatedPage.goto('/settings/download-clients');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
+    await authenticatedPage.getByRole('button', { name: 'Add Client', exact: true }).click();
+    await expect(authenticatedPage.locator('.modal')).toBeVisible();
+    const modal = await readStyles(authenticatedPage, '.modal');
+    expect(parseColor(modal.backgroundColor).a).toBe(1);
+    expect(modal.backdropFilter).toBe('none');
+
+    await authenticatedPage.goto('/seeker-stats?tab=quality');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
+    await authenticatedPage.getByRole('button', { name: /Filters/ }).click();
+    await expect(authenticatedPage.locator('.drawer')).toBeVisible();
+    const drawer = await readStyles(authenticatedPage, '.drawer');
+    expect(parseColor(drawer.backgroundColor).a).toBe(1);
+    expect(drawer.backdropFilter).toBe('none');
+
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    await authenticatedPage.goto('/settings/general');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
+    await authenticatedPage.locator('.toolbar__menu-btn').click();
+    const sidebar = authenticatedPage.locator('.sidebar');
+    await expect(sidebar).toHaveClass(/sidebar--mobile-open/);
+    const sidebarStyle = await readStyles(authenticatedPage, '.sidebar');
+    expect(parseColor(sidebarStyle.backgroundColor).a).toBe(1);
+    expect(sidebarStyle.backdropFilter).toBe('none');
+  });
+
+  test('logo accent uses the SVG purple for default and follows blue', async ({ authenticatedPage }) => {
+    await authenticatedPage.goto('/settings/appearance');
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Appearance', exact: true }),
+    ).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Dark', exact: true }).click();
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const darkDefault = await logoAccentColor(authenticatedPage);
+    expect(darkDefault).toMatchObject({ r: 66, g: 0, b: 119, a: 1 });
+
+    await authenticatedPage.getByRole('button', { name: 'Light', exact: true }).click();
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', 'light');
+    const lightDefault = await logoAccentColor(authenticatedPage);
+    expect(lightDefault).toMatchObject({ r: 66, g: 0, b: 119, a: 1 });
+
+    await authenticatedPage.getByRole('button', { name: 'Blue', exact: true }).click();
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-accent', 'blue');
+    const lightBlue = await logoAccentColor(authenticatedPage);
+    expect(lightBlue).toMatchObject({ r: 29, g: 78, b: 216, a: 1 });
+
+    await authenticatedPage.getByRole('button', { name: 'Dark', exact: true }).click();
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const darkBlue = await logoAccentColor(authenticatedPage);
+    expect(darkBlue).toMatchObject({ r: 96, g: 165, b: 250, a: 1 });
+  });
+});

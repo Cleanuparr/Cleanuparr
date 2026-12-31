@@ -56,6 +56,7 @@ export const NEW_FEATURES: NewFeature[] = [
   { id: 'usenet-queue-cleaner' },
   { id: 'qbit-api-key' },
   { id: 'theme-follow-system' },
+  { id: 'look-options' },
   { id: 'errored-downloads' },
   { id: 'seeker-include-tags' },
   { id: 'seeker-recent-grab-window' },

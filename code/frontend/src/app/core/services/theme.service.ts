@@ -8,7 +8,16 @@ export enum RootDataKey {
   PerformanceMode = 'performanceMode',
   FullWidth = 'fullWidth',
   Accent = 'accent',
+  Look = 'look',
 }
+
+export const LOOKS = [
+  'clear-glass',
+  'accent-light',
+  'accent-edges',
+  'cool-slate',
+] as const;
+export type Look = (typeof LOOKS)[number];
 
 const THEME_PREFERENCE_ORDER: readonly ThemePreference[] = ['dark', 'light', 'system'];
 
@@ -27,7 +36,7 @@ export type Accent = AccentPreset | 'custom';
 // declared in styles/_accents.scss (and styles/_tokens.scss for 'default').
 // Keep the two in sync — there is no SCSS-from-TS import path.
 export const ACCENT_PRESET_HEX: Record<AccentPreset, string> = {
-  default: '#8b5cf6',
+  default: '#8f45e6',
   blue:    '#3b82f6',
   green:   '#10b981',
   rose:    '#f43f5e',
@@ -41,8 +50,10 @@ const PERFORMANCE_MODE_KEY = 'cleanuparr-performance-mode';
 const FULL_WIDTH_KEY = 'cleanuparr-full-width';
 const ACCENT_KEY = 'cleanuparr-accent';
 const CUSTOM_ACCENT_KEY = 'cleanuparr-custom-accent';
+const LOOK_KEY = 'cleanuparr-look';
 
-const DEFAULT_CUSTOM_ACCENT = '#8b5cf6';
+const DEFAULT_CUSTOM_ACCENT = '#8f45e6';
+const DEFAULT_LOOK: Look = 'accent-light';
 const HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/i;
 const BRAND_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
@@ -71,6 +82,7 @@ export class ThemeService {
   private readonly _fullWidth = signal(false);
   private readonly _accent = signal<Accent>('default');
   private readonly _customAccent = signal<string>(DEFAULT_CUSTOM_ACCENT);
+  private readonly _look = signal<Look>(DEFAULT_LOOK);
 
   readonly theme = computed<Theme>(() => {
     const preference = this._preference();
@@ -85,6 +97,7 @@ export class ThemeService {
   readonly fullWidth = this._fullWidth.asReadonly();
   readonly accent = this._accent.asReadonly();
   readonly customAccent = this._customAccent.asReadonly();
+  readonly look = this._look.asReadonly();
 
   constructor() {
     this.restoreFromStorage();
@@ -119,6 +132,11 @@ export class ThemeService {
   setAccent(accent: Accent): void {
     this._accent.set(accent);
     localStorage.setItem(ACCENT_KEY, accent);
+  }
+
+  setLook(look: Look): void {
+    this._look.set(look);
+    localStorage.setItem(LOOK_KEY, look);
   }
 
   /**
@@ -175,6 +193,11 @@ export class ThemeService {
     {
       this._customAccent.set(savedCustom);
     }
+
+    const savedLook = localStorage.getItem(LOOK_KEY);
+    if (savedLook && this.isLook(savedLook)) {
+      this._look.set(savedLook);
+    }
   }
 
   private detectSystemPreferences(): void {
@@ -208,6 +231,10 @@ export class ThemeService {
     });
 
     effect(() => {
+      this.root.dataset[RootDataKey.Look] = this._look();
+    });
+
+    effect(() => {
       const accent = this._accent();
       this.root.dataset[RootDataKey.Accent] = accent;
 
@@ -224,6 +251,10 @@ export class ThemeService {
 
   private isAccent(value: string): value is Accent {
     return value === 'custom' || (ACCENT_PRESETS as readonly string[]).includes(value);
+  }
+
+  private isLook(value: string): value is Look {
+    return (LOOKS as readonly string[]).includes(value);
   }
 
   private applyCustomAccent(hex: string): void {

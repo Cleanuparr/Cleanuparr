@@ -23,7 +23,7 @@
   // Accent RGB triple - used by translucent surfaces (rgba(var(--accent-rgb), X)).
   // Must match $brand-500 in _variables.scss.
   // Overridden per preset in _accents.scss and at runtime by ThemeService for custom colors.
-  --accent-rgb: 139, 92, 246;
+  --accent-rgb: 143, 69, 230;
 
   // Semantic colors
   --color-success:     #{$color-success};

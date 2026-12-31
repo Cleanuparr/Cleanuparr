@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { RootDataKey, ThemeService } from './theme.service';
+import { ACCENT_PRESET_HEX, RootDataKey, ThemeService } from './theme.service';
 
 const BRAND_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
@@ -107,7 +107,7 @@ describe('ThemeService', () => {
   it('keeps the ramp strictly ordered for accents lighter and darker than the mid stop', () => {
     const service = setup();
 
-    for (const hex of ['#8b5cf6', '#10b981']) {
+    for (const hex of ['#8f45e6', '#10b981']) {
       service.setCustomAccent(hex);
       TestBed.tick();
 
@@ -135,7 +135,7 @@ describe('ThemeService', () => {
   it('anchors the mid stop on the picked hex for a light and a dark accent', () => {
     const service = setup();
 
-    for (const hex of ['#8b5cf6', '#10b981']) {
+    for (const hex of ['#8f45e6', '#10b981']) {
       service.setCustomAccent(hex);
       TestBed.tick();
 
@@ -163,7 +163,7 @@ describe('ThemeService', () => {
     }
     TestBed.tick();
 
-    expect(service.customAccent()).toBe('#8b5cf6');
+    expect(service.customAccent()).toBe('#8f45e6');
     expect(service.accent()).toBe('default');
     expect(root.dataset[RootDataKey.Accent]).toBe('default');
     expect(brandStop(500)).toBe('');
@@ -279,6 +279,49 @@ describe('ThemeService', () => {
     expect(localStorage.getItem('cleanuparr-theme')).toBe('dark');
   });
 
+  it('defaults to the accent-light look and sets data-look', () => {
+    const service = setup();
+
+    expect(service.look()).toBe('accent-light');
+    expect(root.dataset[RootDataKey.Look]).toBe('accent-light');
+  });
+
+  it('restores a stored look', () => {
+    localStorage.setItem('cleanuparr-look', 'cool-slate');
+
+    const service = setup();
+
+    expect(service.look()).toBe('cool-slate');
+    expect(root.dataset[RootDataKey.Look]).toBe('cool-slate');
+  });
+
+  it('falls back to the default look when the stored value is unknown', () => {
+    localStorage.setItem('cleanuparr-look', 'neon');
+
+    const service = setup();
+
+    expect(service.look()).toBe('accent-light');
+    expect(root.dataset[RootDataKey.Look]).toBe('accent-light');
+  });
+
+  it('stores the picked look and sets data-look', () => {
+    const service = setup();
+
+    service.setLook('clear-glass');
+    TestBed.tick();
+
+    expect(service.look()).toBe('clear-glass');
+    expect(localStorage.getItem('cleanuparr-look')).toBe('clear-glass');
+    expect(root.dataset[RootDataKey.Look]).toBe('clear-glass');
+  });
+
+  it('uses the new default purple for the preset swatch and custom accent fallback', () => {
+    const service = setup();
+
+    expect(ACCENT_PRESET_HEX.default).toBe('#8f45e6');
+    expect(service.customAccent()).toBe('#8f45e6');
+  });
+
   it('falls back to the default accent when the stored accent or custom hex is unusable', () => {
     localStorage.setItem('cleanuparr-accent', 'chartreuse');
     localStorage.setItem('cleanuparr-custom-accent', 'not-a-color');
@@ -286,7 +329,7 @@ describe('ThemeService', () => {
     const service = setup();
 
     expect(service.accent()).toBe('default');
-    expect(service.customAccent()).toBe('#8b5cf6');
+    expect(service.customAccent()).toBe('#8f45e6');
     expect(brandStop(500)).toBe('');
   });
 });

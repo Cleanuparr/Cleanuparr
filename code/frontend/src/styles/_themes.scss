@@ -7,90 +7,95 @@
 // Dark theme (default)
 :root,
 [data-theme='dark'] {
-  // Surfaces with fallbacks for browsers that can't parse color-mix()
-  --surface-ground:   #0c0614;
-  --surface-ground:   color-mix(in srgb, var(--brand-500) 8%, #000000);
-  --surface-section:  #14091e;
-  --surface-section:  color-mix(in srgb, var(--brand-500) 14%, #000000);
-  --surface-card:     rgba(20, 11, 34, 0.75);
-  --surface-card:     color-mix(in srgb, var(--brand-500) 12%, rgba(0, 0, 0, 0.75));
-  --surface-overlay:  rgba(12, 6, 20, 0.92);
-  --surface-overlay:  color-mix(in srgb, var(--brand-500) 6%, rgba(0, 0, 0, 0.92));
-  --surface-elevated: rgba(30, 18, 50, 0.65);
-  --surface-elevated: color-mix(in srgb, var(--brand-500) 16%, rgba(0, 0, 0, 0.65));
+  // Surfaces
+  --surface-ground:   #121213;
+  --surface-card:     color-mix(in srgb, #2e2e32 50%, transparent);
+  --surface-overlay:  color-mix(in srgb, #2c2c30 80%, transparent);
+  --surface-elevated: color-mix(in srgb, #2c2c30 58%, transparent);
+
+  // Solid surfaces for performance mode and reduced motion
+  --sidebar-solid:  color-mix(in srgb, #18181a 60%, #121213);
+  --toolbar-solid:  #121213;
+  --elevated-solid: color-mix(in srgb, #2c2c30 58%, #121213);
+  --dropdown-solid: color-mix(in srgb, #2c2c30 97%, #121213);
+  --overlay-solid:  color-mix(in srgb, #2c2c30 80%, #121213);
 
   // Glass
-  --glass-bg:           rgba(255, 255, 255, 0.04);
-  --glass-bg-hover:     rgba(255, 255, 255, 0.07);
-  --glass-bg-active:    rgba(255, 255, 255, 0.10);
-  --glass-border:       rgba(255, 255, 255, 0.08);
-  --glass-border-hover: rgba(255, 255, 255, 0.15);
-  --glass-shadow:       0 8px 32px rgba(0, 0, 0, 0.4);
+  --glass-bg:           color-mix(in srgb, #2e2e32 50%, transparent);
+  --glass-bg-hover:     color-mix(in srgb, #f2f2f2 7%, transparent);
+  --glass-bg-active:    color-mix(in srgb, #f2f2f2 10%, transparent);
+  --glass-border:       color-mix(in srgb, #ffffff 13%, transparent);
+  --glass-border-hover: color-mix(in srgb, #ffffff 24.7%, transparent);
+  --glass-shadow:       inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 32px color-mix(in srgb, #000000 40%, transparent);
 
   // Text
-  --text-primary:   rgba(255, 255, 255, 0.92);
-  --text-secondary: rgba(255, 255, 255, 0.68);
-  --text-tertiary:  rgba(255, 255, 255, 0.58);
+  --text-primary:   #f2f2f2;
+  --text-secondary: #c8c8cc;
+  --text-tertiary:  #adadb3;
   --text-disabled:  rgba(255, 255, 255, 0.25);
   --text-inverse:   rgba(0, 0, 0, 0.90);
 
   // Status colors as text: lighter where the base hue is too dark to read on glass
   --color-success-text: var(--color-success);
   --color-warning-text: var(--color-warning);
-  --color-error-text:   #f87171;
+  --color-error-text:   #f98080;
   --color-info-text:    #60a5fa;
 
-  // Primary (brand purple)
-  --color-primary:        var(--brand-500);
-  --color-primary-hover:  var(--brand-400);
+  // Primary
+  --color-primary:        var(--brand-400);
+  --color-primary-hover:  var(--brand-300);
   --color-primary-active: var(--brand-300);
   --color-primary-text:   #ffffff;
   // Fill behind white text (4.5:1 on the default purple) and the accent as text on dark surfaces
-  --color-primary-solid:        var(--brand-600);
-  --color-primary-solid-hover:  var(--brand-500);
-  --color-primary-solid-active: var(--brand-400);
-  --color-primary-fg:           var(--brand-400);
-  --color-primary-subtle: rgba(var(--accent-rgb), 0.15);
+  --color-primary-solid:        var(--brand-700);
+  --color-primary-solid-hover:  var(--brand-800);
+  --color-primary-solid-active: var(--brand-800);
+  --color-primary-fg:           var(--brand-300);
+  --color-primary-subtle:       rgba(var(--accent-rgb), 0.15);
+  --outcome-removed:            var(--brand-300);
 
   // Sidebar
-  --sidebar-bg:          linear-gradient(180deg, var(--brand-950) 0%, var(--surface-ground) 100%);
-  --sidebar-border:      rgba(255, 255, 255, 0.06);
-  --sidebar-item-text:   rgba(255, 255, 255, 0.65);
-  --sidebar-item-hover:  rgba(var(--accent-rgb), 0.12);
+  --sidebar-bg:          linear-gradient(180deg, color-mix(in srgb, #18181a 60%, transparent), color-mix(in srgb, #18181a 60%, transparent));
+  --sidebar-border:      color-mix(in srgb, #ffffff 11.7%, transparent);
+  --sidebar-item-text:   #cdcdd1;
+  --sidebar-item-hover:  color-mix(in srgb, #cdcdd1 10%, transparent);
   --sidebar-item-active: rgba(var(--accent-rgb), 0.22);
   --sidebar-item-active-text: #ffffff;
-  --sidebar-section-label:    rgba(255, 255, 255, 0.58);
-  --sidebar-section-label-hover: rgba(255, 255, 255, 0.82);
+  --sidebar-section-label:    #a9a9af;
+  --sidebar-section-label-hover: #cdcdd1;
+  --sidebar-item-active-bg: linear-gradient(90deg, color-mix(in srgb, var(--brand-500) 42%, #1c1c1e), color-mix(in srgb, var(--brand-500) 20%, #1c1c1e));
+  --sidebar-item-active-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-500) 55%, #1c1c1e), 0 0 20px rgba(var(--accent-rgb), 0.125);
+  --sidebar-item-active-icon: var(--brand-400);
+  --sidebar-blur: blur(24px) saturate(1.3);
 
   // Toolbar
-  --toolbar-bg:     rgba(12, 6, 20, 0.80);
-  --toolbar-bg:     color-mix(in srgb, var(--brand-500) 6%, rgba(0, 0, 0, 0.80));
-  --toolbar-border: rgba(255, 255, 255, 0.06);
+  --toolbar-bg:     color-mix(in srgb, #121213 50%, transparent);
+  --toolbar-border: color-mix(in srgb, #ffffff 11.7%, transparent);
+  --toolbar-line:   linear-gradient(90deg, transparent, color-mix(in srgb, #ffffff 20.8%, transparent), transparent);
 
   // Recessed: fields and nested tiles sit darker than the card that holds them
-  --surface-inset:     rgba(0, 0, 0, 0.26);
-  --surface-inset-hover: rgba(0, 0, 0, 0.18);
+  --surface-inset:     color-mix(in srgb, #000000 32%, transparent);
+  --surface-inset-hover: color-mix(in srgb, #000000 22.4%, transparent);
 
   // Input
   --input-bg:          var(--surface-inset);
   --input-bg-hover:    var(--surface-inset-hover);
-  --input-border:      rgba(255, 255, 255, 0.10);
-  --input-border-hover: rgba(255, 255, 255, 0.18);
-  --input-border-focus: var(--brand-500);
-  --input-placeholder: rgba(255, 255, 255, 0.52);
+  --input-border:      color-mix(in srgb, #ffffff 19.5%, transparent);
+  --input-border-hover: color-mix(in srgb, #ffffff 31.2%, transparent);
+  --input-border-focus: var(--brand-400);
+  --input-placeholder: #adadb3;
   --input-text:        var(--text-primary);
 
   // Scrollbar
   --scrollbar-track:       transparent;
-  --scrollbar-thumb:       rgba(var(--accent-rgb), 0.45);
-  --scrollbar-thumb-hover: rgba(var(--accent-rgb), 0.70);
+  --scrollbar-thumb:       color-mix(in srgb, #adadb3 45%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, #adadb3 70%, transparent);
 
   // Dropdown
-  --dropdown-bg: rgba(20, 11, 34, 0.97);
-  --dropdown-bg: color-mix(in srgb, var(--brand-500) 10%, rgba(0, 0, 0, 0.97));
+  --dropdown-bg: color-mix(in srgb, #2c2c30 97%, transparent);
 
   // Divider
-  --divider: rgba(255, 255, 255, 0.08);
+  --divider: color-mix(in srgb, #ffffff 13%, transparent);
 
   // Focus ring
   // Toggle: off track outline holds 3:1 against the card; thumb reads as off (dim) or on (white)
@@ -98,7 +103,7 @@
   --toggle-thumb-off: rgba(255, 255, 255, 0.70);
   --toggle-thumb-on:  #ffffff;
 
-  --focus-ring: var(--brand-500);
+  --focus-ring: var(--brand-400);
   --focus-ring-offset: var(--surface-ground);
 
   // Sportarr badge: its logo is black and white, so the badge color follows the theme
@@ -108,24 +113,27 @@
   --badge-lidarr-rgb:   16, 185, 129;
   --badge-chaptarr-rgb: 248, 113, 113;
 
-  // Logo body color: black on dark theme so it blends into the dark sidebar —
-  // only the accent-colored parts of the logo read against the background.
+  // Logo body color: black on dark theme so it blends into the dark sidebar,
+  // only the accent-colored parts read against the background.
   --logo-fg: #000000;
 
-  // Logo accent color (follows --color-primary; overridden for 'default' preset to
-  // restore the original darker purple).
+  // Logo accent color follows the active accent; the default preset overrides it.
   --logo-accent: var(--color-primary);
+  --logo-filter: drop-shadow(0 0 5px color-mix(in srgb, var(--brand-400) 50%, transparent));
 
-  // Sidebar fade gradient (bottom of nav scroll area)
+  // Overlay surfaces
+  --backdrop-bg: rgba(0, 0, 0, 0.4);
+  --overlay-blur: blur(28px) saturate(1.5);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, #ffffff 28.6%, transparent), transparent 50%, color-mix(in srgb, #ffffff 18.2%, transparent));
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, var(--brand-700) 26%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, var(--brand-600) 18.2%, transparent), transparent 70%);
+
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.25), 0 1px 2px rgba(0, 0, 0, 0.2);
 
   // Ambient orbs
-  --orb-opacity: 0.15;
-  --orb-1: #6b34cb;
-  --orb-1: color-mix(in srgb, var(--brand-800) 67%, var(--brand-500));
-  --orb-2: #8a55f1;
-  --orb-2: color-mix(in srgb, var(--brand-600) 67%, var(--brand-400));
-  --orb-3: #8049e4;
-  --orb-3: color-mix(in srgb, var(--brand-700) 67%, var(--brand-400));
+  --orb-opacity: 0.5;
+  --orb-1: var(--brand-700);
+  --orb-2: var(--brand-600);
+  --orb-3: var(--brand-700);
   --orb-layers:
     radial-gradient(circle 610px at calc(100% - 270px) 270px,
       color-mix(in srgb, var(--orb-1) 92%, transparent),
@@ -182,28 +190,31 @@
 
 // Light theme
 [data-theme='light'] {
-  // Surfaces with fallbacks for browsers that can't parse color-mix()
-  --surface-ground:   #faf7fd;
-  --surface-ground:   color-mix(in srgb, var(--brand-500) 3%, #ffffff);
-  --surface-section:  #f3edf9;
-  --surface-section:  color-mix(in srgb, var(--brand-500) 6%, #ffffff);
-  --surface-card:     rgba(255, 255, 255, 0.70);
-  --surface-overlay:  rgba(245, 240, 250, 0.94);
-  --surface-overlay:  color-mix(in srgb, var(--brand-500) 6%, rgba(255, 255, 255, 0.94));
-  --surface-elevated: rgba(255, 255, 255, 0.80);
+  // Surfaces
+  --surface-ground:   #f3f3f5;
+  --surface-card:     color-mix(in srgb, #ffffff 62%, transparent);
+  --surface-overlay:  color-mix(in srgb, #ffffff 80%, transparent);
+  --surface-elevated: color-mix(in srgb, #ffffff 80%, transparent);
+
+  // Solid surfaces for performance mode and reduced motion
+  --sidebar-solid:  color-mix(in srgb, #fbfbfc 60%, #f3f3f5);
+  --toolbar-solid:  #f3f3f5;
+  --elevated-solid: color-mix(in srgb, #ffffff 80%, #f3f3f5);
+  --dropdown-solid: color-mix(in srgb, #ffffff 97%, #f3f3f5);
+  --overlay-solid:  color-mix(in srgb, #ffffff 80%, #f3f3f5);
 
   // Glass
-  --glass-bg:           rgba(255, 255, 255, 0.50);
-  --glass-bg-hover:     rgba(255, 255, 255, 0.65);
-  --glass-bg-active:    rgba(255, 255, 255, 0.75);
-  --glass-border:       rgba(var(--accent-rgb), 0.10);
-  --glass-border-hover: rgba(var(--accent-rgb), 0.20);
-  --glass-shadow:       0 8px 32px rgba(var(--accent-rgb), 0.06);
+  --glass-bg:           color-mix(in srgb, #ffffff 62%, transparent);
+  --glass-bg-hover:     color-mix(in srgb, #ffffff 80%, transparent);
+  --glass-bg-active:    color-mix(in srgb, #ffffff 92%, transparent);
+  --glass-border:       color-mix(in srgb, #0a0a0a 11%, transparent);
+  --glass-border-hover: color-mix(in srgb, #0a0a0a 20.9%, transparent);
+  --glass-shadow:       inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 32px color-mix(in srgb, #171717 9%, transparent);
 
   // Text
-  --text-primary:   rgba(12, 6, 20, 0.90);
-  --text-secondary: rgba(12, 6, 20, 0.76);
-  --text-tertiary:  rgba(12, 6, 20, 0.68);
+  --text-primary:   #171717;
+  --text-secondary: #404040;
+  --text-tertiary:  #525252;
   --text-disabled:  rgba(12, 6, 20, 0.35);
   --text-inverse:   rgba(255, 255, 255, 0.95);
 
@@ -214,60 +225,66 @@
   --color-info-text:    #1d4ed8;
 
   // Primary
-  --color-primary:        var(--brand-600);
-  --color-primary-hover:  var(--brand-700);
-  --color-primary-active: var(--brand-800);
+  --color-primary:        var(--brand-700);
+  --color-primary-hover:  var(--brand-900);
+  --color-primary-active: var(--brand-900);
   --color-primary-text:   #ffffff;
-  --color-primary-solid:        var(--brand-600);
-  --color-primary-solid-hover:  var(--brand-700);
+  --color-primary-solid:        var(--brand-700);
+  --color-primary-solid-hover:  var(--brand-800);
   --color-primary-solid-active: var(--brand-800);
-  --color-primary-fg:           var(--brand-700);
-  --color-primary-subtle: rgba(var(--accent-rgb), 0.08);
+  --color-primary-fg:           var(--brand-900);
+  --color-primary-subtle:       rgba(var(--accent-rgb), 0.08);
+  --outcome-removed:            var(--brand-900);
 
-  // Sidebar (light theme): light accent-tinted background with dark text
-  --sidebar-bg:          linear-gradient(180deg, var(--brand-50) 0%, var(--brand-100) 100%);
-  --sidebar-border:      var(--divider);
-  --sidebar-item-text:   rgba(12, 6, 20, 0.70);
-  --sidebar-item-hover:  rgba(var(--accent-rgb), 0.10);
+  // Sidebar
+  --sidebar-bg:          linear-gradient(180deg, color-mix(in srgb, #fbfbfc 60%, transparent), color-mix(in srgb, #fbfbfc 60%, transparent));
+  --sidebar-border:      color-mix(in srgb, #0a0a0a 9.9%, transparent);
+  --sidebar-item-text:   #404040;
+  --sidebar-item-hover:  color-mix(in srgb, #404040 10%, transparent);
   --sidebar-item-active: rgba(var(--accent-rgb), 0.18);
-  --sidebar-item-active-text: rgba(12, 6, 20, 0.95);
-  --sidebar-section-label:    rgba(12, 6, 20, 0.62);
-  --sidebar-section-label-hover: rgba(12, 6, 20, 0.80);
+  --sidebar-item-active-text: #0a0a0a;
+  --sidebar-section-label:    #525252;
+  --sidebar-section-label-hover: #404040;
+  --sidebar-item-active-bg: linear-gradient(90deg, color-mix(in srgb, var(--brand-500) 24%, #ffffff), color-mix(in srgb, var(--brand-500) 12%, #ffffff));
+  --sidebar-item-active-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-500) 40%, #ffffff), 0 0 20px rgba(var(--accent-rgb), 0.1);
+  --sidebar-item-active-icon: var(--brand-700);
+  --sidebar-blur: blur(24px) saturate(1.3);
 
   // Toolbar
-  --toolbar-bg:     rgba(255, 255, 255, 0.65);
-  --toolbar-border: rgba(var(--accent-rgb), 0.10);
+  --toolbar-bg:     color-mix(in srgb, #f3f3f5 50%, transparent);
+  --toolbar-border: color-mix(in srgb, #0a0a0a 9.9%, transparent);
+  --toolbar-line:   linear-gradient(90deg, transparent, color-mix(in srgb, #0a0a0a 17.6%, transparent), transparent);
 
   // Recessed: nested tiles sit as a tint under the card that holds them
-  --surface-inset:      rgba(var(--accent-rgb), 0.05);
-  --surface-inset-hover: rgba(var(--accent-rgb), 0.09);
+  --surface-inset:      color-mix(in srgb, #0a0a0a 2.5%, transparent);
+  --surface-inset-hover: color-mix(in srgb, #0a0a0a 1.7%, transparent);
 
   // Input
-  --input-bg:           rgba(255, 255, 255, 0.60);
-  --input-bg-hover:     rgba(255, 255, 255, 0.75);
-  --input-border:       rgba(var(--accent-rgb), 0.15);
-  --input-border-hover: rgba(var(--accent-rgb), 0.25);
-  --input-border-focus: var(--brand-600);
-  --input-placeholder:  rgba(12, 6, 20, 0.58);
+  --input-bg:           #ffffff;
+  --input-bg-hover:     #ffffff;
+  --input-border:       color-mix(in srgb, #0a0a0a 16.5%, transparent);
+  --input-border-hover: color-mix(in srgb, #0a0a0a 26.4%, transparent);
+  --input-border-focus: var(--brand-700);
+  --input-placeholder:  #525252;
   --input-text:         var(--text-primary);
 
   // Scrollbar
   --scrollbar-track:       transparent;
-  --scrollbar-thumb:       rgba(var(--accent-rgb), 0.50);
-  --scrollbar-thumb-hover: rgba(var(--accent-rgb), 0.75);
+  --scrollbar-thumb:       color-mix(in srgb, #525252 45%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, #525252 70%, transparent);
 
   // Dropdown
-  --dropdown-bg: rgba(255, 255, 255, 0.97);
+  --dropdown-bg: color-mix(in srgb, #ffffff 97%, transparent);
 
   // Divider
-  --divider: rgba(var(--accent-rgb), 0.10);
+  --divider: color-mix(in srgb, #0a0a0a 11%, transparent);
 
   // Focus ring
   --toggle-border:    rgba(12, 6, 20, 0.45);
   --toggle-thumb-off: rgba(12, 6, 20, 0.55);
   --toggle-thumb-on:  #ffffff;
 
-  --focus-ring: var(--brand-600);
+  --focus-ring: var(--brand-700);
   --focus-ring-offset: var(--surface-ground);
 
   // Sportarr badge: its logo is black and white, so the badge color follows the theme
@@ -277,24 +294,27 @@
   --badge-lidarr-rgb:   4, 120, 87;
   --badge-chaptarr-rgb: 185, 28, 28;
 
-  // Logo body color: white on light theme so it blends into the light sidebar —
-  // only the accent-colored parts of the logo read against the background.
+  // Logo body color: white on light theme so it blends into the light sidebar,
+  // only the accent-colored parts read against the background.
   --logo-fg: #ffffff;
 
-  // Logo accent color (follows --color-primary; overridden for 'default' preset to
-  // restore the original darker purple).
+  // Logo accent color follows the active accent; the default preset overrides it.
   --logo-accent: var(--color-primary);
+  --logo-filter: none;
 
-  // Sidebar fade gradient (bottom of nav scroll area)
+  // Overlay surfaces
+  --backdrop-bg: rgba(0, 0, 0, 0.3);
+  --overlay-blur: blur(28px) saturate(1.5);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, #0a0a0a 24.2%, transparent), transparent 50%, color-mix(in srgb, #0a0a0a 15.4%, transparent));
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, var(--brand-400) 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, var(--brand-400) 9.1%, transparent), transparent 70%);
+
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2), 0 1px 2px rgba(0, 0, 0, 0.2);
 
   // Ambient orbs (stronger for light backgrounds; retint with accent)
-  --orb-opacity: 0.35;
-  --orb-1: #7739e3;
-  --orb-1: color-mix(in srgb, var(--brand-700) 67%, var(--brand-500));
-  --orb-2: #8a55f1;
-  --orb-2: color-mix(in srgb, var(--brand-600) 67%, var(--brand-400));
-  --orb-3: #6b34cb;
-  --orb-3: color-mix(in srgb, var(--brand-800) 67%, var(--brand-500));
+  --orb-opacity: 0.38;
+  --orb-1: var(--brand-400);
+  --orb-2: var(--brand-400);
+  --orb-3: var(--brand-300);
   --orb-layers:
     radial-gradient(circle 700px at calc(100% - 270px) 270px,
       color-mix(in srgb, var(--orb-1) 78.3%, transparent),

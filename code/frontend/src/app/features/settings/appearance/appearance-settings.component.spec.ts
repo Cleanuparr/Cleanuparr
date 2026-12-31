@@ -4,6 +4,9 @@ import {
   ACCENT_PRESETS,
   ACCENT_PRESET_HEX,
   Accent,
+  LOOKS,
+  Look,
+  Theme,
   ThemePreference,
   ThemeService,
 } from '@core/services/theme.service';
@@ -13,11 +16,14 @@ import { AppearanceSettingsComponent } from './appearance-settings.component';
 function createThemeService() {
   return {
     preference: signal<ThemePreference>('system'),
+    theme: signal<Theme>('dark'),
     accent: signal<Accent>('default'),
-    customAccent: signal<string>('#8b5cf6'),
+    customAccent: signal<string>('#8f45e6'),
+    look: signal<Look>('accent-light'),
     setTheme: vi.fn(),
     setAccent: vi.fn(),
     setCustomAccent: vi.fn(),
+    setLook: vi.fn(),
   };
 }
 
@@ -43,7 +49,11 @@ function setup(): Setup {
 }
 
 function themeOptions(fixture: ComponentFixture<AppearanceSettingsComponent>): HTMLButtonElement[] {
-  return Array.from(fixture.nativeElement.querySelectorAll('.theme-option'));
+  return Array.from(fixture.nativeElement.querySelectorAll('.theme-option:not(.look-option)'));
+}
+
+function lookOptions(fixture: ComponentFixture<AppearanceSettingsComponent>): HTMLButtonElement[] {
+  return Array.from(fixture.nativeElement.querySelectorAll('.look-option'));
 }
 
 describe('AppearanceSettingsComponent', () => {
@@ -120,6 +130,61 @@ describe('AppearanceSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(themeService.setAccent).toHaveBeenCalledWith('green');
+  });
+
+  it('renders the four look options with labels', () => {
+    const { fixture } = setup();
+
+    const labels = lookOptions(fixture).map((button) => button.textContent?.trim());
+
+    expect(labels.length).toBe(LOOKS.length);
+    expect(labels).toEqual(['Clear glass', 'Accent light', 'Accent edges', 'Cool slate']);
+  });
+
+  it('exposes the active look through aria-pressed and the active class', () => {
+    const { fixture, themeService } = setup();
+
+    const options = lookOptions(fixture);
+    const accentLight = options[LOOKS.indexOf('accent-light')];
+    const coolSlate = options[LOOKS.indexOf('cool-slate')];
+    expect(accentLight.getAttribute('aria-pressed')).toBe('true');
+    expect(accentLight.classList).toContain('theme-option--active');
+    expect(coolSlate.getAttribute('aria-pressed')).toBe('false');
+
+    themeService.look.set('cool-slate');
+    fixture.detectChanges();
+
+    expect(coolSlate.getAttribute('aria-pressed')).toBe('true');
+    expect(accentLight.getAttribute('aria-pressed')).toBe('false');
+    expect(accentLight.classList).not.toContain('theme-option--active');
+  });
+
+  it('calls setLook with the clicked look', () => {
+    const { fixture, themeService } = setup();
+
+    const coolSlate = lookOptions(fixture)[LOOKS.indexOf('cool-slate')];
+    coolSlate.click();
+    fixture.detectChanges();
+
+    expect(themeService.setLook).toHaveBeenCalledWith('cool-slate');
+  });
+
+  it('renders look previews for the active theme with the accent color', () => {
+    const { fixture, themeService } = setup();
+
+    const previews = Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll('.look-option__preview'),
+    );
+    expect(previews.length).toBe(LOOKS.length);
+
+    const component = fixture.componentInstance;
+    expect(component.lookPreview('accent-light')).toContain('#121213');
+    expect(component.lookPreview('accent-light')).toContain('var(--brand-500)');
+
+    themeService.theme.set('light');
+    fixture.detectChanges();
+
+    expect(component.lookPreview('accent-light')).toContain('#f3f3f5');
   });
 
   it('uses the registered preset hex colors for the swatch dots', () => {

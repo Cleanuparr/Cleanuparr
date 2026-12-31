@@ -8,6 +8,11 @@
 
 .drawer {
   @include glass('elevated');
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  background-image: var(--overlay-sheen);
+  background-size: auto;
+  background-repeat: no-repeat;
 
   position: relative;
   width: var(--drawer-width);
