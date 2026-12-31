@@ -19,6 +19,7 @@ import {
   enableDownloadCleaner,
   isTorrentPresent,
   prepareQBit,
+  requireOk,
   resetQBitWorkspace,
   restoreDownloadCleaner,
   runCleanup,
@@ -56,7 +57,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     if (sonarrConfigRes.ok) {
       const sonarrConfig = (await sonarrConfigRes.json()) as { instances?: Array<{ id: string }> };
       for (const instance of sonarrConfig.instances ?? []) {
-        await deleteArrInstance(token, 'sonarr', instance.id);
+        await requireOk(deleteArrInstance(token, 'sonarr', instance.id), 'deleteArrInstance', true);
       }
     }
 
@@ -92,7 +93,10 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => arr.resetMappings(),
-      () => (arrInstanceId ? deleteArrInstance(token, 'sonarr', arrInstanceId) : Promise.resolve()),
+      () =>
+        arrInstanceId
+          ? requireOk(deleteArrInstance(token, 'sonarr', arrInstanceId), 'deleteArrInstance', true)
+          : Promise.resolve(),
       () => deleteClient(token, clientId),
       () => restoreDownloadCleaner(token, previousCleaner),
     ]);
@@ -138,5 +142,55 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
 
     expect(await isTorrentPresent(qbit, control.infoHash), 'the torrent absent from the arr queue survived').toBe(false);
     expect(await isTorrentPresent(qbit, keep.infoHash), 'the torrent still in the arr queue was removed').toBe(true);
+  });
+
+  test('keeps a torrent a Radarr queue lists while removing a control', async () => {
+    test.setTimeout(120_000);
+
+    const radarrApiKey = 'e2e-radarr-arr-queue-key';
+    const radarrRes = await createArrInstance(token, 'radarr', {
+      name: 'radarr arr queue guard e2e',
+      url: TEST_CONFIG.mocks.arrUrl,
+      apiKey: radarrApiKey,
+      version: 3,
+    });
+    expect(radarrRes.status, `createArrInstance(radarr): ${radarrRes.status}`).toBeLessThan(300);
+    const radarrInstanceId = (await radarrRes.json()).id as string;
+
+    try {
+      ruleId = await addSeedingRule(token, clientId, {
+        name: 'arr queue radarr control rule',
+        categories: [CATEGORY],
+        maxSeedTime: 0,
+      });
+
+      const keep = await addTorrent('arr-queue-radarr-keep');
+      const control = await addTorrent('arr-queue-radarr-control');
+
+      await arr.resetMappings();
+      const radarrQueueStub = ArrStubs.arrQueueStub([
+        {
+          id: 7002,
+          title: 'arr-queue-radarr-keep',
+          status: 'downloading',
+          trackedDownloadStatus: 'ok',
+          trackedDownloadState: 'downloading',
+          downloadId: keep.infoHash,
+          protocol: 'torrent',
+        },
+      ]);
+      radarrQueueStub.priority = 1;
+      radarrQueueStub.request.headers = { 'X-Api-Key': { equalTo: radarrApiKey } };
+      const sonarrEmptyQueueStub = ArrStubs.arrQueueStub([]);
+      sonarrEmptyQueueStub.priority = 2;
+      await arr.stubMany([ArrStubs.arrHealthStub(), radarrQueueStub, sonarrEmptyQueueStub]);
+
+      await runJob(token, 'DownloadCleaner');
+
+      expect(await isTorrentPresent(qbit, control.infoHash), 'the torrent absent from the Radarr queue survived').toBe(false);
+      expect(await isTorrentPresent(qbit, keep.infoHash), 'the torrent still in the Radarr queue was removed').toBe(true);
+    } finally {
+      await requireOk(deleteArrInstance(token, 'radarr', radarrInstanceId), 'deleteArrInstance', true);
+    }
   });
 });

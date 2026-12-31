@@ -21,6 +21,9 @@ import {
 } from '../helpers/download-cleaner';
 import { buildFolderTorrent } from '../helpers/torrent-fixtures';
 import { mkdirShared } from '../helpers/shared-volume';
+import { DownloadClientStubs } from '../helpers/mocks';
+import { WireMockClient } from '../helpers/mocks/wiremock-client';
+import { TEST_CONFIG } from '../helpers/test-config';
 import { QBittorrentDriver } from '../helpers/torrent-clients/qbittorrent';
 import { TransmissionDriver } from '../helpers/torrent-clients/transmission';
 import { test, expect } from '@playwright/test';
@@ -32,6 +35,7 @@ const TR_HOST = join(HOST_DOWNLOADS, 'transmission', TR_SLUG);
 
 const qbit = new QBittorrentDriver();
 const transmission = new TransmissionDriver();
+const brokenClient = new WireMockClient(TEST_CONFIG.mocks.downloadClientAdminUrl);
 
 test.describe.serial('Download Cleaner with two download clients', () => {
   let token: string;
@@ -156,5 +160,73 @@ test.describe.serial('Download Cleaner with two download clients', () => {
         timeout: 30_000,
       })
       .toBeGreaterThanOrEqual(1);
+  });
+
+  test('continues with the next client when one fails to list torrents', async ({}, testInfo) => {
+    test.setTimeout(120_000);
+
+    let brokenClientId: string | undefined;
+    let workingClientId: string | undefined;
+    let ruleId: string | undefined;
+
+    try {
+      await brokenClient.resetAll();
+      await brokenClient.stubMany([
+        DownloadClientStubs.qbitLoginOkStub(),
+        DownloadClientStubs.qbitVersionStub(),
+        {
+          request: { method: 'GET', urlPath: '/api/v2/torrents/info' },
+          response: { status: 500, body: 'broken' },
+        },
+      ]);
+
+      const brokenRes = await createDownloadClient(token, {
+        enabled: true,
+        name: 'qBittorrent broken list multi client e2e',
+        typeName: 'qBittorrent',
+        host: TEST_CONFIG.mocks.downloadClientUrl,
+        username: 'admin',
+        password: 'adminadmin',
+      });
+      expect(brokenRes.status).toBeLessThan(300);
+      brokenClientId = (await brokenRes.json()).id;
+
+      workingClientId = await createCleanerQBitClient(token, qbit, 'qBittorrent loop control e2e');
+      ruleId = await addSeedingRule(token, workingClientId, {
+        name: 'multi client failure control',
+        categories: ['multi-failure'],
+        maxSeedTime: 0,
+        action: 'Delete',
+        deleteSourceFiles: false,
+      });
+
+      const torrent = await addSeedingTorrent(qbit, {
+        hostSavePath: QBIT_HOST,
+        clientSavePath: `/downloads/${QBIT_SLUG}`,
+        name: 'multi-client-failure-control',
+        category: 'multi-failure',
+        announce: DEAD_ANNOUNCE,
+      });
+
+      await runJob(token, 'DownloadCleaner');
+
+      await expect
+        .poll(() => isTorrentPresent(qbit, torrent.infoHash), {
+          message: 'the reachable client was not processed after the failing client',
+          timeout: 30_000,
+        })
+        .toBe(false);
+      expect(
+        await brokenClient.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/info' }),
+        'the failing client was never asked for its torrents',
+      ).not.toHaveLength(0);
+    } finally {
+      await runCleanup(testInfo, [
+        () => deleteRule(token, ruleId),
+        () => deleteClient(token, workingClientId),
+        () => deleteClient(token, brokenClientId),
+        () => brokenClient.resetAll(),
+      ]);
+    }
   });
 });

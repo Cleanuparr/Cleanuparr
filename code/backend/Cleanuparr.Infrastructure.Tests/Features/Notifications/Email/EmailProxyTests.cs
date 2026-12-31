@@ -1,8 +1,12 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Email;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration.General;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
@@ -117,5 +121,102 @@ public class EmailProxyTests
         await Should.ThrowAsync<EmailException>(first);
         await Should.ThrowAsync<EmailException>(second);
         contextsCreated.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task SendNotification_ConfiguredStartTlsWithoutServerSupport_Throws()
+    {
+        using TestSmtpServer server = new(supportStartTls: false, advertiseAuth: false);
+        EmailConfig config = new()
+        {
+            Host = "127.0.0.1",
+            Port = server.Port,
+            Encryption = EmailEncryption.Always,
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            await Should.ThrowAsync<NotSupportedException>(() => proxy.SendNotification(CreatePayload(), config));
+        }
+    }
+
+    [Fact]
+    public async Task SendNotification_WithUsername_AuthenticatesBeforeSending()
+    {
+        using TestSmtpServer server = new(supportStartTls: false, advertiseAuth: true);
+        EmailConfig config = new()
+        {
+            Host = "127.0.0.1",
+            Port = server.Port,
+            Encryption = EmailEncryption.Never,
+            Username = "user",
+            Password = "secret",
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            await proxy.SendNotification(CreatePayload(), config);
+        }
+
+        server.SawAuth.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SendNotification_WithUntrustedCertificate_Throws()
+    {
+        using TestSmtpServer server = new(supportStartTls: true, advertiseAuth: false, CreateSelfSignedCertificate());
+        EmailConfig config = new()
+        {
+            Host = "127.1",
+            Port = server.Port,
+            Encryption = EmailEncryption.Always,
+            From = "cleanuparr@example.com",
+            To = ["admin@example.com"],
+        };
+        config.Validate();
+
+        using DataContext seed = TestDataContextFactory.Create();
+        GeneralConfig general = await seed.GeneralConfigs.FirstAsync();
+        general.HttpCertificateValidation = CertificateValidationType.Enabled;
+        await seed.SaveChangesAsync();
+        (EmailProxy proxy, ServiceProvider provider) = CreateProxy(seed);
+        await using (provider)
+        {
+            EmailException exception = await Should.ThrowAsync<EmailException>(() => proxy.SendNotification(CreatePayload(), config));
+            exception.InnerException.ShouldBeOfType<SslHandshakeException>();
+        }
+    }
+
+    private static X509Certificate2 CreateSelfSignedCertificate()
+    {
+        using RSA rsa = RSA.Create(2048);
+        CertificateRequest request = new("CN=cleanuparr-test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using X509Certificate2 certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pfx), password: null);
+    }
+
+    private static (EmailProxy Proxy, ServiceProvider Provider) CreateProxy(DataContext seed)
+    {
+        DbContextOptions<DataContext> options = new DbContextOptionsBuilder<DataContext>()
+            .UseSqlite(seed.Database.GetDbConnection())
+            .Options;
+        ServiceCollection services = new();
+        services.AddScoped(_ => new DataContext(options));
+        ServiceProvider provider = services.BuildServiceProvider();
+        EmailProxy proxy = new(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new CertificateValidationService(NullLogger<CertificateValidationService>.Instance),
+            NullLogger<EmailProxy>.Instance);
+        return (proxy, provider);
     }
 }

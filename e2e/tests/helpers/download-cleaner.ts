@@ -61,7 +61,7 @@ export interface AddSeedingOptions {
   isPrivate?: boolean;
 }
 
-async function requireOk(request: Promise<Response>, action: string, allowMissing = false): Promise<void> {
+export async function requireOk(request: Promise<Response>, action: string, allowMissing = false): Promise<void> {
   const res = await request;
   if (!res.ok && !(allowMissing && res.status === 404)) {
     throw new Error(`${action}: ${res.status} ${await res.text()}`);

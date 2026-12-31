@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
@@ -9,6 +10,8 @@ import { QueueCleanerConfig } from '@shared/models/queue-cleaner-config.model';
 import { SlowRule, StallRule } from '@shared/models/queue-rule.model';
 import { PatternMode, QueueRuleContentType, ScheduleUnit, TorrentPrivacyType } from '@shared/models/enums';
 import { QueueCleanerComponent } from './queue-cleaner.component';
+import { StallRuleModalComponent } from './stall-rule-modal.component';
+import { SlowRuleModalComponent } from './slow-rule-modal.component';
 
 const CONFIG: QueueCleanerConfig = {
   enabled: true,
@@ -316,6 +319,38 @@ describe('QueueCleanerComponent', () => {
 
     expect(api.getStallRules).toHaveBeenCalledTimes(2);
     expect(component.stallRules()).toEqual([]);
+  });
+
+  it('reloads the stall rules when the stall rule modal emits saved', () => {
+    const { fixture, component, api } = setup();
+
+    component.openStallModal();
+    fixture.detectChanges();
+    api.state.stall = [];
+    const modal: StallRuleModalComponent = fixture.debugElement.query(
+      By.directive(StallRuleModalComponent),
+    ).componentInstance;
+    modal.saved.emit();
+    fixture.detectChanges();
+
+    expect(api.getStallRules).toHaveBeenCalledTimes(2);
+    expect(component.stallRules()).toEqual([]);
+  });
+
+  it('reloads the slow rules when the slow rule modal emits saved', () => {
+    const { fixture, component, api } = setup();
+
+    component.openSlowModal();
+    fixture.detectChanges();
+    api.state.slow = [];
+    const modal: SlowRuleModalComponent = fixture.debugElement.query(
+      By.directive(SlowRuleModalComponent),
+    ).componentInstance;
+    modal.saved.emit();
+    fixture.detectChanges();
+
+    expect(api.getSlowRules).toHaveBeenCalledTimes(2);
+    expect(component.slowRules()).toEqual([]);
   });
 
   it('deletes a slow rule only once confirmed and reloads the list afterwards', async () => {

@@ -284,6 +284,9 @@ public class IntegrationTestFixture : IDisposable
         ArrQueueReader = Substitute.For<IArrQueueReader>();
         DownloadServiceFactory = Substitute.For<IDownloadServiceFactory>();
         BlocklistProvider = Substitute.For<IBlocklistProvider>();
+        LazyLibrarianService = Substitute.For<ILazyLibrarianService>();
+        LazyLibrarianServiceQC = Substitute.For<ILazyLibrarianEvaluator>();
+        LazyLibrarianServiceCB = Substitute.For<ILazyLibrarianEvaluator>();
         ForceImportService = Substitute.For<IForceImportService>();
         HardLinkFileService = Substitute.For<IHardLinkFileService>();
         NotificationPublisher = Substitute.For<INotificationPublisher>();

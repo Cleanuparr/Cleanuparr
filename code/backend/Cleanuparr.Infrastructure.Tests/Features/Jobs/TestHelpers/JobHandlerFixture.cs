@@ -203,6 +203,9 @@ public class JobHandlerFixture : IDisposable
         BlocklistProvider = Substitute.For<IBlocklistProvider>();
         HardLinkFileService = Substitute.For<IHardLinkFileService>();
         DryRunInterceptor = Substitute.For<IDryRunInterceptor>();
+        LazyLibrarianService = Substitute.For<ILazyLibrarianService>();
+        LazyLibrarianServiceQC = Substitute.For<ILazyLibrarianEvaluator>();
+        LazyLibrarianServiceCB = Substitute.For<ILazyLibrarianEvaluator>();
         ForceImportService = Substitute.For<IForceImportService>();
         Cache.Clear();
         TimeProvider = new FakeTimeProvider();
