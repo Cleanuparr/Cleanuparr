@@ -59,9 +59,9 @@ public partial class DelugeService
             return new EvaluateLookup(result, torrent);
         }
 
-        bool shouldRemove = contents?.Contents?.Count > 0;
+        bool shouldRemove = contents.Contents?.Count > 0;
 
-        ProcessFiles(contents?.Contents, (_, file) =>
+        ProcessFiles(contents.Contents, (_, file) =>
         {
             if (file.Priority > 0)
             {
