@@ -1837,6 +1837,7 @@ public class NotificationProvidersControllerTests : IDisposable
         result.ShouldBeOfType<OkObjectResult>();
         _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
             ((EmailConfig)dto.Configuration).Password == "smtp-secret"));
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -2595,6 +2596,7 @@ public class NotificationProvidersControllerTests : IDisposable
         result.ShouldBeOfType<OkObjectResult>();
         _providerFactory.Received().CreateProvider(Arg.Is<NotificationProviderDto>(dto =>
             ((EmailConfig)dto.Configuration).Password == "smtp-secret"));
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
