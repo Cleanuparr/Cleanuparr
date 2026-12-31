@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cleanuparr.Api.Features.DownloadClient.Contracts.Requests;
 using Cleanuparr.Api.Features.DownloadClient.Contracts.Responses;
 using Cleanuparr.Api.Features.DownloadClient.Controllers;
@@ -50,7 +51,9 @@ public class DownloadClientControllerTests : IDisposable
 
         // Assert
         var ok = result.ShouldBeOfType<OkObjectResult>();
-        ok.Value.ShouldNotBeNull();
+        List<DownloadClientConfigResponse>? clients = ok.Value!.GetType().GetProperty("clients")!.GetValue(ok.Value) as List<DownloadClientConfigResponse>;
+        clients.ShouldNotBeNull();
+        clients.ShouldBeEmpty();
     }
 
     [Fact]
@@ -901,6 +904,8 @@ public class DownloadClientControllerTests : IDisposable
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
+        JsonElement body = ResponseContract.Body(result);
+        body.GetProperty("responseTime").GetDouble().ShouldBe(123);
     }
 
     [Fact]

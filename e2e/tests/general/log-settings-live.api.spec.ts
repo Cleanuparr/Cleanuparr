@@ -20,15 +20,15 @@ test.describe('General: live log settings', () => {
     const originalLog = original.log as Record<string, unknown>;
 
     try {
+      // The logger deletes old files on its first write, so all limits are off before the old log exists.
+      await api.general.patch({
+        log: { ...originalLog, level: 'debug', archiveEnabled: false, retainedFileCount: 0, timeLimitHours: 0 },
+      });
       const seeded = appShell(
         `mkdir -p /config/logs && rm -f ${OLD_LOG} ${OLD_LOG}.gz && ` +
           `printf 'old log line\\n' > ${OLD_LOG} && touch -d '2 days ago' ${OLD_LOG}`,
       );
       expect(seeded.status, seeded.stderr).toBe(0);
-
-      await api.general.patch({
-        log: { ...originalLog, level: 'debug', archiveEnabled: false, timeLimitHours: 0 },
-      });
       await api.health.triggerCheck();
 
       expect(appShell(`test -f ${OLD_LOG}`).status).toBe(0);
@@ -54,8 +54,9 @@ test.describe('General: live log settings', () => {
         .poll(() => appShell(`test -e ${OLD_LOG}`).status !== 0, { timeout: 15_000 })
         .toBe(true);
     } finally {
-      appShell(`rm -f ${OLD_LOG} ${OLD_ARCHIVE}`);
+      const removed = appShell(`rm -f ${OLD_LOG} ${OLD_ARCHIVE}`);
       const restore = await api.general.updateConfig(original);
+      expect(removed.status, removed.stderr).toBe(0);
       expect(restore.ok).toBe(true);
     }
   });

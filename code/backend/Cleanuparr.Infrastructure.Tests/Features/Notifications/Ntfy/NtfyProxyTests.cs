@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Notifications.Ntfy;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -103,6 +104,7 @@ public class NtfyProxyTests
 
         // Assert
         _httpMessageHandler.CapturedRequests[0].Method.ShouldBe(HttpMethod.Post);
+        _httpMessageHandler.CapturedRequests[0].RequestUri.ShouldBe(new Uri("http://ntfy.local"));
     }
 
     [Fact]
@@ -116,7 +118,7 @@ public class NtfyProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     #endregion
@@ -148,7 +150,8 @@ public class NtfyProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig(NtfyAuthenticationType.BasicAuth));
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Basic");
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization
+            .ShouldBe(new AuthenticationHeaderValue("Basic", Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes("user:pass"))));
     }
 
     [Fact]
@@ -162,7 +165,8 @@ public class NtfyProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig(NtfyAuthenticationType.AccessToken));
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Bearer");
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization
+            .ShouldBe(new AuthenticationHeaderValue("Bearer", "token123"));
     }
 
     #endregion

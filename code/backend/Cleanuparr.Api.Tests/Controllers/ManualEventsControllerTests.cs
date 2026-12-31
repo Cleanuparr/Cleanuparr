@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cleanuparr.Api.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
@@ -67,6 +68,57 @@ public sealed class ManualEventsControllerTests : IDisposable
         ActionResult result = await _controller.ResolveManualEvent(Guid.NewGuid());
 
         result.ShouldBeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task GetManualEventStats_CountsResolvedUnresolvedAndSeverities()
+    {
+        _context.ManualEvents.AddRange(
+            new ManualEvent
+            {
+                Type = ManualEventType.RecurringDownload,
+                Message = "unresolved warning",
+                Severity = EventSeverity.Warning,
+                Timestamp = Now,
+                IsResolved = false,
+            },
+            new ManualEvent
+            {
+                Type = ManualEventType.SearchNotTriggered,
+                Message = "unresolved important",
+                Severity = EventSeverity.Important,
+                Timestamp = Now,
+                IsResolved = false,
+            },
+            new ManualEvent
+            {
+                Type = ManualEventType.RecurringDownload,
+                Message = "resolved warning",
+                Severity = EventSeverity.Warning,
+                Timestamp = Now,
+                IsResolved = true,
+                ResolvedAt = Now,
+            });
+        await _context.SaveChangesAsync();
+
+        ActionResult<object> result = await _controller.GetManualEventStats();
+
+        JsonElement body = JsonSerializer.SerializeToElement(result.Result.ShouldBeOfType<OkObjectResult>().Value);
+        body.GetProperty("TotalEvents").GetInt32().ShouldBe(3);
+        body.GetProperty("UnresolvedEvents").GetInt32().ShouldBe(2);
+        body.GetProperty("ResolvedEvents").GetInt32().ShouldBe(1);
+
+        Dictionary<string, int> bySeverity = body.GetProperty("EventsBySeverity").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("Severity").GetString()!, item => item.GetProperty("Count").GetInt32());
+        bySeverity.Count.ShouldBe(2);
+        bySeverity["Warning"].ShouldBe(2);
+        bySeverity["Important"].ShouldBe(1);
+
+        Dictionary<string, int> unresolvedBySeverity = body.GetProperty("UnresolvedBySeverity").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("Severity").GetString()!, item => item.GetProperty("Count").GetInt32());
+        unresolvedBySeverity.Count.ShouldBe(2);
+        unresolvedBySeverity["Warning"].ShouldBe(1);
+        unresolvedBySeverity["Important"].ShouldBe(1);
     }
 
     [Fact]

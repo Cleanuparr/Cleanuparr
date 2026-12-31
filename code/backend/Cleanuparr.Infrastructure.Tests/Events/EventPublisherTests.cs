@@ -464,6 +464,31 @@ public class EventPublisherTests : IDisposable
 
     #endregion
 
+    #region PublishStrike Tests
+
+    [Theory]
+    [InlineData(StrikeType.DeadTorrent, EventType.DeadTorrentStrike)]
+    [InlineData(StrikeType.Errored, EventType.ErroredStrike)]
+    public async Task PublishStrike_SavesExpectedEventType(StrikeType strikeType, EventType expectedEventType)
+    {
+        // Arrange
+        Guid strikeId = Guid.NewGuid();
+
+        // Act
+        await _publisher.PublishStrike(strikeType, 2, "abc123", "Test Item", strikeId);
+
+        // Assert
+        AppEvent savedEvent = await _context.Events.SingleAsync();
+        savedEvent.EventType.ShouldBe(expectedEventType);
+        savedEvent.Severity.ShouldBe(EventSeverity.Important);
+        savedEvent.StrikeId.ShouldBe(strikeId);
+        savedEvent.StrikeCount.ShouldBe(2);
+        savedEvent.ItemHash.ShouldBe("abc123");
+        savedEvent.ItemTitle.ShouldBe("Test Item");
+    }
+
+    #endregion
+
     #region PublishQueueItemDeleted Tests
 
     [Fact]

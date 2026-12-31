@@ -2,14 +2,17 @@ using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Events.Interfaces;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
+using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
+using Cleanuparr.Persistence.Models.State;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -68,13 +71,13 @@ public sealed class DeadTorrentServiceTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private void AddConfig(bool enabled = true, ushort maxStrikes = 3, bool useTag = false, List<string>? categories = null, bool ignoreSeeders = false)
+    private void AddConfig(bool enabled = true, ushort maxStrikes = 3, bool useTag = false, List<string>? categories = null, bool ignoreSeeders = false, string targetCategory = "cleanuparr-dead")
     {
         _dataContext.DeadTorrentConfigs.Add(new DeadTorrentConfig
         {
             DownloadClientConfigId = _clientConfig.Id,
             Enabled = enabled,
-            TargetCategory = "cleanuparr-dead",
+            TargetCategory = targetCategory,
             UseTag = useTag,
             MaxStrikes = maxStrikes,
             Categories = categories ?? ["movies"],
@@ -177,6 +180,51 @@ public sealed class DeadTorrentServiceTests : IDisposable
 
         await _downloadService.Received(1).ChangeCategoryInClientAsync(next, "cleanuparr-dead", false);
         await eventPublisher.Received(1).PublishCategoryChanged("movies", "cleanuparr-dead", false);
+    }
+
+    [Fact]
+    public async Task MaxStrikesFour_MovesOnFourthRunAndNotBefore()
+    {
+        AddConfig(maxStrikes: 4);
+        using EventsContext eventsContext = TestDataContextFactory.CreateEvents();
+        Guid jobRunId = Guid.NewGuid();
+        eventsContext.JobRuns.Add(new JobRun { Id = jobRunId, Type = JobType.QueueCleaner });
+        eventsContext.SaveChanges();
+        ContextProvider.SetJobRunId(jobRunId);
+
+        IDryRunInterceptor dryRunInterceptor = Substitute.For<IDryRunInterceptor>();
+        dryRunInterceptor.IsDryRunEnabled().Returns(false);
+        IEventPublisher eventPublisher = Substitute.For<IEventPublisher>();
+        eventPublisher
+            .PublishStrike(Arg.Any<StrikeType>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>())
+            .Returns(Task.CompletedTask);
+        Striker striker = new(Substitute.For<ILogger<Striker>>(), eventsContext, eventPublisher, dryRunInterceptor);
+        DeadTorrentService sut = new(_logger, _timeProvider, striker, _categoryChangeService);
+        ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
+
+        for (int run = 0; run < 3; run++)
+        {
+            await sut.ProcessAsync(_downloadService, [torrent], await _dataContext.LoadSettingsAsync(_downloadService));
+            await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
+        }
+
+        await sut.ProcessAsync(_downloadService, [torrent], await _dataContext.LoadSettingsAsync(_downloadService));
+
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
+    }
+
+    [Fact]
+    public async Task CustomTargetCategory_IsCreatedAndPassedToTheClient()
+    {
+        AddConfig(targetCategory: "custom-dead");
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(true);
+        ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
+
+        await ProcessAsync(_downloadService, [torrent]);
+
+        await _downloadService.Received(1).CreateCategoryAsync("custom-dead");
+        await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "custom-dead", false);
     }
 
     [Fact]

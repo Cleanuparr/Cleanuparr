@@ -40,6 +40,8 @@ test.describe('DownloadCleaner — unlinked config', () => {
 
   test('GET returns 404 for unknown client', async ({ api }) => {
     const res = await api.downloadCleaner.getUnlinkedConfig('00000000-0000-0000-0000-000000000000');
-    expect([404, 400]).toContain(res.status);
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.detail).toContain('not found');
   });
 });

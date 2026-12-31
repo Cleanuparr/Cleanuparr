@@ -69,6 +69,32 @@ public class QueueCleanerConfigControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateQueueCleanerConfig_AlreadyEnabledWithChangedCron_ReschedulesJob()
+    {
+        // Arrange
+        QueueCleanerConfig existing = await _dataContext.QueueCleanerConfigs.FirstAsync();
+        existing.Enabled = true;
+        existing.CronExpression = "0 0/5 * * * ?";
+        await _dataContext.SaveChangesAsync();
+
+        UpdateQueueCleanerConfigRequest request = new UpdateQueueCleanerConfigRequest
+        {
+            Enabled = true,
+            CronExpression = "0 30 * * * ?",
+            FailedImport = new FailedImportConfig(),
+            IgnoredDownloads = new List<string>(),
+        };
+
+        // Act
+        IActionResult result = await _controller.UpdateQueueCleanerConfig(request);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>();
+        await _jobManagementService.Received(1).StartJob(JobType.QueueCleaner, null, "0 30 * * * ?");
+        await _jobManagementService.DidNotReceive().StopJob(Arg.Any<JobType>());
+    }
+
+    [Fact]
     public async Task UpdateQueueCleanerConfig_Disabled_StopsJob()
     {
         // Arrange — pre-enable

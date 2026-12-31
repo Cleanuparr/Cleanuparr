@@ -46,4 +46,29 @@ public class DiscordProviderTests
         DateTimeOffset.Parse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             .ShouldBe(Now);
     }
+
+    [Fact]
+    public async Task SendNotificationAsync_AppliesConfiguredUsernameAndAvatarUrl()
+    {
+        DiscordConfig config = new()
+        {
+            Id = Guid.NewGuid(),
+            WebhookUrl = "https://discord.example.com/webhook",
+            Username = "Cleanuparr Bot",
+            AvatarUrl = "https://example.com/avatar.png",
+        };
+        DiscordProvider provider = new("TestDiscord", NotificationProviderType.Discord, config, _proxy, new FakeTimeProvider(Now));
+        NotificationContext context = new()
+        {
+            EventType = NotificationEventType.DownloadStopped,
+            Title = "Download stopped",
+            Description = "A torrent was removed",
+        };
+
+        await provider.SendNotificationAsync(context);
+
+        DiscordPayload payload = (DiscordPayload)_proxy.ReceivedCalls().Single().GetArguments()[0]!;
+        payload.Username.ShouldBe("Cleanuparr Bot");
+        payload.AvatarUrl.ShouldBe("https://example.com/avatar.png");
+    }
 }

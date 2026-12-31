@@ -1,12 +1,14 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events;
 using Cleanuparr.Infrastructure.Features.DryRun;
+using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -18,109 +20,96 @@ namespace Cleanuparr.Infrastructure.Tests.Events;
 /// </summary>
 public class EventCleanupServiceIntegrationTests : IDisposable
 {
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
     private readonly EventsContext _context;
+    private readonly DataContext _dataContext;
+    private readonly ServiceProvider _provider;
     private readonly ILogger<EventCleanupService> _logger;
-    private readonly IServiceProvider _serviceProvider;
-    private readonly string _dbName;
+    private readonly FakeTimeProvider _clock = new(Now);
+    private readonly EventCleanupService _service;
 
     public EventCleanupServiceIntegrationTests()
     {
-        _dbName = Guid.NewGuid().ToString();
-        var services = new ServiceCollection();
-
-        // Setup in-memory database
-        services.AddDbContext<EventsContext>(options =>
-            options.UseInMemoryDatabase(databaseName: _dbName));
-
-        _serviceProvider = services.BuildServiceProvider();
+        _context = TestEventsContextFactory.Create();
+        _dataContext = TestDataContextFactory.Create();
         _logger = Substitute.For<ILogger<EventCleanupService>>();
 
-        using var scope = _serviceProvider.CreateScope();
-        _context = scope.ServiceProvider.GetRequiredService<EventsContext>();
+        ServiceCollection services = new();
+        services.AddSingleton(_context);
+        services.AddSingleton(_dataContext);
+        services.AddSingleton(Substitute.For<IDryRunPurger>());
+        _provider = services.BuildServiceProvider();
+
+        _service = new EventCleanupService(
+            _logger,
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            _clock,
+            new DryRunActivity());
     }
 
     public void Dispose()
     {
-        using var scope = _serviceProvider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<EventsContext>();
-        context.Database.EnsureDeleted();
+        _provider.Dispose();
+        _dataContext.Dispose();
+        _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]
     public async Task CleanupService_PreservesRecentEvents()
     {
-        // Arrange - Add recent events (within retention period)
-        using (var scope = _serviceProvider.CreateScope())
+        _context.Events.Add(new AppEvent
         {
-            var context = scope.ServiceProvider.GetRequiredService<EventsContext>();
-
-            context.Events.Add(new AppEvent
-            {
-                Id = Guid.NewGuid(),
-                EventType = EventType.QueueItemDeleted,
-                Message = "Recent event 1",
-                Severity = EventSeverity.Information,
-                Timestamp = DateTime.UtcNow.AddDays(-5)
-            });
-            context.Events.Add(new AppEvent
-            {
-                Id = Guid.NewGuid(),
-                EventType = EventType.DownloadCleaned,
-                Message = "Recent event 2",
-                Severity = EventSeverity.Important,
-                Timestamp = DateTime.UtcNow.AddDays(-10)
-            });
-
-            await context.SaveChangesAsync();
-        }
-
-        // Verify events exist
-        using (var scope = _serviceProvider.CreateScope())
+            EventType = EventType.QueueItemDeleted,
+            Message = "Recent event",
+            Severity = EventSeverity.Information,
+            Timestamp = Now.AddDays(-5),
+        });
+        _context.Events.Add(new AppEvent
         {
-            var context = scope.ServiceProvider.GetRequiredService<EventsContext>();
-            var count = await context.Events.CountAsync();
-            count.ShouldBe(2);
-        }
+            EventType = EventType.DownloadCleaned,
+            Message = "Stale event",
+            Severity = EventSeverity.Important,
+            Timestamp = Now.AddDays(-400),
+        });
+        await _context.SaveChangesAsync();
+
+        await _service.PerformCleanupAsync();
+
+        List<AppEvent> remaining = await _context.Events.AsNoTracking().ToListAsync();
+        remaining.ShouldHaveSingleItem().Message.ShouldBe("Recent event");
     }
 
     [Fact]
     public async Task EventCleanupService_CanStartAndStop()
     {
-        // Arrange
-        var scopeFactory = _serviceProvider.GetRequiredService<IServiceScopeFactory>();
-        EventCleanupService service = new EventCleanupService(_logger, scopeFactory, TimeProvider.System, new DryRunActivity());
-        var cts = new CancellationTokenSource();
+        await _service.StartAsync(CancellationToken.None);
 
-        // Act
-        cts.CancelAfter(100);
-        await service.StartAsync(cts.Token);
+        Task executeTask = _service.ExecuteTask!;
+        executeTask.IsCompleted.ShouldBeFalse();
 
-        // Give some time for the service to process
-        await Task.Delay(150);
+        await _service.StopAsync(CancellationToken.None);
 
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert - the service should complete without throwing
-        true.ShouldBeTrue();
+        await executeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        executeTask.IsCompletedSuccessfully.ShouldBeTrue();
+        _logger.HasLogContaining(LogLevel.Information, "started").ShouldBeTrue();
+        _logger.HasLogContaining(LogLevel.Information, "stopped").ShouldBeTrue();
     }
 
     [Fact]
     public async Task EventCleanupService_HandlesExceptionsGracefully()
     {
-        // Arrange
-        // Note: In-memory provider doesn't support ExecuteDeleteAsync,
-        // so the cleanup will fail. This test verifies the service handles errors gracefully.
-        var scopeFactory = _serviceProvider.GetRequiredService<IServiceScopeFactory>();
-        EventCleanupService service = new EventCleanupService(_logger, scopeFactory, TimeProvider.System, new DryRunActivity());
-        var cts = new CancellationTokenSource();
+        using ServiceProvider emptyProvider = new ServiceCollection().BuildServiceProvider();
+        EventCleanupService service = new(
+            _logger,
+            emptyProvider.GetRequiredService<IServiceScopeFactory>(),
+            _clock,
+            new DryRunActivity());
 
-        // Act
-        cts.CancelAfter(100);
-        await service.StartAsync(cts.Token);
-        await Task.Delay(150);
-        await service.StopAsync(CancellationToken.None);
+        bool purgeFailed = await service.PerformCleanupAsync();
 
-        // Assert - the service should handle the error and continue (log it but not crash)
-        _logger.HasLogContainingAtLeastOnce(LogLevel.Error, "Failed to perform event cleanup").ShouldBeTrue();
+        purgeFailed.ShouldBeFalse();
+        _logger.HasLogContaining(LogLevel.Error, "Failed to perform event cleanup").ShouldBeTrue();
     }
 }

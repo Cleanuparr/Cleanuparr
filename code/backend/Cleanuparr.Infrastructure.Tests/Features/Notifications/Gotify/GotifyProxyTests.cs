@@ -122,7 +122,7 @@ public class GotifyProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("https://gotify.example.com/message?token=my-token");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldBe("https://gotify.example.com/message?token=my-token");
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class GotifyProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("https://gotify.example.com/message?token=my-token");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldBe("https://gotify.example.com/message?token=my-token");
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class GotifyProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]

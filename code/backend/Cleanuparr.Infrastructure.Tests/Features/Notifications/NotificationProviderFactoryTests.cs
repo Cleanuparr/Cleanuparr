@@ -334,7 +334,7 @@ public class NotificationProviderFactoryTests
     }
 
     [Fact]
-    public void CreateProvider_AppriseType_UsesCorrectProxy()
+    public async Task CreateProvider_AppriseType_UsesCorrectProxy()
     {
         // Arrange
         var config = new NotificationProviderDto
@@ -351,12 +351,20 @@ public class NotificationProviderFactoryTests
             }
         };
 
-        // Act
-        var provider = _factory.CreateProvider(config);
+        AppriseProvider provider = _factory.CreateProvider(config).ShouldBeOfType<AppriseProvider>();
 
-        // Assert - provider was created with the injected proxy
-        provider.ShouldNotBeNull();
-        // The proxy would be used when SendNotificationAsync is called
+        // Act
+        await provider.SendNotificationAsync(new NotificationContext
+        {
+            Title = "Test",
+            Description = "Test body"
+        });
+
+        // Assert
+        await _appriseProxy.Received(1).SendNotification(
+            Arg.Any<ApprisePayload>(),
+            Arg.Is<AppriseConfig>(sent => sent.Url == "http://apprise.example.com" && sent.Key == "testkey"));
+        await _appriseCliProxy.DidNotReceiveWithAnyArgs().SendNotification(default!, default!);
     }
 
     [Fact]

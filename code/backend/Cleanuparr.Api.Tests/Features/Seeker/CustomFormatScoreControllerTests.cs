@@ -2,8 +2,10 @@ using System.Text.Json;
 using Cleanuparr.Api.Features.Seeker.Contracts.Responses;
 using Cleanuparr.Api.Features.Seeker.Controllers;
 using Cleanuparr.Api.Tests.Features.Seeker.TestHelpers;
+using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
 using Microsoft.AspNetCore.Mvc;
@@ -69,7 +71,7 @@ public class CustomFormatScoreControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task GetCustomFormatScores_WithPageSizeAboveMaximum_ClampsToHundred()
+    public async Task GetCustomFormatScores_WithPageSizeAboveMaximum_ClampsToFiveHundred()
     {
         var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
         AddScoreEntry(radarr.Id, 1, "Movie A", currentScore: 100, cutoffScore: 500);
@@ -633,6 +635,76 @@ public class CustomFormatScoreControllerTests : IDisposable
         stats.Unmonitored.ShouldBe(0);
         stats.RecentUpgrades.ShouldBe(0);
         stats.PerInstanceStats.ShouldBeEmpty();
+    }
+
+    #endregion
+
+    #region GetInstances Tests
+
+    [Fact]
+    public async Task GetInstances_ReturnsTrackedInstancesWithTheirProfiles()
+    {
+        ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        ArrInstance sonarr = SeekerTestDataFactory.AddSonarrInstance(_dataContext);
+        AddScoreEntry(radarr.Id, 1, "Movie A", currentScore: 100, cutoffScore: 500, qualityProfileName: "HD");
+        AddScoreEntry(radarr.Id, 2, "Movie B", currentScore: 100, cutoffScore: 500, qualityProfileName: "UHD");
+        AddScoreEntry(radarr.Id, 3, "Movie C", currentScore: 100, cutoffScore: 500, qualityProfileName: "HD");
+        AddScoreEntry(sonarr.Id, 4, "Series", currentScore: 100, cutoffScore: 500, itemType: InstanceType.Sonarr, qualityProfileName: "SD");
+
+        IActionResult result = await _controller.GetInstances();
+
+        JsonElement instances = ResponseContract.Body(result).GetProperty("instances");
+        instances.GetArrayLength().ShouldBe(2);
+
+        JsonElement first = instances[0];
+        first.GetProperty("id").GetGuid().ShouldBe(radarr.Id);
+        first.GetProperty("name").GetString().ShouldBe("Test Radarr");
+        first.GetProperty("itemType").GetString().ShouldBe("Radarr");
+        first.GetProperty("qualityProfiles").EnumerateArray().Select(profile => profile.GetString()).ShouldBe(["HD", "UHD"]);
+
+        JsonElement second = instances[1];
+        second.GetProperty("id").GetGuid().ShouldBe(sonarr.Id);
+        second.GetProperty("name").GetString().ShouldBe("Test Sonarr");
+        second.GetProperty("itemType").GetString().ShouldBe("Sonarr");
+        second.GetProperty("qualityProfiles").EnumerateArray().Select(profile => profile.GetString()).ShouldBe(["SD"]);
+    }
+
+    #endregion
+
+    #region GetItemHistory Tests
+
+    [Fact]
+    public async Task GetItemHistory_ReturnsScoresNewestFirstForTheRequestedItem()
+    {
+        Guid instanceId = Guid.NewGuid();
+        DateTime older = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+        DateTime newer = new(2026, 1, 2, 10, 0, 0, DateTimeKind.Utc);
+        AddHistoryEntry(instanceId, externalItemId: 7, score: 100, recordedAt: older, episodeId: 2, cutoffScore: 500);
+        AddHistoryEntry(instanceId, externalItemId: 7, score: 250, recordedAt: newer, episodeId: 2, cutoffScore: 500);
+        AddHistoryEntry(instanceId, externalItemId: 7, score: 999, recordedAt: newer, episodeId: 3, cutoffScore: 500);
+        AddHistoryEntry(instanceId, externalItemId: 8, score: 999, recordedAt: newer, episodeId: 2, cutoffScore: 500);
+
+        IActionResult result = await _controller.GetItemHistory(instanceId, itemId: 7, episodeId: 2);
+
+        JsonElement entries = ResponseContract.Body(result).GetProperty("entries");
+        entries.GetArrayLength().ShouldBe(2);
+        entries[0].GetProperty("score").GetInt32().ShouldBe(250);
+        entries[0].GetProperty("cutoffScore").GetInt32().ShouldBe(500);
+        entries[0].GetProperty("recordedAt").GetDateTimeOffset().ShouldBe(new DateTimeOffset(newer));
+        entries[1].GetProperty("score").GetInt32().ShouldBe(100);
+        entries[1].GetProperty("recordedAt").GetDateTimeOffset().ShouldBe(new DateTimeOffset(older));
+    }
+
+    [Fact]
+    public async Task GetItemHistory_UnknownItem_ReturnsNoEntries()
+    {
+        Guid instanceId = Guid.NewGuid();
+        AddHistoryEntry(instanceId, externalItemId: 7, score: 100, recordedAt: new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc));
+
+        IActionResult result = await _controller.GetItemHistory(instanceId, itemId: 42);
+
+        JsonElement entries = ResponseContract.Body(result).GetProperty("entries");
+        entries.GetArrayLength().ShouldBe(0);
     }
 
     #endregion

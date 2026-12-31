@@ -156,34 +156,49 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     [Fact, TestPriority(8)]
     public async Task Login_BruteForce_ReturnsRetryAfter()
     {
-        // Make multiple failed attempts
-        for (int i = 0; i < 3; i++)
-        {
-            await _client.PostAsJsonAsync("/api/auth/login", new
-            {
-                username = "admin",
-                password = "WrongPassword!"
-            });
-        }
+        await ResetLoginAttemptsAsync();
 
-        var response = await _client.PostAsJsonAsync("/api/auth/login", new
+        HttpResponseMessage failed = await _client.PostAsJsonAsync("/api/auth/login", new
         {
             username = "admin",
             password = "WrongPassword!"
         });
 
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        failed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        JsonElement failedBody = await failed.Content.ReadFromJsonAsync<JsonElement>();
+        failedBody.GetProperty("retryAfterSeconds").GetInt32().ShouldBe(2);
 
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        using (IServiceScope scope = _factory.Services.CreateScope())
         {
-            body.GetProperty("retryAfterSeconds").GetInt32().ShouldBeGreaterThan(0);
+            UsersContext context = scope.ServiceProvider.GetRequiredService<UsersContext>();
+            DateTimeOffset lockoutEnd = DateTimeOffset.UtcNow.AddSeconds(30);
+            await context.Users.ExecuteUpdateAsync(setters => setters
+                .SetProperty(user => user.LockoutEnd, (DateTimeOffset?)lockoutEnd));
         }
-        else
+
+        HttpResponseMessage locked = await _client.PostAsJsonAsync("/api/auth/login", new
         {
-            response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-            body.TryGetProperty("retryAfterSeconds", out var retry).ShouldBeTrue();
-            retry.GetInt32().ShouldBeGreaterThan(0);
-        }
+            username = "admin",
+            password = "WrongPassword!"
+        });
+
+        locked.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        JsonElement lockedBody = await locked.Content.ReadFromJsonAsync<JsonElement>();
+        int retryAfterSeconds = lockedBody.GetProperty("retryAfterSeconds").GetInt32();
+        retryAfterSeconds.ShouldBeGreaterThan(0);
+        locked.Headers.RetryAfter.ShouldNotBeNull();
+        locked.Headers.RetryAfter!.Delta.ShouldBe(TimeSpan.FromSeconds(retryAfterSeconds));
+
+        await ResetLoginAttemptsAsync();
+    }
+
+    private async Task ResetLoginAttemptsAsync()
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        UsersContext context = scope.ServiceProvider.GetRequiredService<UsersContext>();
+        await context.Users.ExecuteUpdateAsync(setters => setters
+            .SetProperty(user => user.FailedLoginAttempts, 0)
+            .SetProperty(user => user.LockoutEnd, (DateTimeOffset?)null));
     }
 
     [Fact, TestPriority(9)]

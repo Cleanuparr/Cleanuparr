@@ -99,7 +99,8 @@ public class QueueCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_LoadsStallRulesFromDatabase()
     {
         // Arrange
-        TestDataContextFactory.AddStallRule(_fixture.DataContext, enabled: true);
+        StallRule enabledRule = TestDataContextFactory.AddStallRule(_fixture.DataContext, enabled: true);
+        TestDataContextFactory.AddStallRule(_fixture.DataContext, name: "Disabled Stall Rule", enabled: false);
         TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -107,17 +108,25 @@ public class QueueCleanerTests : IDisposable
             .GetClient(Arg.Any<InstanceType>(), Arg.Any<float>())
             .Returns(mockArrClient);
 
+        List<StallRule>? loadedRules = null;
         _fixture.ArrQueueReader
             .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
-            .Returns([]);
+            .Returns(_ =>
+            {
+                loadedRules = ContextProvider.Get<List<StallRule>>(nameof(StallRule));
+                return [];
+            });
 
         var sut = CreateSut();
 
         // Act
         await sut.ExecuteAsync();
 
-        // Assert - no debug message about no active stall rules
-        _logger.HasNoLogContaining(LogLevel.Debug, "No active stall rules found").ShouldBeTrue();
+        // Assert
+        loadedRules.ShouldNotBeNull();
+        StallRule loadedRule = loadedRules.ShouldHaveSingleItem();
+        loadedRule.Id.ShouldBe(enabledRule.Id);
+        loadedRule.Name.ShouldBe("Test Stall Rule");
     }
 
     [Fact]
@@ -137,7 +146,8 @@ public class QueueCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_LoadsSlowRulesFromDatabase()
     {
         // Arrange
-        TestDataContextFactory.AddSlowRule(_fixture.DataContext, enabled: true);
+        SlowRule enabledRule = TestDataContextFactory.AddSlowRule(_fixture.DataContext, enabled: true, minSpeed: "1KB");
+        TestDataContextFactory.AddSlowRule(_fixture.DataContext, name: "Disabled Slow Rule", enabled: false, minSpeed: "1KB");
         TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -145,17 +155,25 @@ public class QueueCleanerTests : IDisposable
             .GetClient(Arg.Any<InstanceType>(), Arg.Any<float>())
             .Returns(mockArrClient);
 
+        List<SlowRule>? loadedRules = null;
         _fixture.ArrQueueReader
             .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
-            .Returns([]);
+            .Returns(_ =>
+            {
+                loadedRules = ContextProvider.Get<List<SlowRule>>(nameof(SlowRule));
+                return [];
+            });
 
         var sut = CreateSut();
 
         // Act
         await sut.ExecuteAsync();
 
-        // Assert - no debug message about no active slow rules
-        _logger.HasNoLogContaining(LogLevel.Debug, "No active slow rules found").ShouldBeTrue();
+        // Assert
+        loadedRules.ShouldNotBeNull();
+        SlowRule loadedRule = loadedRules.ShouldHaveSingleItem();
+        loadedRule.Id.ShouldBe(enabledRule.Id);
+        loadedRule.Name.ShouldBe("Test Slow Rule");
     }
 
     [Fact]
@@ -198,6 +216,37 @@ public class QueueCleanerTests : IDisposable
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(null, "http://sonarr:8989/")]
+    [InlineData("https://sonarr.example.com", "https://sonarr.example.com/")]
+    public async Task ExecuteAsync_UsesExternalOrInternalArrUrlInContext(string? externalUrl, string expectedUrl)
+    {
+        // Arrange
+        ArrInstance instance = TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        instance.ExternalUrl = externalUrl is null ? null : new Uri(externalUrl);
+        _fixture.DataContext.SaveChanges();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+
+        Uri? capturedUrl = null;
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                capturedUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.ArrInstanceUrl);
+                return [];
+            });
+
+        QueueCleanerJob sut = CreateSut();
+
+        // Act
+        await sut.ExecuteAsync();
+
+        // Assert
+        capturedUrl.ShouldBe(new Uri(expectedUrl));
+    }
 
     #region ProcessInstanceAsync Tests
 
@@ -1342,6 +1391,70 @@ public class QueueCleanerTests : IDisposable
         r.DeleteReason.ShouldBe(DeleteReason.FailedImport);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task ProcessInstanceAsync_PrivateFailedImport_RemoveFromClientFollowsDeletePrivate(bool deletePrivate, bool expectedRemoveFromClient)
+    {
+        // Arrange
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        QueueCleanerConfig queueCleanerConfig = _fixture.DataContext.QueueCleanerConfigs.First();
+        queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { DeletePrivate = deletePrivate, ChangeCategory = false };
+        _fixture.DataContext.SaveChanges();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        mockArrClient.IsRecordValid(Arg.Any<QueueRecord>()).Returns(true);
+        mockArrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
+        mockArrClient.ShouldRemoveFromQueue(
+            Arg.Any<InstanceType>(),
+            Arg.Any<QueueRecord>(),
+            Arg.Any<bool>(),
+            Arg.Any<short>()
+        ).Returns(true);
+
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Sonarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        QueueRecord queueRecord = new()
+        {
+            Id = 1,
+            DownloadId = "private-failed-import",
+            Title = "Private Failed Import",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 1
+        };
+
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .Returns([queueRecord]);
+
+        IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService
+            .FindQueueItemAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyList<string>>()
+            )
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false, IsPrivate = true }));
+
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(mockDownloadService);
+
+        QueueCleanerJob sut = CreateSut();
+
+        // Act
+        await sut.ExecuteAsync();
+
+        // Assert
+        QueueItemRemoveRequest r = _fixture.RemovalQueue.ShouldHaveSingle();
+        r.DeleteReason.ShouldBe(DeleteReason.FailedImport);
+        r.ArrTarget().RemoveFromClient.ShouldBe(expectedRemoveFromClient);
+    }
+
     [Fact]
     public async Task ProcessInstanceAsync_SkipsItem_WhenMissingContentId_AndProcessNoContentIdIsFalse()
     {
@@ -2022,11 +2135,7 @@ public class QueueCleanerTests : IDisposable
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
 
         var queueCleanerConfig = _fixture.DataContext.QueueCleanerConfigs.First();
-        // Set DeletePrivate = true so RemoveFromClient would be true without the ChangeCategory override.
-        // This makes the RemoveFromClient == false assertion below conclusive.
         queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { ChangeCategory = true, DeletePrivate = false };
-        // The gate prevents both flags being true at once; DeletePrivate stays false here, and
-        // IsPrivate=false from the mock makes removeFromClient resolve to !changeCategory.
         _fixture.DataContext.SaveChanges();
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -2063,9 +2172,7 @@ public class QueueCleanerTests : IDisposable
                 Arg.Any<string>(),
                 Arg.Any<List<string>>()
             )
-            // IsPrivate=false ensures the failed-import path computes
-            // removeFromClient = !changeCategory && (!IsPrivate || DeletePrivate) = !changeCategory && true.
-            // So RemoveFromClient == false in the assertion is only satisfiable due to changeCategory=true.
+            // IsPrivate=false makes removeFromClient resolve to !changeCategory.
             .Returns(new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false, IsPrivate = false }));
 
         _fixture.DownloadServiceFactory

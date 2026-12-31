@@ -160,7 +160,10 @@ test.describe.serial('Unlinked check skips a torrent that uTorrent no longer has
     const labelled = (await dlc.findRequests({ method: 'GET', urlPath: '/gui/' }))
       .map((request) => request.url)
       .filter((url) => url.includes('action=setprops'));
-    expect(labelled.filter((url) => url.includes(controlHash)), 'the control torrent kept its label').toHaveLength(1);
+    const controlLabels = labelled
+      .filter((url) => url.includes(controlHash))
+      .map((url) => new URL(url, 'http://wiremock').searchParams.get('v'));
+    expect(controlLabels, 'the control torrent did not get the target label once').toEqual([TARGET]);
     expect(labelled.filter((url) => url.includes(vanishedHash)), 'the deleted torrent was relabelled').toHaveLength(0);
   });
 });

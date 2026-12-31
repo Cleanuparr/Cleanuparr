@@ -104,7 +104,7 @@ public class TelegramProxyTests
         await proxy.SendNotification(CreatePayload(), "my-bot-token");
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldContain("/botmy-bot-token/sendMessage");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldContain("/botmy-bot-token/sendMessage");
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class TelegramProxyTests
         await proxy.SendNotification(payload, "my-bot-token");
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldContain("/botmy-bot-token/sendPhoto");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldContain("/botmy-bot-token/sendPhoto");
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class TelegramProxyTests
         await proxy.SendNotification(payload, "my-bot-token");
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldContain("/botmy-bot-token/sendMessage");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldContain("/botmy-bot-token/sendMessage");
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class TelegramProxyTests
         await proxy.SendNotification(CreatePayload(), "test-bot-token");
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]

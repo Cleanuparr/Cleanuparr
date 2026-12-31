@@ -253,6 +253,71 @@ public class QueueRulesControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateSlowRule_ExistingRule_PersistsChanges()
+    {
+        CreatedAtActionResult create = (CreatedAtActionResult)await _controller.CreateSlowRule(NewSlowDto("orig"));
+        Guid id = ((SlowRuleResponse)create.Value!).Id;
+
+        IActionResult result = await _controller.UpdateSlowRule(id, new SlowRuleDto
+        {
+            Name = "renamed",
+            Enabled = false,
+            MaxStrikes = 5,
+            PrivacyType = TorrentPrivacyType.Private,
+            MinCompletionPercentage = 10,
+            MaxCompletionPercentage = 80,
+            ResetStrikesOnProgress = false,
+            MinSpeed = "2MB",
+            MaxTimeHours = 12,
+            IgnoreAboveSize = "10GB",
+            IgnoreWhileAltSpeedActive = true,
+            DeletePrivateTorrentsFromClient = false,
+            ChangeCategory = true,
+        });
+
+        SlowRuleResponse rule = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<SlowRuleResponse>();
+        rule.Name.ShouldBe("renamed");
+        rule.Enabled.ShouldBeFalse();
+        rule.MaxStrikes.ShouldBe(5);
+        rule.PrivacyType.ShouldBe(TorrentPrivacyType.Private);
+        rule.MinCompletionPercentage.ShouldBe((ushort)10);
+        rule.MaxCompletionPercentage.ShouldBe((ushort)80);
+        rule.ResetStrikesOnProgress.ShouldBeFalse();
+        rule.MinSpeed.ShouldBe("2MB");
+        rule.MaxTimeHours.ShouldBe(12);
+        rule.IgnoreAboveSize.ShouldBe("10GB");
+        rule.IgnoreWhileAltSpeedActive.ShouldBeTrue();
+        rule.DeletePrivateTorrentsFromClient.ShouldBeFalse();
+        rule.ChangeCategory.ShouldBeTrue();
+        SlowRule saved = await _dataContext.SlowRules.AsNoTracking().SingleAsync(r => r.Id == id);
+        saved.Name.ShouldBe("renamed");
+        saved.Enabled.ShouldBeFalse();
+        saved.MaxStrikes.ShouldBe(5);
+        saved.PrivacyType.ShouldBe(TorrentPrivacyType.Private);
+        saved.MinCompletionPercentage.ShouldBe((ushort)10);
+        saved.MaxCompletionPercentage.ShouldBe((ushort)80);
+        saved.ResetStrikesOnProgress.ShouldBeFalse();
+        saved.MinSpeed.ShouldBe("2MB");
+        saved.MaxTimeHours.ShouldBe(12);
+        saved.IgnoreAboveSize.ShouldBe("10GB");
+        saved.IgnoreWhileAltSpeedActive.ShouldBeTrue();
+        saved.DeletePrivateTorrentsFromClient.ShouldBeFalse();
+        saved.ChangeCategory.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteSlowRule_ExistingRule_ReturnsNoContent()
+    {
+        CreatedAtActionResult create = (CreatedAtActionResult)await _controller.CreateSlowRule(NewSlowDto("doomed"));
+        Guid id = ((SlowRuleResponse)create.Value!).Id;
+
+        IActionResult result = await _controller.DeleteSlowRule(id);
+
+        result.ShouldBeOfType<NoContentResult>();
+        (await _dataContext.SlowRules.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task DeleteSlowRule_NonExistent_ReturnsNotFound()
     {
         // Act

@@ -113,7 +113,7 @@ public class AppriseProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldContain("/notify/my-key");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldContain("/notify/my-key");
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class AppriseProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class AppriseProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Basic");
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization!.Scheme.ShouldBe("Basic");
     }
 
     [Theory]
@@ -161,7 +161,7 @@ public class AppriseProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         string expectedHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes(expectedCredentials));
-        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Parameter.ShouldBe(expectedHeader);
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization!.Parameter.ShouldBe(expectedHeader);
     }
 
     #endregion
