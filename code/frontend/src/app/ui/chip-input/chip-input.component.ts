@@ -66,6 +66,10 @@ export class ChipInputComponent {
   }
 
   onBlur(): void {
+    this.markTouched();
+  }
+
+  private markTouched(): void {
     this.touched.set(true);
     this.touch.emit();
   }
@@ -79,11 +83,13 @@ export class ChipInputComponent {
 
   removeItem(index: number): void {
     this.value.update((items) => items.filter((_, i) => i !== index));
+    this.markTouched();
   }
 
   private removeLastItem(): void {
     if (this.value().length > 0) {
       this.value.update((items) => items.slice(0, -1));
+      this.markTouched();
     }
   }
 

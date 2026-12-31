@@ -1157,6 +1157,28 @@ describe('NotificationProviderModalComponent', () => {
     expect(errorMessages(fixture)).toEqual(['At least one topic is required']);
   });
 
+  it('shows the ntfy Topics error when the last topic is removed from an existing provider', () => {
+    const singleTopicNtfy: NotificationProviderDto = {
+      ...NTFY_PROVIDER,
+      configuration: {
+        ...(NTFY_PROVIDER.configuration as Record<string, unknown>),
+        topics: ['only'],
+      },
+    };
+    const { fixture, component } = setup({ editingProvider: singleTopicNtfy });
+    const chipField = Array.from(fixture.nativeElement.querySelectorAll('app-chip-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Topics'))!;
+
+    expect(errorMessages(fixture)).toEqual([]);
+
+    (chipField.querySelector('.chip__remove') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.modalModel().ntfyTopics).toEqual([]);
+    expect(errorMessages(fixture)).toEqual(['At least one topic is required']);
+    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+  });
+
   it('shows the Email Port error after the number input gets an invalid value and is blurred', () => {
     const { fixture } = setup({ initialType: NotificationProviderType.Email });
     const numberField = Array.from(fixture.nativeElement.querySelectorAll('app-number-input') as NodeListOf<HTMLElement>)
@@ -1166,6 +1188,9 @@ describe('NotificationProviderModalComponent', () => {
     expect(errorMessages(fixture)).toEqual([]);
     input.value = '0';
     input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual([]);
+
     input.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
 

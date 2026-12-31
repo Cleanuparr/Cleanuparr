@@ -22,7 +22,7 @@ class HostComponent {
   template: `<app-chip-input [formField]="form.tags" />`,
 })
 class FormHostComponent {
-  readonly model = signal({ tags: [] as string[] });
+  readonly model = signal({ tags: ['alpha', 'beta'] as string[] });
   readonly form = form(this.model);
 }
 
@@ -77,5 +77,19 @@ describe('ChipInputComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.form.tags().touched()).toBe(true);
+  });
+
+  it('marks its form field touched when a chip is removed', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const remove = fixture.nativeElement.querySelector('.chip__remove') as HTMLButtonElement;
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(false);
+
+    remove.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.chip')).toHaveLength(1);
   });
 });
