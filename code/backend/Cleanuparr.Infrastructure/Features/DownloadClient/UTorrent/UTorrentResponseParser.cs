@@ -173,6 +173,14 @@ public class UTorrentResponseParser : IUTorrentResponseParser
 
             FileListResponse response = new();
 
+            if (rawResponse.FilesRaw is null)
+            {
+                return response;
+            }
+
+            List<UTorrentFile> files = new();
+            response.Files = files;
+
             // Parse files from the nested array structure
             if (rawResponse.FilesRaw is { Length: >= 2 })
             {
@@ -190,7 +198,7 @@ public class UTorrentResponseParser : IUTorrentResponseParser
 
                             if (fileData.Length >= 4)
                             {
-                                response.Files.Add(new UTorrentFile
+                                files.Add(new UTorrentFile
                                 {
                                     Name = AsString(fileData[0]),
                                     Size = AsInt64(fileData[1]),

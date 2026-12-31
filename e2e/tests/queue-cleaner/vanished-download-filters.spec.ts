@@ -255,19 +255,6 @@ async function stubUTorrentList(mocks: MockServers, vanishedHash: string, contro
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ torrents: [utorrentRow(vanishedHash), utorrentRow(controlHash)], label: [] }),
       },
-      scenarioName: 'utorrent-vanished-list',
-      requiredScenarioState: 'Started',
-      newScenarioState: 'after-first-list',
-    },
-    {
-      request: { method: 'GET', urlPath: '/gui/', queryParameters: { list: { equalTo: '1' } } },
-      response: {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ torrents: [utorrentRow(controlHash)], label: [] }),
-      },
-      scenarioName: 'utorrent-vanished-list',
-      requiredScenarioState: 'after-first-list',
     },
   ]);
 }
@@ -448,7 +435,7 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
       },
       {
         request: { method: 'GET', urlPath: '/gui/', queryParameters: { action: { equalTo: 'getfiles' }, hash: { equalTo: vanishedHash } } },
-        response: { status: 404 },
+        response: { status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ build: 30470 }) },
       },
     ]);
     await stubArrQueue(mocks, [

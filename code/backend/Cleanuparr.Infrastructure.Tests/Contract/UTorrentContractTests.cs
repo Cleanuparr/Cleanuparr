@@ -1,5 +1,4 @@
 using Cleanuparr.Domain.Entities.UTorrent.Response;
-using Cleanuparr.Domain.Exceptions;
 using Shouldly;
 using Xunit;
 
@@ -17,20 +16,22 @@ public sealed class UTorrentContractTests : IClassFixture<UTorrentContractFixtur
     }
 
     [SkippableFact]
-    public async Task GetTorrentFilesAsync_UnknownHash_HasNoFiles()
+    public async Task GetTorrentFilesAsync_UnknownHash_ReturnsNull()
     {
         Skip.If(_fixture.UnavailableReason is not null, _fixture.UnavailableReason);
 
-        List<UTorrentFile>? files;
-        try
-        {
-            files = await _fixture.Client.GetTorrentFilesAsync(MissingHash);
-        }
-        catch (UTorrentException)
-        {
-            return;
-        }
+        List<UTorrentFile>? files = await _fixture.Client.GetTorrentFilesAsync(MissingHash);
 
-        (files is null || files.Count == 0).ShouldBeTrue();
+        files.ShouldBeNull();
+    }
+
+    [SkippableFact]
+    public async Task GetTorrentPropertiesAsync_UnknownHash_ReturnsNull()
+    {
+        Skip.If(_fixture.UnavailableReason is not null, _fixture.UnavailableReason);
+
+        UTorrentProperties? properties = await _fixture.Client.GetTorrentPropertiesAsync(MissingHash);
+
+        properties.ShouldBeNull();
     }
 }

@@ -44,7 +44,7 @@ public class UTorrentServiceListReuseTests : UTorrentServiceTests
     }
 
     [Fact]
-    public async Task QueueCheck_SeveralEmptyFileLists_RefreshListOncePerRun()
+    public async Task QueueCheck_SeveralEmptyFileLists_LoadsListOnce()
     {
         FakeTimeProvider time = new(Start);
         UTorrentService sut = _fixture.CreateSut(timeProvider: time);
@@ -68,7 +68,7 @@ public class UTorrentServiceListReuseTests : UTorrentServiceTests
             lookup.Result.ShouldRemove.ShouldBeFalse();
         }
 
-        await _fixture.ClientWrapper.Received(2).GetTorrentsAsync();
+        await _fixture.ClientWrapper.Received(1).GetTorrentsAsync();
     }
 
     [Fact]

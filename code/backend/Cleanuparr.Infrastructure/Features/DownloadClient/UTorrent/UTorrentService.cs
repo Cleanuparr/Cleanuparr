@@ -20,7 +20,6 @@ public partial class UTorrentService : DownloadService, IOrphanClaimsCapable, IQ
     private readonly TimeProvider _timeProvider;
     private List<UTorrentItem>? _torrentList;
     private DateTimeOffset? _torrentListLoadedAt;
-    private bool _torrentListRefreshed;
 
     public UTorrentService(
         ILogger<UTorrentService> logger,
@@ -102,7 +101,6 @@ public partial class UTorrentService : DownloadService, IOrphanClaimsCapable, IQ
     {
         _torrentList = null;
         _torrentListLoadedAt = null;
-        _torrentListRefreshed = false;
     }
 
     /// <summary>
