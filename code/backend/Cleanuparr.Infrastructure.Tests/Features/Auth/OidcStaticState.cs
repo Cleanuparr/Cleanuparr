@@ -13,6 +13,7 @@ internal static class OidcStaticState
     {
         ClearDictionary("PendingFlows");
         ClearDictionary("OneTimeCodes");
+        ClearDictionary("ConfigManagers");
     }
 
     private static void ClearDictionary(string fieldName)

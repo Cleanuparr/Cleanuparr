@@ -1002,6 +1002,324 @@ public sealed class OidcAuthServiceTests : IDisposable
 
     #endregion
 
+    #region Signing Key Rotation Tests
+
+    private const string RotatedKeyId = "test-key-2";
+
+    [Fact]
+    public async Task HandleCallback_SigningKeyChangedBetweenStartAndCallback_SucceedsOnFirstCallback()
+    {
+        await EnableOidcInConfig();
+        OidcStaticState.Clear();
+
+        JwtTestHelper originalKey = new("test-key-1");
+        JwtTestHelper rotatedKey = new(RotatedKeyId);
+        string currentJwks = originalKey.GetJwksJson();
+        string? currentIdToken = null;
+        int jwksRequests = 0;
+
+        MockHttpMessageHandler handler = CreateProviderHandler(
+            () => currentJwks,
+            () => currentIdToken,
+            onRequest: kind =>
+            {
+                if (kind == "jwks")
+                {
+                    jwksRequests++;
+                }
+            });
+
+        OidcAuthService service = CreateServiceWithHandler(handler);
+        try
+        {
+            OidcAuthorizationResult started = await service.StartAuthorization(MockRedirectUri);
+            string nonce = GetFlowNonce(started.State);
+
+            currentJwks = rotatedKey.GetJwksJson();
+            currentIdToken = rotatedKey.CreateIdToken(MockIssuer, MockClientId, MockSubject, nonce);
+
+            OidcCallbackResult result = await HandleCallbackAdvancingClock(service, started.State);
+
+            result.Success.ShouldBeTrue();
+            result.Subject.ShouldBe(MockSubject);
+            jwksRequests.ShouldBe(2);
+        }
+        finally
+        {
+            OidcStaticState.Clear();
+        }
+    }
+
+    [Fact]
+    public async Task HandleCallback_SigningKeyRefreshWithSlowAnswer_SucceedsOnFirstCallback()
+    {
+        await EnableOidcInConfig();
+        OidcStaticState.Clear();
+
+        JwtTestHelper originalKey = new("test-key-1");
+        JwtTestHelper rotatedKey = new(RotatedKeyId);
+        string currentJwks = originalKey.GetJwksJson();
+        string? currentIdToken = null;
+        int jwksRequests = 0;
+
+        MockHttpMessageHandler handler = CreateProviderHandler(
+            () => currentJwks,
+            () => currentIdToken,
+            onRequest: kind =>
+            {
+                if (kind == "jwks")
+                {
+                    jwksRequests++;
+                }
+            },
+            jwksDelayFactory: requestNumber =>
+                requestNumber == 1 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(300));
+
+        OidcAuthService service = CreateServiceWithHandler(handler);
+        try
+        {
+            OidcAuthorizationResult started = await service.StartAuthorization(MockRedirectUri);
+            string nonce = GetFlowNonce(started.State);
+
+            currentJwks = rotatedKey.GetJwksJson();
+            currentIdToken = rotatedKey.CreateIdToken(MockIssuer, MockClientId, MockSubject, nonce);
+
+            OidcCallbackResult result = await HandleCallbackAdvancingClock(service, started.State);
+
+            result.Success.ShouldBeTrue();
+            result.Subject.ShouldBe(MockSubject);
+            jwksRequests.ShouldBe(2);
+        }
+        finally
+        {
+            OidcStaticState.Clear();
+        }
+    }
+
+    [Fact]
+    public async Task HandleCallback_ProviderStillAnswersWithOldKeys_FailsWithoutExtraKeyRequests()
+    {
+        await EnableOidcInConfig();
+        OidcStaticState.Clear();
+
+        JwtTestHelper originalKey = new("test-key-1");
+        JwtTestHelper rotatedKey = new(RotatedKeyId);
+        string currentJwks = originalKey.GetJwksJson();
+        string? currentIdToken = null;
+        int jwksRequests = 0;
+
+        MockHttpMessageHandler handler = CreateProviderHandler(
+            () => currentJwks,
+            () => currentIdToken,
+            onRequest: kind =>
+            {
+                if (kind == "jwks")
+                {
+                    jwksRequests++;
+                }
+            });
+
+        OidcAuthService service = CreateServiceWithHandler(handler);
+        try
+        {
+            OidcAuthorizationResult started = await service.StartAuthorization(MockRedirectUri);
+            string nonce = GetFlowNonce(started.State);
+            currentIdToken = rotatedKey.CreateIdToken(MockIssuer, MockClientId, MockSubject, nonce);
+
+            OidcCallbackResult result = await HandleCallbackAdvancingClock(service, started.State);
+
+            result.Success.ShouldBeFalse();
+            result.Error.ShouldContain("ID token validation failed");
+            jwksRequests.ShouldBe(2);
+        }
+        finally
+        {
+            OidcStaticState.Clear();
+        }
+    }
+
+    [Fact]
+    public async Task HandleCallback_SecondUnknownKeyWithinFiveMinutes_FailsAfterWaitWithoutExtraRequest()
+    {
+        await EnableOidcInConfig();
+        OidcStaticState.Clear();
+
+        JwtTestHelper originalKey = new("test-key-1");
+        JwtTestHelper rotatedKey = new(RotatedKeyId);
+        JwtTestHelper secondRotatedKey = new("test-key-3");
+        string currentJwks = originalKey.GetJwksJson();
+        string? currentIdToken = null;
+        int jwksRequests = 0;
+
+        MockHttpMessageHandler handler = CreateProviderHandler(
+            () => currentJwks,
+            () => currentIdToken,
+            onRequest: kind =>
+            {
+                if (kind == "jwks")
+                {
+                    jwksRequests++;
+                }
+            });
+
+        OidcAuthService service = CreateServiceWithHandler(handler);
+        try
+        {
+            OidcAuthorizationResult firstStart = await service.StartAuthorization(MockRedirectUri);
+            string firstNonce = GetFlowNonce(firstStart.State);
+            currentIdToken = rotatedKey.CreateIdToken(MockIssuer, MockClientId, MockSubject, firstNonce);
+
+            OidcCallbackResult firstResult = await HandleCallbackAdvancingClock(service, firstStart.State);
+            firstResult.Success.ShouldBeFalse();
+
+            OidcAuthorizationResult secondStart = await service.StartAuthorization(MockRedirectUri);
+            string secondNonce = GetFlowNonce(secondStart.State);
+            currentIdToken = secondRotatedKey.CreateIdToken(MockIssuer, MockClientId, MockSubject, secondNonce);
+
+            DateTimeOffset waitStarted = _timeProvider.GetUtcNow();
+            OidcCallbackResult secondResult = await HandleCallbackAdvancingClock(service, secondStart.State);
+            TimeSpan waited = _timeProvider.GetUtcNow() - waitStarted;
+
+            secondResult.Success.ShouldBeFalse();
+            secondResult.Error.ShouldContain("ID token validation failed");
+            waited.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(5));
+            jwksRequests.ShouldBe(2);
+        }
+        finally
+        {
+            OidcStaticState.Clear();
+        }
+    }
+
+    [Fact]
+    public async Task HandleCallback_KnownKeyBadSignature_FailsAtOnceWithoutRefresh()
+    {
+        await EnableOidcInConfig();
+        OidcStaticState.Clear();
+
+        JwtTestHelper knownKey = new("test-key-1");
+        JwtTestHelper otherKey = new(RotatedKeyId);
+        string currentJwks = knownKey.GetJwksJson();
+        string? currentIdToken = null;
+        int jwksRequests = 0;
+
+        MockHttpMessageHandler handler = CreateProviderHandler(
+            () => currentJwks,
+            () => currentIdToken,
+            onRequest: kind =>
+            {
+                if (kind == "jwks")
+                {
+                    jwksRequests++;
+                }
+            });
+
+        OidcAuthService service = CreateServiceWithHandler(handler);
+        try
+        {
+            OidcAuthorizationResult started = await service.StartAuthorization(MockRedirectUri);
+            string nonce = GetFlowNonce(started.State);
+            currentIdToken = otherKey.CreateIdToken(
+                MockIssuer,
+                MockClientId,
+                MockSubject,
+                nonce,
+                headerKeyId: "test-key-1");
+
+            // The clock stands still here, so a callback that waits for a refresh times out.
+            OidcCallbackResult result = await service
+                .HandleCallback("code", started.State, MockRedirectUri)
+                .WaitAsync(TimeSpan.FromSeconds(10));
+
+            result.Success.ShouldBeFalse();
+            result.Error.ShouldContain("ID token validation failed");
+            jwksRequests.ShouldBe(1);
+        }
+        finally
+        {
+            OidcStaticState.Clear();
+        }
+    }
+
+    private async Task<OidcCallbackResult> HandleCallbackAdvancingClock(
+        OidcAuthService service,
+        string state)
+    {
+        Task<OidcCallbackResult> callbackTask = service.HandleCallback("code", state, MockRedirectUri);
+
+        for (int i = 0; i < 400 && !callbackTask.IsCompleted; i++)
+        {
+            _timeProvider.Advance(TimeSpan.FromMilliseconds(25));
+            await Task.Delay(5);
+        }
+
+        return await callbackTask.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static MockHttpMessageHandler CreateProviderHandler(
+        Func<string> jwksJsonFactory,
+        Func<string?> idTokenFactory,
+        Action<string>? onRequest = null,
+        Func<int, TimeSpan>? jwksDelayFactory = null)
+    {
+        string discoveryJson = JsonSerializer.Serialize(new
+        {
+            issuer = MockIssuer,
+            authorization_endpoint = $"{MockIssuer}/authorize",
+            token_endpoint = $"{MockIssuer}/token",
+            jwks_uri = $"{MockIssuer}/.well-known/jwks",
+            response_types_supported = new[] { "code" },
+            subject_types_supported = new[] { "public" },
+            id_token_signing_alg_values_supported = new[] { "RS256" }
+        });
+
+        int jwksRequestCount = 0;
+
+        return new MockHttpMessageHandler(async (request, cancellationToken) =>
+        {
+            string url = request.RequestUri?.ToString() ?? string.Empty;
+
+            if (url.Contains("/.well-known/openid-configuration"))
+            {
+                onRequest?.Invoke("discovery");
+                return CreateJsonResponse(discoveryJson);
+            }
+
+            if (url.Contains("/.well-known/jwks"))
+            {
+                jwksRequestCount++;
+                onRequest?.Invoke("jwks");
+
+                TimeSpan delay = jwksDelayFactory?.Invoke(jwksRequestCount) ?? TimeSpan.Zero;
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, cancellationToken);
+                }
+
+                return CreateJsonResponse(jwksJsonFactory());
+            }
+
+            if (url.Contains("/token"))
+            {
+                onRequest?.Invoke("token");
+                string body = $$"""{"id_token":"{{idTokenFactory()}}","access_token":"access-token","token_type":"Bearer"}""";
+                return CreateJsonResponse(body);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+    }
+
+    private static HttpResponseMessage CreateJsonResponse(string json)
+    {
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+    }
+
+    #endregion
+
     #region Cleanup Timer Tests
 
     [Fact]
@@ -1069,19 +1387,20 @@ public sealed class OidcAuthServiceTests : IDisposable
     /// </summary>
     private sealed class JwtTestHelper
     {
-        private readonly RSA _rsa = RSA.Create(2048);
+        private readonly RSA _rsa;
         private readonly RsaSecurityKey _key;
 
-        public JwtTestHelper()
+        public JwtTestHelper(string keyId = "test-key-1")
         {
-            _key = new RsaSecurityKey(_rsa) { KeyId = "test-key-1" };
+            _rsa = RSA.Create(2048);
+            _key = new RsaSecurityKey(_rsa) { KeyId = keyId };
         }
 
         /// <summary>
         /// Creates a signed JWT. Pass subject=null to produce a token with no 'sub' claim.
         /// </summary>
         public string CreateIdToken(string issuer, string audience, string? subject, string nonce,
-            DateTimeOffset? expiry = null, DateTimeOffset? notBefore = null)
+            DateTimeOffset? expiry = null, DateTimeOffset? notBefore = null, string? headerKeyId = null)
         {
             var claims = new List<Claim> { new("nonce", nonce) };
             if (subject is not null)
@@ -1089,6 +1408,10 @@ public sealed class OidcAuthServiceTests : IDisposable
 
             var expiresAt = expiry ?? DateTimeOffset.UtcNow.AddHours(1);
             var notBeforeAt = notBefore ?? DateTimeOffset.UtcNow.AddMinutes(-1);
+
+            RsaSecurityKey signingKey = headerKeyId is null
+                ? _key
+                : new RsaSecurityKey(_rsa) { KeyId = headerKeyId };
 
             var descriptor = new SecurityTokenDescriptor
             {
@@ -1098,7 +1421,7 @@ public sealed class OidcAuthServiceTests : IDisposable
                 NotBefore = notBeforeAt.UtcDateTime,
                 Expires = expiresAt.UtcDateTime,
                 IssuedAt = notBeforeAt.UtcDateTime,
-                SigningCredentials = new SigningCredentials(_key, SecurityAlgorithms.RsaSha256)
+                SigningCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256)
             };
 
             var handler = new JwtSecurityTokenHandler();
@@ -1131,9 +1454,26 @@ public sealed class OidcAuthServiceTests : IDisposable
 
     private sealed class MockHttpMessageHandler : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
 
         public MockHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
+        {
+            _handler = (request, _) =>
+            {
+                try
+                {
+                    return Task.FromResult(handler(request));
+                }
+                catch (Exception ex)
+                {
+                    // Convert synchronous exceptions to faulted Tasks so HttpClient propagates them correctly
+                    return Task.FromException<HttpResponseMessage>(ex);
+                }
+            };
+        }
+
+        public MockHttpMessageHandler(
+            Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
         {
             _handler = handler;
         }
@@ -1142,15 +1482,7 @@ public sealed class OidcAuthServiceTests : IDisposable
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            try
-            {
-                return Task.FromResult(_handler(request));
-            }
-            catch (Exception ex)
-            {
-                // Convert synchronous exceptions to faulted Tasks so HttpClient propagates them correctly
-                return Task.FromException<HttpResponseMessage>(ex);
-            }
+            return _handler(request, cancellationToken);
         }
     }
 }
