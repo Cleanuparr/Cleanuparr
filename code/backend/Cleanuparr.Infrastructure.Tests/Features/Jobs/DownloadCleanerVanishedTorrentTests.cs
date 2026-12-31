@@ -106,8 +106,10 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         return fixture;
     }
 
-    [Fact]
-    public async Task QBitDeleteRule_SkipsVanishedTorrent_AndCleansLiveTorrent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QBitDeleteRule_SkipsVanishedTorrent_AndCleansLiveTorrent(bool trackersRequested)
     {
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         QBitSeedingRule rule = TestDataContextFactory.AddSeedingRule(
@@ -116,9 +118,14 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             maxRatio: 0,
             minSeedTime: 0,
             deleteSourceFiles: false);
+        rule.TrackerPatterns = trackersRequested ? ["tracker.example"] : [];
+        _fixture.DataContext.SaveChanges();
         MatchEveryDownload(rule);
         AllowDryRunWrites();
         QBitServiceFixture qbitFixture = CreateQBitFixture();
+        qbitFixture.ClientWrapper
+            .GetTorrentTrackersAsync(Arg.Any<string>())
+            .Returns([new TorrentTracker { Url = "https://tracker.example/announce" }]);
         QBitService service = qbitFixture.CreateSut(client);
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
 

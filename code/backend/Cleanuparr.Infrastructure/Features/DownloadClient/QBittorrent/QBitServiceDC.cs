@@ -20,8 +20,6 @@ public partial class QBitService
             return [];
         }
 
-        _confirmTorrentExistence = !includeTrackers;
-
         var result = new List<ITorrentItemWrapper>();
         foreach (var torrent in torrentList.Where(x => !string.IsNullOrEmpty(x.Hash)))
         {
@@ -189,27 +187,11 @@ public partial class QBitService
 
     private async Task EnsureTorrentExistsAsync(string hash)
     {
-        if (!_confirmTorrentExistence)
-        {
-            return;
-        }
-
-        if (!await TorrentExistsAsync(hash))
+        // qBittorrent answers a write for a torrent it no longer has with success.
+        IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(hash);
+        if (files is null)
         {
             throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
-        }
-    }
-
-    private async Task<bool> TorrentExistsAsync(string hash)
-    {
-        try
-        {
-            IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(hash);
-            return files is not null;
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
-        {
-            return false;
         }
     }
 
