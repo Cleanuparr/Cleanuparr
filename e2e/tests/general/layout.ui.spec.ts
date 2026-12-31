@@ -926,7 +926,7 @@ test.describe('Card actions inside settings', () => {
     });
   });
 
-  test('keeps the bar Save button opaque and muted when disabled in both themes', async ({
+  test('keeps the disabled bar Save button opaque, readable and visible in both themes', async ({
     authenticatedPage: page,
   }) => {
     await page.route(/\/api\/configuration\/general$/, (route) =>
@@ -987,11 +987,13 @@ test.describe('Card actions inside settings', () => {
           context.fillStyle = style.color;
           context.fillRect(0, 0, 1, 1);
           const text = Array.from(context.getImageData(0, 0, 1, 1).data);
-          return { opacity: style.opacity, background, text };
+          const page = sample(getComputedStyle(document.body).backgroundColor);
+          return { opacity: style.opacity, background, text, page };
         });
         expect(pixels.opacity).toBe('1');
         expect(pixels.background[3]).toBe(255);
         expect(contrastRatio(pixels.background, pixels.text)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(pixels.background, pixels.page)).toBeGreaterThanOrEqual(1.4);
       });
     }
   });

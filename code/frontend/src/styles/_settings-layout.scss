@@ -91,7 +91,7 @@
     position: relative;
     isolation: isolate;
     --btn-disabled-opacity: 1;
-    --btn-disabled-bg: var(--surface-section);
+    --btn-disabled-bg: color-mix(in srgb, var(--color-primary-solid) 45%, var(--surface-ground));
     --btn-disabled-color: var(--text-tertiary);
     --btn-disabled-shadow: none;
 
