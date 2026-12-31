@@ -48,7 +48,7 @@ public sealed class DelugeVanishedTorrentContractTests : IClassFixture<DelugeCon
         Skip.If(_fixture.UnavailableReason is not null, _fixture.UnavailableReason);
 
         await _fixture.Client.SendRequest("core.enable_plugin", "Label");
-        await _fixture.Client.CreateLabel(Label);
+        await CreateLabelOncePluginIsReady();
 
         await Should.ThrowAsync<DownloadNotFoundException>(
             () => CreateService().ChangeCategoryInClientAsync(CreateMissingTorrent(), Label, false));
@@ -56,6 +56,22 @@ public sealed class DelugeVanishedTorrentContractTests : IClassFixture<DelugeCon
         DelugeClientException exception = await Should.ThrowAsync<DelugeClientException>(
             () => CreateService().ChangeCategoryInClientAsync(CreateMissingTorrent(), "unknown-label", false));
         exception.Message.ShouldContain("Unknown Label");
+    }
+
+    private async Task CreateLabelOncePluginIsReady()
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await _fixture.Client.CreateLabel(Label);
+                return;
+            }
+            catch (DelugeClientException exception) when (attempt < 40 && exception.Message.Contains("Unknown method"))
+            {
+                await Task.Delay(250);
+            }
+        }
     }
 
     private DelugeService CreateService() => new(
