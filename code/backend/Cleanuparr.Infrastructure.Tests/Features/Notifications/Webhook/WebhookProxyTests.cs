@@ -109,7 +109,7 @@ public class WebhookProxyTests
         await _proxy.SendNotification(CreatePayload(), CreateConfig());
 
         HttpRequestMessage request = _httpMessageHandler.CapturedRequests[0];
-        request.Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        request.Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
 
         JsonObject body = JsonNode.Parse(_httpMessageHandler.CapturedRequestBodies[0]!)!.AsObject();
         body.Select(pair => pair.Key).OrderBy(key => key, StringComparer.Ordinal)

@@ -50,12 +50,12 @@ public sealed class HealthReadinessRouteTests
 
         HttpResponseMessage liveness = await client.GetAsync("/cleanuparr/health/");
         liveness.StatusCode.ShouldBe(HttpStatusCode.OK);
-        liveness.Content.Headers.ContentType?.MediaType.ShouldBe("text/plain");
+        liveness.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
         (await liveness.Content.ReadAsStringAsync()).ShouldBe("healthy");
 
         HttpResponseMessage readiness = await client.GetAsync("/cleanuparr/health/ready/");
         readiness.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        readiness.Content.Headers.ContentType?.MediaType.ShouldBe("text/plain");
+        readiness.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
         string readinessBody = await readiness.Content.ReadAsStringAsync();
         readinessBody.ShouldBe("unhealthy");
         readinessBody.ShouldNotContain("qbit-secret");
@@ -74,8 +74,8 @@ public sealed class HealthReadinessRouteTests
     {
         expected.StatusCode.ShouldBe(status);
         actual.StatusCode.ShouldBe(status);
-        expected.Content.Headers.ContentType?.MediaType.ShouldBe("text/plain");
-        actual.Content.Headers.ContentType?.MediaType.ShouldBe("text/plain");
+        expected.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
+        actual.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
 
         string expectedBody = await expected.Content.ReadAsStringAsync();
         string actualBody = await actual.Content.ReadAsStringAsync();

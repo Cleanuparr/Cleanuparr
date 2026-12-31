@@ -126,7 +126,7 @@ public class DiscordProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("https://discord.com/api/webhooks/123/abc");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldBe("https://discord.com/api/webhooks/123/abc");
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class DiscordProxyTests
         await proxy.SendNotification(CreatePayload(), config);
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("http://fluxer.internal:8080/prefix/api/webhooks/123456789/abcdefghij");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldBe("http://fluxer.internal:8080/prefix/api/webhooks/123456789/abcdefghij");
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class DiscordProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]

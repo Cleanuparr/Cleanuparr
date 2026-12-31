@@ -134,11 +134,11 @@ public class AccountControllerOidcTests : IClassFixture<AccountControllerOidcTes
     {
         var noParams = await _client.GetAsync("/api/account/oidc/link/callback");
         noParams.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        noParams.Headers.Location?.ToString().ShouldContain("oidc_link_error=failed");
+        noParams.Headers.Location!.ToString().ShouldContain("oidc_link_error=failed");
 
         var onlyCode = await _client.GetAsync("/api/account/oidc/link/callback?code=some-code");
         onlyCode.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        onlyCode.Headers.Location?.ToString().ShouldContain("oidc_link_error=failed");
+        onlyCode.Headers.Location!.ToString().ShouldContain("oidc_link_error=failed");
     }
 
     [Fact, TestPriority(7)]

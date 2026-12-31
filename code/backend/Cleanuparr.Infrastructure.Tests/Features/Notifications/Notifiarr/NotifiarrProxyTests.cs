@@ -138,7 +138,7 @@ public class NotifiarrProxyTests
         await proxy.SendNotification(CreatePayload(), CreateConfig());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]

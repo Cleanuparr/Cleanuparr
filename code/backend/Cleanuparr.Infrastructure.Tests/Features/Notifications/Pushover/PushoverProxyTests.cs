@@ -106,7 +106,7 @@ public class PushoverProxyTests
         await proxy.SendNotification(CreatePayload());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].RequestUri?.ToString().ShouldBe("https://api.pushover.net/1/messages.json");
+        _httpMessageHandler.CapturedRequests[0].RequestUri!.ToString().ShouldBe("https://api.pushover.net/1/messages.json");
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class PushoverProxyTests
         await proxy.SendNotification(CreatePayload());
 
         // Assert
-        _httpMessageHandler.CapturedRequests[0].Content?.Headers.ContentType?.MediaType.ShouldBe("application/x-www-form-urlencoded");
+        _httpMessageHandler.CapturedRequests[0].Content!.Headers.ContentType!.MediaType.ShouldBe("application/x-www-form-urlencoded");
     }
 
     [Fact]
