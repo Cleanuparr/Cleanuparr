@@ -132,6 +132,20 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly totalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
+  readonly loadError = computed(() => !!this.eventsResource.error());
+  readonly loaded = computed(() => {
+    const status = this.eventsResource.status();
+    return status === 'resolved' || status === 'reloading';
+  });
+  readonly hasFilters = computed(() =>
+    !!this.selectedSeverity()
+    || !!this.selectedType()
+    || !!this.timeRange()
+    || !!this.searchQuery()
+    || !!this.fromDate()
+    || !!this.toDate()
+    || !!this.selectedJobRunId()
+  );
   readonly freshIds = freshRowKeys(
     () => (this.currentPage() === 1 ? this.events() : []),
     (event) => event.id,
@@ -221,6 +235,10 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
+    this.eventsResource.reload();
+  }
+
+  retry(): void {
     this.eventsResource.reload();
   }
 
