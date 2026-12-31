@@ -1,7 +1,7 @@
 @use 'settings-layout' as *;
 
 .form-stack { @include form-stack; }
-.form-actions { @include form-actions; }
+.card-actions { @include card-actions; }
 
 .section-hint {
   font-size: var(--font-size-sm);

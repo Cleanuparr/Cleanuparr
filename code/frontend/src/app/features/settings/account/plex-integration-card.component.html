@@ -10,7 +10,7 @@
         <span class="status-label">Linked Account</span>
         <span class="status-value">{{ username() }}</span>
       </div>
-      <div class="form-actions">
+      <div class="card-actions">
         <app-button
           variant="destructive"
           [disabled]="plexUnlinking() || oidcExclusiveMode()"
@@ -27,7 +27,7 @@
       <p class="section-hint">
         Link your Plex account to enable signing in with Plex as an alternative to username and password.
       </p>
-      <div class="form-actions">
+      <div class="card-actions">
         <app-button
           variant="primary"
           [disabled]="plexLinking() || oidcExclusiveMode()"

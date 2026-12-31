@@ -8,7 +8,7 @@
 .form-row { @include form-row; }
 .form-divider { @include form-divider; }
 .form-grid { @include form-grid; }
-.form-actions { @include form-actions; }
+.card-actions { @include card-actions; }
 
 .category-error {
   font-size: var(--font-size-xs);

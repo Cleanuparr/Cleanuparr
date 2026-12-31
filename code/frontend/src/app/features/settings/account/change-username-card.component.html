@@ -21,7 +21,7 @@
     @if (retryCountdown() > 0) {
       <output class="retry-countdown">Try again in {{ retryCountdown() }}s</output>
     }
-    <div class="form-actions">
+    <div class="card-actions">
       <app-button
         variant="primary"
         [glowing]="!usernameForm().invalid() && !oidcExclusiveMode()"

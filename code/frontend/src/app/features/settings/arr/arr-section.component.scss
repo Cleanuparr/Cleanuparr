@@ -42,7 +42,7 @@
 }
 
 .form-stack { @include form-stack; }
-.form-actions { @include form-actions; }
+.card-actions { @include card-actions; }
 
 .item-row {
   @include item-row;

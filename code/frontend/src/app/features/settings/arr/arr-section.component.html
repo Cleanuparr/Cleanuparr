@@ -29,7 +29,7 @@
             helpKey="arr:failedImportMaxStrikes" />
         }
       </div>
-      <div class="form-actions">
+      <div class="card-actions">
         <app-button variant="primary" [glowing]="failedImportDirty()" [loading]="failedImportSaving()"
           [disabled]="reloading() || failedImportSaving() || failedImportSaved() || failedImportHasErrors() || !failedImportDirty()"
           (clicked)="saveFailedImport()">

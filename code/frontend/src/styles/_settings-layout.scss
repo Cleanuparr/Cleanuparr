@@ -128,6 +128,22 @@
   }
 }
 
+// Action row inside a card or accordion: aligns with the fields above it
+@mixin card-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+
+  @include mobile {
+    > * {
+      flex: 1;
+      display: flex;
+      --btn-width: 100%;
+    }
+  }
+}
+
 @mixin form-section {
   margin-top: var(--space-5);
 }

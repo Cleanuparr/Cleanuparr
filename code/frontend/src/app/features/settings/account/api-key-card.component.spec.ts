@@ -239,7 +239,7 @@ describe('ApiKeyCardComponent', () => {
     await component.confirmRegenerateApiKey();
     fixture.detectChanges();
 
-    const regenerate = fixture.nativeElement.querySelector('.form-actions button.btn') as HTMLButtonElement;
+    const regenerate = fixture.nativeElement.querySelector('.card-actions button.btn') as HTMLButtonElement;
     expect(regenerate.textContent!.trim()).toBe('Regenerating...');
     expect(regenerate.disabled).toBe(true);
     expect(regenerate.querySelector('app-spinner')).not.toBeNull();
