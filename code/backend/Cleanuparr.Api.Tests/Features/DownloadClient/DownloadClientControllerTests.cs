@@ -903,6 +903,7 @@ public class DownloadClientControllerTests : IDisposable
         var result = await _controller.TestDownloadClient(request);
 
         // Assert
+        result.ShouldBeOfType<OkObjectResult>();
         JsonElement body = ResponseContract.Body(result);
         body.GetProperty("responseTime").GetDouble().ShouldBe(123);
     }
