@@ -33,7 +33,10 @@ describe('ThemeService', () => {
   }
 
   function luminance(hex: string): number {
-    const [r, g, b] = channels(hex);
+    const [r, g, b] = channels(hex).map((value) => {
+      const normalized = value / 255;
+      return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+    });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
@@ -66,7 +69,9 @@ describe('ThemeService', () => {
     for (const shade of BRAND_SHADES) {
       root.style.removeProperty(`--brand-${shade}`);
     }
-    root.style.removeProperty('--accent-rgb');
+    for (const name of ['--accent-rgb', '--color-primary-text', '--color-primary-solid-hover', '--color-primary-solid-active']) {
+      root.style.removeProperty(name);
+    }
   });
 
   it('removes its system theme listener when the injector is destroyed', () => {
@@ -146,7 +151,7 @@ describe('ThemeService', () => {
   it('keeps text on the primary color readable for bright and dark custom accents', () => {
     const service = setup();
 
-    for (const [hex, text] of [['#fde68a', '#0a0a0a'], ['#8f45e6', ''], ['#ffffff', '#0a0a0a'], ['#111827', '']]) {
+    for (const [hex, text] of [['#fde68a', '#000000'], ['#8f45e6', ''], ['#ffffff', '#000000'], ['#111827', '']]) {
       service.setCustomAccent(hex);
       TestBed.tick();
 
@@ -154,6 +159,18 @@ describe('ThemeService', () => {
       const light = luminance(text || '#ffffff');
       const fill = luminance(brandStop(700));
       const ratio = (Math.max(light, fill) + 0.05) / (Math.min(light, fill) + 0.05);
+      expect(ratio, hex).toBeGreaterThanOrEqual(4.5);
+    }
+
+    for (let channel = 0; channel < 256; channel += 3) {
+      const part = channel.toString(16).padStart(2, '0');
+      const hex = `#${part}${part}${part}`;
+      service.setCustomAccent(hex);
+      TestBed.tick();
+
+      const text = luminance(root.style.getPropertyValue('--color-primary-text') || '#ffffff');
+      const fill = luminance(brandStop(700));
+      const ratio = (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
       expect(ratio, hex).toBeGreaterThanOrEqual(4.5);
     }
 

@@ -285,7 +285,7 @@ export class ThemeService {
     const solid = hslToRgb(hsl.h, s, anchorLightness(700, hsl.l));
     if (relativeLuminance(solid.r, solid.g, solid.b) > WHITE_TEXT_MAX_LUMINANCE)
     {
-      this.root.style.setProperty('--color-primary-text', '#0a0a0a');
+      this.root.style.setProperty('--color-primary-text', '#000000');
       this.root.style.setProperty('--color-primary-solid-hover', 'var(--brand-600)');
       this.root.style.setProperty('--color-primary-solid-active', 'var(--brand-600)');
     }
