@@ -1,9 +1,11 @@
 using System.Collections;
 using Cleanuparr.Api.Contracts.Responses;
+using Cleanuparr.Api.Features.Logging.Contracts.Responses;
 using Cleanuparr.Api.Hubs;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Health;
+using Cleanuparr.Infrastructure.Logging;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
@@ -12,6 +14,8 @@ using Cleanuparr.Persistence.Models.State;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Serilog.Events;
+using Serilog.Parsing;
 using Shouldly;
 using Xunit;
 
@@ -173,6 +177,34 @@ public sealed class AppHubTests : IDisposable
 
         // Assert
         await AssertSentAsync("StrikesReceived", expected);
+    }
+
+    [Fact]
+    public async Task GetRecentLogs_SendsTheBufferedLogLines()
+    {
+        string firstMarker = $"recent-log-{Guid.NewGuid():N}";
+        string secondMarker = $"recent-log-{Guid.NewGuid():N}";
+        MessageTemplateParser parser = new();
+        RealtimeLogSink.Instance.Emit(new LogEvent(DateTimeOffset.UtcNow, LogEventLevel.Information, null, parser.Parse(firstMarker), []));
+        RealtimeLogSink.Instance.Emit(new LogEvent(DateTimeOffset.UtcNow, LogEventLevel.Warning, null, parser.Parse(secondMarker), []));
+
+        await _hub.GetRecentLogs();
+
+        await _caller.Received(1).SendCoreAsync(
+            "LogsReceived",
+            Arg.Is<object?[]>(args => ContainsRecentLogs(args, firstMarker, secondMarker)),
+            Arg.Any<CancellationToken>());
+    }
+
+    private static bool ContainsRecentLogs(object?[] args, string firstMarker, string secondMarker)
+    {
+        if (args.Length != 1 || args[0] is not IEnumerable<LogEntryResponse> logs)
+        {
+            return false;
+        }
+
+        return logs.Any(entry => entry.Message == firstMarker && entry.Level == "Information") &&
+               logs.Any(entry => entry.Message == secondMarker && entry.Level == "Warning");
     }
 
     private Task AssertSentAsync(string method, int expected) =>
