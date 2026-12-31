@@ -221,7 +221,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             .Returns(true);
         ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
 
-        await _sut.ProcessAsync(_downloadService, [torrent], await _dataContext.LoadSettingsAsync(_downloadService));
+        await ProcessAsync(_downloadService, [torrent]);
 
         await _downloadService.Received(1).CreateCategoryAsync("custom-dead");
         await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "custom-dead", false);
@@ -325,7 +325,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
         _categoryChangeService.ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", true).Returns(false);
 
-        await ProcessAsync(_downloadService, [torrent], await _dataContext.LoadSettingsAsync(_downloadService));
+        await ProcessAsync(_downloadService, [torrent]);
 
         _logger.Received(1).Log(
             LogLevel.Information,

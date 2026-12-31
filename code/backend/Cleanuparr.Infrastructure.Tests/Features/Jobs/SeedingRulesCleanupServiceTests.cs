@@ -341,7 +341,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
                 Arg.Any<double>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CleanReason>()))
             .Do(_ => capturedUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.DownloadClientUrl));
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         capturedUrl.ShouldBe(new Uri(expectedUrl));
     }

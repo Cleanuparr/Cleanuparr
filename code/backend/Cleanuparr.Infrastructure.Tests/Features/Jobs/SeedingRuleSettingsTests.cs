@@ -46,7 +46,6 @@ public sealed class SeedingRuleSettingsTests : IDisposable
 
         _sut = new SeedingRulesCleanupService(
             Substitute.For<ILogger<SeedingRulesCleanupService>>(),
-            _dataContext,
             _evaluator,
             dryRunInterceptor,
             Substitute.For<IEventPublisher>(),
@@ -229,7 +228,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ITorrentItemWrapper tooEarly = CreateTorrent(hash: "early", ratio: 2, seedingHours: 10);
         ITorrentItemWrapper ready = CreateTorrent(hash: "ready", ratio: 2, seedingHours: 25);
 
-        await _sut.CleanAsync(client, [tooEarly, ready]);
+        await _sut.CleanAsync(client, [tooEarly, ready], await _dataContext.LoadSettingsAsync(client));
 
         DeletedHashes(client).ShouldBe(["ready"]);
     }
@@ -252,7 +251,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ITorrentItemWrapper tooEarly = CreateTorrent(hash: "early", seedingHours: 10);
         ITorrentItemWrapper ready = CreateTorrent(hash: "ready", seedingHours: 25);
 
-        await _sut.CleanAsync(client, [tooEarly, ready]);
+        await _sut.CleanAsync(client, [tooEarly, ready], await _dataContext.LoadSettingsAsync(client));
 
         DeletedHashes(client).ShouldBe(["ready"]);
     }
@@ -275,7 +274,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ITorrentItemWrapper below = CreateTorrent(hash: "below", ratio: 1);
         ITorrentItemWrapper reached = CreateTorrent(hash: "reached", ratio: 2.5);
 
-        await _sut.CleanAsync(client, [below, reached]);
+        await _sut.CleanAsync(client, [below, reached], await _dataContext.LoadSettingsAsync(client));
 
         DeletedHashes(client).ShouldBe(["reached"]);
     }
@@ -292,7 +291,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ITorrentItemWrapper tooFew = CreateTorrent(hash: "few", seederCount: 4);
         ITorrentItemWrapper enough = CreateTorrent(hash: "enough", seederCount: 5);
 
-        await _sut.CleanAsync(client, [tooFew, enough]);
+        await _sut.CleanAsync(client, [tooFew, enough], await _dataContext.LoadSettingsAsync(client));
 
         DeletedHashes(client).ShouldBe(["enough"]);
     }
@@ -316,7 +315,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ISeedingCleanupCapable client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.CleanAsync(client, [torrent]);
+        await _sut.CleanAsync(client, [torrent], await _dataContext.LoadSettingsAsync(client));
 
         await client.Received(1).DeleteDownload(torrent, deleteSourceFiles);
     }
@@ -334,7 +333,7 @@ public sealed class SeedingRuleSettingsTests : IDisposable
         ISeedingCleanupCapable client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.CleanAsync(client, [torrent]);
+        await _sut.CleanAsync(client, [torrent], await _dataContext.LoadSettingsAsync(client));
 
         await client.Received(1).StopDownload(torrent);
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
