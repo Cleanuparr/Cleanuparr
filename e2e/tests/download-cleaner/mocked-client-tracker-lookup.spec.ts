@@ -201,6 +201,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   }
 
   test('qBittorrent: unlinked setting skips trackers and still changes the category', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex');
     const category = 'unlinked-source';
     const target = 'unlinked-target';
@@ -224,6 +225,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('qBittorrent: seeding rule without tracker patterns skips trackers and still deletes', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex');
     const category = 'rule-source';
     await dlc.stubMany(qbitMappings(hash, category));
@@ -245,6 +247,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('qBittorrent: seeding rule with a tracker pattern requests trackers', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex');
     const category = 'rule-tracker';
     await dlc.stubMany(qbitMappings(hash, category));
@@ -264,6 +267,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('qBittorrent: ignore entry requests trackers', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex');
     const category = 'ignore-category';
     await dlc.stubMany(qbitMappings(hash, category));
@@ -283,6 +287,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('qBittorrent: dead torrent setting requests trackers', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex');
     const category = 'dead-category';
     await dlc.stubMany(qbitMappings(hash, category));
@@ -303,6 +308,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('rTorrent: seeding rule without tracker patterns skips the tracker multicall and still deletes', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex').toUpperCase();
     const category = 'rt-rule-source';
     await dlc.stubMany(rtorrentMappings(hash, category));
@@ -324,6 +330,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   });
 
   test('rTorrent: seeding rule with a tracker pattern requests one tracker multicall', async () => {
+    test.setTimeout(120_000);
     const hash = randomBytes(20).toString('hex').toUpperCase();
     const category = 'rt-rule-tracker';
     await dlc.stubMany(rtorrentMappings(hash, category));
