@@ -179,12 +179,12 @@ async function assertHoverContrast(page: Page, label: string): Promise<void> {
   const ground = parseColor((await readStyles(page, 'body')).backgroundColor);
   const sidebar = resolveBackground(await readStyles(page, '.sidebar'), ground);
   for (const selector of ['.sidebar__item:not(.sidebar__item--active)', '.sidebar__item--active', '.sidebar__logout']) {
-    await page.locator(selector).first().hover();
-    await expect
-      .poll(async () => {
-        const style = await readStyles(page, selector);
-        return contrastRatio(style.color, resolveBackground(style, sidebar));
-      }, { message: `${label}: hovered ${selector}` })
+    const target = page.locator(selector).first();
+    await target.hover();
+    // A color read during the hover transition is a mix of both states
+    await target.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    const style = await readStyles(page, selector);
+    expect(contrastRatio(style.color, resolveBackground(style, sidebar)), `${label}: hovered ${selector}`)
       .toBeGreaterThanOrEqual(4.5);
   }
 }
