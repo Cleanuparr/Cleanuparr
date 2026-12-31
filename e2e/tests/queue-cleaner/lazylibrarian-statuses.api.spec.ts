@@ -224,8 +224,9 @@ test.describe.serial('Queue Cleaner: LazyLibrarian statuses', () => {
       version: 1,
       enabled: true,
     });
-    expect(created.status, await created.text()).toBeLessThan(300);
-    instanceIds.push((await created.json()).id);
+    const createdBody = await created.text();
+    expect(created.status, createdBody).toBeLessThan(300);
+    instanceIds.push((JSON.parse(createdBody) as { id: string }).id);
 
     for (let run = 0; run < 3; run++) {
       await runJob(token, 'QueueCleaner');
