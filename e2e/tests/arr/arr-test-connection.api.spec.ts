@@ -18,14 +18,19 @@ test.describe('Arr — test connection', () => {
     });
 
     test(`${type}: returns failure when WireMock returns 401`, async ({ api, mocks }) => {
-      await mocks.arr.stub(ArrStubs.arrUnauthorizedStub('/api/v[0-9]+/system/status'));
+      await mocks.arr.stubMany([
+        { ...ArrStubs.arrHealthStub({ apiKey: 'bad-key', status: 401 }), priority: 1 },
+        { ...ArrStubs.arrHealthStub(), priority: 2 },
+      ]);
       const res = await api.arr.testInstance(type, {
         name: `${type}-conn-bad`,
         url: TEST_CONFIG.mocks.arrUrl,
         apiKey: 'bad-key',
         version: 3,
       });
-      expect(res.ok).toBe(false);
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.detail).toContain('401');
     });
 
     test(`${type}: returns failure when host unreachable`, async ({ api }) => {
