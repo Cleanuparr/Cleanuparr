@@ -32,6 +32,8 @@ export interface EventRow {
   isDryRun?: boolean;
   oldCategory?: string;
   newCategory?: string;
+  deleteReason?: string;
+  cleanReason?: string;
 }
 
 export interface SeedingRuleOptions {
