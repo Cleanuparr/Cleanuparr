@@ -28,6 +28,7 @@ public class NotificationProvidersControllerTests : IDisposable
     private readonly NotificationProvidersController _controller;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly INotificationProviderFactory _providerFactory;
+    private readonly INotificationProvider _provider = Substitute.For<INotificationProvider>();
     private readonly IAppriseCliDetector _appriseCliDetector;
 
     public NotificationProvidersControllerTests()
@@ -42,7 +43,7 @@ public class NotificationProvidersControllerTests : IDisposable
 
         _providerFactory = Substitute.For<INotificationProviderFactory>();
         _providerFactory.CreateProvider(Arg.Any<Infrastructure.Features.Notifications.Models.NotificationProviderDto>())
-            .Returns(Substitute.For<INotificationProvider>());
+            .Returns(_provider);
 
         _appriseCliDetector = Substitute.For<IAppriseCliDetector>();
 
@@ -91,6 +92,13 @@ public class NotificationProvidersControllerTests : IDisposable
 
     private static ProblemDetails Problem(IActionResult result) =>
         result.ShouldBeOfType<ObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+
+    private async Task AssertTestNotificationSentAsync()
+    {
+        await _provider.Received(1).SendNotificationAsync(Arg.Is<NotificationContext>(context =>
+            context.EventType == NotificationEventType.Test &&
+            context.Title == "Test Notification from Cleanuparr"));
+    }
 
     #region Notifiarr
 
@@ -234,6 +242,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -472,6 +481,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -975,6 +985,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1108,6 +1119,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1228,6 +1240,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1355,6 +1368,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1484,6 +1498,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1659,6 +1674,7 @@ public class NotificationProvidersControllerTests : IDisposable
         }));
 
         result.ShouldBeOfType<OkObjectResult>();
+        await AssertTestNotificationSentAsync();
     }
 
     [Fact]
@@ -1834,6 +1850,33 @@ public class NotificationProvidersControllerTests : IDisposable
     }
 
     #endregion
+
+    [Fact]
+    public async Task GetNotificationProviders_LeavesOutUnknownProviderTypes()
+    {
+        await _controller.CreateProvider(NotificationProviderType.Gotify, ToJson(new CreateGotifyProviderRequest
+        {
+            Name = "Gotify",
+            ServerUrl = "https://gotify.example.com",
+            ApplicationToken = "app-token",
+        }));
+        _dataContext.NotificationConfigs.Add(new NotificationConfig
+        {
+            Name = "Future provider",
+            Type = NotificationProviderType.Gotify,
+        });
+        await _dataContext.SaveChangesAsync();
+        // A newer version can write a type this build only knows as the sentinel.
+        await _dataContext.Database.ExecuteSqlRawAsync(
+            "UPDATE notification_configs SET type = 'fromthefuture' WHERE name = 'Future provider'");
+
+        NotificationProvidersResponse response = (await _controller.GetNotificationProviders())
+            .ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<NotificationProvidersResponse>();
+
+        NotificationProviderResponse provider = response.Providers.ShouldHaveSingleItem();
+        provider.Name.ShouldBe("Gotify");
+        provider.Type.ShouldBe(NotificationProviderType.Gotify);
+    }
 
     [Fact]
     public async Task GetNotificationProviders_ReturnsTheDownloadStoppedEvent()
