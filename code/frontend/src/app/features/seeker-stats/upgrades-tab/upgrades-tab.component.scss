@@ -10,6 +10,10 @@
 .toolbar {
   @include data-toolbar;
   @include sticky-page-header;
+
+  &__filters {
+    --toolbar-input-max-width: 300px;
+  }
 }
 
 // Stats bar

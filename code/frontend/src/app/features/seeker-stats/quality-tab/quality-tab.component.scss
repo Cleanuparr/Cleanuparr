@@ -12,11 +12,7 @@
   @include sticky-page-header;
 
   &__filters {
-    app-input {
-      flex: 1;
-      min-width: 150px;
-      max-width: 300px;
-    }
+    --toolbar-input-max-width: 300px;
   }
 }
 
