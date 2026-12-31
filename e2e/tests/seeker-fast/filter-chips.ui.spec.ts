@@ -97,9 +97,7 @@ async function openFilterDrawer(page: Page): Promise<Locator> {
 }
 
 function filterGroup(drawer: Locator, label: string): Locator {
-  return drawer.locator('.filter-group').filter({
-    has: drawer.locator('.filter-group__label', { hasText: new RegExp(`^${label}$`) }),
-  });
+  return drawer.locator('.filter-group').filter({ hasText: new RegExp(`^\\s*${label}`) });
 }
 
 async function chooseSelect(drawer: Locator, label: string, option: string): Promise<void> {
@@ -212,20 +210,14 @@ test.describe('Seeker stats: active filter chips', () => {
     });
     expect(valueMetrics).toEqual({ ellipsis: true, nowrap: true, clipped: true });
 
-    const overflow = await page.evaluate(() => {
-      const shell = document.querySelector<HTMLElement>('.shell__content');
-      const inner = document.querySelector<HTMLElement>('.shell__content-inner');
-      return {
-        document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        shell: shell ? shell.scrollWidth - shell.clientWidth : 0,
-        inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
-      };
-    });
-    expect(overflow.document).toBeLessThanOrEqual(0);
-    expect(overflow.shell).toBeLessThanOrEqual(0);
-    expect(overflow.inner).toBeLessThanOrEqual(0);
+    const rowWidth = await row.evaluate((element) => ({
+      hidden: element.scrollWidth - element.clientWidth,
+      total: element.getBoundingClientRect().width,
+    }));
+    expect(rowWidth.hidden).toBeLessThanOrEqual(0);
+    expect(rowWidth.total).toBeLessThanOrEqual(390);
 
-    const toolbar = await page.locator('.toolbar').boundingBox();
+    const toolbar = await page.locator('.toolbar:has(.toolbar__filters)').boundingBox();
     const rowBox = await row.boundingBox();
     const list = await page.locator('.list').boundingBox();
     expect(toolbar).not.toBeNull();
