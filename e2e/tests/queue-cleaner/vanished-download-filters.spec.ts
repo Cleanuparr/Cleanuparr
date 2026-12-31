@@ -282,7 +282,8 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
   });
 
   test.afterEach(async () => {
-    await admin.queueCleaner.updateConfig(baselineQc);
+    const qcRes = await admin.queueCleaner.updateConfig(baselineQc);
+    expect(qcRes.ok, `restore queue cleaner config: ${qcRes.status} ${await qcRes.text()}`).toBe(true);
     const res = await admin.arr.updateConfig('sonarr', { failedImportMaxStrikes: baselineSonarrStrikes });
     expect(res.ok, `restore sonarr failedImportMaxStrikes: ${res.status}`).toBe(true);
   });
