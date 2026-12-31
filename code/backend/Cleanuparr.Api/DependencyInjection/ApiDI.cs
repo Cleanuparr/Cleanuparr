@@ -159,8 +159,8 @@ public static class ApiDI
                 description = "Automated cleanup for *arr applications and download clients",
                 start_url = basePath,
                 display = "standalone",
-                background_color = "#0e0a1a",
-                theme_color = "#1a1135",
+                background_color = "#121213",
+                theme_color = "#121213",
                 icons = new[]
                 {
                     new {
