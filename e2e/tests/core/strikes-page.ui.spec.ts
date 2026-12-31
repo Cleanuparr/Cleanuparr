@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
-import { runCleanup } from '../helpers/download-cleaner';
+import { requireOk, runCleanup } from '../helpers/download-cleaner';
 import { ArrStubs } from '../helpers/mocks';
 import { configureQuietQueueCleaner } from '../helpers/queue-check';
 
@@ -105,18 +105,15 @@ test.describe('Core: strikes page', () => {
       ).toBeVisible();
     } finally {
       await runCleanup(testInfo, [
-        async () => {
-          const restored = await api.queueCleaner.updateConfig(originalConfig);
-          expect(restored.status).toBe(200);
-        },
+        () => requireOk(api.queueCleaner.updateConfig(originalConfig), 'restore Queue Cleaner'),
         async () => {
           if (instanceId) {
-            await api.arr.deleteInstance('sonarr', instanceId);
+            await requireOk(api.arr.deleteInstance('sonarr', instanceId), 'delete Sonarr instance', true);
           }
         },
         async () => {
           for (const item of await listStrikes({ search: marker })) {
-            await api.strikes.delete(item.downloadItemId);
+            await requireOk(api.strikes.delete(item.downloadItemId), 'delete strike', true);
           }
         },
       ]);
