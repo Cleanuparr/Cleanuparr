@@ -6,6 +6,7 @@ using Cleanuparr.Domain.Entities.LazyLibrarian;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Arr;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
 using Cleanuparr.Infrastructure.Features.Context;
@@ -2313,6 +2314,26 @@ public class QueueCleanerTests : IDisposable
 
         // Assert
         _fixture.RemovalQueue.Reader.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ProcessInstanceAsync_LazyLibrarian_PublishesWhenTheDownloadIsAlreadyGone()
+    {
+        // Arrange
+        (IDownloadService downloadService, ITorrentItemWrapper torrent) = StubLazyLibrarianDecision();
+        downloadService
+            .DeleteDownload(Arg.Any<ITorrentItemWrapper>(), Arg.Any<bool>())
+            .ThrowsAsync(new DownloadNotFoundException("torrent-hash"));
+
+        var sut = CreateSut();
+
+        // Act
+        await sut.ExecuteAsync();
+
+        // Assert
+        QueueItemRemoveRequest r = _fixture.RemovalQueue.ShouldHaveSingle();
+        r.LazyTarget().RemovedFromClient.ShouldBeTrue();
+        r.DeleteReason.ShouldBe(DeleteReason.Stalled);
     }
 
     [Fact]

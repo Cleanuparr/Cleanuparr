@@ -108,7 +108,6 @@ public class JobHandlerFixture : IDisposable
         SeedingRuleEvaluator = Substitute.For<ISeedingRuleEvaluator>();
         SeedingRulesService = new SeedingRulesCleanupService(
             SeedingRulesLogger,
-            DataContext,
             SeedingRuleEvaluator,
             DryRunInterceptor,
             EventPublisher,
@@ -117,7 +116,6 @@ public class JobHandlerFixture : IDisposable
             HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             UnlinkedLogger,
-            DataContext,
             HardLinkFileService,
             new CategoryChangeService(DryRunInterceptor, EventPublisher),
             new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));

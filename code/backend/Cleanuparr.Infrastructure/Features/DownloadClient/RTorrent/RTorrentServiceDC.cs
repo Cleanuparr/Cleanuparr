@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +9,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 public partial class RTorrentService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var downloads = await _client.GetAllTorrentsAsync();
 
@@ -17,7 +18,20 @@ public partial class RTorrentService
             .Where(x => !string.IsNullOrEmpty(x.Hash))
             .Where(x => x.Complete == 1))
         {
-            var trackers = await _client.GetTrackersAsync(torrent.Hash);
+            List<string> trackers = [];
+            if (includeTrackers)
+            {
+                try
+                {
+                    trackers = await _client.GetTrackersAsync(torrent.Hash);
+                }
+                catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
+                {
+                    _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+                    continue;
+                }
+            }
+
             result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider, _downloadClientConfig.UseFloodTags));
         }
 
@@ -72,7 +86,7 @@ public partial class RTorrentService
 
         if (!deleteSourceFiles)
         {
-            await _client.DeleteTorrentAsync(hash);
+            await RunTorrentWriteAsync(hash, () => _client.DeleteTorrentAsync(hash));
             return;
         }
 
@@ -93,14 +107,14 @@ public partial class RTorrentService
         }
 
         // rTorrent keeps files open while a torrent is active, so stop it before deleting them.
-        await _client.StopTorrentAsync(hash);
+        await RunTorrentWriteAsync(hash, () => _client.StopTorrentAsync(hash));
 
         if (!TryDeleteFiles(savePath, failOnNotFound: false))
         {
             throw new IOException($"failed to delete rTorrent files | {item.Name}");
         }
 
-        await _client.DeleteTorrentAsync(hash);
+        await RunTorrentWriteAsync(hash, () => _client.DeleteTorrentAsync(hash));
     }
 
     /// <inheritdoc/>
@@ -108,7 +122,7 @@ public partial class RTorrentService
     public async Task StopDownload(IDownloadItem item)
     {
         string hash = item.DownloadId.ToUpperInvariant();
-        await _client.StopTorrentAsync(hash);
+        await RunTorrentWriteAsync(hash, () => _client.StopTorrentAsync(hash));
     }
 
     /// <summary>
@@ -162,20 +176,47 @@ public partial class RTorrentService
     {
         if (!_downloadClientConfig.UseFloodTags)
         {
-            await ChangeLabel(torrent.DownloadId, targetCategory);
+            await RunTorrentWriteAsync(torrent.DownloadId, () => ChangeLabel(torrent.DownloadId, targetCategory));
             return;
         }
 
-        string? label = await _client.GetLabelAsync(torrent.DownloadId);
+        string? label;
+        try
+        {
+            label = await _client.GetLabelAsync(torrent.DownloadId);
+        }
+        catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
+        {
+            throw new DownloadNotFoundException($"torrent no longer exists in the download client: {torrent.DownloadId}");
+        }
+
         string? updatedLabel = FloodTags.Append(label, targetCategory);
 
         if (updatedLabel is not null)
         {
-            await ChangeLabel(torrent.DownloadId, updatedLabel);
+            await RunTorrentWriteAsync(torrent.DownloadId, () => ChangeLabel(torrent.DownloadId, updatedLabel));
         }
 
         // Later cleanup steps in this run reuse the wrapper, so it must hold the label now in the client.
         torrent.Category = updatedLabel ?? label;
+    }
+
+    private static bool IsMissingTorrentFault(RTorrentClientException exception)
+    {
+        return exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("Could not find torrent", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task RunTorrentWriteAsync(string hash, Func<Task> write)
+    {
+        try
+        {
+            await write();
+        }
+        catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
+        {
+            throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
+        }
     }
 
     protected virtual async Task ChangeLabel(string hash, string newLabel)

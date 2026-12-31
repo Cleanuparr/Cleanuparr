@@ -422,18 +422,21 @@ public static class TestDataContextFactory
         TorrentPrivacyType privacyType = TorrentPrivacyType.Both,
         List<string>? categories = null,
         SeedingRuleAction action = SeedingRuleAction.Delete,
-        Guid? downloadClientId = null)
+        Guid? downloadClientId = null,
+        List<string>? trackerPatterns = null,
+        bool deleteSourceFiles = true)
     {
         var rule = new QBitSeedingRule
         {
             Id = Guid.NewGuid(),
             Name = name,
             Categories = categories ?? ["completed"],
+            TrackerPatterns = trackerPatterns ?? [],
             MaxRatio = maxRatio,
             MinSeedTime = minSeedTime,
             MaxSeedTime = maxSeedTime,
             PrivacyType = privacyType,
-            DeleteSourceFiles = true,
+            DeleteSourceFiles = deleteSourceFiles,
             Action = action,
             DownloadClientConfigId = downloadClientId ?? context.DownloadClients.First().Id
         };
@@ -452,7 +455,8 @@ public static class TestDataContextFactory
         bool enabled = true,
         string targetCategory = "unlinked",
         List<string>? categories = null,
-        List<string>? ignoredRootDirs = null)
+        List<string>? ignoredRootDirs = null,
+        bool useTag = false)
     {
         var downloadClient = context.DownloadClients.First();
         var config = new UnlinkedConfig
@@ -461,6 +465,7 @@ public static class TestDataContextFactory
             DownloadClientConfigId = downloadClient.Id,
             Enabled = enabled,
             TargetCategory = targetCategory,
+            UseTag = useTag,
             Categories = categories ?? ["completed"],
             IgnoredRootDirs = ignoredRootDirs ?? []
         };

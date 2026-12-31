@@ -20,11 +20,11 @@ namespace Cleanuparr.Infrastructure.Tests.Features.Jobs;
 
 public sealed class UnlinkedDownloadsServiceTests : IDisposable
 {
-    public interface IPlainUnlinkedClient : IUnlinkedCapable
+    public interface IPlainUnlinkedClient : ISeedingCleanupCapable, IUnlinkedCapable
     {
     }
 
-    public interface IFilteringUnlinkedClient : IUnlinkedFilterCapable
+    public interface IFilteringUnlinkedClient : ISeedingCleanupCapable, IUnlinkedFilterCapable
     {
     }
 
@@ -61,10 +61,19 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
 
         _sut = new UnlinkedDownloadsService(
             _logger,
-            _dataContext,
             _hardLinkFileService,
             _categoryChangeService,
             new HardLinkScanner(_scannerLogger, _hardLinkFileService));
+    }
+
+    private async Task ProcessAsync<TClient>(
+        TClient downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        CancellationToken cancellationToken = default)
+        where TClient : IUnlinkedCapable, ISeedingCleanupCapable
+    {
+        DownloadCleanerClientSettingsSnapshot settings = await _dataContext.LoadSettingsAsync(downloadService, cancellationToken);
+        await _sut.ProcessAsync(downloadService, clientDownloads, settings, cancellationToken);
     }
 
     public void Dispose()
@@ -119,7 +128,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
     {
         IPlainUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
         await client.DidNotReceiveWithAnyArgs().CreateCategoryAsync(default!);
@@ -131,7 +140,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         AddConfig(enabled: false);
         IPlainUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
         _hardLinkFileService.DidNotReceive().PopulateFileCounts(Arg.Any<IEnumerable<string>>());
@@ -143,7 +152,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         AddConfig(categories: []);
         IPlainUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _logger.HasLogContaining(LogLevel.Warning, "Unlinked config is enabled but no categories are configured").ShouldBeTrue();
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
@@ -156,7 +165,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _hardLinkFileService.Received(1).PopulateFileCounts(Arg.Is<IEnumerable<string>>(dirs => dirs.Contains("/media/library")));
         _hardLinkFileService.Received(1).GetHardLinkCount("/downloads/file1.mkv", true);
@@ -169,7 +178,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _hardLinkFileService.DidNotReceive().PopulateFileCounts(Arg.Any<IEnumerable<string>>());
         _hardLinkFileService.Received(1).GetHardLinkCount("/downloads/file1.mkv", false);
@@ -186,7 +195,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper tv = CreateTorrent("hash2", category: "tv");
         ITorrentItemWrapper music = CreateTorrent("hash3", category: "music");
 
-        await _sut.ProcessAsync(client, [movies, tv, music]);
+        await ProcessAsync(client, [movies, tv, music]);
 
         await client.Received(1).GetHardLinkScanItemsAsync(movies);
         await client.Received(1).GetHardLinkScanItemsAsync(tv);
@@ -200,7 +209,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent(category: "Movies");
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         await client.Received(1).GetHardLinkScanItemsAsync(torrent);
     }
@@ -213,7 +222,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper noHash = CreateTorrent(hash: "");
         ITorrentItemWrapper valid = CreateTorrent("hash1");
 
-        await _sut.ProcessAsync(client, [noHash, valid]);
+        await ProcessAsync(client, [noHash, valid]);
 
         await client.DidNotReceive().GetHardLinkScanItemsAsync(noHash);
         await client.Received(1).GetHardLinkScanItemsAsync(valid);
@@ -226,7 +235,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         ITorrentItemWrapper alreadyMoved = CreateTorrent(category: "unlinked");
 
-        await _sut.ProcessAsync(client, [alreadyMoved]);
+        await ProcessAsync(client, [alreadyMoved]);
 
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
     }
@@ -237,7 +246,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         AddConfig();
         IPlainUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent(category: "tv")]);
+        await ProcessAsync(client, [CreateTorrent(category: "tv")]);
 
         await client.DidNotReceiveWithAnyArgs().CreateCategoryAsync(default!);
         _logger.HasNoLogContaining(LogLevel.Information, "Evaluating").ShouldBeTrue();
@@ -251,7 +260,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         RTorrentItemWrapper toScan = new(new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", Label = "example,sonarr" }, null, TimeProvider.System, true);
         RTorrentItemWrapper alreadyTagged = new(new RTorrentTorrent { Hash = "HASH2", Name = "Torrent 2", Label = "example,sonarr,unlinked" }, null, TimeProvider.System, true);
 
-        await _sut.ProcessAsync(client, [toScan, alreadyTagged]);
+        await ProcessAsync(client, [toScan, alreadyTagged]);
 
         await client.Received(1).GetHardLinkScanItemsAsync(toScan);
         await client.DidNotReceive().GetHardLinkScanItemsAsync(alreadyTagged);
@@ -270,7 +279,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         client.FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns([picked]);
 
-        await _sut.ProcessAsync(client, [picked, notPicked]);
+        await ProcessAsync(client, [picked, notPicked]);
 
         await client.Received(1).GetHardLinkScanItemsAsync(picked);
         await client.DidNotReceive().GetHardLinkScanItemsAsync(notPicked);
@@ -285,7 +294,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         client.FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns((List<ITorrentItemWrapper>?)null);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await client.DidNotReceiveWithAnyArgs().CreateCategoryAsync(default!);
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
@@ -301,7 +310,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         AddConfig();
         IPlainUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await client.Received(1).CreateCategoryAsync("unlinked");
         _logger.HasLogContaining(LogLevel.Information, "Evaluating 1 downloads for hardlinks").ShouldBeTrue();
@@ -317,7 +326,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to create category").ShouldBeTrue();
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, torrent, "unlinked", false);
@@ -338,7 +347,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent(hash, name, category);
         client.FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>()).Returns([torrent]);
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -353,7 +362,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent(category: "");
         client.FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>()).Returns([torrent]);
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         await client.DidNotReceiveWithAnyArgs().GetHardLinkScanItemsAsync(default!);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -367,7 +376,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
             .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(null));
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -382,7 +391,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper second = CreateTorrent("hash2", "Second");
         client.GetHardLinkScanItemsAsync(first).ThrowsAsync(new InvalidOperationException("boom"));
 
-        await _sut.ProcessAsync(client, [first, second]);
+        await ProcessAsync(client, [first, second]);
 
         _scannerLogger.HasLogContaining(LogLevel.Error, "failed to find torrent files for First").ShouldBeTrue();
         await _categoryChangeService.DidNotReceive().ChangeCategoryAsync(client, first, Arg.Any<string>(), Arg.Any<bool>());
@@ -396,7 +405,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient(files: []);
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, torrent, "unlinked", false);
@@ -411,7 +420,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _categoryChangeService.ChangeCategoryAsync(default!, default!, default!, default).ReturnsForAnyArgs(false);
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, torrent, "unlinked", false);
         _logger.HasLogContaining(LogLevel.Information, "category changed for Test").ShouldBeTrue();
@@ -426,7 +435,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _categoryChangeService.ChangeCategoryAsync(default!, default!, default!, default).ReturnsForAnyArgs(true);
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, torrent, "unlinked", true);
         _logger.HasLogContaining(LogLevel.Information, "tag added for Test").ShouldBeTrue();
@@ -440,7 +449,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
         _categoryChangeService.ChangeCategoryAsync(default!, default!, default!, default).ReturnsForAnyArgs(false);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _logger.HasLogContaining(LogLevel.Information, "category changed for Test").ShouldBeTrue();
         _logger.HasNoLogContaining(LogLevel.Information, "tag added for").ShouldBeTrue();
@@ -453,7 +462,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(2);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
         _logger.HasLogContaining(LogLevel.Debug, "skip | download has hardlinks | Test").ShouldBeTrue();
@@ -466,7 +475,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         IPlainUnlinkedClient client = CreateClient();
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(-1);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
         _scannerLogger.HasLogContaining(LogLevel.Error, "skip | file does not exist or insufficient permissions | /downloads/file1.mkv").ShouldBeTrue();
@@ -484,7 +493,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService.GetHardLinkCount(Arg.Any<string>(), Arg.Any<bool>()).Returns(0);
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         _hardLinkFileService.Received(1).GetHardLinkCount("/downloads/file2.mkv", false);
         _hardLinkFileService.DidNotReceive().GetHardLinkCount("/downloads/file1.mkv", Arg.Any<bool>());
@@ -502,7 +511,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
             ("/downloads/file2.mkv", HardLinkScanAction.CheckHardLinks),
         ]);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().GetHardLinkCount(default!, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -519,7 +528,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ]);
         _hardLinkFileService.GetHardLinkCount("/downloads/file1.mkv", Arg.Any<bool>()).Returns(1);
 
-        await _sut.ProcessAsync(client, [CreateTorrent()]);
+        await ProcessAsync(client, [CreateTorrent()]);
 
         _hardLinkFileService.DidNotReceive().GetHardLinkCount("/downloads/file2.mkv", Arg.Any<bool>());
     }
@@ -538,7 +547,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         _hardLinkFileService.GetHardLinkCount("/downloads/linked.mkv", Arg.Any<bool>()).Returns(3);
         _hardLinkFileService.GetHardLinkCount("/downloads/unlinked.mkv", Arg.Any<bool>()).Returns(0);
 
-        await _sut.ProcessAsync(client, [linked, unlinked]);
+        await ProcessAsync(client, [linked, unlinked]);
 
         await _categoryChangeService.DidNotReceive().ChangeCategoryAsync(client, linked, Arg.Any<string>(), Arg.Any<bool>());
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, unlinked, "unlinked", false);
@@ -555,7 +564,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper first = CreateTorrent("hash1", "First");
         ITorrentItemWrapper second = CreateTorrent("hash2", "Second");
 
-        await _sut.ProcessAsync(client, [first, second]);
+        await ProcessAsync(client, [first, second]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
         await _categoryChangeService.Received(1).ChangeCategoryAsync(client, first, "unlinked", false);
@@ -580,7 +589,7 @@ public sealed class UnlinkedDownloadsServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent();
         using CancellationTokenSource cts = new();
 
-        Task process = _sut.ProcessAsync(client, [torrent], cts.Token);
+        Task process = ProcessAsync(client, [torrent], cts.Token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 

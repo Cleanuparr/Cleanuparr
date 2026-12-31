@@ -34,8 +34,8 @@ public sealed class DownloadCleanerClientSettingsTests : IDisposable
         _dataContext.Add(CreateRule(typeName, owner.Id));
         await _dataContext.SaveChangesAsync();
 
-        (await HasEnabledSettingsAsync(owner)).ShouldBeTrue();
-        (await HasEnabledSettingsAsync(other)).ShouldBeFalse();
+        (await LoadAsync(owner)).HasEnabledSettings.ShouldBeTrue();
+        (await LoadAsync(other)).HasEnabledSettings.ShouldBeFalse();
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class DownloadCleanerClientSettingsTests : IDisposable
         DownloadClientConfig second = TestDataContextFactory.AddDownloadClient(_dataContext, "Second");
         UnlinkedConfig config = TestDataContextFactory.AddUnlinkedConfig(_dataContext);
 
-        (await HasEnabledSettingsAsync(first)).ShouldBe(config.DownloadClientConfigId == first.Id);
-        (await HasEnabledSettingsAsync(second)).ShouldBe(config.DownloadClientConfigId == second.Id);
+        (await LoadAsync(first)).HasEnabledSettings.ShouldBe(config.DownloadClientConfigId == first.Id);
+        (await LoadAsync(second)).HasEnabledSettings.ShouldBe(config.DownloadClientConfigId == second.Id);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class DownloadCleanerClientSettingsTests : IDisposable
         DownloadClientConfig second = TestDataContextFactory.AddDownloadClient(_dataContext, "Second");
         DeadTorrentConfig config = TestDataContextFactory.AddDeadTorrentConfig(_dataContext);
 
-        (await HasEnabledSettingsAsync(first)).ShouldBe(config.DownloadClientConfigId == first.Id);
-        (await HasEnabledSettingsAsync(second)).ShouldBe(config.DownloadClientConfigId == second.Id);
+        (await LoadAsync(first)).HasEnabledSettings.ShouldBe(config.DownloadClientConfigId == first.Id);
+        (await LoadAsync(second)).HasEnabledSettings.ShouldBe(config.DownloadClientConfigId == second.Id);
     }
 
     [Fact]
@@ -69,15 +69,62 @@ public sealed class DownloadCleanerClientSettingsTests : IDisposable
         ISeedingCleanupCapable downloadService = Substitute.For<ISeedingCleanupCapable>();
         downloadService.ClientConfig.Returns(client);
 
-        (await DownloadCleanerClientSettings.HasEnabledSettingsAsync(_dataContext, downloadService)).ShouldBeFalse();
+        (await DownloadCleanerClientSettings.LoadAsync(_dataContext, downloadService)).HasEnabledSettings.ShouldBeFalse();
     }
 
-    private Task<bool> HasEnabledSettingsAsync(DownloadClientConfig client)
+    [Fact]
+    public async Task NeedsTrackers_WithNothingSet_IsFalse()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+
+        (await LoadAsync(client)).NeedsTrackers(false).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task NeedsTrackers_WithIgnoredDownloads_IsTrue()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+
+        (await LoadAsync(client)).NeedsTrackers(true).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NeedsTrackers_WithDeadTorrentConfig_IsTrue()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+        TestDataContextFactory.AddDeadTorrentConfig(_dataContext);
+
+        (await LoadAsync(client)).NeedsTrackers(false).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NeedsTrackers_WithTrackerPatternRuleNextToRuleWithout_IsTrue()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+        ISeedingRule withoutTrackerPatterns = CreateRule(client.TypeName, client.Id);
+        ISeedingRule withTrackerPatterns = CreateRule(client.TypeName, client.Id);
+        withTrackerPatterns.TrackerPatterns = ["tracker.example"];
+        _dataContext.AddRange(withoutTrackerPatterns, withTrackerPatterns);
+        await _dataContext.SaveChangesAsync();
+
+        (await LoadAsync(client)).NeedsTrackers(false).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NeedsTrackers_WithUnlinkedConfigOnly_IsFalse()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_dataContext);
+        TestDataContextFactory.AddUnlinkedConfig(_dataContext);
+
+        (await LoadAsync(client)).NeedsTrackers(false).ShouldBeFalse();
+    }
+
+    private async Task<DownloadCleanerClientSettingsSnapshot> LoadAsync(DownloadClientConfig client)
     {
         IMockDownloadService downloadService = Substitute.For<IMockDownloadService>();
         downloadService.ClientConfig.Returns(client);
 
-        return DownloadCleanerClientSettings.HasEnabledSettingsAsync(_dataContext, downloadService);
+        return await DownloadCleanerClientSettings.LoadAsync(_dataContext, downloadService);
     }
 
     private static ISeedingRule CreateRule(DownloadClientTypeName typeName, Guid clientId) => typeName switch

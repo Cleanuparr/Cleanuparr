@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Cleanuparr.Shared.Helpers;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 public partial class QBitService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var torrentList = await _client.GetTorrentListAsync(new TorrentListQuery { Filter = TorrentListFilter.Completed });
         if (torrentList is null)
@@ -21,7 +22,9 @@ public partial class QBitService
         var result = new List<ITorrentItemWrapper>();
         foreach (var torrent in torrentList.Where(x => !string.IsNullOrEmpty(x.Hash)))
         {
-            IReadOnlyList<TorrentTracker>? trackers = await GetTrackersAsync(torrent.Hash);
+            IReadOnlyList<TorrentTracker>? trackers = includeTrackers
+                ? await GetTrackersAsync(torrent.Hash)
+                : [];
             bool? isPrivate = await GetIsPrivateAsync(torrent);
 
             if (trackers is null || isPrivate is null)
@@ -96,12 +99,14 @@ public partial class QBitService
     /// <inheritdoc/>
     public override async Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)
     {
+        await EnsureTorrentExistsAsync(item.DownloadId);
         await _client.DeleteAsync([item.DownloadId], deleteSourceFiles);
     }
 
     /// <inheritdoc/>
     public async Task StopDownload(IDownloadItem item)
     {
+        await EnsureTorrentExistsAsync(item.DownloadId);
         await _client.PauseAsync([item.DownloadId]);
     }
 
@@ -166,6 +171,7 @@ public partial class QBitService
     /// <inheritdoc/>
     public async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
+        await EnsureTorrentExistsAsync(torrent.DownloadId);
         await ChangeCategory(torrent.DownloadId, targetCategory, useTag);
 
         // Later cleanup steps in this run reuse the wrapper, so it must hold the tag now in the client.
@@ -175,6 +181,16 @@ public partial class QBitService
                 .Append(targetCategory)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+    }
+
+    private async Task EnsureTorrentExistsAsync(string hash)
+    {
+        // qBittorrent answers a write for a torrent it no longer has with success.
+        IReadOnlyList<TorrentInfo>? torrents = await _client.GetTorrentListAsync(new TorrentListQuery { Hashes = [hash] });
+        if (torrents is null or { Count: 0 })
+        {
+            throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
         }
     }
 

@@ -166,7 +166,6 @@ public class IntegrationTestFixture : IDisposable
 
         SeedingRulesService = new SeedingRulesCleanupService(
             Substitute.For<ILogger<SeedingRulesCleanupService>>(),
-            DataContext,
             new SeedingRuleEvaluator(),
             DryRunInterceptor,
             EventPublisher,
@@ -175,13 +174,11 @@ public class IntegrationTestFixture : IDisposable
             HardLinkFileService);
         UnlinkedService = new UnlinkedDownloadsService(
             Substitute.For<ILogger<UnlinkedDownloadsService>>(),
-            DataContext,
             HardLinkFileService,
             new CategoryChangeService(DryRunInterceptor, EventPublisher),
             new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), HardLinkFileService));
         DeadTorrentService = new DeadTorrentService(
             Substitute.For<ILogger<DeadTorrentService>>(),
-            DataContext,
             TimeProvider,
             Striker,
             new CategoryChangeService(DryRunInterceptor, EventPublisher));

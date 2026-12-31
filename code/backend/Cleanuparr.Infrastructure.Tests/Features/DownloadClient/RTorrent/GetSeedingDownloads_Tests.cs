@@ -1,4 +1,6 @@
+using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -43,7 +45,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
             .Returns(new List<string>());
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert - every finished torrent is returned, started or stopped
         result.Select(x => x.DownloadId).ShouldBe(["HASH1", "HASH3", "HASH4"]);
@@ -60,7 +62,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
             .Returns(new List<RTorrentTorrent>());
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -87,7 +89,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
             .Returns(new List<string>());
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -120,7 +122,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
             .Returns(trackers);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -130,5 +132,25 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
 
         await _fixture.ClientWrapper.Received(1)
             .GetTrackersAsync("HASH1");
+    }
+
+    [Fact]
+    public async Task DoesNotRequestTrackers_WhenTrackersAreNotRequested()
+    {
+        RTorrentService sut = _fixture.CreateSut();
+
+        List<RTorrentTorrent> downloads = new()
+        {
+            new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, Complete = 1, IsPrivate = 0, Label = "" }
+        };
+
+        _fixture.ClientWrapper
+            .GetAllTorrentsAsync()
+            .Returns(downloads);
+
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(false);
+
+        result.ShouldHaveSingleItem().TrackerDomains.ShouldBeEmpty();
+        await _fixture.ClientWrapper.DidNotReceive().GetTrackersAsync(Arg.Any<string>());
     }
 }

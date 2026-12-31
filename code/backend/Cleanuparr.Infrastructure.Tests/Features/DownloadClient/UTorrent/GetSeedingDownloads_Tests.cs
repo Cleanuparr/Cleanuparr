@@ -39,7 +39,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(new UTorrentProperties { Hash = "hash3", Pex = 1, Trackers = "" });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.Count.ShouldBe(2);
@@ -61,7 +61,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(torrents);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -88,7 +88,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" });
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -120,7 +120,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(new UTorrentProperties { Hash = "hash2", Pex = 1, Trackers = "" });
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -153,7 +153,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" });
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -189,7 +189,7 @@ public class GetSeedingDownloads_Tests : UTorrentServiceDCTests
             .Returns(torrents);
 
         // Act
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();

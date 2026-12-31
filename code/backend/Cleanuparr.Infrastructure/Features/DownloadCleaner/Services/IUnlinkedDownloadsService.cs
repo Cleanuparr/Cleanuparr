@@ -13,5 +13,6 @@ public interface IUnlinkedDownloadsService
     /// Re-categorises downloads with no hard links according to the supplied
     /// configuration.
     /// </summary>
-    Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default);
+    /// <param name="settings">The settings loaded for the client in this run.</param>
+    Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, DownloadCleanerClientSettingsSnapshot settings, CancellationToken cancellationToken = default);
 }

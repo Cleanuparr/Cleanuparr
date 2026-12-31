@@ -154,6 +154,7 @@ test.describe.serial('Download Cleaner with torrents deleted mid-pass', () => {
     await addSeedingRule(token, createdId, {
       name: 'vanish-race-unused',
       categories: ['vanish-race-unused'],
+      trackerPatterns: ['127.0.0.1'],
       maxRatio: 999,
     });
   });

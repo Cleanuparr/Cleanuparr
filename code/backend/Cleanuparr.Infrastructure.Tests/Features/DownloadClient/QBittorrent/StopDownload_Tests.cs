@@ -9,6 +9,7 @@ public class StopDownload_Tests : QBitServiceDCTests
 {
     public StopDownload_Tests(QBitServiceFixture fixture) : base(fixture)
     {
+        _fixture.SetupExistingTorrent("test-hash");
     }
 
     [Fact]

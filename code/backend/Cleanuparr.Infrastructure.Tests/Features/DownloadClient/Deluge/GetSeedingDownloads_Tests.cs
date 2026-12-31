@@ -30,7 +30,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.Count.ShouldBe(2);
@@ -48,7 +48,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns((List<DownloadStatus>?)null);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -71,7 +71,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -94,7 +94,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -117,7 +117,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();
@@ -140,7 +140,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -162,7 +162,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldBeEmpty();
@@ -184,7 +184,7 @@ public class GetSeedingDownloads_Tests : DelugeServiceDCTests
             .Returns(downloads);
 
         // Act
-        var result = await sut.GetSeedingDownloads();
+        var result = await sut.GetSeedingDownloads(true);
 
         // Assert
         result.ShouldHaveSingleItem();

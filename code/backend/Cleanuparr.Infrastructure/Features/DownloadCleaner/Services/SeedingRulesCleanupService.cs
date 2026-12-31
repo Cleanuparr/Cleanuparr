@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Domain.Helpers;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Extensions;
@@ -8,7 +9,6 @@ using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services.Interfaces;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +18,6 @@ namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 {
     private readonly ILogger<SeedingRulesCleanupService> _logger;
-    private readonly DataContext _dataContext;
     private readonly ISeedingRuleEvaluator _seedingRuleEvaluator;
     private readonly IDryRunInterceptor _dryRunInterceptor;
     private readonly IEventPublisher _eventPublisher;
@@ -28,7 +27,6 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     public SeedingRulesCleanupService(
         ILogger<SeedingRulesCleanupService> logger,
-        DataContext dataContext,
         ISeedingRuleEvaluator seedingRuleEvaluator,
         IDryRunInterceptor dryRunInterceptor,
         IEventPublisher eventPublisher,
@@ -37,7 +35,6 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         IHardLinkFileService hardLinkFileService)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _seedingRuleEvaluator = seedingRuleEvaluator;
         _dryRunInterceptor = dryRunInterceptor;
         _eventPublisher = eventPublisher;
@@ -46,14 +43,17 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         _hardLinkFileService = hardLinkFileService;
     }
 
-    public async Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
+    public async Task CleanAsync(
+        ISeedingCleanupCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            List<ISeedingRule> seedingRules = await DownloadCleanerClientSettings.GetSeedingRulesAsync(
-                _dataContext, downloadService.ClientConfig, cancellationToken);
+            List<ISeedingRule> seedingRules = settings.SeedingRules;
 
             if (seedingRules.Count is 0)
             {
@@ -72,7 +72,7 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
             _logger.LogInformation("Evaluating {count} downloads for cleanup", downloadsToClean.Count);
 
-            UnlinkedConfig? recheckConfig = await GetRecheckConfigAsync(downloadService, cancellationToken);
+            UnlinkedConfig? recheckConfig = GetRecheckConfig(downloadService, settings);
             Lazy<bool> ignoredRootsReady = new(() => recheckConfig is not null && TryPopulateFileCounts(recheckConfig));
 
             await CleanDownloadsAsync(downloadService, downloadsToClean, seedingRules, recheckConfig, ignoredRootsReady, cancellationToken);
@@ -94,24 +94,18 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             .Where(x => seedingRules.Any(rule => rule.Categories.Any(cat => x.MatchesCategory(cat))))
             .ToList();
 
-    private async Task<UnlinkedConfig?> GetRecheckConfigAsync(
+    private static UnlinkedConfig? GetRecheckConfig(
         ISeedingCleanupCapable downloadService,
-        CancellationToken cancellationToken)
+        DownloadCleanerClientSettingsSnapshot settings)
     {
         if (downloadService is not IUnlinkedCapable)
         {
             return null;
         }
 
-        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
-
-        if (unlinkedConfig is not { RecheckHardLinksBeforeCleanup: true })
-        {
-            return null;
-        }
-
-        return unlinkedConfig;
+        return settings.UnlinkedConfig is { RecheckHardLinksBeforeCleanup: true } unlinkedConfig
+            ? unlinkedConfig
+            : null;
     }
 
     private bool TryPopulateFileCounts(UnlinkedConfig config)
@@ -245,6 +239,11 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (DownloadNotFoundException)
+            {
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+                continue;
             }
             catch (Exception exception)
             {

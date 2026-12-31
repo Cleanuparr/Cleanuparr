@@ -110,7 +110,7 @@ public class DownloadCleanerTests : IDisposable
         IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([]);
 
         _fixture.DownloadServiceFactory
@@ -124,7 +124,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
-        await mockDownloadService.DidNotReceive().GetSeedingDownloads();
+        await mockDownloadService.DidNotReceive().GetSeedingDownloads(Arg.Any<bool>());
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([]);
 
         _fixture.DownloadServiceFactory
@@ -151,7 +151,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class DownloadCleanerTests : IDisposable
         IMockDownloadService mockDownloadService = Substitute.For<IMockDownloadService>();
         mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService.LoginAsync().Returns(Task.CompletedTask);
-        mockDownloadService.GetSeedingDownloads().Returns([]);
+        mockDownloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         mockDownloadService.GetAllDownloadsLite().Returns([]);
         mockDownloadService.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
             .Returns(Task.FromResult<IReadOnlyList<string>>([]));
@@ -185,7 +185,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert - the scan reached its directory loop, so the orphaned pass is not gated on seeding downloads
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Warning, "Scan directory does not exist").ShouldBeTrue();
     }
 
@@ -209,7 +209,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
 
         _fixture.DownloadServiceFactory
@@ -242,7 +242,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
 
         _fixture.DownloadServiceFactory
@@ -301,7 +301,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -364,7 +364,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -445,7 +445,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -499,7 +499,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -546,7 +546,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -613,7 +613,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService1 = _fixture.CreateMockDownloadService("Client 1");
         mockDownloadService1.ClientConfig.Returns(clients[0]);
         mockDownloadService1
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent1]);
         mockDownloadService1
             .FilterDownloadsToChangeCategory(
@@ -631,7 +631,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService2 = _fixture.CreateMockDownloadService("Client 2");
         mockDownloadService2.ClientConfig.Returns(clients[1]);
         mockDownloadService2
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent2]);
         mockDownloadService2
             .FilterDownloadsToChangeCategory(
@@ -688,7 +688,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -741,7 +741,7 @@ public class DownloadCleanerTests : IDisposable
         IUnlinkedFilterCapable mockDownloadServiceAsFilter = (IUnlinkedFilterCapable)mockDownloadService;
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService.LoginAsync().Returns(Task.CompletedTask);
-        mockDownloadService.GetSeedingDownloads().Returns([mockTorrent]);
+        mockDownloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([mockTorrent]);
         mockDownloadServiceAsFilter
             .FilterDownloadsToChangeCategory(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<UnlinkedConfig>())
             .Returns([mockTorrent]);
@@ -760,7 +760,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - dead-torrent detection is skipped, unlinked processing still runs
-        await _fixture.DeadTorrentService.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default!);
+        await _fixture.DeadTorrentService.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default!, default!);
         _fixture.UnlinkedLogger.HasLogContaining(LogLevel.Information, "Evaluating").ShouldBeTrue();
     }
 
@@ -785,7 +785,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -829,7 +829,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -882,13 +882,13 @@ public class DownloadCleanerTests : IDisposable
         var failingService = _fixture.CreateMockDownloadService("Failing Client");
         failingService.ClientConfig.Returns(failingClient);
         failingService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .ThrowsAsync(new Exception("Connection failed"));
 
         var workingService = _fixture.CreateMockDownloadService("Working Client");
         workingService.ClientConfig.Returns(workingClient);
         workingService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([]);
 
         var callCount = 0;
@@ -907,7 +907,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
-        await workingService.Received(1).GetSeedingDownloads();
+        await workingService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
     }
 
     [Fact]
@@ -936,7 +936,7 @@ public class DownloadCleanerTests : IDisposable
             service.ClientConfig.Returns(client);
 
             // The job reads clients in no fixed order, so the first one it asks fails.
-            service.GetSeedingDownloads().Returns(_ => ++listings == 1
+            service.GetSeedingDownloads(Arg.Any<bool>()).Returns(_ => ++listings == 1
                 ? Task.FromException<List<ITorrentItemWrapper>>(new Exception("connection refused"))
                 : Task.FromResult<List<ITorrentItemWrapper>>([torrent]));
             service
@@ -981,7 +981,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -1020,7 +1020,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -1062,7 +1062,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToChangeCategory(
@@ -1110,7 +1110,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -1149,7 +1149,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -1191,7 +1191,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
         mockDownloadService
             .FilterDownloadsToBeCleaned(
@@ -1247,7 +1247,7 @@ public class DownloadCleanerTests : IDisposable
         IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(client);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
 
         _fixture.DownloadServiceFactory
@@ -1260,7 +1260,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - no download is evaluated against rules
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         _fixture.SeedingRuleEvaluator.DidNotReceiveWithAnyArgs()
             .GetMatchingRule(default!, default!);
     }
@@ -1283,7 +1283,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
 
         _fixture.DownloadServiceFactory
@@ -1296,7 +1296,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - FilterDownloadsToChangeCategory should never be called
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         mockDownloadService.DidNotReceive()
             .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),
@@ -1321,7 +1321,7 @@ public class DownloadCleanerTests : IDisposable
         var mockDownloadService = _fixture.CreateMockDownloadService();
         mockDownloadService.ClientConfig.Returns(dbClient);
         mockDownloadService
-            .GetSeedingDownloads()
+            .GetSeedingDownloads(Arg.Any<bool>())
             .Returns([mockTorrent]);
 
         _fixture.DownloadServiceFactory
@@ -1373,7 +1373,7 @@ public class DownloadCleanerTests : IDisposable
 
         IMockDownloadService service = _fixture.CreateMockDownloadService();
         service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
-        service.GetSeedingDownloads().Returns([first, second]);
+        service.GetSeedingDownloads(Arg.Any<bool>()).Returns([first, second]);
         service.FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
             .Returns([first, second]);
         _fixture.DownloadServiceFactory
@@ -1444,7 +1444,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-read-hash");
         IMockDownloadService service = _fixture.CreateMockDownloadService();
         service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
-        service.GetSeedingDownloads().Returns([torrent]);
+        service.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent]);
         service.FilterDownloadsToBeCleaned(
                 Arg.Any<List<ITorrentItemWrapper>>(),
                 Arg.Any<List<ISeedingRule>>())
@@ -1512,7 +1512,7 @@ public class DownloadCleanerTests : IDisposable
         TaskCompletionSource<List<ITorrentItemWrapper>> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IMockDownloadService service = _fixture.CreateMockDownloadService();
         service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
-        service.GetSeedingDownloads().Returns(_ =>
+        service.GetSeedingDownloads(Arg.Any<bool>()).Returns(_ =>
         {
             started.SetResult();
             return pending.Task;
@@ -1543,7 +1543,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper torrent = CreateCancellableTorrent("pending-hash");
         IMockDownloadService service = _fixture.CreateMockDownloadService();
         service.ClientConfig.Returns(_fixture.DataContext.DownloadClients.First());
-        service.GetSeedingDownloads().Returns([torrent]);
+        service.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent]);
         service.FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())
             .Returns([]);
         _fixture.DownloadServiceFactory

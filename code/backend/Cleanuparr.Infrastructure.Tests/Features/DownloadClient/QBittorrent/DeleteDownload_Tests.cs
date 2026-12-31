@@ -8,6 +8,7 @@ public class DeleteDownload_Tests : QBitServiceDCTests
 {
     public DeleteDownload_Tests(QBitServiceFixture fixture) : base(fixture)
     {
+        _fixture.SetupExistingTorrent("test-hash");
     }
 
     [Fact]

@@ -67,7 +67,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads().Returns([]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(downloadService);
@@ -90,6 +90,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         File.WriteAllText(orphanedFile, "x");
 
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, downloadClientId: client.Id);
         TestDataContextFactory.AddOrphanedFilesConfig(
             _fixture.DataContext, client,
             scanDirectories: [scanDir],
@@ -97,7 +98,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
 
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads()
+        downloadService.GetSeedingDownloads(Arg.Any<bool>())
             .Returns(Task.FromException<List<ITorrentItemWrapper>>(new InvalidOperationException("seeding read failed")));
         downloadService.GetAllDownloadsLite().Returns([]);
         downloadService.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())
@@ -111,6 +112,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         await sut.ExecuteAsync();
 
         await downloadService.Received(1).LoginAsync();
+        _logger.HasLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
         File.Exists(orphanedFile).ShouldBeFalse();
         Directory.GetFiles(orphanedDir).ShouldContain(f => Path.GetFileName(f) == "orphan.mkv");
     }

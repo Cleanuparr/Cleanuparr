@@ -1,9 +1,9 @@
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -13,29 +13,29 @@ namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 {
     private readonly ILogger<UnlinkedDownloadsService> _logger;
-    private readonly DataContext _dataContext;
     private readonly IHardLinkFileService _hardLinkFileService;
     private readonly ICategoryChangeService _categoryChangeService;
     private readonly IHardLinkScanner _hardLinkScanner;
 
     public UnlinkedDownloadsService(
         ILogger<UnlinkedDownloadsService> logger,
-        DataContext dataContext,
         IHardLinkFileService hardLinkFileService,
         ICategoryChangeService categoryChangeService,
         IHardLinkScanner hardLinkScanner)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _hardLinkFileService = hardLinkFileService;
         _categoryChangeService = categoryChangeService;
         _hardLinkScanner = hardLinkScanner;
     }
 
-    public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
+    public async Task ProcessAsync(
+        IUnlinkedCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
     {
-        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
+        UnlinkedConfig? unlinkedConfig = settings.UnlinkedConfig;
 
         if (unlinkedConfig is null)
         {
@@ -115,26 +115,33 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
             ContextProvider.Set(ContextProvider.Keys.Hash, torrent.DownloadId);
             ContextProvider.SetDownloadClient(downloadService.ClientConfig);
 
-            (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
-                downloadService,
-                torrent,
-                unlinkedConfig.IgnoredRootDirs.Count > 0,
-                cancellationToken);
-
-            if (hasErrors)
+            try
             {
-                continue;
-            }
+                (bool hasHardlinks, bool hasErrors) = await _hardLinkScanner.ScanForHardLinksAsync(
+                    downloadService,
+                    torrent,
+                    unlinkedConfig.IgnoredRootDirs.Count > 0,
+                    cancellationToken);
 
-            if (hasHardlinks)
+                if (hasErrors)
+                {
+                    continue;
+                }
+
+                if (hasHardlinks)
+                {
+                    _logger.LogDebug("skip | download has hardlinks | {Name}", torrent.Name);
+                    continue;
+                }
+
+                bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, unlinkedConfig.TargetCategory, unlinkedConfig.UseTag);
+
+                _logger.LogInformation(usedTag ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
+            }
+            catch (DownloadNotFoundException)
             {
-                _logger.LogDebug("skip | download has hardlinks | {Name}", torrent.Name);
-                continue;
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
             }
-
-            bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, unlinkedConfig.TargetCategory, unlinkedConfig.UseTag);
-
-            _logger.LogInformation(usedTag ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
         }
     }
 }

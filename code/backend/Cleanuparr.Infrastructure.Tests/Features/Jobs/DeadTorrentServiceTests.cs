@@ -1,15 +1,19 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 
@@ -49,7 +53,13 @@ public sealed class DeadTorrentServiceTests : IDisposable
         _dataContext.SaveChanges();
 
         _logger = Substitute.For<ILogger<DeadTorrentService>>();
-        _sut = new DeadTorrentService(_logger, _dataContext, _timeProvider, _striker, _categoryChangeService);
+        _sut = new DeadTorrentService(_logger, _timeProvider, _striker, _categoryChangeService);
+    }
+
+    private async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> downloads)
+    {
+        DownloadCleanerClientSettingsSnapshot settings = await _dataContext.LoadSettingsAsync(downloadService);
+        await _sut.ProcessAsync(downloadService, downloads, settings);
     }
 
     public void Dispose()
@@ -104,7 +114,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
     {
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", 0) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -116,7 +126,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         AddConfig(enabled: false);
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", 0) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
     }
@@ -129,7 +139,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             .Returns(false);
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", 0) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -144,9 +154,29 @@ public sealed class DeadTorrentServiceTests : IDisposable
         var torrent = CreateTorrent("hash1", "movies", 0);
         var downloads = new List<ITorrentItemWrapper> { torrent };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
+    }
+
+    [Fact]
+    public async Task ChangeCategoryThrowsNotFound_SkipsTorrent_AndMovesNext()
+    {
+        AddConfig();
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(true);
+        ITorrentItemWrapper vanished = CreateTorrent("hash1", "movies", 0);
+        ITorrentItemWrapper next = CreateTorrent("hash2", "movies", 0);
+        _downloadService
+            .ChangeCategoryInClientAsync(vanished, Arg.Any<string>(), Arg.Any<bool>())
+            .ThrowsAsync(new DownloadNotFoundException("hash1"));
+        IEventPublisher eventPublisher = Substitute.For<IEventPublisher>();
+        DeadTorrentService sut = new(_logger, _timeProvider, _striker, new CategoryChangeService(new PassThroughDryRunInterceptor(), eventPublisher));
+
+        await sut.ProcessAsync(_downloadService, [vanished, next], await _dataContext.LoadSettingsAsync(_downloadService));
+
+        await _downloadService.Received(1).ChangeCategoryInClientAsync(next, "cleanuparr-dead", false);
+        await eventPublisher.Received(1).PublishCategoryChanged("movies", "cleanuparr-dead", false);
     }
 
     [Fact]
@@ -155,7 +185,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         AddConfig();
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", 5) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -170,7 +200,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             .Returns(false);
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", null) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -184,7 +214,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             .Returns(false);
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "movies", -1) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -196,7 +226,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         AddConfig(categories: ["movies"]);
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "tv", 0) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
     }
@@ -207,7 +237,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         AddConfig();
         var downloads = new List<ITorrentItemWrapper> { CreateTorrent("hash1", "cleanuparr-dead", 0) };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
     }
@@ -220,7 +250,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         taggingService.ClientConfig.Returns(_clientConfig);
         List<ITorrentItemWrapper> downloads = [CreateTorrent("hash1", "movies", 0, tags: ["cleanuparr-dead"])];
 
-        await _sut.ProcessAsync(taggingService, downloads);
+        await ProcessAsync(taggingService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -232,7 +262,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         AddConfig(useTag: true, categories: ["movies", "cleanuparr-dead"]);
         List<ITorrentItemWrapper> downloads = [CreateTorrent("hash1", "cleanuparr-dead", 0)];
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
         await _categoryChangeService.DidNotReceiveWithAnyArgs().ChangeCategoryAsync(default!, default!, default!, default);
@@ -247,7 +277,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 0);
         _categoryChangeService.ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", true).Returns(false);
 
-        await _sut.ProcessAsync(_downloadService, [torrent]);
+        await ProcessAsync(_downloadService, [torrent]);
 
         _logger.Received(1).Log(
             LogLevel.Information,
@@ -268,7 +298,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -283,7 +313,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30));
         List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper> { torrent };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
     }
@@ -297,7 +327,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddMinutes(-10)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -314,7 +344,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddHours(5)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -331,7 +361,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Unregistered),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -346,7 +376,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Inconclusive, addedOn: _timeProvider.GetUtcNow().AddDays(-30)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -361,7 +391,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 2, health: TrackerHealth.Working, addedOn: _timeProvider.GetUtcNow().AddDays(-30)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -378,7 +408,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 0, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddMinutes(-10)),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -396,7 +426,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", seeders, health: TrackerHealth.Working),
         };
 
-        await _sut.ProcessAsync(service, downloads);
+        await ProcessAsync(service, downloads);
 
         await _striker.Received(1).ResetStrikeAsync("hash1", Arg.Any<string>(), StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -414,7 +444,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 0, health: health),
         };
 
-        await _sut.ProcessAsync(service, downloads);
+        await ProcessAsync(service, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -432,7 +462,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 5, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30)),
         };
 
-        await _sut.ProcessAsync(service, downloads);
+        await ProcessAsync(service, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
@@ -448,7 +478,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent("hash1", "movies", 5, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddDays(-30));
         List<ITorrentItemWrapper> downloads = new List<ITorrentItemWrapper> { torrent };
 
-        await _sut.ProcessAsync(service, downloads);
+        await ProcessAsync(service, downloads);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(service, torrent, "cleanuparr-dead", false);
     }
@@ -463,7 +493,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 0, health: TrackerHealth.Unregistered, addedOn: _timeProvider.GetUtcNow().AddMinutes(-10)),
         };
 
-        await _sut.ProcessAsync(service, downloads);
+        await ProcessAsync(service, downloads);
 
         await _striker.DidNotReceiveWithAnyArgs().ResetStrikeAsync(default!, default!, default);
         await _striker.DidNotReceiveWithAnyArgs().StrikeAndCheckLimit(default!, default!, default, default);
@@ -480,7 +510,7 @@ public sealed class DeadTorrentServiceTests : IDisposable
             CreateTorrent("hash1", "movies", 0, health: TrackerHealth.Working),
         };
 
-        await _sut.ProcessAsync(_downloadService, downloads);
+        await ProcessAsync(_downloadService, downloads);
 
         await _striker.Received(1).StrikeAndCheckLimit("hash1", Arg.Any<string>(), (ushort)3, StrikeType.DeadTorrent);
     }

@@ -15,5 +15,6 @@ public interface IDeadTorrentService
     /// </summary>
     /// <param name="downloadService">Download-client service for the current client.</param>
     /// <param name="clientDownloads">The client's torrent items to evaluate.</param>
-    Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default);
+    /// <param name="settings">The settings loaded for the client in this run.</param>
+    Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, DownloadCleanerClientSettingsSnapshot settings, CancellationToken cancellationToken = default);
 }

@@ -11,7 +11,7 @@ namespace Cleanuparr.Infrastructure.Features.DownloadClient.Transmission;
 public partial class TransmissionService
 {
     /// <inheritdoc/>
-    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads()
+    public async Task<List<ITorrentItemWrapper>> GetSeedingDownloads(bool includeTrackers)
     {
         var result = await _client.TorrentGetAsync(Fields);
         return result?.Torrents

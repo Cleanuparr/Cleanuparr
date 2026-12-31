@@ -1,9 +1,9 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -15,29 +15,29 @@ public sealed class DeadTorrentService : IDeadTorrentService
     private static readonly TimeSpan UnregisteredGracePeriod = TimeSpan.FromHours(1);
 
     private readonly ILogger<DeadTorrentService> _logger;
-    private readonly DataContext _dataContext;
     private readonly TimeProvider _timeProvider;
     private readonly IStriker _striker;
     private readonly ICategoryChangeService _categoryChangeService;
 
     public DeadTorrentService(
         ILogger<DeadTorrentService> logger,
-        DataContext dataContext,
         TimeProvider timeProvider,
         IStriker striker,
         ICategoryChangeService categoryChangeService)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _timeProvider = timeProvider;
         _striker = striker;
         _categoryChangeService = categoryChangeService;
     }
 
-    public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
+    public async Task ProcessAsync(
+        IDeadTorrentCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        DownloadCleanerClientSettingsSnapshot settings,
+        CancellationToken cancellationToken = default)
     {
-        DeadTorrentConfig? config = await DownloadCleanerClientSettings.GetEnabledDeadTorrentConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
+        DeadTorrentConfig? config = settings.DeadTorrentConfig;
 
         if (config is null)
         {
@@ -129,14 +129,21 @@ public sealed class DeadTorrentService : IDeadTorrentService
                 continue;
             }
 
-            bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
+            try
+            {
+                bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
 
-            _logger.LogInformation(
-                "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
-                config.TargetCategory,
-                reason,
-                usedTag,
-                torrent.Name);
+                _logger.LogInformation(
+                    "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
+                    config.TargetCategory,
+                    reason,
+                    usedTag,
+                    torrent.Name);
+            }
+            catch (DownloadNotFoundException)
+            {
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+            }
         }
     }
 
