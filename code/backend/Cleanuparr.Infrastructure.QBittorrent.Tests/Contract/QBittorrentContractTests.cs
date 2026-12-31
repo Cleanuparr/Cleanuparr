@@ -247,4 +247,19 @@ public abstract class QBittorrentContractTests<TFixture> : IClassFixture<TFixtur
 
         (await Client.GetTorrentListAsync() ?? []).ShouldBeEmpty();
     }
+
+    [SkippableFact]
+    public async Task Writes_DeletedTorrent_SucceedWhileContentsAreMissing()
+    {
+        string hash = await StartAsync();
+        await Client.AddCategoryAsync("gone");
+        await Client.DeleteAsync([hash], true);
+
+        await Client.DeleteAsync([hash], false);
+        await Client.PauseAsync([hash]);
+        await Client.SetTorrentCategoryAsync([hash], "gone");
+        await Client.AddTorrentTagAsync([hash], "gone");
+
+        (await Client.GetTorrentContentsAsync(hash)).ShouldBeNull();
+    }
 }
