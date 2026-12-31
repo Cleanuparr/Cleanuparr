@@ -54,6 +54,12 @@ public partial class UTorrentService
             _logger.LogWarning(exception, "Failed to get files for torrent {DownloadId} in the download client", downloadId);
         }
 
+        if ((files is null or { Count: 0 }) && !await IsTorrentStillPresentAsync(downloadId))
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+            return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
+        }
+
         bool shouldRemove = files?.Count > 0;
 
         foreach (var file in files ?? [])
@@ -76,5 +82,20 @@ public partial class UTorrentService
         }
 
         return new EvaluateLookup(result, torrent);
+    }
+
+    private async Task<bool> IsTorrentStillPresentAsync(string downloadId)
+    {
+        try
+        {
+            ClearTorrentList();
+            UTorrentItem? download = await FindTorrentAsync(downloadId);
+            return download?.Hash is not null;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "failed to confirm torrent {DownloadId} in the download client", downloadId);
+            return true;
+        }
     }
 }
