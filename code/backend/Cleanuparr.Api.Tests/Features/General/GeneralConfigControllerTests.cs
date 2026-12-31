@@ -318,6 +318,12 @@ public class GeneralConfigControllerTests : IDisposable
                 DownloadItemId = second.Id,
                 JobRunId = jobRun.Id,
                 Type = StrikeType.FailedImport,
+            },
+            new Strike
+            {
+                DownloadItemId = second.Id,
+                JobRunId = jobRun.Id,
+                Type = StrikeType.FailedImport,
             });
         await _eventsContext.SaveChangesAsync();
 
@@ -327,7 +333,7 @@ public class GeneralConfigControllerTests : IDisposable
         ok.Value.ShouldNotBeNull();
         int deletedStrikes = (int)ok.Value.GetType().GetProperty("DeletedStrikes")!.GetValue(ok.Value)!;
         int deletedItems = (int)ok.Value.GetType().GetProperty("DeletedItems")!.GetValue(ok.Value)!;
-        deletedStrikes.ShouldBe(3);
+        deletedStrikes.ShouldBe(4);
         deletedItems.ShouldBe(3);
 
         _eventsContext.ChangeTracker.Clear();
