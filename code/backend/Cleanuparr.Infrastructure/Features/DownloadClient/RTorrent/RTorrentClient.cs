@@ -176,8 +176,8 @@ public sealed class RTorrentClient
     {
         try
         {
-            var args = new object[] { hash, "" }.Concat(FileFields.Cast<object>()).ToArray();
-            var response = await CallAsync("f.multicall", args);
+            object[] args = new object[] { hash, "" }.Concat(FileFields.Cast<object>()).ToArray();
+            XElement response = await CallAsync("f.multicall", args);
             return ParseFileList(response);
         }
         catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))
@@ -193,7 +193,7 @@ public sealed class RTorrentClient
     {
         try
         {
-            var response = await CallAsync("t.multicall", hash, "", "t.url=");
+            XElement response = await CallAsync("t.multicall", hash, "", "t.url=");
             return ParseTrackerList(response);
         }
         catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))

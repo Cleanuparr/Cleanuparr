@@ -32,7 +32,7 @@ public partial class RTorrentService
 
         if (trackers is null)
         {
-            _logger.LogDebug("skip | torrent no longer exists in the download client | {name}", download.Name);
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", download.Name);
             return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
         }
 
@@ -59,7 +59,7 @@ public partial class RTorrentService
 
         if (files is null)
         {
-            _logger.LogDebug("skip | torrent no longer exists in the download client | {name}", torrent.Name);
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
             return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
         }
 

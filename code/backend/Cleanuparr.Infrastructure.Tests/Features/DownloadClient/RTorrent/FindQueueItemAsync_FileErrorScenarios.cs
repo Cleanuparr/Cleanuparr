@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
@@ -48,7 +49,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     public async Task Control_NullFilesReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
+        RTorrentService sut = _fixture.CreateSut();
         SeedTorrent(hash, isPrivate);
 
         _fixture.ClientWrapper
@@ -72,7 +73,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     public async Task Control_NullTrackersReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
+        RTorrentService sut = _fixture.CreateSut();
         RTorrentTorrent download = SeedTorrent(hash, isPrivate, withTrackers: false);
 
         _fixture.ClientWrapper
@@ -95,7 +96,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     public async Task Control_GetTorrentFilesThrowsOtherError_KeepsTorrentAsFound()
     {
         const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
+        RTorrentService sut = _fixture.CreateSut();
         SeedTorrent(hash, isPrivate: false);
 
         _fixture.ClientWrapper
@@ -115,7 +116,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     public async Task Control_GetTrackersThrowsOtherError_StillThrows()
     {
         const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
+        RTorrentService sut = _fixture.CreateSut();
         SeedTorrent(hash, isPrivate: false, withTrackers: false);
 
         _fixture.ClientWrapper

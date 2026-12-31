@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -97,7 +98,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesNullReply_WhenStatusStillPresent_EvaluatesDownload(bool isPrivate)
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -120,7 +121,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesNullReply_WhenStatusGone_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -142,7 +143,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesTimeout_WhenStatusGone_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -164,7 +165,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesTimeout_WhenStatusIsEmptyObject_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -184,7 +185,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesTimeout_WhenStatusStillPresent_KeepsTorrentAsFound()
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -205,7 +206,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task TorrentFilesTimeout_WhenStatusRequestFails_KeepsTorrentAsFound()
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)
@@ -226,7 +227,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     public async Task Control_EmptyFileList_HealthyTorrent_IsFoundWithOneStatusRequest()
     {
         const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
+        DelugeService sut = _fixture.CreateSut();
 
         _fixture.ClientWrapper
             .GetTorrentStatus(hash)

@@ -52,7 +52,7 @@ public partial class DelugeService
         {
             if (!await IsTorrentStillPresentAsync(downloadId, torrent.Name))
             {
-                _logger.LogDebug("skip | torrent no longer exists in the download client | {name}", torrent.Name);
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
                 return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
             }
 
@@ -91,7 +91,7 @@ public partial class DelugeService
         }
         catch (Exception exception)
         {
-            _logger.LogDebug(exception, "failed to confirm torrent {downloadId} in the download client | {name}", downloadId, name);
+            _logger.LogDebug(exception, "failed to confirm torrent {DownloadId} in the download client | {Name}", downloadId, name);
             return true;
         }
     }
