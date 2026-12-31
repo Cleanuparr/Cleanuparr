@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
-import { runCleanup } from '../helpers/download-cleaner';
+import { requireOk, runCleanup } from '../helpers/download-cleaner';
 import { ArrStubs } from '../helpers/mocks';
 import { configureQuietQueueCleaner } from '../helpers/queue-check';
 
@@ -98,15 +98,15 @@ test.describe('General — strikes purge', () => {
       expect(await listStrikes()).toEqual([]);
     } finally {
       await runCleanup(testInfo, [
-        () => api.queueCleaner.updateConfig(originalConfig),
+        () => requireOk(api.queueCleaner.updateConfig(originalConfig), 'restoreQueueCleaner'),
         async () => {
           if (instanceId) {
-            await api.arr.deleteInstance('sonarr', instanceId);
+            await requireOk(api.arr.deleteInstance('sonarr', instanceId), 'deleteArrInstance', true);
           }
         },
         async () => {
           for (const item of await listStrikes()) {
-            await api.strikes.delete(item.downloadItemId);
+            await requireOk(api.strikes.delete(item.downloadItemId), 'deleteStrikes', true);
           }
         },
       ]);

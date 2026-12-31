@@ -19,6 +19,7 @@ import {
   enableDownloadCleaner,
   isTorrentPresent,
   prepareQBit,
+  requireOk,
   resetQBitWorkspace,
   restoreDownloadCleaner,
   runCleanup,
@@ -56,7 +57,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     if (sonarrConfigRes.ok) {
       const sonarrConfig = (await sonarrConfigRes.json()) as { instances?: Array<{ id: string }> };
       for (const instance of sonarrConfig.instances ?? []) {
-        await deleteArrInstance(token, 'sonarr', instance.id);
+        await requireOk(deleteArrInstance(token, 'sonarr', instance.id), 'deleteArrInstance', true);
       }
     }
 
@@ -92,7 +93,10 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
     await runCleanup(testInfo, [
       () => qbit.clearAllTorrents(),
       () => arr.resetMappings(),
-      () => (arrInstanceId ? deleteArrInstance(token, 'sonarr', arrInstanceId) : Promise.resolve()),
+      () =>
+        arrInstanceId
+          ? requireOk(deleteArrInstance(token, 'sonarr', arrInstanceId), 'deleteArrInstance', true)
+          : Promise.resolve(),
       () => deleteClient(token, clientId),
       () => restoreDownloadCleaner(token, previousCleaner),
     ]);
@@ -186,7 +190,7 @@ test.describe.serial('Download Cleaner keeps arr queue downloads', () => {
       expect(await isTorrentPresent(qbit, control.infoHash), 'the torrent absent from the Radarr queue survived').toBe(false);
       expect(await isTorrentPresent(qbit, keep.infoHash), 'the torrent still in the Radarr queue was removed').toBe(true);
     } finally {
-      await deleteArrInstance(token, 'radarr', radarrInstanceId);
+      await requireOk(deleteArrInstance(token, 'radarr', radarrInstanceId), 'deleteArrInstance', true);
     }
   });
 });
