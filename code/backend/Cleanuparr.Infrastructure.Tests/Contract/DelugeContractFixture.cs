@@ -40,28 +40,29 @@ public sealed class DelugeContractFixture : IAsyncLifetime
                 .Build();
 
             await _container.StartAsync();
-
-            DownloadClientConfig config = new()
-            {
-                Name = "deluge-contract",
-                TypeName = DownloadClientTypeName.Deluge,
-                Type = DownloadClientType.Torrent,
-                Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}"),
-                Password = Password
-            };
-
-            _http = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
-            {
-                Timeout = TimeSpan.FromSeconds(5)
-            };
-            Client = new DelugeClient(config, _http);
-
-            await ConnectAsync();
         }
         catch (Exception exception)
         {
             UnavailableReason = $"Docker or Deluge is unavailable: {exception.Message}";
+            return;
         }
+
+        DownloadClientConfig config = new()
+        {
+            Name = "deluge-contract",
+            TypeName = DownloadClientTypeName.Deluge,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}"),
+            Password = Password
+        };
+
+        _http = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
+        {
+            Timeout = TimeSpan.FromSeconds(5)
+        };
+        Client = new DelugeClient(config, _http);
+
+        await ConnectAsync();
     }
 
     private async Task ConnectAsync()
