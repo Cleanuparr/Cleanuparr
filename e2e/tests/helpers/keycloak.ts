@@ -151,7 +151,7 @@ export async function rotateSigningKey(): Promise<SigningKeyRotation> {
   }
 
   const location = createRes.headers.get('location');
-  let newId = location ? location.split('/').filter(Boolean).pop() ?? null : null;
+  let newId = location?.split('/').at(-1) || null;
   if (!newId) {
     const created = (await getKeyProviders(token)).find((component) => component.name === name);
     newId = created?.id ?? null;
@@ -160,51 +160,52 @@ export async function rotateSigningKey(): Promise<SigningKeyRotation> {
     throw new Error('Created signing key provider has no id');
   }
 
-  const disableRes = await fetch(`${KC}/admin/realms/${REALM}/components/${previous.id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      ...previous,
-      config: { ...previous.config, active: ['false'] },
-    }),
-  });
-  if (!disableRes.ok) {
-    await fetch(`${KC}/admin/realms/${REALM}/components/${newId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+  const restore = async (): Promise<void> => {
+    const restoreToken = await getAdminToken();
+    const restoreRes = await fetch(`${KC}/admin/realms/${REALM}/components/${previous.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${restoreToken}`,
+      },
+      body: JSON.stringify(previous),
     });
-    throw new Error(`Failed to disable previous signing key provider: ${disableRes.status}`);
+    // Without the old key, the new one has to stay or Keycloak cannot sign.
+    if (!restoreRes.ok) {
+      throw new Error(`Failed to restore signing key provider: ${restoreRes.status}`);
+    }
+
+    const deleteRes = await fetch(`${KC}/admin/realms/${REALM}/components/${newId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${restoreToken}` },
+    });
+
+    if (!deleteRes.ok && deleteRes.status !== 404) {
+      throw new Error(`Failed to remove rotated signing key provider: ${deleteRes.status}`);
+    }
+  };
+
+  try {
+    const disableRes = await fetch(`${KC}/admin/realms/${REALM}/components/${previous.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ...previous,
+        config: { ...previous.config, active: ['false'] },
+      }),
+    });
+    if (!disableRes.ok) {
+      throw new Error(`Failed to disable previous signing key provider: ${disableRes.status}`);
+    }
+  } catch (error) {
+    await restore().catch(() => undefined);
+    throw error;
   }
 
-  return {
-    async restore(): Promise<void> {
-      const restoreToken = await getAdminToken();
-      const restoreRes = await fetch(`${KC}/admin/realms/${REALM}/components/${previous.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${restoreToken}`,
-        },
-        body: JSON.stringify(previous),
-      });
-      // Without the old key, the new one has to stay or Keycloak cannot sign.
-      if (!restoreRes.ok) {
-        throw new Error(`Failed to restore signing key provider: ${restoreRes.status}`);
-      }
-
-      const deleteRes = await fetch(`${KC}/admin/realms/${REALM}/components/${newId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${restoreToken}` },
-      });
-
-      if (!deleteRes.ok && deleteRes.status !== 404) {
-        throw new Error(`Failed to remove rotated signing key provider: ${deleteRes.status}`);
-      }
-    },
-  };
+  return { restore };
 }
 
 export async function waitForKeycloak(timeoutMs = 90_000): Promise<void> {
