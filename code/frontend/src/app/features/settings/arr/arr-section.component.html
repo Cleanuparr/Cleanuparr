@@ -28,13 +28,13 @@
             [error]="failedImportForm.maxStrikes().errors()[0]?.message"
             helpKey="arr:failedImportMaxStrikes" />
         }
-      </div>
-      <div class="card-actions">
-        <app-button variant="primary" [glowing]="failedImportDirty()" [loading]="failedImportSaving()"
-          [disabled]="reloading() || failedImportSaving() || failedImportSaved() || failedImportHasErrors() || !failedImportDirty()"
-          (clicked)="saveFailedImport()">
-          {{ failedImportSaved() ? 'Saved!' : 'Save Settings' }}
-        </app-button>
+        <div class="card-actions">
+          <app-button variant="primary" [glowing]="failedImportDirty()" [loading]="failedImportSaving()"
+            [disabled]="reloading() || failedImportSaving() || failedImportSaved() || failedImportHasErrors() || !failedImportDirty()"
+            (clicked)="saveFailedImport()">
+            {{ failedImportSaved() ? 'Saved!' : 'Save Settings' }}
+          </app-button>
+        </div>
       </div>
     </div>
   }
