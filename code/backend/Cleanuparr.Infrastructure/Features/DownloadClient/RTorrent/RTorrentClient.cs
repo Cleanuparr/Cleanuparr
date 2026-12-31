@@ -170,7 +170,7 @@ public sealed class RTorrentClient
     }
 
     /// <summary>
-    /// Gets all files for a torrent
+    /// Gets all files for a torrent, or null when rTorrent does not know the hash
     /// </summary>
     public async Task<List<RTorrentFile>?> GetTorrentFilesAsync(string hash)
     {
@@ -187,7 +187,7 @@ public sealed class RTorrentClient
     }
 
     /// <summary>
-    /// Gets tracker URLs for a torrent
+    /// Gets tracker URLs for a torrent, or null when rTorrent does not know the hash
     /// </summary>
     public async Task<List<string>?> GetTrackersAsync(string hash)
     {

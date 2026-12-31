@@ -91,7 +91,7 @@ public sealed class UTorrentClient
     /// Gets files for a specific torrent
     /// </summary>
     /// <param name="hash">Torrent hash</param>
-    /// <returns>List of files in the torrent</returns>
+    /// <returns>List of files in the torrent, or null when µTorrent does not know the hash</returns>
     public async Task<List<UTorrentFile>?> GetTorrentFilesAsync(string hash)
     {
         try
