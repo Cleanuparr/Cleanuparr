@@ -167,6 +167,7 @@ test.describe.serial('Download Cleaner with two download clients', () => {
 
     let brokenClientId: string | undefined;
     let workingClientId: string | undefined;
+    let brokenRuleId: string | undefined;
     let ruleId: string | undefined;
 
     try {
@@ -190,6 +191,14 @@ test.describe.serial('Download Cleaner with two download clients', () => {
       });
       expect(brokenRes.status).toBeLessThan(300);
       brokenClientId = (await brokenRes.json()).id;
+      // A client without rules is never asked for its torrents.
+      brokenRuleId = await addSeedingRule(token, brokenClientId!, {
+        name: 'multi client failure broken',
+        categories: ['multi-failure'],
+        maxSeedTime: 0,
+        action: 'Delete',
+        deleteSourceFiles: false,
+      });
 
       workingClientId = await createCleanerQBitClient(token, qbit, 'qBittorrent loop control e2e');
       ruleId = await addSeedingRule(token, workingClientId, {
@@ -223,6 +232,7 @@ test.describe.serial('Download Cleaner with two download clients', () => {
     } finally {
       await runCleanup(testInfo, [
         () => deleteRule(token, ruleId),
+        () => deleteRule(token, brokenRuleId),
         () => deleteClient(token, workingClientId),
         () => deleteClient(token, brokenClientId),
         () => brokenClient.resetAll(),
