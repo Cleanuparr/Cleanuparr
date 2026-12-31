@@ -33,7 +33,7 @@ test.describe('General: logs page', () => {
         authenticatedPage.locator('app-empty-state').filter({ hasText: 'No logs' }),
       ).toBeVisible();
     } finally {
-      await runCleanup(testInfo, [() => api.general.updateConfig(original)]);
+      await runCleanup(testInfo, [() => api.general.patch(original)]);
     }
   });
 });
