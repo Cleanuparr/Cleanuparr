@@ -188,6 +188,8 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         retryAfterSeconds.ShouldBeGreaterThan(0);
         locked.Headers.RetryAfter.ShouldNotBeNull();
         locked.Headers.RetryAfter!.Delta.ShouldBe(TimeSpan.FromSeconds(retryAfterSeconds));
+
+        await ResetLoginAttemptsAsync();
     }
 
     private async Task ResetLoginAttemptsAsync()
