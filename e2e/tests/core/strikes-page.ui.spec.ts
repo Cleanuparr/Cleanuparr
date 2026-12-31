@@ -105,7 +105,10 @@ test.describe('Core: strikes page', () => {
       ).toBeVisible();
     } finally {
       await runCleanup(testInfo, [
-        () => api.queueCleaner.updateConfig(originalConfig),
+        async () => {
+          const restored = await api.queueCleaner.updateConfig(originalConfig);
+          expect(restored.status).toBe(200);
+        },
         async () => {
           if (instanceId) {
             await api.arr.deleteInstance('sonarr', instanceId);
