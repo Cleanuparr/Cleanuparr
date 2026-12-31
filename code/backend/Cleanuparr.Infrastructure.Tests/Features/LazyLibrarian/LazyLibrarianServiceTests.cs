@@ -130,10 +130,15 @@ public class LazyLibrarianServiceTests
     }
 
     [Theory]
-    [InlineData("Processed")]
+    [InlineData("Unknown")]
     [InlineData("Seeding")]
     [InlineData("Aborted")]
     [InlineData("Failed")]
+    [InlineData("Processed")]
+    [InlineData("Have")]
+    [InlineData("Wanted")]
+    [InlineData("Skipped")]
+    [InlineData("Ignored")]
     public async Task GetQueueAsync_OnlyAcceptsSnatched(string status)
     {
         // Arrange
