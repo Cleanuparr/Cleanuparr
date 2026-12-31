@@ -88,7 +88,12 @@ public partial class UTorrentService
     {
         try
         {
-            ClearTorrentList();
+            if (!_torrentListRefreshed)
+            {
+                ClearTorrentList();
+                _torrentListRefreshed = true;
+            }
+
             UTorrentItem? download = await FindTorrentAsync(downloadId);
             return download?.Hash is not null;
         }

@@ -44,6 +44,34 @@ public class UTorrentServiceListReuseTests : UTorrentServiceTests
     }
 
     [Fact]
+    public async Task QueueCheck_SeveralEmptyFileLists_RefreshListOncePerRun()
+    {
+        FakeTimeProvider time = new(Start);
+        UTorrentService sut = _fixture.CreateSut(timeProvider: time);
+        string[] hashes = ["hash-a", "hash-b", "hash-c"];
+        _fixture.ClientWrapper.GetTorrentsAsync()
+            .Returns(hashes.Select(Torrent).ToList());
+
+        foreach (string hash in hashes)
+        {
+            _fixture.ClientWrapper.GetTorrentPropertiesAsync(hash)
+                .Returns(new UTorrentProperties { Hash = hash, Pex = 1, Trackers = string.Empty });
+            _fixture.ClientWrapper.GetTorrentFilesAsync(hash)
+                .Returns(new List<UTorrentFile>());
+        }
+
+        foreach (string hash in hashes)
+        {
+            QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, []);
+
+            lookup.Result.Found.ShouldBeTrue();
+            lookup.Result.ShouldRemove.ShouldBeFalse();
+        }
+
+        await _fixture.ClientWrapper.Received(2).GetTorrentsAsync();
+    }
+
+    [Fact]
     public async Task QueueCheck_RepeatedLookups_LoadListOnce()
     {
         FakeTimeProvider time = new(Start);
