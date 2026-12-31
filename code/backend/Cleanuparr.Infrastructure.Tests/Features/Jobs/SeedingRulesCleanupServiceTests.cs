@@ -75,13 +75,21 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
 
         _sut = new SeedingRulesCleanupService(
             _logger,
-            _dataContext,
             _seedingRuleEvaluator,
             _dryRunInterceptor,
             _eventPublisher,
             TimeProvider.System,
             _hardLinkScanner,
             _hardLinkFileService);
+    }
+
+    private async Task CleanAsync(
+        ISeedingCleanupCapable downloadService,
+        List<ITorrentItemWrapper> clientDownloads,
+        CancellationToken cancellationToken = default)
+    {
+        DownloadCleanerClientSettingsSnapshot settings = await _dataContext.LoadSettingsAsync(downloadService, cancellationToken);
+        await _sut.CleanAsync(downloadService, clientDownloads, settings, cancellationToken);
     }
 
     public void Dispose()
@@ -194,7 +202,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     {
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Debug, "No seeding rules found for").ShouldBeTrue();
@@ -206,7 +214,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "music")]);
+        await CleanAsync(client, [CreateTorrent(category: "music")]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Information, "Evaluating").ShouldBeFalse();
@@ -219,7 +227,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("tv");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client,
+        await CleanAsync(client,
         [
             CreateTorrent("hash1", "movies"),
             CreateTorrent("hash2", "tv"),
@@ -236,7 +244,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent("hash1", "Movies")]);
+        await CleanAsync(client, [CreateTorrent("hash1", "Movies")]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -252,7 +260,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
             TimeProvider.System,
             true);
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         DeletedHashes(client).ShouldBe(["HASH1"]);
     }
@@ -268,7 +276,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         List<ITorrentItemWrapper> downloads = [kept, dropped];
         client.FilterDownloadsToBeCleaned(downloads, Arg.Any<List<ISeedingRule>>()).Returns([kept]);
 
-        await _sut.CleanAsync(client, downloads);
+        await CleanAsync(client, downloads);
 
         client.Received(1).FilterDownloadsToBeCleaned(
             downloads,
@@ -285,7 +293,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         client.ClientConfig.Returns(_clientConfig);
         client.FilterDownloadsToBeCleaned(default, default!).ReturnsForAnyArgs(_ => throw new Exception("Filter failed"));
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to clean downloads for").ShouldBeTrue();
     }
@@ -296,7 +304,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(hash: "")]);
+        await CleanAsync(client, [CreateTorrent(hash: "")]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -308,7 +316,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IPlainSeedingClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, true);
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
@@ -324,7 +332,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IPlainSeedingClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent();
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).StopDownload(torrent);
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
@@ -339,7 +347,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", action: SeedingRuleAction.Stop);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isStopped: true)]);
+        await CleanAsync(client, [CreateTorrent(isStopped: true)]);
 
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
@@ -352,7 +360,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IPlainSeedingClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent(isStopped: true);
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
     }
@@ -364,7 +372,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         _dataContext.Database.ExecuteSqlRaw("""UPDATE "QBitSeedingRules" SET "Action" = 'fromthefuture'""");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
@@ -380,7 +388,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ITorrentItemWrapper working = CreateTorrent("hash2");
         client.DeleteDownload(failing, Arg.Any<bool>()).ThrowsAsync(new Exception("Delete failed"));
 
-        await _sut.CleanAsync(client, [failing, working]);
+        await CleanAsync(client, [failing, working]);
 
         _logger.HasLogContaining(LogLevel.Error, "failed to clean download").ShouldBeTrue();
         await client.Received(1).DeleteDownload(working, false);
@@ -393,7 +401,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     {
         AddRule("movies", action: SeedingRuleAction.Stop);
 
-        await _sut.CleanAsync(CreateClient(), [CreateTorrent()]);
+        await CleanAsync(CreateClient(), [CreateTorrent()]);
 
         await _dryRunInterceptor.Received(1).InterceptAsync(
             Arg.Any<Func<Task>>(),
@@ -405,7 +413,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
     {
         AddRule("movies");
 
-        await _sut.CleanAsync(CreateClient(), [CreateTorrent()]);
+        await CleanAsync(CreateClient(), [CreateTorrent()]);
 
         await _dryRunInterceptor.Received(1).InterceptAsync(
             Arg.Any<Func<Task>>(),
@@ -418,7 +426,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Public);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isPrivate: true)]);
+        await CleanAsync(client, [CreateTorrent(isPrivate: true)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -429,7 +437,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Public);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isPrivate: false)]);
+        await CleanAsync(client, [CreateTorrent(isPrivate: false)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -440,7 +448,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Private);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isPrivate: false)]);
+        await CleanAsync(client, [CreateTorrent(isPrivate: false)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -451,7 +459,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Private);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isPrivate: true)]);
+        await CleanAsync(client, [CreateTorrent(isPrivate: true)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -464,7 +472,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Both);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(isPrivate: isPrivate)]);
+        await CleanAsync(client, [CreateTorrent(isPrivate: isPrivate)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -476,7 +484,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", TorrentPrivacyType.Private);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client,
+        await CleanAsync(client,
         [
             CreateTorrent("public-hash", isPrivate: false),
             CreateTorrent("private-hash", isPrivate: true),
@@ -491,7 +499,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", minSeeders: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seederCount: 4)]);
+        await CleanAsync(client, [CreateTorrent(seederCount: 4)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -502,7 +510,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", minSeeders: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seederCount: 5)]);
+        await CleanAsync(client, [CreateTorrent(seederCount: 5)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -513,7 +521,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", minSeeders: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seederCount: null)]);
+        await CleanAsync(client, [CreateTorrent(seederCount: null)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -524,7 +532,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seederCount: null)]);
+        await CleanAsync(client, [CreateTorrent(seederCount: null)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -535,7 +543,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxInactiveDays: 30);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow.AddDays(-5))]);
+        await CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow.AddDays(-5))]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -546,7 +554,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxInactiveDays: 30);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow.AddDays(-40))]);
+        await CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow.AddDays(-40))]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -557,7 +565,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxInactiveDays: 30);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(lastActivity: null)]);
+        await CleanAsync(client, [CreateTorrent(lastActivity: null)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -570,7 +578,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxInactiveDays: 30);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UnixEpoch.AddSeconds(epochOffsetSeconds))]);
+        await CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UnixEpoch.AddSeconds(epochOffsetSeconds))]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -581,7 +589,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies");
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow)]);
+        await CleanAsync(client, [CreateTorrent(lastActivity: DateTime.UtcNow)]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -592,7 +600,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: -1, maxSeedTime: -1);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBeEmpty();
         await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadCleaned(default, default, default!, default);
@@ -604,7 +612,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: 0, minSeedTime: 24);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
+        await CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Debug, "has not reached MIN_SEED_TIME").ShouldBeTrue();
@@ -616,7 +624,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(ratio: 2.0)]);
+        await CleanAsync(client, [CreateTorrent(ratio: 2.0)]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Debug, "has not reached MAX_RATIO").ShouldBeTrue();
@@ -631,7 +639,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IPlainSeedingClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent(seedingHours: 10);
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
         await _eventPublisher.Received(1).PublishDownloadCleaned(
@@ -645,7 +653,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: -1, maxSeedTime: 24);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
+        await CleanAsync(client, [CreateTorrent(seedingHours: 10)]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Debug, "has not reached MAX_SEED_TIME").ShouldBeTrue();
@@ -658,7 +666,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IPlainSeedingClient client = CreateClient();
         ITorrentItemWrapper torrent = CreateTorrent(seedingHours: 10);
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).StopDownload(torrent);
         await _eventPublisher.Received(1).PublishDownloadStopped(
@@ -673,7 +681,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+        await CleanAsync(client, [CreateTorrent(ratio: ratio)]);
 
         DeletedHashes(client).ShouldBeEmpty();
     }
@@ -684,7 +692,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: -1, maxSeedTime: double.PositiveInfinity);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Error, "Failed to clean downloads for").ShouldBeFalse();
@@ -696,7 +704,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: 0, minSeedTime: double.PositiveInfinity);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Error, "Failed to clean downloads for").ShouldBeFalse();
@@ -710,7 +718,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: -1, maxSeedTime: 0);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+        await CleanAsync(client, [CreateTorrent(ratio: ratio)]);
 
         await _eventPublisher.Received(1).PublishDownloadCleaned(
             0.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
@@ -724,7 +732,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", action: SeedingRuleAction.Stop, maxRatio: -1, maxSeedTime: 0);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(ratio: ratio)]);
+        await CleanAsync(client, [CreateTorrent(ratio: ratio)]);
 
         await _eventPublisher.Received(1).PublishDownloadStopped(
             0.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxSeedTimeReached);
@@ -758,7 +766,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         _dataContext.SaveChanges();
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
     }
@@ -770,7 +778,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         _clientConfig.TypeName = DownloadClientTypeName.Sabnzbd;
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent()]);
+        await CleanAsync(client, [CreateTorrent()]);
 
         DeletedHashes(client).ShouldBeEmpty();
         _logger.HasLogContaining(LogLevel.Debug, "No seeding rules found for").ShouldBeTrue();
@@ -782,7 +790,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddRule("movies", maxRatio: 1, maxSeedTime: 5);
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(ratio: 2.0, seedingHours: 10)]);
+        await CleanAsync(client, [CreateTorrent(ratio: 2.0, seedingHours: 10)]);
 
         await _eventPublisher.Received(1).PublishDownloadCleaned(
             2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxRatioReached);
@@ -796,7 +804,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
         ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
         await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
@@ -810,7 +818,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
         ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
         await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
@@ -824,7 +832,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: true, hasErrors: false);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+        await CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
@@ -840,7 +848,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: true, hasErrors: false);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "movies", tags: ["Unlinked"])]);
+        await CleanAsync(client, [CreateTorrent(category: "movies", tags: ["Unlinked"])]);
 
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
         await _hardLinkScanner.ReceivedWithAnyArgs(1).ScanForHardLinksAsync(default!, default!, default!, default);
@@ -854,7 +862,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: false, hasErrors: true);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+        await CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         await client.DidNotReceive().DeleteDownload(Arg.Any<IDownloadItem>(), Arg.Any<bool>());
         _logger.HasLogContaining(LogLevel.Warning, "skip | hardlinks could not be checked").ShouldBeTrue();
@@ -869,7 +877,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
         ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
         await _eventPublisher.Received(1).PublishDownloadCleaned(
@@ -884,7 +892,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
         ITorrentItemWrapper torrent = CreateTorrent(category: "movies");
 
-        await _sut.CleanAsync(client, [torrent]);
+        await CleanAsync(client, [torrent]);
 
         await client.Received(1).DeleteDownload(torrent, false);
         await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
@@ -897,7 +905,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddUnlinkedConfig();
         IPlainSeedingClient client = CreateClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+        await CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         DeletedHashes(client).ShouldBe(["hash1"]);
         await _hardLinkScanner.DidNotReceiveWithAnyArgs().ScanForHardLinksAsync(default!, default!, default!, default);
@@ -911,7 +919,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: false, hasErrors: false);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client,
+        await CleanAsync(client,
         [
             CreateTorrent("hash1", "unlinked"),
             CreateTorrent("hash2", "unlinked"),
@@ -936,7 +944,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ITorrentItemWrapper marked = CreateTorrent("hash1", "unlinked");
         ITorrentItemWrapper unmarked = CreateTorrent("hash2", "movies");
 
-        await _sut.CleanAsync(client, [marked, unmarked]);
+        await CleanAsync(client, [marked, unmarked]);
 
         await client.DidNotReceive().DeleteDownload(marked, Arg.Any<bool>());
         await client.Received(1).DeleteDownload(unmarked, false);
@@ -951,7 +959,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         AddUnlinkedConfig(ignoredRootDirs: ["/data/media"]);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "movies")]);
+        await CleanAsync(client, [CreateTorrent(category: "movies")]);
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().PopulateFileCounts(default(IEnumerable<string>)!);
     }
@@ -964,7 +972,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: false, hasErrors: false);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+        await CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         _hardLinkFileService.DidNotReceiveWithAnyArgs().PopulateFileCounts(default(IEnumerable<string>)!);
         await _hardLinkScanner.Received(1).ScanForHardLinksAsync(
@@ -979,7 +987,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ScannerReturns(hasHardlinks: true, hasErrors: false);
         IUnlinkedSeedingClient client = CreateUnlinkedClient();
 
-        await _sut.CleanAsync(client, [CreateTorrent(category: "unlinked")]);
+        await CleanAsync(client, [CreateTorrent(category: "unlinked")]);
 
         await client.DidNotReceive().StopDownload(Arg.Any<IDownloadItem>());
         await _eventPublisher.DidNotReceiveWithAnyArgs().PublishDownloadStopped(default, default, default!, default);
@@ -1003,7 +1011,7 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         ITorrentItemWrapper torrent = CreateTorrent(category: "unlinked");
         using CancellationTokenSource cts = new();
 
-        Task clean = _sut.CleanAsync(client, [torrent], cts.Token);
+        Task clean = CleanAsync(client, [torrent], cts.Token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 

@@ -9,7 +9,6 @@ using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Files;
 using Cleanuparr.Infrastructure.Interceptors;
 using Cleanuparr.Infrastructure.Services.Interfaces;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -19,7 +18,6 @@ namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 {
     private readonly ILogger<SeedingRulesCleanupService> _logger;
-    private readonly DataContext _dataContext;
     private readonly ISeedingRuleEvaluator _seedingRuleEvaluator;
     private readonly IDryRunInterceptor _dryRunInterceptor;
     private readonly IEventPublisher _eventPublisher;
@@ -29,7 +27,6 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
 
     public SeedingRulesCleanupService(
         ILogger<SeedingRulesCleanupService> logger,
-        DataContext dataContext,
         ISeedingRuleEvaluator seedingRuleEvaluator,
         IDryRunInterceptor dryRunInterceptor,
         IEventPublisher eventPublisher,
@@ -38,20 +35,12 @@ public sealed class SeedingRulesCleanupService : ISeedingRulesCleanupService
         IHardLinkFileService hardLinkFileService)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _seedingRuleEvaluator = seedingRuleEvaluator;
         _dryRunInterceptor = dryRunInterceptor;
         _eventPublisher = eventPublisher;
         _timeProvider = timeProvider;
         _hardLinkScanner = hardLinkScanner;
         _hardLinkFileService = hardLinkFileService;
-    }
-
-    public async Task CleanAsync(ISeedingCleanupCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
-    {
-        DownloadCleanerClientSettingsSnapshot settings = await DownloadCleanerClientSettings.LoadAsync(
-            _dataContext, downloadService, cancellationToken);
-        await CleanAsync(downloadService, clientDownloads, settings, cancellationToken);
     }
 
     public async Task CleanAsync(

@@ -15,7 +15,7 @@ public static class DownloadCleanerClientSettings
     /// <summary>
     /// Gets the seeding rules of the client, empty for client types without rules
     /// </summary>
-    public static async Task<List<ISeedingRule>> GetSeedingRulesAsync(
+    private static async Task<List<ISeedingRule>> GetSeedingRulesAsync(
         DataContext dataContext,
         DownloadClientConfig config,
         CancellationToken cancellationToken = default)
@@ -41,7 +41,7 @@ public static class DownloadCleanerClientSettings
     /// <summary>
     /// Gets the unlinked downloads settings, null when missing or disabled
     /// </summary>
-    public static async Task<UnlinkedConfig?> GetEnabledUnlinkedConfigAsync(
+    private static async Task<UnlinkedConfig?> GetEnabledUnlinkedConfigAsync(
         DataContext dataContext,
         Guid downloadClientConfigId,
         CancellationToken cancellationToken = default)
@@ -56,7 +56,7 @@ public static class DownloadCleanerClientSettings
     /// <summary>
     /// Gets the dead torrent settings, null when missing or disabled
     /// </summary>
-    public static async Task<DeadTorrentConfig?> GetEnabledDeadTorrentConfigAsync(
+    private static async Task<DeadTorrentConfig?> GetEnabledDeadTorrentConfigAsync(
         DataContext dataContext,
         Guid downloadClientConfigId,
         CancellationToken cancellationToken = default)

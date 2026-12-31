@@ -4,7 +4,6 @@ using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -16,30 +15,20 @@ public sealed class DeadTorrentService : IDeadTorrentService
     private static readonly TimeSpan UnregisteredGracePeriod = TimeSpan.FromHours(1);
 
     private readonly ILogger<DeadTorrentService> _logger;
-    private readonly DataContext _dataContext;
     private readonly TimeProvider _timeProvider;
     private readonly IStriker _striker;
     private readonly ICategoryChangeService _categoryChangeService;
 
     public DeadTorrentService(
         ILogger<DeadTorrentService> logger,
-        DataContext dataContext,
         TimeProvider timeProvider,
         IStriker striker,
         ICategoryChangeService categoryChangeService)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _timeProvider = timeProvider;
         _striker = striker;
         _categoryChangeService = categoryChangeService;
-    }
-
-    public async Task ProcessAsync(IDeadTorrentCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
-    {
-        DeadTorrentConfig? config = await DownloadCleanerClientSettings.GetEnabledDeadTorrentConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
-        await ProcessAsync(downloadService, clientDownloads, config, cancellationToken);
     }
 
     public async Task ProcessAsync(
@@ -48,15 +37,8 @@ public sealed class DeadTorrentService : IDeadTorrentService
         DownloadCleanerClientSettingsSnapshot settings,
         CancellationToken cancellationToken = default)
     {
-        await ProcessAsync(downloadService, clientDownloads, settings.DeadTorrentConfig, cancellationToken);
-    }
+        DeadTorrentConfig? config = settings.DeadTorrentConfig;
 
-    private async Task ProcessAsync(
-        IDeadTorrentCapable downloadService,
-        List<ITorrentItemWrapper> clientDownloads,
-        DeadTorrentConfig? config,
-        CancellationToken cancellationToken)
-    {
         if (config is null)
         {
             return;

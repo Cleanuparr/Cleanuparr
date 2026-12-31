@@ -18,6 +18,10 @@ namespace Cleanuparr.Infrastructure.Tests.Features.Jobs;
 
 public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
 {
+    public interface IUnlinkedClient : ISeedingCleanupCapable, IUnlinkedCapable
+    {
+    }
+
     private readonly DataContext _dataContext;
     private readonly IHardLinkFileService _hardLinkFileService;
     private readonly ICategoryChangeService _categoryChangeService;
@@ -46,10 +50,15 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
 
         _sut = new UnlinkedDownloadsService(
             _logger,
-            _dataContext,
             _hardLinkFileService,
             _categoryChangeService,
             new HardLinkScanner(Substitute.For<ILogger<HardLinkScanner>>(), _hardLinkFileService));
+    }
+
+    private async Task ProcessAsync(IUnlinkedClient downloadService, List<ITorrentItemWrapper> downloads)
+    {
+        DownloadCleanerClientSettingsSnapshot settings = await _dataContext.LoadSettingsAsync(downloadService);
+        await _sut.ProcessAsync(downloadService, downloads, settings);
     }
 
     public void Dispose()
@@ -71,9 +80,9 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
         _dataContext.SaveChanges();
     }
 
-    private IUnlinkedCapable CreateClient()
+    private IUnlinkedClient CreateClient()
     {
-        IUnlinkedCapable client = Substitute.For<IUnlinkedCapable>();
+        IUnlinkedClient client = Substitute.For<IUnlinkedClient>();
         client.ClientConfig.Returns(_clientConfig);
         client.GetHardLinkScanItemsAsync(Arg.Any<ITorrentItemWrapper>())
             .Returns(Task.FromResult<IEnumerable<(string FilePath, HardLinkScanAction Action)>?>(
@@ -95,9 +104,9 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
     public async Task Process_WithIgnoredRootDirsAndNoCandidateDownloads_DoesNotWalkRootDirs()
     {
         AddConfig();
-        IUnlinkedCapable client = CreateClient();
+        IUnlinkedClient client = CreateClient();
 
-        await _sut.ProcessAsync(client, [CreateTorrent("tv")]);
+        await ProcessAsync(client, [CreateTorrent("tv")]);
 
         _hardLinkFileService.DidNotReceive().PopulateFileCounts(Arg.Any<IEnumerable<string>>());
         _hardLinkFileService.DidNotReceive().PopulateFileCounts(Arg.Any<string>());
@@ -108,7 +117,7 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
     public async Task Process_WithIgnoredRootDirsAndOneCandidate_Control_WalksOnceBeforeFirstCheck()
     {
         AddConfig();
-        IUnlinkedCapable client = CreateClient();
+        IUnlinkedClient client = CreateClient();
         List<string> calls = [];
         _hardLinkFileService.When(service => service.PopulateFileCounts(Arg.Any<IEnumerable<string>>()))
             .Do(_ => calls.Add("populate"));
@@ -119,7 +128,7 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
                 return 0;
             });
 
-        await _sut.ProcessAsync(client, [CreateTorrent("movies")]);
+        await ProcessAsync(client, [CreateTorrent("movies")]);
 
         _hardLinkFileService.Received(1).PopulateFileCounts(Arg.Is<IEnumerable<string>>(dirs => dirs.Contains("/media/library")));
         calls.ShouldBe(["populate", "check"]);
@@ -129,12 +138,12 @@ public sealed class UnlinkedDownloadsIgnoredRootTests : IDisposable
     public async Task Process_WithUnreadableIgnoredRootDirs_Control_StopsWithoutChanges()
     {
         AddConfig();
-        IUnlinkedCapable client = CreateClient();
+        IUnlinkedClient client = CreateClient();
         _hardLinkFileService.When(service => service.PopulateFileCounts(Arg.Any<IEnumerable<string>>()))
             .Throw(new IOException("cannot read"));
         ITorrentItemWrapper torrent = CreateTorrent("movies");
 
-        await _sut.ProcessAsync(client, [torrent]);
+        await ProcessAsync(client, [torrent]);
 
         _logger.HasLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
         await client.DidNotReceiveWithAnyArgs().CreateCategoryAsync(default!);

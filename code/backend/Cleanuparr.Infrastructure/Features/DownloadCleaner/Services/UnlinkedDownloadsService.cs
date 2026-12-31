@@ -4,7 +4,6 @@ using Cleanuparr.Infrastructure.Extensions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.Files;
-using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 
@@ -14,30 +13,20 @@ namespace Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 {
     private readonly ILogger<UnlinkedDownloadsService> _logger;
-    private readonly DataContext _dataContext;
     private readonly IHardLinkFileService _hardLinkFileService;
     private readonly ICategoryChangeService _categoryChangeService;
     private readonly IHardLinkScanner _hardLinkScanner;
 
     public UnlinkedDownloadsService(
         ILogger<UnlinkedDownloadsService> logger,
-        DataContext dataContext,
         IHardLinkFileService hardLinkFileService,
         ICategoryChangeService categoryChangeService,
         IHardLinkScanner hardLinkScanner)
     {
         _logger = logger;
-        _dataContext = dataContext;
         _hardLinkFileService = hardLinkFileService;
         _categoryChangeService = categoryChangeService;
         _hardLinkScanner = hardLinkScanner;
-    }
-
-    public async Task ProcessAsync(IUnlinkedCapable downloadService, List<ITorrentItemWrapper> clientDownloads, CancellationToken cancellationToken = default)
-    {
-        UnlinkedConfig? unlinkedConfig = await DownloadCleanerClientSettings.GetEnabledUnlinkedConfigAsync(
-            _dataContext, downloadService.ClientConfig.Id, cancellationToken);
-        await ProcessAsync(downloadService, clientDownloads, unlinkedConfig, cancellationToken);
     }
 
     public async Task ProcessAsync(
@@ -46,15 +35,8 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
         DownloadCleanerClientSettingsSnapshot settings,
         CancellationToken cancellationToken = default)
     {
-        await ProcessAsync(downloadService, clientDownloads, settings.UnlinkedConfig, cancellationToken);
-    }
+        UnlinkedConfig? unlinkedConfig = settings.UnlinkedConfig;
 
-    private async Task ProcessAsync(
-        IUnlinkedCapable downloadService,
-        List<ITorrentItemWrapper> clientDownloads,
-        UnlinkedConfig? unlinkedConfig,
-        CancellationToken cancellationToken)
-    {
         if (unlinkedConfig is null)
         {
             return;
