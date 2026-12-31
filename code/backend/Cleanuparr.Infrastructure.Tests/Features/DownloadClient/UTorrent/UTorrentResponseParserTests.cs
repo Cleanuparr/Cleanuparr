@@ -1,3 +1,4 @@
+using Cleanuparr.Domain.Entities.UTorrent.Response;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.UTorrent;
 using Microsoft.Extensions.Logging;
@@ -316,6 +317,27 @@ public class UTorrentResponseParserTests
     }
 
     [Fact]
+    public void ParseFileList_HealthyMagnetWithoutMetadata_ReturnsEmptyFiles()
+    {
+        const string json = """{"build":30470,"files":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",[]]}""";
+
+        FileListResponse response = _parser.ParseFileList(json);
+
+        response.Files.ShouldNotBeNull();
+        response.Files!.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ParseFileList_MissingFilesKey_ReturnsNullFiles()
+    {
+        const string json = """{"build":30470}""";
+
+        FileListResponse response = _parser.ParseFileList(json);
+
+        response.Files.ShouldBeNull();
+    }
+
+    [Fact]
     public void ParseFileList_FileRowShorterThan4Fields_Skipped()
     {
         // Arrange
@@ -388,6 +410,16 @@ public class UTorrentResponseParserTests
         var response = _parser.ParseProperties(json);
 
         // Assert
+        response.Properties.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ParseProperties_MissingPropsKey_ReturnsNoProperties()
+    {
+        const string json = """{"build":30470}""";
+
+        PropertiesResponse response = _parser.ParseProperties(json);
+
         response.Properties.ShouldBeNull();
     }
 

@@ -2,6 +2,7 @@ using Cleanuparr.Domain.Entities.Deluge.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -66,6 +67,182 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
         result.DeleteReason.ShouldBe(DeleteReason.None);
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    private static DownloadStatus Status(string hash, bool isPrivate = false) => new()
+    {
+        Hash = hash,
+        Name = "Test Torrent",
+        State = DelugeState.Downloading,
+        Private = isPrivate,
+        DownloadSpeed = 1000,
+        Trackers = new List<Tracker>(),
+        DownloadLocation = "/downloads"
+    };
+
+    private static void AssertGone(QueueItemLookup lookup, bool isPrivate)
+    {
+        lookup.ShouldBeOfType<DecidedLookup>();
+        DownloadCheckResult result = lookup.Result;
+        result.Found.ShouldBeFalse();
+        result.Item.ShouldBeNull();
+        result.IsPrivate.ShouldBe(isPrivate);
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentFilesNullReply_WhenStatusStillPresent_EvaluatesDownload(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash, isPrivate));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns((DelugeContents?)null);
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<EvaluateLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentFilesNullReply_WhenStatusGone_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash, isPrivate), (DownloadStatus?)null);
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns((DelugeContents?)null);
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        AssertGone(lookup, isPrivate);
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentFilesTimeout_WhenStatusGone_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash, isPrivate), (DownloadStatus?)null);
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns<DelugeContents?>(_ => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        AssertGone(lookup, isPrivate);
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentFilesTimeout_WhenStatusIsEmptyObject_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash, isPrivate), new DownloadStatus());
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns<DelugeContents?>(_ => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        AssertGone(lookup, isPrivate);
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Fact]
+    public async Task TorrentFilesTimeout_WhenStatusStillPresent_KeepsTorrentAsFound()
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns<DelugeContents?>(_ => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<EvaluateLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Fact]
+    public async Task TorrentFilesTimeout_WhenStatusRequestFails_KeepsTorrentAsFound()
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(_ => Status(hash), _ => throw new InvalidOperationException("status failed"));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns<DelugeContents?>(_ => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<EvaluateLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(2).GetTorrentStatus(hash);
+    }
+
+    [Fact]
+    public async Task EmptyFileList_HealthyTorrent_IsFoundWithOneStatusRequest()
+    {
+        const string hash = "test-hash";
+        DelugeService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(Status(hash));
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns(new DelugeContents { Contents = [], Type = "dir" });
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<EvaluateLookup>();
+        lookup.Result.Found.ShouldBeTrue();
+        await _fixture.ClientWrapper.Received(1).GetTorrentStatus(hash);
+        await _fixture.ClientWrapper.Received(1).GetTorrentFiles(hash);
     }
 
     [Fact]

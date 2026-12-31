@@ -26,9 +26,16 @@ public partial class RTorrentService
         result.Found = true;
         SetDownloadClientContext();
 
-        List<string> trackers = ignoredDownloads.Count > 0
+        List<string>? trackers = ignoredDownloads.Count > 0
             ? await _client.GetTrackersAsync(downloadId)
             : [];
+
+        if (trackers is null)
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", download.Name);
+            return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
+        }
+
         RTorrentItemWrapper torrent = new(download, trackers, _timeProvider, _downloadClientConfig.UseFloodTags);
         result.Item = torrent;
 
@@ -39,7 +46,7 @@ public partial class RTorrentService
             return new DecidedLookup(result);
         }
 
-        List<RTorrentFile> files;
+        List<RTorrentFile>? files;
         try
         {
             files = await _client.GetTorrentFilesAsync(downloadId);
@@ -48,6 +55,12 @@ public partial class RTorrentService
         {
             _logger.LogDebug(exception, "failed to find files in the download client | {name}", torrent.Name);
             return new DecidedLookup(result);
+        }
+
+        if (files is null)
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+            return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
         }
 
         // Check if all files are skipped (priority = 0)

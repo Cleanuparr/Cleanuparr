@@ -94,11 +94,13 @@ public sealed class DelugeClient
     {
         try
         {
-            return await SendRequest<DownloadStatus?>(
+            DownloadStatus? status = await SendRequest<DownloadStatus?>(
                 "web.get_torrent_status",
                 hash,
                 Fields
             );
+
+            return string.IsNullOrEmpty(status?.Hash) ? null : status;
         }
         catch (DelugeClientException e) when (IsTorrentNotFoundError(e.Message, hash))
         {

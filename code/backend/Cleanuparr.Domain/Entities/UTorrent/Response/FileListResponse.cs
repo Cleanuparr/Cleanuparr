@@ -22,8 +22,8 @@ public sealed class FileListResponse
     public string Hash { get; set; } = string.Empty;
 
     /// <summary>
-    /// Parsed files as strongly-typed objects
+    /// Parsed files as strongly-typed objects, or null when µTorrent does not know the hash
     /// </summary>
     [JsonIgnore]
-    public List<UTorrentFile> Files { get; set; } = new();
+    public List<UTorrentFile>? Files { get; set; }
 }

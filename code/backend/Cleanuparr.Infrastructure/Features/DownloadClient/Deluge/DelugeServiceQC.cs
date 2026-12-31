@@ -48,10 +48,20 @@ public partial class DelugeService
             _logger.LogWarning(exception, "failed to find files in the download client | {name}", torrent.Name);
         }
 
+        if (contents is null)
+        {
+            if (!await IsTorrentStillPresentAsync(downloadId, torrent.Name))
+            {
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+                return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
+            }
 
-        bool shouldRemove = contents?.Contents?.Count > 0;
+            return new EvaluateLookup(result, torrent);
+        }
 
-        ProcessFiles(contents?.Contents, (_, file) =>
+        bool shouldRemove = contents.Contents?.Count > 0;
+
+        ProcessFiles(contents.Contents, (_, file) =>
         {
             if (file.Priority > 0)
             {
@@ -70,5 +80,19 @@ public partial class DelugeService
         }
 
         return new EvaluateLookup(result, torrent);
+    }
+
+    private async Task<bool> IsTorrentStillPresentAsync(string downloadId, string? name)
+    {
+        try
+        {
+            DownloadStatus? status = await _client.GetTorrentStatus(downloadId);
+            return status?.Hash is not null;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "failed to confirm torrent {DownloadId} in the download client | {Name}", downloadId, name);
+            return true;
+        }
     }
 }

@@ -94,9 +94,14 @@ public partial class UTorrentService
         UTorrentItemWrapper uTorrent = (UTorrentItemWrapper)torrent;
         List<UTorrentFile>? files = await _client.GetTorrentFilesAsync(uTorrent.DownloadId);
 
+        if (files is null)
+        {
+            return null;
+        }
+
         List<(string FilePath, HardLinkScanAction Action)> scanItems = [];
 
-        foreach (UTorrentFile file in files ?? [])
+        foreach (UTorrentFile file in files)
         {
             string filePath = PathHelper.NormalizeAndRemap(
                 Path.Combine(uTorrent.Info.SavePath, file.Name),

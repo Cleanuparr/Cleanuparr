@@ -318,7 +318,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         RTorrentServiceFixture rTorrentFixture = CreateRTorrentFixture(client);
         rTorrentFixture.ClientWrapper
             .GetTrackersAsync("VANISHED")
-            .ThrowsAsync(new RTorrentClientException("XML-RPC fault: Could not find info-hash."));
+            .Returns((List<string>?)null);
         rTorrentFixture.ClientWrapper
             .GetTrackersAsync("LIVE")
             .Returns(new List<string> { "http://tracker.example/announce" });

@@ -22,6 +22,17 @@ public class GetHardLinkScanItemsAsync_Tests : RTorrentServiceDCTests
         string.Join(Path.DirectorySeparatorChar, Path.Combine(directory, file).Split('\\', '/'));
 
     [Fact]
+    public async Task TorrentGoneBeforeItsFiles_ReturnsNull()
+    {
+        RTorrentService sut = _fixture.CreateSut();
+        _fixture.ClientWrapper.GetTorrentFilesAsync("HASH1").Returns((List<RTorrentFile>?)null);
+
+        IEnumerable<(string FilePath, HardLinkScanAction Action)>? result = await sut.GetHardLinkScanItemsAsync(CreateWrapper(null, "/downloads"));
+
+        result.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task GetFilesThrows_ReturnsNull()
     {
         // Arrange

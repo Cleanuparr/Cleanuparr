@@ -351,6 +351,94 @@ public class RTorrentClientTests
     }
 
     [Fact]
+    public async Task GetTorrentFilesAsync_ParsesEveryFile()
+    {
+        (RTorrentClient client, _) = CreateClient(
+            "<methodResponse><params><param><value><array><data>"
+            + "<value><array><data><value><string>a/video.mkv</string></value><value><i8>1000</i8></value><value><i8>0</i8></value><value><i8>3</i8></value><value><i8>4</i8></value></data></array></value>"
+            + "<value><array><data><value><string>a/info.nfo</string></value><value><i8>20</i8></value><value><i8>2</i8></value><value><i8>1</i8></value><value><i8>1</i8></value></data></array></value>"
+            + "</data></array></value></param></params></methodResponse>");
+
+        List<RTorrentFile>? files = await client.GetTorrentFilesAsync("HASH");
+
+        files.ShouldBe(
+        [
+            new RTorrentFile { Index = 0, Path = "a/video.mkv", SizeBytes = 1000, Priority = 0, CompletedChunks = 3, SizeChunks = 4 },
+            new RTorrentFile { Index = 1, Path = "a/info.nfo", SizeBytes = 20, Priority = 2, CompletedChunks = 1, SizeChunks = 1 }
+        ]);
+    }
+
+    [Fact]
+    public async Task GetTrackersAsync_ParsesUrlsAndSkipsEmptyOnes()
+    {
+        (RTorrentClient client, _) = CreateClient(
+            "<methodResponse><params><param><value><array><data>"
+            + "<value><array><data><value><string>http://one.example/announce</string></value></data></array></value>"
+            + "<value><array><data><value><string></string></value></data></array></value>"
+            + "<value><array><data><value><string>udp://two.example:80</string></value></data></array></value>"
+            + "</data></array></value></param></params></methodResponse>");
+
+        List<string>? trackers = await client.GetTrackersAsync("HASH");
+
+        trackers.ShouldBe(["http://one.example/announce", "udp://two.example:80"]);
+    }
+
+    [Theory]
+    [InlineData("Could not find info-hash.")]
+    [InlineData("Could not find torrent.")]
+    public async Task GetTorrentFilesAsync_WhenTorrentMissing_ReturnsNull(string fault)
+    {
+        string response = $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><fault><value><struct>
+              <member><name>faultCode</name><value><i4>-501</i4></value></member>
+              <member><name>faultString</name><value><string>{fault}</string></value></member>
+            </struct></value></fault></methodResponse>
+            """;
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(response);
+
+        List<RTorrentFile>? files = await client.GetTorrentFilesAsync("MISSING");
+
+        files.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("Could not find info-hash.")]
+    [InlineData("Could not find torrent.")]
+    public async Task GetTrackersAsync_WhenTorrentMissing_ReturnsNull(string fault)
+    {
+        string response = $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><fault><value><struct>
+              <member><name>faultCode</name><value><i4>-501</i4></value></member>
+              <member><name>faultString</name><value><string>{fault}</string></value></member>
+            </struct></value></fault></methodResponse>
+            """;
+        (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(response);
+
+        List<string>? trackers = await client.GetTrackersAsync("MISSING");
+
+        trackers.ShouldBeNull();
+        handler.CapturedRequests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetTorrentFilesAsync_WhenOtherFault_Throws()
+    {
+        const string response = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <methodResponse><fault><value><struct>
+              <member><name>faultCode</name><value><i4>-501</i4></value></member>
+              <member><name>faultString</name><value><string>Internal error</string></value></member>
+            </struct></value></fault></methodResponse>
+            """;
+        (RTorrentClient client, _) = CreateClient(response);
+
+        await Should.ThrowAsync<RTorrentClientException>(() => client.GetTorrentFilesAsync("HASH1"));
+    }
+
+    [Fact]
     public async Task GetAllTorrentsAsync_RequestsIsActive()
     {
         (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(TorrentRowsResponse(TorrentCells()));

@@ -52,11 +52,18 @@ public partial class UTorrentService
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "Failed to get files for torrent {DownloadId} in the download client", downloadId);
+            return new EvaluateLookup(result, torrent);
         }
 
-        bool shouldRemove = files?.Count > 0;
+        if (files is null)
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+            return new DecidedLookup(new DownloadCheckResult { IsPrivate = result.IsPrivate });
+        }
 
-        foreach (var file in files ?? [])
+        bool shouldRemove = files.Count > 0;
+
+        foreach (UTorrentFile file in files)
         {
             if (file.Priority > 0) // 0 = skip, >0 = wanted
             {

@@ -21,10 +21,10 @@ public sealed class RTorrentClientWrapper : IRTorrentClientWrapper
     public Task<RTorrentTorrent?> GetTorrentAsync(string hash)
         => _client.GetTorrentAsync(hash);
 
-    public Task<List<RTorrentFile>> GetTorrentFilesAsync(string hash)
+    public Task<List<RTorrentFile>?> GetTorrentFilesAsync(string hash)
         => _client.GetTorrentFilesAsync(hash);
 
-    public Task<List<string>> GetTrackersAsync(string hash)
+    public Task<List<string>?> GetTrackersAsync(string hash)
         => _client.GetTrackersAsync(hash);
 
     public Task DeleteTorrentAsync(string hash)
