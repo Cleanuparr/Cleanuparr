@@ -62,7 +62,7 @@ describe('UpgradesTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { upgradesLoadFails?: boolean; instancesLoadFails?: boolean } = {}): Harness {
+  function setup(options: { upgradesLoadFails?: boolean; instancesLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoreUpgradesQuery[] = [];
     const toastErrorSpy = vi.fn();
@@ -80,7 +80,7 @@ describe('UpgradesTabComponent', () => {
             },
             getRecentUpgrades: (query: CfScoreUpgradesQuery) => {
               queries.push(query);
-              if (options.upgradesLoadFails) {
+              if (options.upgradesLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('upgrades unavailable'));
               }
               return of(UPGRADES);
@@ -326,6 +326,34 @@ describe('UpgradesTabComponent', () => {
       days: 30,
       sortBy: CfUpgradesSortBy.Title,
     });
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the total and paginator', () => {
+    const { fixture } = setup({ upgradesLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load upgrades');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No upgrades found');
+    expect(element.textContent).not.toContain('Total Upgrades');
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the upgrades and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, queries } = setup({ failLoad: () => fail });
+    const before = queries.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(queries.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load upgrades');
+    expect(fixture.nativeElement.textContent).toContain('The Show');
+    expect(fixture.nativeElement.textContent).toContain('Total Upgrades');
   });
 
   it('toasts the error message when loading upgrades fails', () => {

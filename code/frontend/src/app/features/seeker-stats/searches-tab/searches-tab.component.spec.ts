@@ -128,7 +128,7 @@ describe('SearchesTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { summary?: SearchStatsSummary; summaryLoadFails?: boolean; eventsLoadFails?: boolean } = {}): Harness {
+  function setup(options: { summary?: SearchStatsSummary; summaryLoadFails?: boolean; eventsLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: SearchEventsQuery[] = [];
     const toastErrorSpy = vi.fn();
@@ -151,7 +151,7 @@ describe('SearchesTabComponent', () => {
             },
             getEvents: (query: SearchEventsQuery) => {
               queries.push(query);
-              if (options.eventsLoadFails) {
+              if (options.eventsLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('events unavailable'));
               }
               return of(EVENTS);
@@ -537,6 +537,39 @@ describe('SearchesTabComponent', () => {
 
     expect(toastError).toHaveBeenCalledWith('Failed to load search stats: summary unavailable');
     expect(fixture.nativeElement).toBeDefined();
+  });
+
+  it('keeps the summary bar hidden when loading search stats fails', () => {
+    const { fixture } = setup({ summaryLoadFails: true });
+
+    expect(fixture.nativeElement.querySelector('.stats-bar')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Total Searches');
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the paginator', () => {
+    const { fixture } = setup({ eventsLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load searches');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No search events');
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the search events and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, queries } = setup({ failLoad: () => fail });
+    const before = queries.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(queries.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
   });
 
   it('toasts the error message when loading search events fails', () => {

@@ -27,6 +27,17 @@
     </div>
   </div>
 
+  @if (loadError()) {
+    <app-empty-state
+      icon="tablerPlugConnectedX"
+      heading="Could not load strikes"
+      description="The server returned an error. Check the connection and try again."
+    >
+      <app-button variant="primary" size="sm" (clicked)="retry()">
+        Retry
+      </app-button>
+    </app-empty-state>
+  } @else {
   <!-- Count -->
   <div class="strike-count">
     <app-animated-counter [value]="totalRecords()" [duration]="400" /> download items with strikes
@@ -133,11 +144,13 @@
           }
         </div>
       } @empty {
-        <app-empty-state
-          icon="tablerBolt"
-          heading="No strikes"
-          description="No download items have active strikes."
-        />
+        @if (loaded()) {
+          <app-empty-state
+            icon="tablerBolt"
+            heading="No strikes"
+            description="No download items have active strikes."
+          />
+        }
       }
     </div>
   </app-card>
@@ -151,5 +164,6 @@
       (pageChange)="onPageChange($event)"
       (pageSizeChange)="onPageSizeChange($event)"
     />
+  }
   }
 </div>

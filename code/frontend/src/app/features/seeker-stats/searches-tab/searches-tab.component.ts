@@ -192,6 +192,11 @@ export class SearchesTabComponent {
 
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly eventsTotalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
+  readonly loadError = computed(() => !!this.eventsResource.error());
+  readonly loaded = computed(() => {
+    const status = this.eventsResource.status();
+    return status === 'resolved' || status === 'reloading';
+  });
 
   readonly sortOptions: SelectOption[] = [
     { label: 'Timestamp', value: SearchEventsSortBy.Timestamp },
@@ -379,6 +384,10 @@ export class SearchesTabComponent {
 
   refresh(): void {
     this.summaryResource.reload();
+    this.eventsResource.reload();
+  }
+
+  retry(): void {
     this.eventsResource.reload();
   }
 

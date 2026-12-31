@@ -72,6 +72,17 @@
 }
 
 <!-- Scores List -->
+@if (loadError()) {
+  <app-empty-state
+    icon="tablerPlugConnectedX"
+    heading="Could not load quality scores"
+    description="The server returned an error. Check the connection and try again."
+  >
+    <app-button variant="primary" size="sm" (clicked)="retry()">
+      Retry
+    </app-button>
+  </app-empty-state>
+} @else {
 <app-card [noPadding]="true">
   <div class="scores-list">
     @for (item of items(); track item.id) {
@@ -171,11 +182,13 @@
         }
       </div>
     } @empty {
-      <app-empty-state
-        icon="tablerChartBar"
-        heading="No scores tracked"
-        description="Enable 'Use Custom Format Score' in Seeker settings to start tracking."
-      />
+      @if (loaded()) {
+        <app-empty-state
+          icon="tablerChartBar"
+          heading="No scores tracked"
+          description="Enable 'Use Custom Format Score' in Seeker settings to start tracking."
+        />
+      }
     }
   </div>
 </app-card>
@@ -189,6 +202,7 @@
     (pageChange)="onPageChange($event)"
     (pageSizeChange)="onPageSizeChange($event)"
   />
+}
 }
 
 <!-- Filter drawer -->

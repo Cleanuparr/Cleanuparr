@@ -39,6 +39,17 @@
   (clearAll)="clearAllFilters()"
 />
 
+@if (loadError()) {
+  <app-empty-state
+    icon="tablerPlugConnectedX"
+    heading="Could not load upgrades"
+    description="The server returned an error. Check the connection and try again."
+  >
+    <app-button variant="primary" size="sm" (clicked)="retry()">
+      Retry
+    </app-button>
+  </app-empty-state>
+} @else {
 <!-- Stats Bar -->
 <div class="stats-bar">
   <div class="stats-bar__item">
@@ -70,11 +81,13 @@
         </div>
       </div>
     } @empty {
-      <app-empty-state
-        icon="tablerTrendingUp"
-        heading="No upgrades found"
-        description="Score upgrades will appear here when items improve their custom format scores."
-      />
+      @if (loaded()) {
+        <app-empty-state
+          icon="tablerTrendingUp"
+          heading="No upgrades found"
+          description="Score upgrades will appear here when items improve their custom format scores."
+        />
+      }
     }
   </div>
 </app-card>
@@ -88,6 +101,7 @@
     (pageChange)="onPageChange($event)"
     (pageSizeChange)="onPageSizeChange($event)"
   />
+}
 }
 
 <!-- Filter drawer -->

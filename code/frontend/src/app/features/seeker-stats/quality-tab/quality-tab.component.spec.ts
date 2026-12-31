@@ -95,7 +95,7 @@ describe('QualityTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { historyFails?: boolean; scoresLoadFails?: boolean; statsLoadFails?: boolean; instancesLoadFails?: boolean } = {}): Harness {
+  function setup(options: { historyFails?: boolean; scoresLoadFails?: boolean; statsLoadFails?: boolean; instancesLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
     const historyCalls: [string, number, number][] = [];
@@ -120,7 +120,7 @@ describe('QualityTabComponent', () => {
             },
             getScores: (query: CfScoresQuery) => {
               queries.push(query);
-              if (options.scoresLoadFails) {
+              if (options.scoresLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('scores unavailable'));
               }
               return of(SCORES);
@@ -377,6 +377,39 @@ describe('QualityTabComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith('Failed to load score history');
+  });
+
+  it('keeps the stats bar hidden when loading CF score stats fails', () => {
+    const { fixture } = setup({ statsLoadFails: true });
+
+    expect(fixture.nativeElement.querySelector('.stats-bar')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Tracked');
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the paginator', () => {
+    const { fixture } = setup({ scoresLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load quality scores');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No scores tracked');
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the quality scores and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, queries } = setup({ failLoad: () => fail });
+    const before = queries.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(queries.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load quality scores');
+    expect(fixture.nativeElement.textContent).toContain('The Show');
   });
 
   it('toasts the error message when loading CF scores fails', () => {

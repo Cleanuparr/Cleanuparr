@@ -110,6 +110,11 @@ export class UpgradesTabComponent {
 
   readonly upgrades = computed(() => this.upgradesResource.hasValue() ? this.upgradesResource.value().items : []);
   readonly totalRecords = computed(() => this.upgradesResource.hasValue() ? this.upgradesResource.value().totalCount : 0);
+  readonly loadError = computed(() => !!this.upgradesResource.error());
+  readonly loaded = computed(() => {
+    const status = this.upgradesResource.status();
+    return status === 'resolved' || status === 'reloading';
+  });
   readonly instanceOptions = computed<SelectOption[]>(() => [
     { label: 'All Instances', value: '' },
     ...(this.instancesResource.hasValue() ? this.instancesResource.value().instances : []).map((i) => ({ label: `${i.name} (${i.itemType})`, value: i.id })),
@@ -229,6 +234,10 @@ export class UpgradesTabComponent {
   }
 
   refresh(): void {
+    this.upgradesResource.reload();
+  }
+
+  retry(): void {
     this.upgradesResource.reload();
   }
 

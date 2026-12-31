@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { StrikesApi } from '@core/api/strikes.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
@@ -75,7 +75,16 @@ describe('StrikesComponent', () => {
     localStorage.clear();
   });
 
-  function setup(options: { confirmed?: boolean; storedPageSize?: string; totalCount?: number; strikesLoadFails?: boolean; deleteStrikesFails?: boolean; firstRemoved?: boolean } = {}): Harness {
+  function setup(options: {
+    confirmed?: boolean;
+    storedPageSize?: string;
+    totalCount?: number;
+    strikesLoadFails?: boolean;
+    failLoad?: () => boolean;
+    getStrikesResponse?: (call: number) => Observable<PaginatedResult<DownloadItemStrikes>>;
+    deleteStrikesFails?: boolean;
+    firstRemoved?: boolean;
+  } = {}): Harness {
     localStorage.clear();
     if (options.storedPageSize !== undefined) {
       localStorage.setItem(PAGE_SIZE_KEY, options.storedPageSize);
@@ -85,6 +94,7 @@ describe('StrikesComponent', () => {
     const filters: StrikeFilter[] = [];
     const deleted: string[] = [];
     const toastErrorSpy = vi.fn();
+    let listCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -93,7 +103,11 @@ describe('StrikesComponent', () => {
           useValue: {
             getStrikes: (filter: StrikeFilter) => {
               filters.push(filter);
-              if (options.strikesLoadFails) {
+              listCalls++;
+              if (options.getStrikesResponse) {
+                return options.getStrikesResponse(listCalls);
+              }
+              if (options.strikesLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('failed to fetch strikes'));
               }
               return of({
@@ -303,5 +317,86 @@ describe('StrikesComponent', () => {
 
     expect(toastError).toHaveBeenCalledWith('Failed to load strikes: failed to fetch strikes');
     expect(fixture.nativeElement).toBeDefined();
+  });
+
+  it('shows no empty state while the first load is still pending', () => {
+    const pending = new Subject<PaginatedResult<DownloadItemStrikes>>();
+    const { fixture } = setup({ getStrikesResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No strikes');
+  });
+
+  it('shows a load error state instead of the empty state and hides the count and paginator', () => {
+    const { fixture } = setup({ strikesLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load strikes');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No strikes');
+    expect(element.querySelector('.strike-count')).toBeNull();
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the strikes and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, filters } = setup({ failLoad: () => fail });
+    const before = filters.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(filters.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load strikes');
+    expect(fixture.nativeElement.textContent).toContain('Some Release 1080p');
+    expect(fixture.nativeElement.querySelector('.strike-count')).not.toBeNull();
+  });
+
+  it('keeps the error state shown while a poll is still pending after a failed load', async () => {
+    vi.useFakeTimers();
+    const pending = new Subject<PaginatedResult<DownloadItemStrikes>>();
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => (call === 1 ? throwError(() => new ApiError('failed to fetch strikes')) : pending),
+    });
+    const before = filters.length;
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load strikes');
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+
+    expect(filters.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).toContain('Could not load strikes');
+    expect(fixture.nativeElement.textContent).not.toContain('No strikes');
+    expect(fixture.nativeElement.querySelector('.strike-count')).toBeNull();
+
+    pending.next({ items: ITEMS, page: 1, pageSize: 50, totalCount: 2, totalPages: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load strikes');
+    expect(fixture.nativeElement.textContent).toContain('Some Release 1080p');
+  });
+
+  it('shows the error state instead of the empty state when a poll fails after a successful load', () => {
+    vi.useFakeTimers();
+    const { fixture } = setup({
+      getStrikesResponse: (call) => (call === 1
+        ? of({ items: ITEMS, page: 1, pageSize: 50, totalCount: 2, totalPages: 1 })
+        : throwError(() => new ApiError('failed to fetch strikes'))),
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('Some Release 1080p');
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load strikes');
+    expect(fixture.nativeElement.textContent).not.toContain('No strikes');
+    expect(fixture.nativeElement.querySelector('.strike-count')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-paginator')).toBeNull();
   });
 });
