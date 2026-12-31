@@ -143,6 +143,29 @@ describe('ThemeService', () => {
     }
   });
 
+  it('keeps text on the primary color readable for bright and dark custom accents', () => {
+    const service = setup();
+
+    for (const [hex, text] of [['#fde68a', '#0a0a0a'], ['#8f45e6', ''], ['#ffffff', '#0a0a0a'], ['#111827', '']]) {
+      service.setCustomAccent(hex);
+      TestBed.tick();
+
+      expect(root.style.getPropertyValue('--color-primary-text'), hex).toBe(text);
+      const light = luminance(text || '#ffffff');
+      const fill = luminance(brandStop(700));
+      const ratio = (Math.max(light, fill) + 0.05) / (Math.min(light, fill) + 0.05);
+      expect(ratio, hex).toBeGreaterThanOrEqual(4.5);
+    }
+
+    service.setCustomAccent('#fde68a');
+    TestBed.tick();
+    service.setAccent('blue');
+    TestBed.tick();
+
+    expect(root.style.getPropertyValue('--color-primary-text')).toBe('');
+    expect(root.style.getPropertyValue('--color-primary-solid-hover')).toBe('');
+  });
+
   it('keeps chroma in the ramp when the picked color is a near-gray', () => {
     const service = setup();
 

@@ -176,6 +176,8 @@ describe('AppearanceSettingsComponent', () => {
       fixture.nativeElement.querySelectorAll('.look-option__preview'),
     );
     expect(previews.length).toBe(LOOKS.length);
+    expect(new Set(previews.map((preview) => preview.style.background)).size).toBe(LOOKS.length);
+    expect(previews.every((preview) => preview.style.background !== '')).toBe(true);
 
     const component = fixture.componentInstance;
     expect(component.lookPreview('accent-light')).toContain('#121213');

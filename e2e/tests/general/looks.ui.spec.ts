@@ -175,6 +175,20 @@ async function assertContrasts(page: Page, label: string): Promise<void> {
     .toBeGreaterThanOrEqual(4.5);
 }
 
+async function assertHoverContrast(page: Page, label: string): Promise<void> {
+  const ground = parseColor((await readStyles(page, 'body')).backgroundColor);
+  const sidebar = resolveBackground(await readStyles(page, '.sidebar'), ground);
+  for (const selector of ['.sidebar__item:not(.sidebar__item--active)', '.sidebar__item--active', '.sidebar__logout']) {
+    await page.locator(selector).first().hover();
+    await expect
+      .poll(async () => {
+        const style = await readStyles(page, selector);
+        return contrastRatio(style.color, resolveBackground(style, sidebar));
+      }, { message: `${label}: hovered ${selector}` })
+      .toBeGreaterThanOrEqual(4.5);
+  }
+}
+
 async function setStored(page: Page, key: string, value: string): Promise<void> {
   await page.evaluate(({ storageKey, storageValue }) => {
     localStorage.setItem(storageKey, storageValue);
@@ -279,7 +293,24 @@ test.describe('General: looks', () => {
         await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
 
         await assertContrasts(authenticatedPage, `${look} ${theme}`);
+        await assertHoverContrast(authenticatedPage, `${look} ${theme}`);
       }
+    }
+  });
+
+  test('the active menu entry and buttons stay readable with a bright custom accent', async ({ authenticatedPage }) => {
+    await authenticatedPage.evaluate(() => {
+      localStorage.setItem('cleanuparr-accent', 'custom');
+      localStorage.setItem('cleanuparr-custom-accent', '#fde68a');
+      localStorage.setItem('cleanuparr-look', 'cool-slate');
+    });
+
+    for (const theme of ['dark', 'light'] as const) {
+      await authenticatedPage.evaluate((value) => localStorage.setItem('cleanuparr-theme', value), theme);
+      await authenticatedPage.goto('/settings/general');
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+      await assertContrasts(authenticatedPage, `bright accent ${theme}`);
     }
   });
 
@@ -302,6 +333,7 @@ test.describe('General: looks', () => {
 
         const sidebar = await readStyles(authenticatedPage, '.sidebar');
         expect(parseColor(sidebar.backgroundColor).a, `${look} ${theme}`).toBe(1);
+        expect(sidebar.backdropFilter, `${look} ${theme}`).toBe('none');
       }
     }
   });

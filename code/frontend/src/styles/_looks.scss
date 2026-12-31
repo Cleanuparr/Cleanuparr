@@ -152,6 +152,7 @@
   --modal-edge: linear-gradient(135deg, color-mix(in srgb, #dfe8f5 28.6%, transparent), transparent 50%, color-mix(in srgb, #dfe8f5 18.2%, transparent));
   --toolbar-line: linear-gradient(90deg, transparent, color-mix(in srgb, #dfe8f5 20.8%, transparent), transparent);
   --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-text: var(--color-primary-text);
   --sidebar-item-active-bg: linear-gradient(90deg, var(--brand-700), var(--brand-700));
   --sidebar-item-active-shadow: inset 0 0 0 1px var(--brand-600), 0 0 20px rgba(var(--accent-rgb), 0.1);
   --sidebar-item-active-icon: currentColor;
@@ -174,7 +175,7 @@
   --sidebar-border: color-mix(in srgb, #1d2a3a 9.9%, transparent);
   --sidebar-item-text: #38424f;
   --sidebar-item-hover: color-mix(in srgb, #38424f 10%, transparent);
-  --sidebar-item-active-text: #ffffff;
+  --sidebar-item-active-text: var(--color-primary-text);
   --sidebar-section-label: #515c6a;
   --sidebar-section-label-hover: #38424f;
   --toolbar-bg: color-mix(in srgb, #e9edf2 50%, transparent);
