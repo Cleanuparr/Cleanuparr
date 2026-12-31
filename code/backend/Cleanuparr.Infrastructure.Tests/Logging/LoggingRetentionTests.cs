@@ -12,16 +12,22 @@ namespace Cleanuparr.Infrastructure.Tests.Logging;
 [Collection(LoggingStateCollection.Name)]
 public sealed class LoggingRetentionTests : IDisposable
 {
+    private const string ContainerFlag = "DOTNET_RUNNING_IN_CONTAINER";
+
     private readonly string _logsPath;
     private readonly string? _previousLogsPath;
+    private readonly string? _previousContainerFlag;
     private readonly LogEventLevel _previousLevel;
 
     public LoggingRetentionTests()
     {
         _previousLogsPath = Environment.GetEnvironmentVariable(ConfigurationKeys.LogsPath);
+        _previousContainerFlag = Environment.GetEnvironmentVariable(ContainerFlag);
         _previousLevel = LoggingConfigManager.LevelSwitch.MinimumLevel;
         _logsPath = Path.Combine(Path.GetTempPath(), $"cleanuparr-log-retention-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_logsPath);
+        // The app ignores the logs path override inside a container.
+        Environment.SetEnvironmentVariable(ContainerFlag, null);
         Environment.SetEnvironmentVariable(ConfigurationKeys.LogsPath, _logsPath);
         LoggingConfigManager.LevelSwitch.MinimumLevel = LogEventLevel.Information;
     }
@@ -29,6 +35,7 @@ public sealed class LoggingRetentionTests : IDisposable
     public void Dispose()
     {
         Environment.SetEnvironmentVariable(ConfigurationKeys.LogsPath, _previousLogsPath);
+        Environment.SetEnvironmentVariable(ContainerFlag, _previousContainerFlag);
         LoggingConfigManager.LevelSwitch.MinimumLevel = _previousLevel;
         if (Directory.Exists(_logsPath))
         {
