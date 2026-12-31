@@ -436,6 +436,29 @@ public class SeekerTests : IDisposable
         return mockArrClient;
     }
 
+    [Theory]
+    [InlineData(null, "http://radarr:7878/")]
+    [InlineData("https://radarr.example.com", "https://radarr.example.com/")]
+    public async Task ExecuteAsync_ProactiveSearchUsesExternalOrInternalArrUrlInContext(string? externalUrl, string expectedUrl)
+    {
+        // Arrange
+        await ArrangeRadarrProactiveSearchAsync(new TimeOnly(1, 0), new TimeOnly(2, 0));
+        ArrInstance radarrInstance = await _fixture.DataContext.ArrInstances.FirstAsync();
+        radarrInstance.ExternalUrl = externalUrl is null ? null : new Uri(externalUrl);
+        await _fixture.DataContext.SaveChangesAsync();
+
+        Uri? capturedUrl = null;
+        _fixture.ArrQueueReader
+            .When(reader => reader.ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>()))
+            .Do(call => capturedUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.ArrInstanceUrl));
+
+        // Act
+        await CreateSut().ExecuteAsync();
+
+        // Assert
+        capturedUrl.ShouldBe(new Uri(expectedUrl));
+    }
+
     [Fact]
     public async Task ExecuteAsync_WhenReplacementItemExists_ProcessesReplacementFirst()
     {

@@ -199,6 +199,37 @@ public class QueueCleanerTests : IDisposable
 
     #endregion
 
+    [Theory]
+    [InlineData(null, "http://sonarr:8989/")]
+    [InlineData("https://sonarr.example.com", "https://sonarr.example.com/")]
+    public async Task ExecuteAsync_UsesExternalOrInternalArrUrlInContext(string? externalUrl, string expectedUrl)
+    {
+        // Arrange
+        ArrInstance instance = TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        instance.ExternalUrl = externalUrl is null ? null : new Uri(externalUrl);
+        _fixture.DataContext.SaveChanges();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory.GetClient(InstanceType.Sonarr, Arg.Any<float>()).Returns(arrClient);
+
+        Uri? capturedUrl = null;
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                capturedUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.ArrInstanceUrl);
+                return [];
+            });
+
+        QueueCleanerJob sut = CreateSut();
+
+        // Act
+        await sut.ExecuteAsync();
+
+        // Assert
+        capturedUrl.ShouldBe(new Uri(expectedUrl));
+    }
+
     #region ProcessInstanceAsync Tests
 
     [Fact]

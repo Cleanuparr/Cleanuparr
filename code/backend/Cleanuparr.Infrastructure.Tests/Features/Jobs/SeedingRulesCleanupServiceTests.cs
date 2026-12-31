@@ -3,6 +3,7 @@ using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using Cleanuparr.Infrastructure.Features.Files;
@@ -323,6 +324,26 @@ public sealed class SeedingRulesCleanupServiceTests : IDisposable
         await _eventPublisher.Received(1).PublishDownloadCleaned(
             2.0, TimeSpan.FromHours(10), "movies", CleanReason.MaxRatioReached);
         _logger.HasLogContaining(LogLevel.Information, "download cleaned").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(null, "http://localhost:8080/")]
+    [InlineData("https://client.example.com", "https://client.example.com/")]
+    public async Task Clean_PublishesExternalOrInternalClientUrlInContext(string? externalUrl, string expectedUrl)
+    {
+        _clientConfig.ExternalUrl = externalUrl is null ? null : new Uri(externalUrl);
+        _dataContext.SaveChanges();
+        AddRule("movies");
+        IPlainSeedingClient client = CreateClient();
+        Uri? capturedUrl = null;
+        _eventPublisher
+            .When(publisher => publisher.PublishDownloadCleaned(
+                Arg.Any<double>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CleanReason>()))
+            .Do(_ => capturedUrl = ContextProvider.Get<Uri>(ContextProvider.Keys.DownloadClientUrl));
+
+        await _sut.CleanAsync(client, [CreateTorrent()]);
+
+        capturedUrl.ShouldBe(new Uri(expectedUrl));
     }
 
     [Fact]
