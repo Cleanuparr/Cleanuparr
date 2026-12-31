@@ -20,15 +20,15 @@ test.describe('General: live log settings', () => {
     const originalLog = original.log as Record<string, unknown>;
 
     try {
+      // The logger deletes old files on its first write, so the time limit is off before the old log exists.
+      await api.general.patch({
+        log: { ...originalLog, level: 'debug', archiveEnabled: false, timeLimitHours: 0 },
+      });
       const seeded = appShell(
         `mkdir -p /config/logs && rm -f ${OLD_LOG} ${OLD_LOG}.gz && ` +
           `printf 'old log line\\n' > ${OLD_LOG} && touch -d '2 days ago' ${OLD_LOG}`,
       );
       expect(seeded.status, seeded.stderr).toBe(0);
-
-      await api.general.patch({
-        log: { ...originalLog, level: 'debug', archiveEnabled: false, timeLimitHours: 0 },
-      });
       await api.health.triggerCheck();
 
       expect(appShell(`test -f ${OLD_LOG}`).status).toBe(0);
