@@ -1,0 +1,379 @@
+using Cleanuparr.Domain.Entities;
+using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
+using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
+using Cleanuparr.Infrastructure.Features.Jobs;
+using Cleanuparr.Infrastructure.Tests.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
+using Cleanuparr.Persistence.Models.Configuration;
+using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Newtonsoft.Json.Linq;
+using QBittorrent.Client;
+using Shouldly;
+using Xunit;
+
+namespace Cleanuparr.Infrastructure.Tests.Features.Jobs;
+
+[Collection(JobHandlerCollection.Name)]
+public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
+{
+    private const string VanishedHash = "vanished";
+    private const string LiveHash = "live";
+
+    private readonly JobHandlerFixture _fixture;
+
+    public DownloadCleanerVanishedTorrentTests(JobHandlerFixture fixture)
+    {
+        _fixture = fixture;
+        _fixture.RecreateDataContext();
+        _fixture.ResetMocks();
+    }
+
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
+    }
+
+    private DownloadCleaner CreateSut()
+    {
+        return new DownloadCleaner(
+            _fixture.CreateLogger<DownloadCleaner>(),
+            _fixture.DataContext,
+            _fixture.Cache,
+            _fixture.RemovalQueue.Writer,
+            _fixture.ArrClientFactory,
+            _fixture.ArrQueueReader,
+            _fixture.DownloadServiceFactory,
+            _fixture.EventPublisher,
+            _fixture.TimeProvider,
+            _fixture.SeedingRulesService,
+            _fixture.UnlinkedService,
+            _fixture.DeadTorrentService,
+            _fixture.OrphanedFilesService,
+            _fixture.DryRunInterceptor,
+            _fixture.ForceImportService,
+            _fixture.LazyLibrarianService);
+    }
+
+    private void AllowDryRunWrites()
+    {
+        _fixture.DryRunInterceptor
+            .InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .ReturnsForAnyArgs(ci => ci.ArgAt<Func<Task>>(0).Invoke());
+    }
+
+    private void MatchEveryDownload(ISeedingRule rule)
+    {
+        _fixture.SeedingRuleEvaluator
+            .GetMatchingRule(Arg.Any<ITorrentItemWrapper>(), Arg.Any<IEnumerable<ISeedingRule>>())
+            .Returns(rule);
+    }
+
+    private static TorrentInfo CreateQBitInfo(string hash) => new()
+    {
+        Hash = hash,
+        Name = hash,
+        Category = "completed",
+        State = TorrentState.Uploading,
+        AdditionalData = new Dictionary<string, JToken>
+        {
+            ["private"] = JToken.FromObject(false)
+        }
+    };
+
+    private static QBitServiceFixture CreateQBitFixture()
+    {
+        QBitServiceFixture fixture = new();
+        TorrentInfo vanished = CreateQBitInfo(VanishedHash);
+        TorrentInfo live = CreateQBitInfo(LiveHash);
+        fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .Returns([vanished, live]);
+        fixture.ClientWrapper
+            .GetTorrentContentsAsync(VanishedHash)
+            .Returns((IReadOnlyList<TorrentContent>?)null);
+        fixture.ClientWrapper
+            .GetTorrentContentsAsync(LiveHash)
+            .Returns(Array.Empty<TorrentContent>());
+        fixture.ClientWrapper.LoginAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(Task.CompletedTask);
+        return fixture;
+    }
+
+    [Fact]
+    public async Task QBitDeleteRule_SkipsVanishedTorrent_AndCleansLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        QBitSeedingRule rule = TestDataContextFactory.AddSeedingRule(
+            _fixture.DataContext,
+            categories: ["completed"],
+            maxRatio: 0,
+            minSeedTime: 0,
+            deleteSourceFiles: false);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        QBitServiceFixture qbitFixture = CreateQBitFixture();
+        QBitService service = qbitFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await qbitFixture.ClientWrapper.DidNotReceive()
+            .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<bool>());
+        await qbitFixture.ClientWrapper.Received(1)
+            .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), Arg.Any<bool>());
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+    }
+
+    [Fact]
+    public async Task QBitStopRule_SkipsVanishedTorrent_AndStopsLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        QBitSeedingRule rule = TestDataContextFactory.AddSeedingRule(
+            _fixture.DataContext,
+            categories: ["completed"],
+            maxRatio: 0,
+            minSeedTime: 0,
+            action: SeedingRuleAction.Stop);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        QBitServiceFixture qbitFixture = CreateQBitFixture();
+        QBitService service = qbitFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await qbitFixture.ClientWrapper.DidNotReceive()
+            .PauseAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)));
+        await qbitFixture.ClientWrapper.Received(1)
+            .PauseAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)));
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadStopped(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+    }
+
+    [Fact]
+    public async Task QBitUnlinkedCategory_SkipsVanishedTorrent_AndMovesLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true);
+        AllowDryRunWrites();
+        QBitServiceFixture qbitFixture = CreateQBitFixture();
+        qbitFixture.ClientWrapper
+            .GetTorrentContentsAsync(VanishedHash)
+            .Returns(Array.Empty<TorrentContent>());
+        qbitFixture.ClientWrapper
+            .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>())
+            .ThrowsAsync(new HttpRequestException("Not found", null, System.Net.HttpStatusCode.NotFound));
+        QBitService service = qbitFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await qbitFixture.ClientWrapper.Received(1)
+            .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
+        await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", false);
+    }
+
+    [Fact]
+    public async Task QBitUnlinkedTag_SkipsVanishedTorrent_AndTagsLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true, useTag: true);
+        AllowDryRunWrites();
+        QBitServiceFixture qbitFixture = CreateQBitFixture();
+        qbitFixture.ClientWrapper
+            .GetTorrentContentsAsync(VanishedHash)
+            .Returns(Array.Empty<TorrentContent>());
+        qbitFixture.ClientWrapper
+            .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>())
+            .ThrowsAsync(new HttpRequestException("Not found", null, System.Net.HttpStatusCode.NotFound));
+        QBitService service = qbitFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await qbitFixture.ClientWrapper.Received(1)
+            .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
+        await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", true);
+    }
+
+    [Fact]
+    public async Task RTorrentDeleteRule_SkipsVanishedTorrent_AndCleansLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.rTorrent);
+        RTorrentSeedingRule rule = AddRTorrentRule(client, maxRatio: 0);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        RTorrentServiceFixture rTorrentFixture = CreateRTorrentFixture(client);
+        rTorrentFixture.ClientWrapper
+            .DeleteTorrentAsync("VANISHED")
+            .ThrowsAsync(new RTorrentClientException("XML-RPC fault: Could not find info-hash."));
+        RTorrentService service = rTorrentFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await rTorrentFixture.ClientWrapper.Received(1).DeleteTorrentAsync("LIVE");
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+        _fixture.SeedingRulesLogger.HasNoLogContaining(LogLevel.Error, "failed to clean download").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RTorrentUnlinkedCategory_SkipsVanishedTorrent_AndMovesLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.rTorrent);
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true);
+        AllowDryRunWrites();
+        RTorrentServiceFixture rTorrentFixture = CreateRTorrentFixture(client);
+        rTorrentFixture.ClientWrapper
+            .SetLabelAsync("VANISHED", Arg.Any<string>())
+            .ThrowsAsync(new RTorrentClientException("XML-RPC fault: Could not find info-hash."));
+        RTorrentService service = rTorrentFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await rTorrentFixture.ClientWrapper.Received(1).SetLabelAsync("LIVE", "unlinked");
+        await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", false);
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "failed to find torrent files for").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RTorrentUnlinkedFloodTag_SkipsVanishedTorrent_AndTagsLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.rTorrent);
+        client.UseFloodTags = true;
+        _fixture.DataContext.SaveChanges();
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true, useTag: true);
+        AllowDryRunWrites();
+        RTorrentServiceFixture rTorrentFixture = CreateRTorrentFixture(client);
+        rTorrentFixture.ClientWrapper
+            .GetLabelAsync("VANISHED")
+            .ThrowsAsync(new RTorrentClientException("XML-RPC fault: Could not find info-hash."));
+        rTorrentFixture.ClientWrapper.GetLabelAsync("LIVE").Returns("completed");
+        RTorrentService service = rTorrentFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await rTorrentFixture.ClientWrapper.Received(1).SetLabelAsync("LIVE", "completed,unlinked");
+        await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", true);
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RTorrentTrackerLookup_SkipsVanishedTorrent_AndCleansLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.rTorrent);
+        RTorrentSeedingRule rule = AddRTorrentRule(client, maxRatio: 0, trackerPatterns: ["tracker.example"]);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        RTorrentServiceFixture rTorrentFixture = CreateRTorrentFixture(client);
+        rTorrentFixture.ClientWrapper
+            .GetTrackersAsync("VANISHED")
+            .ThrowsAsync(new RTorrentClientException("XML-RPC fault: Could not find info-hash."));
+        rTorrentFixture.ClientWrapper
+            .GetTrackersAsync("LIVE")
+            .Returns(new List<string> { "http://tracker.example/announce" });
+        RTorrentService service = rTorrentFixture.CreateSut(client);
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await rTorrentFixture.ClientWrapper.Received(1).DeleteTorrentAsync("LIVE");
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+    }
+
+    private RTorrentSeedingRule AddRTorrentRule(
+        DownloadClientConfig client,
+        double maxRatio,
+        List<string>? trackerPatterns = null)
+    {
+        RTorrentSeedingRule rule = new()
+        {
+            Id = Guid.NewGuid(),
+            DownloadClientConfigId = client.Id,
+            Name = "completed",
+            Categories = ["completed"],
+            TrackerPatterns = trackerPatterns ?? [],
+            PrivacyType = TorrentPrivacyType.Both,
+            MaxRatio = maxRatio,
+            MinSeedTime = 0,
+            MaxSeedTime = -1,
+            DeleteSourceFiles = false,
+            Action = SeedingRuleAction.Delete,
+        };
+        _fixture.DataContext.RTorrentSeedingRules.Add(rule);
+        _fixture.DataContext.SaveChanges();
+        return rule;
+    }
+
+    private static RTorrentServiceFixture CreateRTorrentFixture(DownloadClientConfig client)
+    {
+        RTorrentServiceFixture fixture = new();
+        fixture.ClientWrapper
+            .GetAllTorrentsAsync()
+            .Returns(
+            [
+                new RTorrentTorrent
+                {
+                    Hash = "VANISHED",
+                    Name = "Vanished Torrent",
+                    Label = "completed",
+                    State = 1,
+                    Complete = 1,
+                    IsPrivate = 0,
+                },
+                new RTorrentTorrent
+                {
+                    Hash = "LIVE",
+                    Name = "Live Torrent",
+                    Label = "completed",
+                    State = 1,
+                    Complete = 1,
+                    IsPrivate = 0,
+                }
+            ]);
+        fixture.ClientWrapper
+            .GetTorrentFilesAsync(Arg.Any<string>())
+            .Returns(new List<RTorrentFile>());
+        fixture.ClientWrapper.GetLabelAsync("LIVE").Returns("completed");
+        return fixture;
+    }
+}

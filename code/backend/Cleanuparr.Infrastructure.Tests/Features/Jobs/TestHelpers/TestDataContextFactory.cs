@@ -455,7 +455,8 @@ public static class TestDataContextFactory
         bool enabled = true,
         string targetCategory = "unlinked",
         List<string>? categories = null,
-        List<string>? ignoredRootDirs = null)
+        List<string>? ignoredRootDirs = null,
+        bool useTag = false)
     {
         var downloadClient = context.DownloadClients.First();
         var config = new UnlinkedConfig
@@ -464,6 +465,7 @@ public static class TestDataContextFactory
             DownloadClientConfigId = downloadClient.Id,
             Enabled = enabled,
             TargetCategory = targetCategory,
+            UseTag = useTag,
             Categories = categories ?? ["completed"],
             IgnoredRootDirs = ignoredRootDirs ?? []
         };

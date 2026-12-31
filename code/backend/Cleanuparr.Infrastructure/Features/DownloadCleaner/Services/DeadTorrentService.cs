@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
@@ -146,14 +147,21 @@ public sealed class DeadTorrentService : IDeadTorrentService
                 continue;
             }
 
-            bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
+            try
+            {
+                bool usedTag = await _categoryChangeService.ChangeCategoryAsync(downloadService, torrent, config.TargetCategory, config.UseTag);
 
-            _logger.LogInformation(
-                "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
-                config.TargetCategory,
-                reason,
-                usedTag,
-                torrent.Name);
+                _logger.LogInformation(
+                    "dead torrent moved to {Target} | {Reason} | tag: {UseTag} | {Name}",
+                    config.TargetCategory,
+                    reason,
+                    usedTag,
+                    torrent.Name);
+            }
+            catch (DownloadNotFoundException)
+            {
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+            }
         }
     }
 

@@ -16,6 +16,7 @@ public partial class QBitService : DownloadService, IOrphanClaimsCapable, IQueue
     protected readonly IQBittorrentClientWrapper _client;
     private readonly IDryRunInterceptor _dryRunInterceptor;
     private bool? _altSpeedLimitActive;
+    private bool _confirmTorrentExistence;
 
     public QBitService(
         ILogger<QBitService> logger,
