@@ -110,6 +110,13 @@ describe('UpgradesTabComponent', () => {
     };
   }
 
+  function renderedChips(fixture: ComponentFixture<UpgradesTabComponent>): { name: string; value: string }[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.filter-chip') as NodeListOf<HTMLElement>).map((chip) => ({
+      name: chip.querySelector('.filter-chip__name')!.textContent!.trim().replace(/:$/, ''),
+      value: chip.querySelector('.filter-chip__value')!.textContent!.trim(),
+    }));
+  }
+
   it('starts on the last thirty days with no active filters', () => {
     const { component, lastQuery } = setup();
 
@@ -235,6 +242,89 @@ describe('UpgradesTabComponent', () => {
     expect(component.itemTypeSeverity('Radarr')).toBe('info');
     expect(component.itemTypeSeverity('Whisparr')).toBe('info');
     expect(component.itemTypeSeverity('Lidarr')).toBe('info');
+  });
+
+  it('renders one chip per applied filter with drawer labels and matches the Filters badge count', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-1');
+    component.updateDraft('timeRange', '7');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([
+      { name: 'Instance', value: 'Radarr Main (Radarr)' },
+      { name: 'Time range', value: 'Last 7 Days' },
+    ]);
+    expect(component.activeFilterCount()).toBe(2);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.toolbar__actions app-badge').textContent.trim()).toBe('2');
+  });
+
+  it('shows the raw instance value on the chip while the instance name is not loaded', () => {
+    const { fixture, component } = setup({ instancesLoadFails: true });
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'missing-instance');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Instance', value: 'missing-instance' }]);
+  });
+
+  it('removes only the chosen filter, updates the query and returns to page one', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-1');
+    component.updateDraft('timeRange', '7');
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button[aria-label="Remove filter: Instance"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Time range', value: 'Last 7 Days' }]);
+    expect(component.activeFilterCount()).toBe(1);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(lastQuery()).toMatchObject({ page: 1, instanceId: undefined, days: 7 });
+  });
+
+  it('clears every filter but keeps search text, sort and page size', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.searchQuery.set('movie');
+    component.onSortByChange(CfUpgradesSortBy.Title);
+    component.onPageSizeChange(20);
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-1');
+    component.updateDraft('timeRange', '7');
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.filter-chips__clear button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([]);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).toBeNull();
+    expect(component.activeFilterCount()).toBe(0);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(component.searchQuery()).toBe('movie');
+    expect(component.sortBy()).toBe(CfUpgradesSortBy.Title);
+    expect(component.pageSize()).toBe(20);
+    expect(lastQuery()).toMatchObject({
+      page: 1,
+      pageSize: 20,
+      search: 'movie',
+      instanceId: undefined,
+      days: 30,
+      sortBy: CfUpgradesSortBy.Title,
+    });
   });
 
   it('toasts the error message when loading upgrades fails', () => {

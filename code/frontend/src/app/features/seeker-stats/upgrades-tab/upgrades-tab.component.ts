@@ -1,13 +1,13 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, inject, signal, computed, effect, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
 import {
   CardComponent, BadgeComponent, ButtonComponent, SelectComponent,
   InputComponent, PaginatorComponent, EmptyStateComponent,
-  DrawerComponent,
+  DrawerComponent, FilterChipsComponent,
 } from '@ui';
-import type { SelectOption } from '@ui';
+import type { SelectOption, FilterChip } from '@ui';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import {
   CfScoreApi, CfScoreUpgradesResponse, CfScoreUpgradesQuery,
@@ -18,7 +18,7 @@ import { ToastService } from '@core/services/toast.service';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
-import { createFilterDrawer } from '@shared/utils/filter-drawer.util';
+import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
 
 const DEFAULT_SORT_BY = CfUpgradesSortBy.UpgradedAt;
 const DEFAULT_SORT_DIRECTION = SortDirection.Desc;
@@ -48,6 +48,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     EmptyStateComponent,
     AnimatedCounterComponent,
     DrawerComponent,
+    FilterChipsComponent,
     StickyAwareDirective,
   ],
   templateUrl: './upgrades-tab.component.html',
@@ -77,6 +78,10 @@ export class UpgradesTabComponent {
   readonly draft = this.filters.draft;
   readonly drawerOpen = this.filters.drawerOpen;
   readonly activeFilterCount = this.filters.activeCount;
+  private readonly filtersButton = viewChild<unknown, ElementRef<HTMLElement>>('filtersButton', { read: ElementRef });
+  readonly focusFiltersButton = (): void => {
+    this.filtersButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
+  };
 
   private readonly upgradesParams = computed<CfScoreUpgradesQuery>(() => {
     const a = this.applied();
@@ -130,6 +135,18 @@ export class UpgradesTabComponent {
     { label: 'Last 90 Days', value: '90' },
     { label: 'All Time', value: '0' },
   ];
+
+  readonly filterChips = computed<FilterChip[]>(() => {
+    const a = this.applied();
+    const chips: FilterChip[] = [];
+    if (a.instanceId) {
+      chips.push({ key: 'instanceId', name: 'Instance', value: optionLabel(this.instanceOptions(), a.instanceId) });
+    }
+    if (a.timeRange !== EMPTY_FILTERS.timeRange) {
+      chips.push({ key: 'timeRange', name: 'Time range', value: optionLabel(this.timeRangeOptions, a.timeRange) });
+    }
+    return chips;
+  });
 
   constructor() {
     effect(() => {
@@ -189,6 +206,20 @@ export class UpgradesTabComponent {
 
   applyFilters(): void {
     this.filters.apply();
+    this.syncAfterFilters();
+  }
+
+  removeFilter(key: string): void {
+    this.filters.clearField(key as keyof AdvancedFilters);
+    this.syncAfterFilters();
+  }
+
+  clearAllFilters(): void {
+    this.filters.clearAll();
+    this.syncAfterFilters();
+  }
+
+  private syncAfterFilters(): void {
     this.selectedInstanceId.set(this.filters.applied().instanceId);
     this.currentPage.set(1);
   }

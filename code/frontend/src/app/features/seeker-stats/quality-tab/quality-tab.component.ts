@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, inject, signal, computed, effect, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { DatePipe } from '@angular/common';
@@ -6,9 +6,9 @@ import { NgIcon } from '@ng-icons/core';
 import {
   CardComponent, BadgeComponent, ButtonComponent, InputComponent,
   PaginatorComponent, EmptyStateComponent, SelectComponent,
-  TooltipComponent, DrawerComponent,
+  TooltipComponent, DrawerComponent, FilterChipsComponent,
 } from '@ui';
-import type { SelectOption } from '@ui';
+import type { SelectOption, FilterChip } from '@ui';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import {
   CfScoreApi, CfScoreEntry, CfScoreStats, CfScoreHistoryEntry, CfScoreInstance,
@@ -20,7 +20,7 @@ import { ToastService } from '@core/services/toast.service';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
-import { createFilterDrawer } from '@shared/utils/filter-drawer.util';
+import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
 
 const DEFAULT_SORT_BY = CfScoresSortBy.Title;
 const DEFAULT_SORT_DIRECTION = SortDirection.Asc;
@@ -55,6 +55,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     AnimatedCounterComponent,
     TooltipComponent,
     DrawerComponent,
+    FilterChipsComponent,
     StickyAwareDirective,
   ],
   templateUrl: './quality-tab.component.html',
@@ -97,6 +98,10 @@ export class QualityTabComponent {
   readonly draft = this.filters.draft;
   readonly drawerOpen = this.filters.drawerOpen;
   readonly activeFilterCount = this.filters.activeCount;
+  private readonly filtersButton = viewChild<unknown, ElementRef<HTMLElement>>('filtersButton', { read: ElementRef });
+  readonly focusFiltersButton = (): void => {
+    this.filtersButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
+  };
 
   private readonly scoresParams = computed<CfScoresQuery>(() => {
     const a = this.applied();
@@ -182,6 +187,28 @@ export class QualityTabComponent {
     ];
   });
 
+  readonly filterChips = computed<FilterChip[]>(() => {
+    const a = this.applied();
+    const chips: FilterChip[] = [];
+    if (a.instanceId) {
+      chips.push({ key: 'instanceId', name: 'Instance', value: optionLabel(this.instanceOptions(), a.instanceId) });
+    }
+    if (a.qualityProfile) {
+      chips.push({
+        key: 'qualityProfile',
+        name: 'Quality profile',
+        value: optionLabel(this.qualityProfileOptions(), a.qualityProfile),
+      });
+    }
+    if (a.cutoffFilter !== CutoffFilter.All) {
+      chips.push({ key: 'cutoffFilter', name: 'Cutoff status', value: optionLabel(this.cutoffOptions, a.cutoffFilter) });
+    }
+    if (a.monitoredFilter !== MonitoredFilter.All) {
+      chips.push({ key: 'monitoredFilter', name: 'Monitored', value: optionLabel(this.monitoredOptions, a.monitoredFilter) });
+    }
+    return chips;
+  });
+
   constructor() {
     effect(() => {
       this.hub.cfScoresVersion();
@@ -257,7 +284,21 @@ export class QualityTabComponent {
     }
     this.filters.draft.set(draft);
     this.filters.apply();
-    this.selectedInstanceId.set(draft.instanceId);
+    this.syncAfterFilters();
+  }
+
+  removeFilter(key: string): void {
+    this.filters.clearField(key as keyof AdvancedFilters);
+    this.syncAfterFilters();
+  }
+
+  clearAllFilters(): void {
+    this.filters.clearAll();
+    this.syncAfterFilters();
+  }
+
+  private syncAfterFilters(): void {
+    this.selectedInstanceId.set(this.filters.applied().instanceId);
     this.currentPage.set(1);
   }
 

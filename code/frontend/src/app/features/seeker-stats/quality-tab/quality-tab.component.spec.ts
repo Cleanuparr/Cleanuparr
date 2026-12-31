@@ -158,6 +158,13 @@ describe('QualityTabComponent', () => {
     };
   }
 
+  function renderedChips(fixture: ComponentFixture<QualityTabComponent>): { name: string; value: string }[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.filter-chip') as NodeListOf<HTMLElement>).map((chip) => ({
+      name: chip.querySelector('.filter-chip__name')!.textContent!.trim().replace(/:$/, ''),
+      value: chip.querySelector('.filter-chip__value')!.textContent!.trim(),
+    }));
+  }
+
   it('builds the instance options from the instances resource and starts with the default query', () => {
     const { component, lastQuery } = setup();
 
@@ -384,6 +391,109 @@ describe('QualityTabComponent', () => {
 
     expect(toastError).toHaveBeenCalledWith('Failed to load CF score stats: stats unavailable');
     expect(fixture.nativeElement).toBeDefined();
+  });
+
+  it('renders one chip per applied filter with drawer labels and matches the Filters badge count', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'sonarr-1');
+    component.updateDraft('qualityProfile', 'HD-1080p');
+    component.updateDraft('cutoffFilter', CutoffFilter.Below);
+    component.updateDraft('monitoredFilter', MonitoredFilter.Unmonitored);
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([
+      { name: 'Instance', value: 'Sonarr Main (Sonarr)' },
+      { name: 'Quality profile', value: 'HD-1080p' },
+      { name: 'Cutoff status', value: 'Below cutoff' },
+      { name: 'Monitored', value: 'Unmonitored only' },
+    ]);
+    expect(component.activeFilterCount()).toBe(4);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.toolbar__actions app-badge').textContent.trim()).toBe('4');
+  });
+
+  it('shows the raw instance value on the chip while the instance name is not loaded', () => {
+    const { fixture, component } = setup({ instancesLoadFails: true });
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'missing-instance');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Instance', value: 'missing-instance' }]);
+  });
+
+  it('removes only the chosen filter, updates the query and returns to page one', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.searchQuery.set('movie');
+    component.onPageSizeChange(10);
+    component.openFilters();
+    component.updateDraft('instanceId', 'sonarr-1');
+    component.updateDraft('qualityProfile', 'HD-1080p');
+    component.updateDraft('cutoffFilter', CutoffFilter.Below);
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onPageChange(3);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button[aria-label="Remove filter: Cutoff status"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([
+      { name: 'Instance', value: 'Sonarr Main (Sonarr)' },
+      { name: 'Quality profile', value: 'HD-1080p' },
+    ]);
+    expect(component.activeFilterCount()).toBe(2);
+    expect(component.selectedInstanceId()).toBe('sonarr-1');
+    expect(lastQuery()).toMatchObject({
+      page: 1,
+      pageSize: 10,
+      search: 'movie',
+      instanceId: 'sonarr-1',
+      qualityProfile: 'HD-1080p',
+      cutoffFilter: CutoffFilter.All,
+      monitoredFilter: MonitoredFilter.All,
+    });
+  });
+
+  it('clears every filter but keeps search text, sort and page size', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.searchQuery.set('movie');
+    component.onSortByChange(CfScoresSortBy.CurrentScore);
+    component.onPageSizeChange(10);
+    component.openFilters();
+    component.updateDraft('instanceId', 'sonarr-1');
+    component.updateDraft('qualityProfile', 'HD-1080p');
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onPageChange(3);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.filter-chips__clear button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([]);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).toBeNull();
+    expect(component.activeFilterCount()).toBe(0);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(component.searchQuery()).toBe('movie');
+    expect(component.sortBy()).toBe(CfScoresSortBy.CurrentScore);
+    expect(component.pageSize()).toBe(10);
+    expect(lastQuery()).toMatchObject({
+      page: 1,
+      pageSize: 10,
+      search: 'movie',
+      instanceId: undefined,
+      qualityProfile: undefined,
+      cutoffFilter: CutoffFilter.All,
+      monitoredFilter: MonitoredFilter.All,
+      sortBy: CfScoresSortBy.CurrentScore,
+    });
   });
 
   it('toasts the error message when loading instances fails', () => {
