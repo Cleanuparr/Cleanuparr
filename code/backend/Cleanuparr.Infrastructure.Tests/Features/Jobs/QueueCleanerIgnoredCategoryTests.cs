@@ -169,6 +169,7 @@ public class QueueCleanerIgnoredCategoryTests : IDisposable
         await _arrClient.DidNotReceive()
             .ShouldRemoveFromQueue(Arg.Any<InstanceType>(), Arg.Any<QueueRecord>(), Arg.Any<bool>(), Arg.Any<short>());
         _fixture.RemovalQueue.Reader.Count.ShouldBe(0);
+        _qbitFixture.Logger.HasLogContaining(LogLevel.Information, "download is ignored").ShouldBeTrue();
     }
 
     [Fact]

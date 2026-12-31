@@ -234,7 +234,37 @@ test.describe.serial('Queue Cleaner failed imports', () => {
       .toBe(true);
   });
 
-  test('ignored category suppresses force import, strikes and removal until the ignore entry is removed', async ({ api, mocks }) => {
+  test('ignored category is never struck or removed for a failed import', async ({ api, mocks }) => {
+    const ignoredHash = uniqueHash();
+    const controlHash = uniqueHash();
+    const category = `ignored-strikes-${Date.now()}`;
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: ignoredHash, name: 'ignored-strikes', progress: 0.5, category },
+      { hash: controlHash, name: 'control-strikes', progress: 0.5 },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7051, 'ignored-strikes', ignoredHash),
+      failedImportRecord(7052, 'control-strikes', controlHash),
+    ]);
+    await setQueueCleaner({}, [category]);
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
+    await expect
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7052), {
+        message: 'the control download was not removed at the strike limit',
+        timeout: 30_000,
+      })
+      .toBe(true);
+
+    expect(await eventsFor(api, 'FailedImportStrike', ignoredHash), 'an ignored download must not be struck').toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7051), 'an ignored download must not be removed').toBe(false);
+  });
+
+  test('ignored category suppresses force import until the ignore entry is removed', async ({ api, mocks }) => {
     const hash = uniqueHash();
     const category = `ignored-failed-${Date.now()}`;
 
@@ -261,8 +291,6 @@ test.describe.serial('Queue Cleaner failed imports', () => {
     }
 
     expect(await manualImportCommands(mocks, hash), 'an ignored download must not be force imported').toHaveLength(0);
-    expect(await eventsFor(api, 'FailedImportStrike', hash), 'an ignored download must not be struck').toHaveLength(0);
-    expect(await queueDeletes(mocks.arr), 'an ignored download must not be removed').toHaveLength(0);
 
     await setQueueCleaner(failedImport, []);
 
@@ -276,7 +304,5 @@ test.describe.serial('Queue Cleaner failed imports', () => {
         intervals: [2_000],
       })
       .toBeGreaterThan(0);
-
-    expect(await eventsFor(api, 'FailedImportStrike', hash)).toHaveLength(0);
   });
 });
