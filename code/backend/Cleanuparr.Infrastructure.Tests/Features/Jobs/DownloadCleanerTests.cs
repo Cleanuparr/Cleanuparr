@@ -951,6 +951,7 @@ public class DownloadCleanerTests : IDisposable
 
         await ExecuteWithTimeAdvance(sut);
 
+        await failingService.Received(1).GetSeedingDownloads();
         cleanedCandidates.Count.ShouldBe(1);
         cleanedCandidates[0].DownloadId.ShouldBe(hash);
     }
