@@ -1,4 +1,3 @@
-using System.Net;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
@@ -101,14 +100,14 @@ public partial class QBitService
     public override async Task DeleteDownload(IDownloadItem item, bool deleteSourceFiles)
     {
         await EnsureTorrentExistsAsync(item.DownloadId);
-        await RunTorrentWriteAsync(item.DownloadId, () => _client.DeleteAsync([item.DownloadId], deleteSourceFiles));
+        await _client.DeleteAsync([item.DownloadId], deleteSourceFiles);
     }
 
     /// <inheritdoc/>
     public async Task StopDownload(IDownloadItem item)
     {
         await EnsureTorrentExistsAsync(item.DownloadId);
-        await RunTorrentWriteAsync(item.DownloadId, () => _client.PauseAsync([item.DownloadId]));
+        await _client.PauseAsync([item.DownloadId]);
     }
 
     /// <inheritdoc cref="IErrorRecoveryCapable.ResumeDownload"/>
@@ -173,7 +172,7 @@ public partial class QBitService
     public async Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag)
     {
         await EnsureTorrentExistsAsync(torrent.DownloadId);
-        await RunTorrentWriteAsync(torrent.DownloadId, () => ChangeCategory(torrent.DownloadId, targetCategory, useTag));
+        await ChangeCategory(torrent.DownloadId, targetCategory, useTag);
 
         // Later cleanup steps in this run reuse the wrapper, so it must hold the tag now in the client.
         if (useTag && torrent is QBitItemWrapper qBitTorrent)
@@ -190,18 +189,6 @@ public partial class QBitService
         // qBittorrent answers a write for a torrent it no longer has with success.
         IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(hash);
         if (files is null)
-        {
-            throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
-        }
-    }
-
-    private static async Task RunTorrentWriteAsync(string hash, Func<Task> write)
-    {
-        try
-        {
-            await write();
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
         }
