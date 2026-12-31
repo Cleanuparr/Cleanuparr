@@ -67,7 +67,8 @@ test.describe('General: live log retention', () => {
     } finally {
       await runCleanup(testInfo, [
         async () => {
-          appShell(`rm -f ${OLDER_LOG} ${NEWER_LOG}`);
+          const removed = appShell(`rm -f ${OLDER_LOG} ${NEWER_LOG}`);
+          expect(removed.status, removed.stderr).toBe(0);
         },
         () => api.general.patch(original),
       ]);
