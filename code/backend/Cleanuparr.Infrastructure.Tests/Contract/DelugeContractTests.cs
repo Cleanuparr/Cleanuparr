@@ -16,13 +16,12 @@ public sealed class DelugeContractTests : IClassFixture<DelugeContractFixture>
     }
 
     [SkippableFact]
-    public async Task GetTorrentFiles_UnknownHash_ReturnsNull()
+    public async Task GetTorrentFiles_UnknownHash_TimesOut()
     {
         Skip.If(_fixture.UnavailableReason is not null, _fixture.UnavailableReason);
 
-        DelugeContents? contents = await _fixture.Client.GetTorrentFiles(MissingHash);
-
-        contents.ShouldBeNull();
+        await Should.ThrowAsync<TaskCanceledException>(
+            () => _fixture.Client.GetTorrentFiles(MissingHash));
     }
 
     [SkippableFact]

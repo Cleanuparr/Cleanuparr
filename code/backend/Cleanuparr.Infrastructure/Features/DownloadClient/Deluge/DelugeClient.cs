@@ -94,11 +94,13 @@ public sealed class DelugeClient
     {
         try
         {
-            return await SendRequest<DownloadStatus?>(
+            DownloadStatus? status = await SendRequest<DownloadStatus?>(
                 "web.get_torrent_status",
                 hash,
                 Fields
             );
+
+            return string.IsNullOrEmpty(status?.Hash) ? null : status;
         }
         catch (DelugeClientException e) when (IsTorrentNotFoundError(e.Message, hash))
         {
@@ -106,7 +108,7 @@ public sealed class DelugeClient
         }
     }
 
-    internal static bool IsTorrentNotFoundError(string? message, string hash)
+    private static bool IsTorrentNotFoundError(string? message, string hash)
     {
         if (string.IsNullOrEmpty(message))
         {
@@ -131,14 +133,7 @@ public sealed class DelugeClient
 
     public async Task<DelugeContents?> GetTorrentFiles(string hash)
     {
-        try
-        {
-            return await SendRequest<DelugeContents?>("web.get_torrent_files", hash);
-        }
-        catch (DelugeClientException e) when (IsTorrentNotFoundError(e.Message, hash))
-        {
-            return null;
-        }
+        return await SendRequest<DelugeContents?>("web.get_torrent_files", hash);
     }
 
     public async Task ChangeFilesPriority(string hash, List<int> priorities)

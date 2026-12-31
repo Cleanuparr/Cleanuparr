@@ -152,18 +152,32 @@ public class DelugeClientSerializationTests
         ex.Message.ShouldBe("Not authenticated");
     }
 
-    [Theory]
-    [InlineData("AttributeError: 'NoneType' object has no attribute 'call'")]
-    [InlineData("torrent_id 5a64675bf2d466929fc6a916e3a975fa6940975b not in session.")]
-    [InlineData("KeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'")]
-    public async Task GetTorrentFiles_WithUnknownHashError_ReturnsNull(string message)
+    [Fact]
+    public async Task GetTorrentStatus_WithEmptyObject_ReturnsNull()
     {
-        string response = "{\"id\":1,\"result\":null,\"error\":{\"message\":\"" + message.Replace("\"", "\\\"") + "\",\"code\":4}}";
-        (DelugeClient client, _) = CreateClient(response);
+        (DelugeClient client, _) = CreateClient("""{"id":1,"result":{},"error":null}""");
 
-        DelugeContents? contents = await client.GetTorrentFiles("5a64675bf2d466929fc6a916e3a975fa6940975b");
+        DownloadStatus? status = await client.GetTorrentStatus("5a64675bf2d466929fc6a916e3a975fa6940975b");
 
-        contents.ShouldBeNull();
+        status.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Control_GetTorrentFiles_WhenRequestTimesOut_Throws()
+    {
+        FakeHttpMessageHandler handler = new();
+        handler.SetupThrow(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+        DownloadClientConfig config = new()
+        {
+            Name = "deluge",
+            TypeName = DownloadClientTypeName.Deluge,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri("http://localhost:8112")
+        };
+        DelugeClient client = new(config, new HttpClient(handler));
+
+        await Should.ThrowAsync<TaskCanceledException>(
+            () => client.GetTorrentFiles("5a64675bf2d466929fc6a916e3a975fa6940975b"));
     }
 
     [Fact]
