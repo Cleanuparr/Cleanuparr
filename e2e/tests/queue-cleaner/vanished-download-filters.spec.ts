@@ -68,17 +68,44 @@ function delugeMethodStub(method: string, result: unknown, hash?: string): Mappi
   };
 }
 
-function delugeErrorMethodStub(method: string, hash: string, message: string): Mapping {
+function delugeVanishedStatusStubs(hash: string, scenario: string): Mapping[] {
+  const request = {
+    method: 'POST' as const,
+    urlPath: '/json',
+    bodyPatterns: [
+      { matchesJsonPath: "$[?(@.method == 'web.get_torrent_status')]" },
+      { matchesJsonPath: `$[?(@.params[0] == '${hash}')]` },
+    ],
+  };
+  return [
+    {
+      request,
+      response: { status: 200, jsonBody: { id: 1, result: delugeStatus(hash), error: null } },
+      scenarioName: scenario,
+      requiredScenarioState: 'Started',
+      newScenarioState: 'after-first-status',
+    },
+    {
+      request,
+      response: { status: 200, jsonBody: { id: 1, result: {}, error: null } },
+      scenarioName: scenario,
+      requiredScenarioState: 'after-first-status',
+      newScenarioState: 'Started',
+    },
+  ];
+}
+
+function delugeFailedFilesStub(hash: string): Mapping {
   return {
     request: {
       method: 'POST',
       urlPath: '/json',
       bodyPatterns: [
-        { matchesJsonPath: `$[?(@.method == '${method}')]` },
+        { matchesJsonPath: "$[?(@.method == 'web.get_torrent_files')]" },
         { matchesJsonPath: `$[?(@.params[0] == '${hash}')]` },
       ],
     },
-    response: { status: 200, jsonBody: { id: 1, result: null, error: { message, code: 4 } } },
+    response: { status: 500 },
   };
 }
 
@@ -295,9 +322,9 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
     await mocks.downloadClient.stubMany([
       delugeMethodStub('auth.login', true),
       delugeMethodStub('web.connected', true),
-      delugeMethodStub('web.get_torrent_status', delugeStatus(vanishedHash), vanishedHash),
+      ...delugeVanishedStatusStubs(vanishedHash, `deluge-vanished-${vanishedHash}`),
       delugeMethodStub('web.get_torrent_status', delugeStatus(controlHash), controlHash),
-      delugeErrorMethodStub('web.get_torrent_files', vanishedHash, `KeyError: '${vanishedHash}'`),
+      delugeFailedFilesStub(vanishedHash),
       delugeMethodStub('web.get_torrent_files', {
         contents: { 'video.mkv': { type: 'file', index: 0, path: 'video.mkv', size: 1024, priority: 1 } },
         type: 'dir',
