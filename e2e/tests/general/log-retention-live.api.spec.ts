@@ -4,7 +4,8 @@ import { runCleanup } from '../helpers/download-cleaner';
 
 const COMPOSE_FILE = 'docker-compose.e2e.yml';
 const OLDER_LOG = '/config/logs/cleanuparr-20200101.txt';
-const NEWER_LOG = '/config/logs/cleanuparr-20200102.txt';
+// Dated in the future so that no log file written during the test counts as newer.
+const NEWER_LOG = '/config/logs/cleanuparr-20991231.txt';
 
 function appShell(script: string): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(
@@ -13,6 +14,12 @@ function appShell(script: string): { status: number | null; stdout: string; stde
     { encoding: 'utf8', env: process.env },
   );
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+}
+
+function logExists(path: string): boolean {
+  const result = appShell(`if [ -e ${path} ]; then echo present; else echo absent; fi`);
+  expect(result.status, result.stderr).toBe(0);
+  return result.stdout.trim() === 'present';
 }
 
 test.describe('General: live log retention', () => {
@@ -39,9 +46,9 @@ test.describe('General: live log retention', () => {
       await api.health.triggerCheck();
 
       await expect
-        .poll(() => appShell(`test -e ${OLDER_LOG}`).status !== 0, { timeout: 15_000 })
-        .toBe(true);
-      expect(appShell(`test -e ${NEWER_LOG}`).status, 'the newer old log was deleted with limit 2').toBe(0);
+        .poll(() => logExists(OLDER_LOG), { timeout: 15_000 })
+        .toBe(false);
+      expect(logExists(NEWER_LOG), 'the newer log was deleted with limit 2').toBe(true);
 
       await api.general.patch({
         log: {
@@ -55,14 +62,14 @@ test.describe('General: live log retention', () => {
       await api.health.triggerCheck();
 
       await expect
-        .poll(() => appShell(`test -e ${NEWER_LOG}`).status !== 0, { timeout: 15_000 })
-        .toBe(true);
+        .poll(() => logExists(NEWER_LOG), { timeout: 15_000 })
+        .toBe(false);
     } finally {
       await runCleanup(testInfo, [
         async () => {
           appShell(`rm -f ${OLDER_LOG} ${NEWER_LOG}`);
         },
-        () => api.general.updateConfig(original),
+        () => api.general.patch(original),
       ]);
     }
   });
