@@ -58,7 +58,7 @@ public class ChangeCategoryInClientAsync_Tests : DelugeServiceTests
         _fixture.ClientWrapper
             .SetTorrentLabel("hash1", "target")
             .ThrowsAsync(new DelugeClientException(
-                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Torrent\nException: Unknown Torrent"));
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Torrent\nException: Unknown Torrent\n\n]"));
 
         await Should.ThrowAsync<DownloadNotFoundException>(
             () => sut.ChangeCategoryInClientAsync(torrent, "target", false));
@@ -72,7 +72,7 @@ public class ChangeCategoryInClientAsync_Tests : DelugeServiceTests
         _fixture.ClientWrapper
             .SetTorrentLabel("hash1", "target")
             .ThrowsAsync(new DelugeClientException(
-                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Label\nException: Unknown Label"));
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Label\nException: Unknown Label\n\n]"));
 
         await Should.ThrowAsync<DelugeClientException>(
             () => sut.ChangeCategoryInClientAsync(torrent, "target", false));

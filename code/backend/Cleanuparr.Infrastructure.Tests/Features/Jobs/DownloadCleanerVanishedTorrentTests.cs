@@ -481,7 +481,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         }
 
         return DelugeErrorResponse(
-            "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nKeyError: 'vanished'");
+            "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: 'vanished'\nKeyError: 'vanished'\n\n]");
     }
 
     private static string DelugeSetLabelResponse(JsonElement parameters)
@@ -491,7 +491,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         if (hash == VanishedHash)
         {
             return DelugeErrorResponse(
-                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Torrent\nException: Unknown Torrent");
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Torrent\nException: Unknown Torrent\n\n]");
         }
 
         return DelugeResultResponse("null");

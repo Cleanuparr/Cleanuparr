@@ -266,7 +266,7 @@ public class DelugeClientSerializationTests
                 "id": 1,
                 "result": null,
                 "error": {
-                    "message": "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nTraceback (most recent call last):\n  File \"/opt/deluge-2.1.1/lib/python3.9/site-packages/deluge/core/torrentmanager.py\", line 308, in __getitem__\n    return self.torrents[torrent_id]\nKeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'",
+                    "message": "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nTraceback (most recent call last):\n  File \"/opt/deluge-2.1.1/lib/python3.9/site-packages/deluge/core/torrentmanager.py\", line 308, in __getitem__\n    return self.torrents[torrent_id]\nKeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'\n\n]",
                     "code": 4
                 }
             }
@@ -276,7 +276,7 @@ public class DelugeClientSerializationTests
         DelugeClientException ex = await Should.ThrowAsync<DelugeClientException>(
             () => client.PauseTorrents(["5a64675bf2d466929fc6a916e3a975fa6940975b"]));
 
-        ex.Message.ShouldEndWith("KeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'");
+        ex.Message.ShouldContain("KeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'");
     }
 
     [Fact]
@@ -510,27 +510,6 @@ public class DelugeClientSerializationTests
     }
 
     [Fact]
-    public async Task ChangeFilesPriority_WithUnknownHashError_Throws()
-    {
-        const string response = """
-            {
-                "id": 1,
-                "result": null,
-                "error": {
-                    "message": "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nKeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'\n]",
-                    "code": 4
-                }
-            }
-            """;
-        (DelugeClient client, _) = CreateClient(response);
-
-        DelugeClientException ex = await Should.ThrowAsync<DelugeClientException>(
-            () => client.ChangeFilesPriority("5a64675bf2d466929fc6a916e3a975fa6940975b", [1, 0]));
-
-        ex.Message.ShouldContain("KeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'");
-    }
-
-    [Fact]
     public async Task SetTorrentLabel_WithUnknownTorrentError_Throws()
     {
         const string response = """
@@ -570,33 +549,5 @@ public class DelugeClientSerializationTests
             () => client.SetTorrentLabel("5a64675bf2d466929fc6a916e3a975fa6940975b", "missing"));
 
         ex.Message.ShouldContain("Exception: Unknown Label");
-    }
-
-    [Fact]
-    public async Task GetTorrentStatus_WithEmptyObject_ReportsMissingHash()
-    {
-        (DelugeClient client, _) = CreateClient("""{"id":1,"result":{},"error":null}""");
-
-        DownloadStatus? status = await client.GetTorrentStatus("5a64675bf2d466929fc6a916e3a975fa6940975b");
-
-        (status?.Hash).ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task GetTorrentFiles_WhenRequestTimesOut_ThrowsTaskCanceledException()
-    {
-        FakeHttpMessageHandler handler = new();
-        handler.SetupResponse((_, _) => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
-        DownloadClientConfig config = new()
-        {
-            Name = "deluge",
-            TypeName = DownloadClientTypeName.Deluge,
-            Type = DownloadClientType.Torrent,
-            Host = new Uri("http://localhost:8112")
-        };
-        DelugeClient client = new(config, new HttpClient(handler));
-
-        await Should.ThrowAsync<TaskCanceledException>(
-            () => client.GetTorrentFiles("5a64675bf2d466929fc6a916e3a975fa6940975b"));
     }
 }

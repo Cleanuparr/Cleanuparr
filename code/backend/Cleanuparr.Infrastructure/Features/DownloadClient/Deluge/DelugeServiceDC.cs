@@ -158,8 +158,8 @@ public partial class DelugeService
         string message = exception.Message;
 
         return message.Contains($"torrent_id {hash} not in session.", StringComparison.Ordinal)
-            || message.EndsWith($"KeyError: '{hash}'", StringComparison.Ordinal)
-            || message.EndsWith("Exception: Unknown Torrent", StringComparison.Ordinal);
+            || message.Contains($"KeyError: '{hash}'", StringComparison.Ordinal)
+            || message.Contains("Exception: Unknown Torrent", StringComparison.Ordinal);
     }
 
     private static async Task RunTorrentWriteAsync(string hash, Func<Task> write)

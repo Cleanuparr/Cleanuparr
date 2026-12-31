@@ -86,7 +86,7 @@ public class StopDownload_Tests : DelugeServiceDCTests
         _fixture.ClientWrapper
             .PauseTorrents(Arg.Any<List<string>>())
             .ThrowsAsync(new DelugeClientException(
-                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nKeyError: 'test-hash'"));
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: 'test-hash'\nKeyError: 'test-hash'\n\n]"));
 
         await Should.ThrowAsync<DownloadNotFoundException>(
             () => sut.StopDownload(mockTorrent));
