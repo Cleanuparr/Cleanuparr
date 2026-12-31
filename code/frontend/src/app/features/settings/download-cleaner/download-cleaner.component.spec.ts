@@ -434,6 +434,13 @@ describe('DownloadCleanerComponent', () => {
     }));
   });
 
+  it('labels the unlinked downloads accordion with its hardlink subtitle', async () => {
+    const { fixture } = await setup();
+
+    expect(fixture.nativeElement.textContent).toContain('Handle downloads with no hardlinks');
+    expect(fixture.nativeElement.textContent).not.toContain('Clean up orphaned downloads');
+  });
+
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {
     const { fixture, component } = await setup();
 
