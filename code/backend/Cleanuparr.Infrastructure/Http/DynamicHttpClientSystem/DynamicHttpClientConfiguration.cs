@@ -150,12 +150,11 @@ public class DynamicHttpClientConfiguration : IConfigureNamedOptions<HttpClientF
 
         retryPolicy = retryPolicy.OrResult(response => IsRetryable(response, retryConfig.ExcludeUnauthorized));
 
-        var policy = retryPolicy.WaitAndRetryAsync(
-            retryConfig.MaxRetries, 
+        // Handlers stay cached after a settings change, so the retry count is read for each request.
+        builder.AdditionalHandlers.Add(new PolicyHttpMessageHandler(_ => retryPolicy.WaitAndRetryAsync(
+            retryConfig.MaxRetries,
             retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt))
-        );
-
-        builder.AdditionalHandlers.Add(new PolicyHttpMessageHandler(policy));
+        )));
     }
 
     internal static bool IsRetryable(HttpResponseMessage response, bool excludeUnauthorized)
