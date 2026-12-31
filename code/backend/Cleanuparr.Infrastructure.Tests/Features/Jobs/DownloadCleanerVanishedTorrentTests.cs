@@ -183,10 +183,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         QBitServiceFixture qbitFixture = CreateQBitFixture();
         qbitFixture.ClientWrapper
             .GetTorrentContentsAsync(VanishedHash)
-            .Returns(Array.Empty<TorrentContent>());
-        qbitFixture.ClientWrapper
-            .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>())
-            .ThrowsAsync(new HttpRequestException("Not found", null, System.Net.HttpStatusCode.NotFound));
+            .Returns(Array.Empty<TorrentContent>(), (IReadOnlyList<TorrentContent>?)null);
         QBitService service = qbitFixture.CreateSut(client);
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
 
@@ -195,6 +192,8 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
 
         _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await qbitFixture.ClientWrapper.DidNotReceive()
+            .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>());
         await qbitFixture.ClientWrapper.Received(1)
             .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
         await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", false);
@@ -209,10 +208,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         QBitServiceFixture qbitFixture = CreateQBitFixture();
         qbitFixture.ClientWrapper
             .GetTorrentContentsAsync(VanishedHash)
-            .Returns(Array.Empty<TorrentContent>());
-        qbitFixture.ClientWrapper
-            .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>())
-            .ThrowsAsync(new HttpRequestException("Not found", null, System.Net.HttpStatusCode.NotFound));
+            .Returns(Array.Empty<TorrentContent>(), (IReadOnlyList<TorrentContent>?)null);
         QBitService service = qbitFixture.CreateSut(client);
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
 
@@ -221,6 +217,8 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
 
         _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        await qbitFixture.ClientWrapper.DidNotReceive()
+            .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>());
         await qbitFixture.ClientWrapper.Received(1)
             .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
         await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", true);
