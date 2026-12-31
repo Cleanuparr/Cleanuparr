@@ -13,6 +13,8 @@ export { SelectComponent } from './select/select.component';
 export type { SelectOption } from './select/select.component';
 export { NumberInputComponent } from './number-input/number-input.component';
 export { ChipInputComponent } from './chip-input/chip-input.component';
+export { FilterChipsComponent } from './filter-chips/filter-chips.component';
+export type { FilterChip } from './filter-chips/filter-chip';
 export { AccordionComponent } from './accordion/accordion.component';
 export { ModalComponent } from './modal/modal.component';
 export { DialogFocusDirective } from './dialog-focus.directive';
