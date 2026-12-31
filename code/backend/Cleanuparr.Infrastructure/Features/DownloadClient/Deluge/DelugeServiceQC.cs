@@ -43,10 +43,6 @@ public partial class DelugeService
         {
             contents = await _client.GetTorrentFiles(downloadId);
         }
-        catch (OperationCanceledException exception) when (IsJobCancellation(exception))
-        {
-            throw;
-        }
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "failed to find files in the download client | {name}", torrent.Name);
@@ -86,20 +82,12 @@ public partial class DelugeService
         return new EvaluateLookup(result, torrent);
     }
 
-    // HttpClient timeouts arrive as TaskCanceledException; other cancellations end the job.
-    private static bool IsJobCancellation(OperationCanceledException exception) =>
-        exception is not TaskCanceledException;
-
     private async Task<bool> IsTorrentStillPresentAsync(string downloadId, string? name)
     {
         try
         {
             DownloadStatus? status = await _client.GetTorrentStatus(downloadId);
             return status?.Hash is not null;
-        }
-        catch (OperationCanceledException exception) when (IsJobCancellation(exception))
-        {
-            throw;
         }
         catch (Exception exception)
         {

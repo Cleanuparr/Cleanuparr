@@ -223,25 +223,6 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     }
 
     [Fact]
-    public async Task TorrentFilesCancelled_PropagatesCancellation()
-    {
-        const string hash = "test-hash";
-        var sut = _fixture.CreateSut();
-
-        _fixture.ClientWrapper
-            .GetTorrentStatus(hash)
-            .Returns(Status(hash));
-
-        _fixture.ClientWrapper
-            .GetTorrentFiles(hash)
-            .Returns<DelugeContents?>(_ => throw new OperationCanceledException("job cancelled"));
-
-        await Should.ThrowAsync<OperationCanceledException>(
-            () => sut.FindQueueItemAsync(hash, Array.Empty<string>()));
-        await _fixture.ClientWrapper.Received(1).GetTorrentStatus(hash);
-    }
-
-    [Fact]
     public async Task Control_EmptyFileList_HealthyTorrent_IsFoundWithOneStatusRequest()
     {
         const string hash = "test-hash";
