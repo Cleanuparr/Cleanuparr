@@ -4,6 +4,15 @@ test.describe('Core — manual events', () => {
   test('GET /api/manual-events returns paginated payload', async ({ api }) => {
     const res = await api.manualEvents.list({ page: 1, pageSize: 10 });
     expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(['items', 'page', 'pageSize', 'totalCount', 'totalPages']);
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.items.length).toBeLessThanOrEqual(10);
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(10);
+    expect(Number.isInteger(body.totalCount)).toBe(true);
+    expect(body.totalCount).toBeGreaterThanOrEqual(body.items.length);
+    expect(body.totalPages).toBe(Math.ceil(body.totalCount / 10));
   });
 
   test('GET /stats returns counters', async ({ api }) => {
