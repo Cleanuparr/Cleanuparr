@@ -46,7 +46,12 @@ test.describe('Core: events page', () => {
 
       const severity = authenticatedPage.locator('app-select').filter({ hasText: 'All Severities' });
       await severity.getByRole('combobox').click();
+      const filtered = authenticatedPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/events' && url.searchParams.get('severity') === 'Information';
+      });
       await authenticatedPage.getByRole('option', { name: 'Information', exact: true }).click();
+      expect((await filtered).status()).toBe(200);
 
       await expect(row).toHaveCount(0);
       await expect(

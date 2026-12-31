@@ -90,8 +90,14 @@ test.describe('Core: strikes page', () => {
       await expect(row).toHaveCount(1);
       await expect(row.locator('.strike-row__title')).toHaveText(title);
 
-      await search.fill(`no-such-strike-${suffix}`);
+      const noMatch = `no-such-strike-${suffix}`;
+      const filtered = authenticatedPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/strikes' && url.searchParams.get('search') === noMatch;
+      });
+      await search.fill(noMatch);
       await search.press('Tab');
+      expect((await filtered).status()).toBe(200);
 
       await expect(row).toHaveCount(0);
       await expect(

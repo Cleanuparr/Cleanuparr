@@ -34,8 +34,14 @@ test.describe('Seeker: stats page', () => {
     await expect(row).toHaveCount(1);
     await expect(row.locator('.list-row__title')).toContainText(title);
 
-    await search.fill(`no-such-search-${randomUUID().slice(0, 8)}`);
+    const noMatch = `no-such-search-${randomUUID().slice(0, 8)}`;
+    const filtered = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/seeker/search-stats/events' && url.searchParams.get('search') === noMatch;
+    });
+    await search.fill(noMatch);
     await search.press('Enter');
+    expect((await filtered).status()).toBe(200);
 
     await expect(row).toHaveCount(0);
     await expect(
