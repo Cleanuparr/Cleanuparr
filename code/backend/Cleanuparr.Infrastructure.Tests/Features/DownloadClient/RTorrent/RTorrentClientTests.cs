@@ -383,14 +383,16 @@ public class RTorrentClientTests
         trackers.ShouldBe(["http://one.example/announce", "udp://two.example:80"]);
     }
 
-    [Fact]
-    public async Task GetTorrentFilesAsync_WhenTorrentMissing_ReturnsNull()
+    [Theory]
+    [InlineData("Could not find info-hash.")]
+    [InlineData("Could not find torrent.")]
+    public async Task GetTorrentFilesAsync_WhenTorrentMissing_ReturnsNull(string fault)
     {
-        const string response = """
+        string response = $"""
             <?xml version="1.0" encoding="UTF-8"?>
             <methodResponse><fault><value><struct>
               <member><name>faultCode</name><value><i4>-501</i4></value></member>
-              <member><name>faultString</name><value><string>Could not find info-hash.</string></value></member>
+              <member><name>faultString</name><value><string>{fault}</string></value></member>
             </struct></value></fault></methodResponse>
             """;
         (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(response);
@@ -401,14 +403,16 @@ public class RTorrentClientTests
         handler.CapturedRequests.Count.ShouldBe(1);
     }
 
-    [Fact]
-    public async Task GetTrackersAsync_WhenTorrentMissing_ReturnsNull()
+    [Theory]
+    [InlineData("Could not find info-hash.")]
+    [InlineData("Could not find torrent.")]
+    public async Task GetTrackersAsync_WhenTorrentMissing_ReturnsNull(string fault)
     {
-        const string response = """
+        string response = $"""
             <?xml version="1.0" encoding="UTF-8"?>
             <methodResponse><fault><value><struct>
               <member><name>faultCode</name><value><i4>-501</i4></value></member>
-              <member><name>faultString</name><value><string>Could not find info-hash.</string></value></member>
+              <member><name>faultString</name><value><string>{fault}</string></value></member>
             </struct></value></fault></methodResponse>
             """;
         (RTorrentClient client, FakeHttpMessageHandler handler) = CreateClient(response);

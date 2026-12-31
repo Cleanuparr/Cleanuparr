@@ -180,7 +180,7 @@ public sealed class RTorrentClient
             XElement response = await CallAsync("f.multicall", args);
             return ParseFileList(response);
         }
-        catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))
+        catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
         {
             return null;
         }
@@ -196,15 +196,19 @@ public sealed class RTorrentClient
             XElement response = await CallAsync("t.multicall", hash, "", "t.url=");
             return ParseTrackerList(response);
         }
-        catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))
+        catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
         {
             return null;
         }
     }
 
-    private static bool IsTorrentNotFoundError(RTorrentClientException exception)
+    /// <summary>
+    /// Whether rTorrent answered that it does not know the torrent
+    /// </summary>
+    public static bool IsMissingTorrentFault(RTorrentClientException exception)
     {
-        return exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase);
+        return exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("Could not find torrent", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

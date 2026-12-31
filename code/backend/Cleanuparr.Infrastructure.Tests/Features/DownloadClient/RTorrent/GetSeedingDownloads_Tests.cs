@@ -65,7 +65,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
         _fixture.ClientWrapper.GetTrackersAsync("GONE").Returns((List<string>?)null);
         _fixture.ClientWrapper.GetTrackersAsync("LIVE").Returns(new List<string>());
 
-        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads();
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(true);
 
         result.Select(x => x.DownloadId).ShouldBe(["LIVE"]);
     }
