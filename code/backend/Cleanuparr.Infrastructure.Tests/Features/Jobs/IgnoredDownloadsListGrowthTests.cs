@@ -223,7 +223,7 @@ public sealed class IgnoredDownloadsListGrowthTests : IDisposable
 
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads().Returns([generalIgnored, cleanerIgnored, regular]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([generalIgnored, cleanerIgnored, regular]);
         List<List<string>> cleanedLists = [];
         downloadService
             .FilterDownloadsToBeCleaned(Arg.Any<List<ITorrentItemWrapper>>(), Arg.Any<List<ISeedingRule>>())

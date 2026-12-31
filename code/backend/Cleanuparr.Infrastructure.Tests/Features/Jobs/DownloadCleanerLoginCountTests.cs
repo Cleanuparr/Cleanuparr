@@ -67,7 +67,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads().Returns([]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
             .Returns(downloadService);
@@ -97,7 +97,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
 
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads()
+        downloadService.GetSeedingDownloads(Arg.Any<bool>())
             .Returns(Task.FromException<List<ITorrentItemWrapper>>(new InvalidOperationException("seeding read failed")));
         downloadService.GetAllDownloadsLite().Returns([]);
         downloadService.GetClientClaimedPathsAsync(Arg.Any<IReadOnlyList<IDownloadItem>>())

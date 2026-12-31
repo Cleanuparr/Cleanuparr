@@ -123,7 +123,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
-        await mockDownloadService.DidNotReceive().GetSeedingDownloads();
+        await mockDownloadService.DidNotReceive().GetSeedingDownloads(Arg.Any<bool>());
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public class DownloadCleanerTests : IDisposable
 
         // Assert - the scan reached its directory loop, so the orphaned pass is not gated on seeding downloads
         _logger.HasLogContaining(LogLevel.Information, "No seeding downloads found").ShouldBeTrue();
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         _fixture.OrphanedFilesLogger.HasLogContainingAtLeastOnce(LogLevel.Warning, "Scan directory does not exist").ShouldBeTrue();
     }
 
@@ -1240,7 +1240,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - no download is evaluated against rules
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         _fixture.SeedingRuleEvaluator.DidNotReceiveWithAnyArgs()
             .GetMatchingRule(default!, default!);
     }
@@ -1275,7 +1275,7 @@ public class DownloadCleanerTests : IDisposable
         await ExecuteWithTimeAdvance(sut);
 
         // Assert - FilterDownloadsToChangeCategory should never be called
-        await mockDownloadService.Received(1).GetSeedingDownloads();
+        await mockDownloadService.Received(1).GetSeedingDownloads(Arg.Any<bool>());
         mockDownloadService.DidNotReceive()
             .FilterDownloadsToChangeCategory(
                 Arg.Any<List<ITorrentItemWrapper>>(),

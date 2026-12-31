@@ -286,7 +286,7 @@ public sealed class JobLoginPerRunTests : IDisposable
     {
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(client);
-        downloadService.GetSeedingDownloads().Returns([]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([]);
         return downloadService;
     }
 
