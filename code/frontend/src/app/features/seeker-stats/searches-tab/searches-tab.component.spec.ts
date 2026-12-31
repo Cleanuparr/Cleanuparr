@@ -640,7 +640,7 @@ describe('SearchesTabComponent', () => {
     component.onEventsPageChange(3);
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('button[aria-label="Remove filter: Instance"]') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('button[aria-label^="Remove filter: Instance"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(renderedChips(fixture)).toEqual([{ name: 'Status', value: 'Completed' }]);
@@ -671,7 +671,7 @@ describe('SearchesTabComponent', () => {
     component.onEventsPageChange(2);
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('button[aria-label="Remove filter: Instance"]') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('button[aria-label^="Remove filter: Instance"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(component.applied().cycleFilter).toBe('all');
@@ -697,6 +697,7 @@ describe('SearchesTabComponent', () => {
 
     (fixture.nativeElement.querySelector('.filter-chips__clear button') as HTMLButtonElement).click();
     fixture.detectChanges();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.toolbar__actions button'));
 
     expect(renderedChips(fixture)).toEqual([]);
     expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).toBeNull();

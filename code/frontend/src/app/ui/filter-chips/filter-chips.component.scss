@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 :host {
   display: block;
@@ -66,6 +67,17 @@
     &:hover {
       color: var(--text-primary);
       background: var(--glass-bg-hover);
+    }
+
+    // 24px button plus 10px of reach on each side makes a 44px target
+    @include touch {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -10px;
+      }
     }
   }
 }

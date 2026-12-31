@@ -87,21 +87,21 @@ describe('FilterChipsComponent', () => {
       'Replacement',
     ]);
     expect(chips.map((chip) => chip.querySelector('button')!.getAttribute('aria-label'))).toEqual([
-      'Remove filter: Instance',
-      'Remove filter: Status',
-      'Remove filter: Search type',
+      'Remove filter: Instance, Beta',
+      'Remove filter: Status, Completed, Failed',
+      'Remove filter: Search type, Replacement',
     ]);
   });
 
   it('moves focus to the next chip after removing one in the middle', () => {
     setup();
 
-    removeButtons()[0].click();
+    removeButtons()[1].click();
     fixture.detectChanges();
 
     const remaining = removeButtons();
-    expect(document.activeElement).toBe(remaining[0]);
-    expect(fixture.componentInstance.removed).toEqual(['instanceId']);
+    expect(document.activeElement).toBe(remaining[1]);
+    expect(fixture.componentInstance.removed).toEqual(['statuses']);
   });
 
   it('moves focus to the previous chip after removing the last one', () => {
