@@ -387,7 +387,7 @@ public class RTorrentClientTests
     }
 
     [Fact]
-    public async Task Control_GetTorrentFilesAsync_WhenOtherFault_Throws()
+    public async Task GetTorrentFilesAsync_WhenOtherFault_Throws()
     {
         const string response = """
             <?xml version="1.0" encoding="UTF-8"?>

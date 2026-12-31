@@ -74,7 +74,7 @@ public class FindQueueItemAsync_ExceptionHandlingScenarios : UTorrentServiceTest
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Control_FileRequestReturnsEmptyList_KeepsTorrentFoundWithoutRelist(bool isPrivate)
+    public async Task FileRequestReturnsEmptyList_KeepsTorrentFoundWithoutRelist(bool isPrivate)
     {
         const string hash = "test-hash";
         UTorrentService sut = _fixture.CreateSut();
@@ -96,7 +96,7 @@ public class FindQueueItemAsync_ExceptionHandlingScenarios : UTorrentServiceTest
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Control_FileRequestThrows_KeepsTorrentFoundWithoutRelist(bool isPrivate)
+    public async Task FileRequestThrows_KeepsTorrentFoundWithoutRelist(bool isPrivate)
     {
         const string hash = "test-hash";
         UTorrentService sut = _fixture.CreateSut();
@@ -149,7 +149,7 @@ public class FindQueueItemAsync_ExceptionHandlingScenarios : UTorrentServiceTest
     }
 
     [Fact]
-    public async Task Control_PropertiesReplyWithoutProps_ReturnsNotFoundWithoutFileRequest()
+    public async Task PropertiesReplyWithoutProps_ReturnsNotFoundWithoutFileRequest()
     {
         const string hash = "test-hash";
         UTorrentService sut = _fixture.CreateSut();

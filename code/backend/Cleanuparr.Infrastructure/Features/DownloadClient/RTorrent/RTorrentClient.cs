@@ -202,10 +202,9 @@ public sealed class RTorrentClient
         }
     }
 
-    private static bool IsTorrentNotFoundError(Exception exception)
+    private static bool IsTorrentNotFoundError(RTorrentClientException exception)
     {
-        return exception is RTorrentClientException
-               && exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase);
+        return exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

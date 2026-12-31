@@ -224,7 +224,7 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
     }
 
     [Fact]
-    public async Task Control_EmptyFileList_HealthyTorrent_IsFoundWithOneStatusRequest()
+    public async Task EmptyFileList_HealthyTorrent_IsFoundWithOneStatusRequest()
     {
         const string hash = "test-hash";
         DelugeService sut = _fixture.CreateSut();

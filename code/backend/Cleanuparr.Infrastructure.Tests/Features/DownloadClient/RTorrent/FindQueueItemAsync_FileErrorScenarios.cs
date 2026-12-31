@@ -12,8 +12,6 @@ namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.RTorrent;
 
 public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
 {
-    private const string NotFoundFault = "XML-RPC fault: Could not find info-hash.";
-
     public FindQueueItemAsync_FileErrorScenarios(RTorrentServiceFixture fixture) : base(fixture)
     {
     }
@@ -46,7 +44,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Control_NullFilesReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    public async Task NullFilesReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
         RTorrentService sut = _fixture.CreateSut();
@@ -70,7 +68,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Control_NullTrackersReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    public async Task NullTrackersReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
         RTorrentService sut = _fixture.CreateSut();
@@ -93,7 +91,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     }
 
     [Fact]
-    public async Task Control_GetTorrentFilesThrowsOtherError_KeepsTorrentAsFound()
+    public async Task GetTorrentFilesThrowsOtherError_KeepsTorrentAsFound()
     {
         const string hash = "TEST-HASH";
         RTorrentService sut = _fixture.CreateSut();
@@ -113,7 +111,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     }
 
     [Fact]
-    public async Task Control_GetTrackersThrowsOtherError_StillThrows()
+    public async Task GetTrackersThrowsOtherError_StillThrows()
     {
         const string hash = "TEST-HASH";
         RTorrentService sut = _fixture.CreateSut();

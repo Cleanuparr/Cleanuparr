@@ -163,7 +163,7 @@ public class DelugeClientSerializationTests
     }
 
     [Fact]
-    public async Task Control_GetTorrentFiles_WhenRequestTimesOut_Throws()
+    public async Task GetTorrentFiles_WhenRequestTimesOut_Throws()
     {
         FakeHttpMessageHandler handler = new();
         handler.SetupThrow(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
@@ -181,7 +181,7 @@ public class DelugeClientSerializationTests
     }
 
     [Fact]
-    public async Task Control_GetTorrentFiles_WithUnrelatedError_Throws()
+    public async Task GetTorrentFiles_WithUnrelatedError_Throws()
     {
         (DelugeClient client, _) =
             CreateClient("""{"id":1,"result":null,"error":{"message":"Not authenticated","code":1}}""");
