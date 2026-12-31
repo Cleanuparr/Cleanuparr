@@ -82,7 +82,7 @@ test.describe('Core: strikes page', () => {
         authenticatedPage.getByRole('heading', { name: 'Strikes', exact: true }),
       ).toBeVisible();
 
-      const search = authenticatedPage.getByPlaceholder('Search by title or hash...');
+      const search = authenticatedPage.getByRole('searchbox', { name: 'Search by title or hash...' });
       await search.fill(marker);
       await search.press('Tab');
 

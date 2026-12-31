@@ -26,7 +26,7 @@ test.describe('Seeker: stats page', () => {
       authenticatedPage.getByRole('heading', { name: 'Seeker Stats', exact: true }),
     ).toBeVisible();
 
-    const search = authenticatedPage.getByPlaceholder('Search by title...');
+    const search = authenticatedPage.getByRole('searchbox', { name: 'Search by title...' });
     await search.fill(marker);
     await search.press('Enter');
 

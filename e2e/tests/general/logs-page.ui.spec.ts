@@ -25,7 +25,7 @@ test.describe('General: logs page', () => {
         .filter({ hasText: expectedMessage });
       await expect(message.first()).toBeVisible({ timeout: 15_000 });
 
-      const search = authenticatedPage.getByPlaceholder('Search logs...');
+      const search = authenticatedPage.getByRole('searchbox', { name: 'Search logs...' });
       await search.fill(`no-such-log-${Date.now()}-${randomUUID().slice(0, 8)}`);
 
       await expect(message).toHaveCount(0);

@@ -36,7 +36,7 @@ test.describe('Core: events page', () => {
         authenticatedPage.getByRole('heading', { name: 'Events', exact: true }),
       ).toBeVisible();
 
-      const search = authenticatedPage.getByPlaceholder('Search events...');
+      const search = authenticatedPage.getByRole('searchbox', { name: 'Search events...' });
       await search.fill(marker);
       await search.press('Enter');
 
