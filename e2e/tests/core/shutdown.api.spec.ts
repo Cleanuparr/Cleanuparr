@@ -288,6 +288,22 @@ test.describe('Core: shutdown', () => {
         }),
       );
       expect(created.status).toBeLessThan(300);
+      const clientId = (await created.json()).id as string;
+
+      // The job skips clients without an enabled cleanup setting.
+      const rule = await api.downloadCleaner.createSeedingRule(clientId, {
+        name: `slow-list-rule-${suffix}`,
+        categories: ['slow-list'],
+        trackerPatterns: [],
+        tagsAny: [],
+        tagsAll: [],
+        privacyType: 'Both',
+        maxRatio: 1,
+        minSeedTime: 0,
+        maxSeedTime: -1,
+        deleteSourceFiles: false,
+      });
+      expect(rule.status, `createSeedingRule: ${rule.status}`).toBe(201);
 
       const cleanerConfig = await (await api.downloadCleaner.getConfig()).json();
       const updated = await api.downloadCleaner.updateConfig({ ...cleanerConfig, enabled: true });
