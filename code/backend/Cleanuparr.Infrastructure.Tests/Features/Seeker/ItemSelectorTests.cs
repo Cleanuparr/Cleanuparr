@@ -17,6 +17,32 @@ public sealed class ItemSelectorTests
         (5, null, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), 0),
     ];
 
+    private static (int HighWins, int LowWins) CountWins(
+        IItemSelector selector,
+        List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates,
+        long highId,
+        long lowId)
+    {
+        int highWins = 0;
+        int lowWins = 0;
+
+        for (int draw = 0; draw < 10_000; draw++)
+        {
+            long selected = selector.Select(candidates, 1)[0];
+
+            if (selected == highId)
+            {
+                highWins++;
+            }
+            else if (selected == lowId)
+            {
+                lowWins++;
+            }
+        }
+
+        return (highWins, lowWins);
+    }
+
     #region ItemSelectorFactory Tests
 
     [Theory]
@@ -253,6 +279,25 @@ public sealed class ItemSelectorTests
         result[0].ShouldBe(42);
     }
 
+    [Fact]
+    public void NewestWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
+    {
+        var selector = new NewestWeightedSelector();
+        List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
+        [
+            (1, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
+            (2, new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
+            (3, new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
+            (4, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
+        ];
+
+        (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
+
+        // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
+        highWins.ShouldBeGreaterThan(3000);
+        lowWins.ShouldBeLessThan(2000);
+    }
+
     #endregion
 
     #region OldestSearchWeightedSelector Tests
@@ -307,6 +352,25 @@ public sealed class ItemSelectorTests
 
         result.ShouldHaveSingleItem();
         result[0].ShouldBe(42);
+    }
+
+    [Fact]
+    public void OldestSearchWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
+    {
+        var selector = new OldestSearchWeightedSelector();
+        List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
+        [
+            (1, null, null, 0),
+            (2, null, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (3, null, new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (4, null, new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), 0),
+        ];
+
+        (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
+
+        // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
+        highWins.ShouldBeGreaterThan(3000);
+        lowWins.ShouldBeLessThan(2000);
     }
 
     #endregion
@@ -374,6 +438,25 @@ public sealed class ItemSelectorTests
         var result = selector.Select(SampleCandidates, 3);
 
         foreach (var id in result) { inputIds.ShouldContain(id); }
+    }
+
+    [Fact]
+    public void BalancedWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
+    {
+        var selector = new BalancedWeightedSelector();
+        List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
+        [
+            (1, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
+            (2, new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (3, new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (4, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), 0),
+        ];
+
+        (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
+
+        // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
+        highWins.ShouldBeGreaterThan(3000);
+        lowWins.ShouldBeLessThan(2000);
     }
 
     #endregion
