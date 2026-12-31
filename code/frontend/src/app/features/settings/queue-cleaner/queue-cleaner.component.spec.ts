@@ -275,6 +275,26 @@ describe('QueueCleanerComponent', () => {
     expect(component.slowModalVisible()).toBe(true);
   });
 
+  it('leaves out the Min Speed line for a slow rule that only has a maximum time', () => {
+    const rule: SlowRule = { ...SLOW_RULES[0], minSpeed: '', maxTimeHours: 3 };
+    const { fixture, component } = setup(CONFIG, STALL_RULES, [rule]);
+
+    component.slowExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Max Time: 3h');
+    expect(fixture.nativeElement.textContent).not.toContain('Min Speed:');
+  });
+
+  it('keeps showing the Min Speed line when a slow rule has a minimum speed', () => {
+    const { fixture, component } = setup();
+
+    component.slowExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Min Speed: 1MB');
+  });
+
   it('offers the applies-to select for both rule modals, defaulting new rules to All', () => {
     const { fixture, component } = setup();
 
