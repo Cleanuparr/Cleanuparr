@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 import {
   loginAndGetToken,
   createDownloadClient,
-  deleteDownloadClient,
   listDownloadClients,
   getDownloadCleanerConfig,
   runJob,
@@ -11,7 +10,7 @@ import {
   updateDownloadCleanerConfig,
   updateUnlinkedConfig,
 } from '../helpers/app-api';
-import { addSeedingRule } from '../helpers/download-cleaner';
+import { addSeedingRule, deleteClient, requireOk, runCleanup } from '../helpers/download-cleaner';
 import { WireMockClient, type Mapping } from '../helpers/mocks/wiremock-client';
 import { TEST_CONFIG } from '../helpers/test-config';
 
@@ -140,12 +139,15 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
   let clientId: string | undefined;
 
   async function resetCleaner(ignoredDownloads: string[] = []): Promise<void> {
-    await updateDownloadCleanerConfig(token, {
-      enabled: true,
-      cronExpression: '0 0 0 1 1 ?',
-      useAdvancedScheduling: true,
-      ignoredDownloads,
-    });
+    await requireOk(
+      updateDownloadCleanerConfig(token, {
+        enabled: true,
+        cronExpression: '0 0 0 1 1 ?',
+        useAdvancedScheduling: true,
+        ignoredDownloads,
+      }),
+      'updateDownloadCleanerConfig',
+    );
   }
 
   test.beforeAll(async () => {
@@ -156,21 +158,22 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
     await dlc.waitReady();
     await dlc.resetAll();
     for (const client of await listDownloadClients(token)) {
-      await deleteDownloadClient(token, client.id);
+      await deleteClient(token, client.id);
     }
   });
 
-  test.afterEach(async () => {
-    if (clientId) {
-      await deleteDownloadClient(token, clientId).catch(() => undefined);
-      clientId = undefined;
-    }
-    await dlc.resetAll().catch(() => undefined);
-    await resetCleaner().catch(() => undefined);
+  test.afterEach(async ({}, testInfo) => {
+    const createdClientId = clientId;
+    clientId = undefined;
+    await runCleanup(testInfo, [
+      () => deleteClient(token, createdClientId),
+      () => dlc.resetAll(),
+      () => resetCleaner(),
+    ]);
   });
 
   test.afterAll(async () => {
-    await updateDownloadCleanerConfig(token, originalCleaner).catch(() => undefined);
+    await requireOk(updateDownloadCleanerConfig(token, originalCleaner), 'restoreDownloadCleaner');
   });
 
   async function createQbitClient(name: string): Promise<string> {
