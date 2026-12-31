@@ -216,6 +216,11 @@ public sealed class QueueCleaner : GenericHandler
                 cancellationToken
             );
 
+            if (downloadCheckResult.IsIgnored)
+            {
+                continue;
+            }
+
             // A torrent deleted during the check is not found, but its private flag still protects it
             if (!downloadCheckResult.Found)
             {
