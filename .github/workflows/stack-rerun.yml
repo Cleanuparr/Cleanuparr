@@ -39,7 +39,7 @@ jobs:
                 try {
                   const { data: { jobs } } = await github.rest.actions.listJobsForWorkflowRun({ owner, repo, run_id: run.id });
                   // Jobs guarded by the stack gate
-                  const gated = jobs.some(j => ['backend', 'frontend', 'windows-installer'].includes(j.name) && j.conclusion === 'skipped');
+                  const gated = jobs.some(j => ['backend', 'backend-windows', 'frontend', 'windows-installer'].includes(j.name) && j.conclusion === 'skipped');
                   if (gated) {
                     await github.rest.actions.reRunWorkflow({ owner, repo, run_id: run.id });
                   }
