@@ -90,6 +90,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         File.WriteAllText(orphanedFile, "x");
 
         DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddSeedingRule(_fixture.DataContext, downloadClientId: client.Id);
         TestDataContextFactory.AddOrphanedFilesConfig(
             _fixture.DataContext, client,
             scanDirectories: [scanDir],
@@ -111,6 +112,7 @@ public sealed class DownloadCleanerLoginCountTests : IDisposable
         await sut.ExecuteAsync();
 
         await downloadService.Received(1).LoginAsync();
+        _logger.HasLogContaining(LogLevel.Error, "Failed to get seeding downloads").ShouldBeTrue();
         File.Exists(orphanedFile).ShouldBeFalse();
         Directory.GetFiles(orphanedDir).ShouldContain(f => Path.GetFileName(f) == "orphan.mkv");
     }
