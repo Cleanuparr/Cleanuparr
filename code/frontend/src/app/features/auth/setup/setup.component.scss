@@ -56,7 +56,7 @@
 
   .step-group.completed & {
     background: var(--color-primary-solid);
-    color: #ffffff;
+    color: var(--color-primary-text);
     box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35);
   }
 }
