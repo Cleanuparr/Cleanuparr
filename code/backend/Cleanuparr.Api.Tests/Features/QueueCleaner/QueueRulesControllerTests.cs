@@ -277,12 +277,31 @@ public class QueueRulesControllerTests : IDisposable
 
         SlowRuleResponse rule = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<SlowRuleResponse>();
         rule.Name.ShouldBe("renamed");
+        rule.Enabled.ShouldBeFalse();
         rule.MaxStrikes.ShouldBe(5);
+        rule.PrivacyType.ShouldBe(TorrentPrivacyType.Private);
+        rule.MinCompletionPercentage.ShouldBe((ushort)10);
+        rule.MaxCompletionPercentage.ShouldBe((ushort)80);
+        rule.ResetStrikesOnProgress.ShouldBeFalse();
         rule.MinSpeed.ShouldBe("2MB");
+        rule.MaxTimeHours.ShouldBe(12);
+        rule.IgnoreAboveSize.ShouldBe("10GB");
+        rule.IgnoreWhileAltSpeedActive.ShouldBeTrue();
+        rule.DeletePrivateTorrentsFromClient.ShouldBeFalse();
         rule.ChangeCategory.ShouldBeTrue();
         SlowRule saved = await _dataContext.SlowRules.AsNoTracking().SingleAsync(r => r.Id == id);
         saved.Name.ShouldBe("renamed");
+        saved.Enabled.ShouldBeFalse();
+        saved.MaxStrikes.ShouldBe(5);
+        saved.PrivacyType.ShouldBe(TorrentPrivacyType.Private);
+        saved.MinCompletionPercentage.ShouldBe((ushort)10);
+        saved.MaxCompletionPercentage.ShouldBe((ushort)80);
+        saved.ResetStrikesOnProgress.ShouldBeFalse();
         saved.MinSpeed.ShouldBe("2MB");
+        saved.MaxTimeHours.ShouldBe(12);
+        saved.IgnoreAboveSize.ShouldBe("10GB");
+        saved.IgnoreWhileAltSpeedActive.ShouldBeTrue();
+        saved.DeletePrivateTorrentsFromClient.ShouldBeFalse();
         saved.ChangeCategory.ShouldBeTrue();
     }
 

@@ -481,6 +481,7 @@ public class EventPublisherTests : IDisposable
         AppEvent savedEvent = await _context.Events.SingleAsync();
         savedEvent.EventType.ShouldBe(expectedEventType);
         savedEvent.Severity.ShouldBe(EventSeverity.Important);
+        savedEvent.StrikeId.ShouldBe(strikeId);
         savedEvent.StrikeCount.ShouldBe(2);
         savedEvent.ItemHash.ShouldBe("abc123");
         savedEvent.ItemTitle.ShouldBe("Test Item");

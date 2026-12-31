@@ -82,6 +82,7 @@ public sealed class AppStatusRefreshServiceStatusCheckTests : IDisposable
 
         await firstBroadcast.Task.WaitAsync(TimeSpan.FromSeconds(5));
         _httpHandler.CapturedRequests.ShouldBeEmpty();
+        _snapshot.Current.LatestVersion.ShouldBeNull();
 
         await SetStatusCheckEnabledAsync(true);
         for (int attempt = 0; attempt < 500 && _httpHandler.CapturedRequests.Count is 0; attempt++)
@@ -90,7 +91,13 @@ public sealed class AppStatusRefreshServiceStatusCheckTests : IDisposable
             await Task.Delay(20);
         }
 
+        for (int attempt = 0; attempt < 250 && _snapshot.Current.LatestVersion is null; attempt++)
+        {
+            await Task.Delay(20);
+        }
+
         _httpHandler.CapturedRequests.ShouldHaveSingleItem();
+        _snapshot.Current.LatestVersion.ShouldBe("1.0.0");
         await service.StopAsync(CancellationToken.None);
     }
 

@@ -294,8 +294,8 @@ public sealed class ItemSelectorTests
         (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
 
         // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
-        highWins.ShouldBeGreaterThan(3000);
-        lowWins.ShouldBeLessThan(2000);
+        highWins.ShouldBeInRange(3000, 5000);
+        lowWins.ShouldBeInRange(500, 1500);
     }
 
     #endregion
@@ -369,8 +369,8 @@ public sealed class ItemSelectorTests
         (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
 
         // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
-        highWins.ShouldBeGreaterThan(3000);
-        lowWins.ShouldBeLessThan(2000);
+        highWins.ShouldBeInRange(3000, 5000);
+        lowWins.ShouldBeInRange(500, 1500);
     }
 
     #endregion
