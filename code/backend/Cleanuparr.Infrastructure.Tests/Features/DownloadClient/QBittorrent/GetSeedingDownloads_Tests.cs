@@ -462,7 +462,6 @@ public class GetSeedingDownloads_Tests : QBitServiceDCTests
         result[0].TrackerDomains.ShouldHaveSingleItem();
     }
 
-
     [Fact]
     public async Task DoesNotRequestTrackers_WhenTrackersAreNotRequested()
     {
