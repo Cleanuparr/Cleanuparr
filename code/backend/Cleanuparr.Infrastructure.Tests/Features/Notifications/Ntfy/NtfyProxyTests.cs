@@ -103,6 +103,7 @@ public class NtfyProxyTests
 
         // Assert
         _httpMessageHandler.CapturedRequests[0].Method.ShouldBe(HttpMethod.Post);
+        _httpMessageHandler.CapturedRequests[0].RequestUri.ShouldBe(new Uri("http://ntfy.local"));
     }
 
     [Fact]
@@ -149,6 +150,8 @@ public class NtfyProxyTests
 
         // Assert
         _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Basic");
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Parameter
+            .ShouldBe(Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes("user:pass")));
     }
 
     [Fact]
@@ -163,6 +166,7 @@ public class NtfyProxyTests
 
         // Assert
         _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Scheme.ShouldBe("Bearer");
+        _httpMessageHandler.CapturedRequests[0].Headers.Authorization?.Parameter.ShouldBe("token123");
     }
 
     #endregion
