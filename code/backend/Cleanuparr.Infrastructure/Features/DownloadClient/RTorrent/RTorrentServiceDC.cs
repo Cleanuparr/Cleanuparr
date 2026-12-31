@@ -18,18 +18,14 @@ public partial class RTorrentService
             .Where(x => !string.IsNullOrEmpty(x.Hash))
             .Where(x => x.Complete == 1))
         {
-            List<string> trackers = [];
-            if (includeTrackers)
+            List<string>? trackers = includeTrackers
+                ? await _client.GetTrackersAsync(torrent.Hash)
+                : [];
+
+            if (trackers is null)
             {
-                try
-                {
-                    trackers = await _client.GetTrackersAsync(torrent.Hash);
-                }
-                catch (RTorrentClientException exception) when (IsMissingTorrentFault(exception))
-                {
-                    _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
-                    continue;
-                }
+                _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
+                continue;
             }
 
             result.Add(new RTorrentItemWrapper(torrent, trackers, _timeProvider, _downloadClientConfig.UseFloodTags));
@@ -139,7 +135,7 @@ public partial class RTorrentService
     public async Task<IEnumerable<(string FilePath, HardLinkScanAction Action)>?> GetHardLinkScanItemsAsync(ITorrentItemWrapper torrent)
     {
         RTorrentItemWrapper rTorrent = (RTorrentItemWrapper)torrent;
-        List<RTorrentFile> files;
+        List<RTorrentFile>? files;
 
         try
         {
@@ -148,6 +144,11 @@ public partial class RTorrentService
         catch (Exception exception)
         {
             _logger.LogDebug(exception, "failed to find torrent files for {Name}", rTorrent.Name);
+            return null;
+        }
+
+        if (files is null)
+        {
             return null;
         }
 

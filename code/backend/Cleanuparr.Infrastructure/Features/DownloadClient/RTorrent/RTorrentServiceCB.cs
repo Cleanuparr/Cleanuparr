@@ -26,7 +26,7 @@ public partial class RTorrentService
         SetDownloadClientContext();
 
         List<string> trackers = ignoredDownloads.Count > 0
-            ? await _client.GetTrackersAsync(downloadId)
+            ? await _client.GetTrackersAsync(downloadId) ?? []
             : [];
         var torrentWrapper = new RTorrentItemWrapper(download, trackers, _timeProvider, _downloadClientConfig.UseFloodTags);
         result.Item = torrentWrapper;
@@ -43,7 +43,7 @@ public partial class RTorrentService
     /// <inheritdoc/>
     public async Task<IReadOnlyList<BlockableFile>?> GetBlockableFilesAsync(ScanFileBlocking scan)
     {
-        List<RTorrentFile> files;
+        List<RTorrentFile>? files;
 
         try
         {
@@ -55,7 +55,7 @@ public partial class RTorrentService
             return null;
         }
 
-        if (files.Count == 0)
+        if (files is null or { Count: 0 })
         {
             return null;
         }

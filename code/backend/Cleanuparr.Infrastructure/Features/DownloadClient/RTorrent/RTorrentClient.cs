@@ -172,20 +172,40 @@ public sealed class RTorrentClient
     /// <summary>
     /// Gets all files for a torrent
     /// </summary>
-    public async Task<List<RTorrentFile>> GetTorrentFilesAsync(string hash)
+    public async Task<List<RTorrentFile>?> GetTorrentFilesAsync(string hash)
     {
-        var args = new object[] { hash, "" }.Concat(FileFields.Cast<object>()).ToArray();
-        var response = await CallAsync("f.multicall", args);
-        return ParseFileList(response);
+        try
+        {
+            var args = new object[] { hash, "" }.Concat(FileFields.Cast<object>()).ToArray();
+            var response = await CallAsync("f.multicall", args);
+            return ParseFileList(response);
+        }
+        catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))
+        {
+            return null;
+        }
     }
 
     /// <summary>
     /// Gets tracker URLs for a torrent
     /// </summary>
-    public async Task<List<string>> GetTrackersAsync(string hash)
+    public async Task<List<string>?> GetTrackersAsync(string hash)
     {
-        var response = await CallAsync("t.multicall", hash, "", "t.url=");
-        return ParseTrackerList(response);
+        try
+        {
+            var response = await CallAsync("t.multicall", hash, "", "t.url=");
+            return ParseTrackerList(response);
+        }
+        catch (RTorrentClientException exception) when (IsTorrentNotFoundError(exception))
+        {
+            return null;
+        }
+    }
+
+    internal static bool IsTorrentNotFoundError(Exception exception)
+    {
+        return exception is RTorrentClientException
+               && exception.Message.Contains("Could not find info-hash", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
