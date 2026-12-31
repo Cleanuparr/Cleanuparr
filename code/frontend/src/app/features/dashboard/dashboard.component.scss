@@ -365,6 +365,7 @@ app-stats-card {
     color: var(--text-secondary);
     line-height: 1.6;
     margin-bottom: var(--space-3);
+    overflow-wrap: anywhere;
 
     :global(.manual-event-link) {
       color: var(--color-primary-fg);
