@@ -1,11 +1,16 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using Cleanuparr.Infrastructure.Features.Jobs;
+using Cleanuparr.Infrastructure.Http;
 using Cleanuparr.Infrastructure.Tests.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
@@ -325,6 +330,194 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         await rTorrentFixture.ClientWrapper.Received(1).DeleteTorrentAsync("LIVE");
         await _fixture.EventPublisher.Received(1)
             .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+    }
+
+    [Fact]
+    public async Task DelugeDeleteRule_SkipsVanishedTorrent_AndCleansLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.Deluge);
+        DelugeSeedingRule rule = AddDelugeRule(client, SeedingRuleAction.Delete);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        DelugeService service = CreateDelugeService(client, (method, parameters) => method switch
+        {
+            "core.remove_torrents" => DelugeRemoveResponse(parameters),
+            _ => DelugeBaselineResponse(method)
+        });
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+        _fixture.SeedingRulesLogger.HasNoLogContaining(LogLevel.Error, "failed to clean download").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DelugeStopRule_SkipsVanishedTorrent_AndStopsLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.Deluge);
+        DelugeSeedingRule rule = AddDelugeRule(client, SeedingRuleAction.Stop);
+        MatchEveryDownload(rule);
+        AllowDryRunWrites();
+        DelugeService service = CreateDelugeService(client, (method, parameters) => method switch
+        {
+            "core.pause_torrents" => DelugePauseResponse(parameters),
+            _ => DelugeBaselineResponse(method)
+        });
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await _fixture.EventPublisher.Received(1)
+            .PublishDownloadStopped(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
+        _fixture.SeedingRulesLogger.HasNoLogContaining(LogLevel.Error, "failed to clean download").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DelugeUnlinkedLabel_SkipsVanishedTorrent_AndMovesLiveTorrent()
+    {
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(
+            _fixture.DataContext,
+            typeName: DownloadClientTypeName.Deluge);
+        TestDataContextFactory.AddUnlinkedConfig(_fixture.DataContext, enabled: true);
+        AllowDryRunWrites();
+        DelugeService service = CreateDelugeService(client, (method, parameters) => method switch
+        {
+            "label.get_labels" => DelugeResultResponse("""["completed", "unlinked"]"""),
+            "web.get_torrent_files" => DelugeResultResponse("""{"type": "dir", "contents": {}}"""),
+            "label.set_torrent" => DelugeSetLabelResponse(parameters),
+            _ => DelugeBaselineResponse(method)
+        });
+        _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
+
+        DownloadCleaner sut = CreateSut();
+
+        await _fixture.TimeProvider.AdvanceUntilCompleted(sut.ExecuteAsync());
+
+        await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", false);
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "Failed to process unlinked downloads for").ShouldBeTrue();
+        _fixture.UnlinkedLogger.HasNoLogContaining(LogLevel.Error, "failed to find torrent files for").ShouldBeTrue();
+    }
+
+    private DelugeService CreateDelugeService(
+        DownloadClientConfig client,
+        Func<string, JsonElement, string> respond)
+    {
+        FakeHttpMessageHandler handler = new();
+        handler.SetupResponse(async (request, cancellationToken) =>
+        {
+            string body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            using JsonDocument document = JsonDocument.Parse(body);
+            string method = document.RootElement.GetProperty("method").GetString()!;
+            JsonElement parameters = document.RootElement.GetProperty("params");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(respond(method, parameters), Encoding.UTF8, "application/json")
+            };
+        });
+
+        IDynamicHttpClientProvider provider = Substitute.For<IDynamicHttpClientProvider>();
+        provider.CreateClient(Arg.Any<DownloadClientConfig>()).Returns(new HttpClient(handler));
+
+        return new DelugeService(
+            Substitute.For<ILogger<DelugeService>>(),
+            _fixture.DryRunInterceptor,
+            provider,
+            client);
+    }
+
+    private static string DelugeBaselineResponse(string method) => method switch
+    {
+        "auth.login" => DelugeResultResponse("true"),
+        "web.connected" => DelugeResultResponse("true"),
+        "core.get_torrents_status" => """
+            {"id": 1, "error": null, "result": {
+                "vanished": {"hash": "vanished", "name": "Vanished", "state": "Seeding", "is_finished": true, "ratio": 0.0, "seeding_time": 3600, "label": "completed", "trackers": [], "download_location": "/downloads"},
+                "live": {"hash": "live", "name": "Live", "state": "Seeding", "is_finished": true, "ratio": 0.0, "seeding_time": 3600, "label": "completed", "trackers": [], "download_location": "/downloads"}
+            }}
+            """,
+        _ => throw new InvalidOperationException($"unexpected Deluge method {method}")
+    };
+
+    private static string DelugeResultResponse(string resultJson) =>
+        $$"""{"id": 1, "error": null, "result": {{resultJson}}}""";
+
+    private static string DelugeErrorResponse(string message)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            id = 1,
+            result = (object?)null,
+            error = new { message, code = 4 }
+        });
+    }
+
+    private static string DelugeRemoveResponse(JsonElement parameters)
+    {
+        List<string> hashes = parameters[0].EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToList();
+
+        if (!hashes.Contains(VanishedHash))
+        {
+            return DelugeResultResponse("[]");
+        }
+
+        return DelugeResultResponse($$"""[["{{VanishedHash}}", "torrent_id {{VanishedHash}} not in session."]]""");
+    }
+
+    private static string DelugePauseResponse(JsonElement parameters)
+    {
+        List<string> hashes = parameters[0].EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToList();
+
+        if (!hashes.Contains(VanishedHash))
+        {
+            return DelugeResultResponse("[]");
+        }
+
+        return DelugeErrorResponse(
+            "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nKeyError: 'vanished'");
+    }
+
+    private static string DelugeSetLabelResponse(JsonElement parameters)
+    {
+        string hash = parameters[0].GetString() ?? string.Empty;
+
+        if (hash == VanishedHash)
+        {
+            return DelugeErrorResponse(
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: Unknown Torrent\nException: Unknown Torrent");
+        }
+
+        return DelugeResultResponse("null");
+    }
+
+    private DelugeSeedingRule AddDelugeRule(DownloadClientConfig client, SeedingRuleAction action)
+    {
+        DelugeSeedingRule rule = new()
+        {
+            Id = Guid.NewGuid(),
+            DownloadClientConfigId = client.Id,
+            Name = "completed",
+            Categories = ["completed"],
+            TrackerPatterns = [],
+            PrivacyType = TorrentPrivacyType.Both,
+            MaxRatio = 0,
+            MinSeedTime = 0,
+            MaxSeedTime = -1,
+            DeleteSourceFiles = false,
+            Action = action,
+        };
+        _fixture.DataContext.DelugeSeedingRules.Add(rule);
+        _fixture.DataContext.SaveChanges();
+        return rule;
     }
 
     private RTorrentSeedingRule AddRTorrentRule(

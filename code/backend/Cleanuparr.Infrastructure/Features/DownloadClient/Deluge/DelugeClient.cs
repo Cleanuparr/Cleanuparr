@@ -149,29 +149,29 @@ public sealed class DelugeClient
     /// </summary>
     /// <remarks>
     /// Deluge answers with one row for each hash that it did not remove. A row holds
-    /// the hash and the reason. A hash that is not in the session is already gone.
-    /// Each other row keeps the torrent in Deluge, and it is an error.
+    /// the hash and the reason. Every row is an error, including a hash that is not
+    /// in the session.
     /// </remarks>
     public async Task DeleteTorrents(List<string> hashes, bool removeData)
     {
         List<List<JsonElement>?>? failures =
             await SendRequest<List<List<JsonElement>?>?>("core.remove_torrents", hashes, removeData);
 
-        ThrowOnFailures(failures, "remove");
+        ThrowOnFailures(failures, "remove", throwOnMissing: true);
     }
 
     /// <summary>
     /// Pauses the torrents in Deluge.
     /// </summary>
     /// <remarks>
-    /// Answers like <see cref="DeleteTorrents"/> does.
+    /// A hash that is not in the session is an error, like any other failure.
     /// </remarks>
     public async Task PauseTorrents(List<string> hashes)
     {
         List<List<JsonElement>?>? failures =
             await SendRequest<List<List<JsonElement>?>?>("core.pause_torrents", hashes);
 
-        ThrowOnFailures(failures, "pause");
+        ThrowOnFailures(failures, "pause", throwOnMissing: true);
     }
 
     public async Task ResumeTorrents(List<string> hashes)
@@ -179,10 +179,10 @@ public sealed class DelugeClient
         List<List<JsonElement>?>? failures =
             await SendRequest<List<List<JsonElement>?>?>("core.resume_torrents", hashes);
 
-        ThrowOnFailures(failures, "resume");
+        ThrowOnFailures(failures, "resume", throwOnMissing: false);
     }
 
-    private static void ThrowOnFailures(List<List<JsonElement>?>? failures, string action)
+    private static void ThrowOnFailures(List<List<JsonElement>?>? failures, string action, bool throwOnMissing)
     {
         List<string> errors = [];
 
@@ -191,7 +191,7 @@ public sealed class DelugeClient
             string hash = failure?.Count > 0 ? AsText(failure[0]) : string.Empty;
             string message = failure?.Count > 1 ? AsText(failure[1]) : string.Empty;
 
-            if (IsTorrentNotFoundError(message, hash))
+            if (!throwOnMissing && IsTorrentNotFoundError(message, hash))
             {
                 continue;
             }

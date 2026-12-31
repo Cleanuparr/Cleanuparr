@@ -70,7 +70,7 @@ public partial class DelugeService
     {
         string hash = item.DownloadId.ToLowerInvariant();
 
-        await _client.DeleteTorrents([hash], deleteSourceFiles);
+        await RunTorrentWriteAsync(hash, () => _client.DeleteTorrents([hash], deleteSourceFiles));
     }
 
     /// <inheritdoc/>
@@ -78,7 +78,7 @@ public partial class DelugeService
     {
         string hash = item.DownloadId.ToLowerInvariant();
 
-        await _client.PauseTorrents([hash]);
+        await RunTorrentWriteAsync(hash, () => _client.PauseTorrents([hash]));
     }
 
     /// <inheritdoc cref="IErrorRecoveryCapable.ResumeDownload"/>
@@ -141,7 +141,7 @@ public partial class DelugeService
 
     /// <inheritdoc/>
     public Task ChangeCategoryInClientAsync(ITorrentItemWrapper torrent, string targetCategory, bool useTag) =>
-        ChangeLabel(torrent.DownloadId, targetCategory);
+        RunTorrentWriteAsync(torrent.DownloadId, () => ChangeLabel(torrent.DownloadId, targetCategory));
 
     protected async Task CreateLabel(string name)
     {
@@ -151,5 +151,26 @@ public partial class DelugeService
     protected virtual async Task ChangeLabel(string hash, string newLabel)
     {
         await _client.SetTorrentLabel(hash, newLabel);
+    }
+
+    private static bool IsMissingTorrentError(DelugeClientException exception, string hash)
+    {
+        string message = exception.Message;
+
+        return message.Contains($"torrent_id {hash} not in session.", StringComparison.Ordinal)
+            || message.EndsWith($"KeyError: '{hash}'", StringComparison.Ordinal)
+            || message.EndsWith("Exception: Unknown Torrent", StringComparison.Ordinal);
+    }
+
+    private static async Task RunTorrentWriteAsync(string hash, Func<Task> write)
+    {
+        try
+        {
+            await write();
+        }
+        catch (DelugeClientException exception) when (IsMissingTorrentError(exception, hash))
+        {
+            throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
+        }
     }
 }

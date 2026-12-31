@@ -1,5 +1,9 @@
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Shouldly;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Deluge;
@@ -71,5 +75,37 @@ public class DeleteDownload_Tests : DelugeServiceDCTests
         // Assert
         await _fixture.ClientWrapper.Received(1)
             .DeleteTorrents(Arg.Is<List<string>>(h => h.Contains("test-hash")), false);
+    }
+
+    [Fact]
+    public async Task ThrowsDownloadNotFoundWhenTorrentIsNotInSession()
+    {
+        DelugeService sut = _fixture.CreateSut();
+        ITorrentItemWrapper mockTorrent = Substitute.For<ITorrentItemWrapper>();
+        mockTorrent.DownloadId.Returns("TEST-HASH");
+
+        _fixture.ClientWrapper
+            .DeleteTorrents(Arg.Any<List<string>>(), Arg.Any<bool>())
+            .ThrowsAsync(new DelugeClientException(
+                "Deluge did not remove 1 torrent(s) | test-hash: torrent_id test-hash not in session."));
+
+        await Should.ThrowAsync<DownloadNotFoundException>(
+            () => sut.DeleteDownload(mockTorrent, true));
+    }
+
+    [Fact]
+    public async Task PropagatesOtherClientErrors()
+    {
+        DelugeService sut = _fixture.CreateSut();
+        ITorrentItemWrapper mockTorrent = Substitute.For<ITorrentItemWrapper>();
+        mockTorrent.DownloadId.Returns("TEST-HASH");
+
+        _fixture.ClientWrapper
+            .DeleteTorrents(Arg.Any<List<string>>(), Arg.Any<bool>())
+            .ThrowsAsync(new DelugeClientException(
+                "Deluge did not remove 1 torrent(s) | test-hash: [Errno 13] Permission denied"));
+
+        await Should.ThrowAsync<DelugeClientException>(
+            () => sut.DeleteDownload(mockTorrent, true));
     }
 }

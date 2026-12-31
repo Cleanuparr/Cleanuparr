@@ -1,6 +1,9 @@
 using Cleanuparr.Domain.Entities;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.DownloadClient.Deluge;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Shouldly;
 using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient.Deluge;
@@ -71,5 +74,36 @@ public class StopDownload_Tests : DelugeServiceDCTests
         // Assert
         await _fixture.ClientWrapper.DidNotReceive()
             .DeleteTorrents(Arg.Any<List<string>>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public async Task ThrowsDownloadNotFoundWhenTorrentIsMissing()
+    {
+        DelugeService sut = _fixture.CreateSut();
+        ITorrentItemWrapper mockTorrent = Substitute.For<ITorrentItemWrapper>();
+        mockTorrent.DownloadId.Returns("TEST-HASH");
+
+        _fixture.ClientWrapper
+            .PauseTorrents(Arg.Any<List<string>>())
+            .ThrowsAsync(new DelugeClientException(
+                "Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.WrappedException'>: [Errno 32] Broken pipe\nKeyError: 'test-hash'"));
+
+        await Should.ThrowAsync<DownloadNotFoundException>(
+            () => sut.StopDownload(mockTorrent));
+    }
+
+    [Fact]
+    public async Task PropagatesOtherClientErrors()
+    {
+        DelugeService sut = _fixture.CreateSut();
+        ITorrentItemWrapper mockTorrent = Substitute.For<ITorrentItemWrapper>();
+        mockTorrent.DownloadId.Returns("TEST-HASH");
+
+        _fixture.ClientWrapper
+            .PauseTorrents(Arg.Any<List<string>>())
+            .ThrowsAsync(new DelugeClientException("Not authenticated"));
+
+        await Should.ThrowAsync<DelugeClientException>(
+            () => sut.StopDownload(mockTorrent));
     }
 }
