@@ -73,9 +73,16 @@
   }
 
   &__details {
+    @include form-stack;
     margin-top: var(--space-3);
     padding-top: var(--space-3);
     border-top: 1px solid var(--glass-border);
+
+    > app-input,
+    > app-number-input,
+    > app-select {
+      max-width: none;
+    }
   }
 
   &__meta {
