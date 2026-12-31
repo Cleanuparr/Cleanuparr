@@ -301,7 +301,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -364,7 +364,7 @@ public class DownloadCleanerTests : IDisposable
         ITorrentItemWrapper unusedTorrent = CreateUnusedTorrent();
         IMockDownloadService downloadService = _fixture.CreateMockDownloadService();
         downloadService.ClientConfig.Returns(downloadClient);
-        downloadService.GetSeedingDownloads().Returns([torrent, unusedTorrent]);
+        downloadService.GetSeedingDownloads(Arg.Any<bool>()).Returns([torrent, unusedTorrent]);
 
         List<ITorrentItemWrapper> cleanedCandidates = [];
         downloadService
@@ -936,7 +936,7 @@ public class DownloadCleanerTests : IDisposable
             service.ClientConfig.Returns(client);
 
             // The job reads clients in no fixed order, so the first one it asks fails.
-            service.GetSeedingDownloads().Returns(_ => ++listings == 1
+            service.GetSeedingDownloads(Arg.Any<bool>()).Returns(_ => ++listings == 1
                 ? Task.FromException<List<ITorrentItemWrapper>>(new Exception("connection refused"))
                 : Task.FromResult<List<ITorrentItemWrapper>>([torrent]));
             service
