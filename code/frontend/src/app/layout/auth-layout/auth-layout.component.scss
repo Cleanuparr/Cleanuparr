@@ -1,4 +1,5 @@
 @use 'glass' as *;
+@use 'responsive' as *;
 
 .auth-layout {
   display: flex;
@@ -22,6 +23,11 @@
     background-image: var(--orb-layers-auth);
     animation: float 20s ease-in-out infinite alternate,
                orb-hue 60s ease-in-out infinite;
+
+    // The orbs keep their size, so on a phone they overlap and fill the screen
+    @include mobile {
+      opacity: calc(var(--orb-opacity) * 0.5);
+    }
   }
 
   &__card {

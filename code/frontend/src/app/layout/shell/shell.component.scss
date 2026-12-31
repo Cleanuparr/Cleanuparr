@@ -96,6 +96,11 @@
   // Mobile layout
   &--mobile &__main {
     margin-left: 0;
+
+    // The orbs keep their size, so on a phone they overlap and fill the screen
+    &::before {
+      opacity: calc(var(--orb-opacity) * 0.5);
+    }
   }
 
   &--mobile &__content {
