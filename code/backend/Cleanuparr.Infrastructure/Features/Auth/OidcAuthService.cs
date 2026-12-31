@@ -22,6 +22,8 @@ public sealed class OidcAuthService : IOidcAuthService
     private const int MaxOneTimeCodes = 100;
     private static readonly TimeSpan FlowStateExpiry = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan OneTimeCodeExpiry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan KeyRefreshTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan KeyRefreshPollInterval = TimeSpan.FromMilliseconds(100);
 
     private static readonly ConcurrentDictionary<string, OidcFlowState> PendingFlows = new();
     private static readonly ConcurrentDictionary<string, OidcOneTimeCodeEntry> OneTimeCodes = new();
@@ -377,7 +379,7 @@ public sealed class OidcAuthService : IOidcAuthService
             if (ConfigManagers.TryGetValue(oidcConfig.IssuerUrl, out var configManager))
             {
                 configManager.RequestRefresh();
-                var refreshedConfig = await configManager.GetConfigurationAsync();
+                OpenIdConnectConfiguration refreshedConfig = await WaitForRefreshedConfiguration(configManager, discovery);
                 validationParameters.IssuerSigningKeys = refreshedConfig.SigningKeys;
 
                 try
@@ -400,6 +402,25 @@ public sealed class OidcAuthService : IOidcAuthService
         {
             _logger.LogError(ex, "OIDC ID token validation failed");
             return null;
+        }
+    }
+
+    private async Task<OpenIdConnectConfiguration> WaitForRefreshedConfiguration(
+        ConfigurationManager<OpenIdConnectConfiguration> configManager,
+        OpenIdConnectConfiguration previousConfiguration)
+    {
+        // RequestRefresh only schedules the refresh, so poll until the manager swaps its configuration.
+        DateTimeOffset deadline = _timeProvider.GetUtcNow() + KeyRefreshTimeout;
+        while (true)
+        {
+            OpenIdConnectConfiguration configuration = await configManager.GetConfigurationAsync();
+            if (!ReferenceEquals(configuration, previousConfiguration) ||
+                _timeProvider.GetUtcNow() >= deadline)
+            {
+                return configuration;
+            }
+
+            await Task.Delay(KeyRefreshPollInterval, _timeProvider);
         }
     }
 
