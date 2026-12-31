@@ -868,6 +868,20 @@ public class NotificationPublisherTests
 
     #endregion
 
+    [Fact]
+    public async Task NotifySearchTriggered_PublishesNotificationWithSearchTriggeredEventType()
+    {
+        // Arrange
+        SetupContext();
+
+        // Act
+        await _publisher.NotifySearchTriggered("Test Show", SeekerSearchType.Proactive, SeekerSearchReason.Missing);
+
+        // Assert
+        NotificationMessage m = _notificationQueue.ShouldHaveSingle();
+        m.EventType.ShouldBe(NotificationEventType.SearchTriggered);
+    }
+
     #region LazyLibrarian
 
     // LazyLibrarian carries no QueueRecord, so the publisher reads the item from context.
