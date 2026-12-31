@@ -216,6 +216,10 @@ test.describe.serial('Download Cleaner with two download clients', () => {
           timeout: 30_000,
         })
         .toBe(false);
+      expect(
+        await brokenClient.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/info' }),
+        'the failing client was never asked for its torrents',
+      ).not.toHaveLength(0);
     } finally {
       await runCleanup(testInfo, [
         () => deleteRule(token, ruleId),
