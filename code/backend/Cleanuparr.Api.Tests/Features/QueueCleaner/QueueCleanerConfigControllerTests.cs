@@ -72,12 +72,12 @@ public class QueueCleanerConfigControllerTests : IDisposable
     public async Task UpdateQueueCleanerConfig_AlreadyEnabledWithChangedCron_ReschedulesJob()
     {
         // Arrange
-        var existing = await _dataContext.QueueCleanerConfigs.FirstAsync();
+        QueueCleanerConfig existing = await _dataContext.QueueCleanerConfigs.FirstAsync();
         existing.Enabled = true;
         existing.CronExpression = "0 0/5 * * * ?";
         await _dataContext.SaveChangesAsync();
 
-        var request = new UpdateQueueCleanerConfigRequest
+        UpdateQueueCleanerConfigRequest request = new UpdateQueueCleanerConfigRequest
         {
             Enabled = true,
             CronExpression = "0 30 * * * ?",
@@ -86,7 +86,7 @@ public class QueueCleanerConfigControllerTests : IDisposable
         };
 
         // Act
-        var result = await _controller.UpdateQueueCleanerConfig(request);
+        IActionResult result = await _controller.UpdateQueueCleanerConfig(request);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();

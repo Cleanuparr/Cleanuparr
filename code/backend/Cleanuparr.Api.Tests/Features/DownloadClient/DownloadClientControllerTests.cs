@@ -51,7 +51,7 @@ public class DownloadClientControllerTests : IDisposable
 
         // Assert
         var ok = result.ShouldBeOfType<OkObjectResult>();
-        var clients = ok.Value!.GetType().GetProperty("clients")!.GetValue(ok.Value) as List<DownloadClientConfigResponse>;
+        List<DownloadClientConfigResponse>? clients = ok.Value!.GetType().GetProperty("clients")!.GetValue(ok.Value) as List<DownloadClientConfigResponse>;
         clients.ShouldNotBeNull();
         clients.ShouldBeEmpty();
     }

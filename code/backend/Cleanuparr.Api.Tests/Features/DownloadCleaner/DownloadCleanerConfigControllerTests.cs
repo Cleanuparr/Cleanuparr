@@ -132,12 +132,12 @@ public class DownloadCleanerConfigControllerTests : IDisposable
     public async Task UpdateDownloadCleanerConfig_AlreadyEnabledWithChangedCron_ReschedulesJob()
     {
         // Arrange
-        var existing = await _dataContext.DownloadCleanerConfigs.FirstAsync();
+        DownloadCleanerConfig existing = await _dataContext.DownloadCleanerConfigs.FirstAsync();
         existing.Enabled = true;
         existing.CronExpression = "0 0 * * * ?";
         await _dataContext.SaveChangesAsync();
 
-        var request = new UpdateDownloadCleanerConfigRequest
+        UpdateDownloadCleanerConfigRequest request = new UpdateDownloadCleanerConfigRequest
         {
             Enabled = true,
             CronExpression = "0 30 * * * ?",
@@ -145,7 +145,7 @@ public class DownloadCleanerConfigControllerTests : IDisposable
         };
 
         // Act
-        var result = await _controller.UpdateDownloadCleanerConfig(request);
+        IActionResult result = await _controller.UpdateDownloadCleanerConfig(request);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();

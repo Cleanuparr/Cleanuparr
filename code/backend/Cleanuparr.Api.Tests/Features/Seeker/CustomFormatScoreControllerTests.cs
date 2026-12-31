@@ -5,6 +5,7 @@ using Cleanuparr.Api.Tests.Features.Seeker.TestHelpers;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Persistence;
+using Cleanuparr.Persistence.Models.Configuration.Arr;
 using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
 using Microsoft.AspNetCore.Mvc;
@@ -643,8 +644,8 @@ public class CustomFormatScoreControllerTests : IDisposable
     [Fact]
     public async Task GetInstances_ReturnsTrackedInstancesWithTheirProfiles()
     {
-        var radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
-        var sonarr = SeekerTestDataFactory.AddSonarrInstance(_dataContext);
+        ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+        ArrInstance sonarr = SeekerTestDataFactory.AddSonarrInstance(_dataContext);
         AddScoreEntry(radarr.Id, 1, "Movie A", currentScore: 100, cutoffScore: 500, qualityProfileName: "HD");
         AddScoreEntry(radarr.Id, 2, "Movie B", currentScore: 100, cutoffScore: 500, qualityProfileName: "UHD");
         AddScoreEntry(radarr.Id, 3, "Movie C", currentScore: 100, cutoffScore: 500, qualityProfileName: "HD");

@@ -70,18 +70,18 @@ public class BlacklistSyncConfigControllerTests : IDisposable
     public async Task UpdateBlacklistSyncConfig_BecameEnabled_StartsJobWithConfiguredCron()
     {
         // Arrange
-        var existing = await _dataContext.BlacklistSyncConfigs.FirstAsync();
+        BlacklistSyncConfig existing = await _dataContext.BlacklistSyncConfigs.FirstAsync();
         existing.CronExpression = "0 45 2 * * ?";
         await _dataContext.SaveChangesAsync();
 
-        var request = new UpdateBlacklistSyncConfigRequest
+        UpdateBlacklistSyncConfigRequest request = new UpdateBlacklistSyncConfigRequest
         {
             Enabled = true,
             BlacklistPath = "https://example.com/blacklist.txt",
         };
 
         // Act
-        var result = await _controller.UpdateBlacklistSyncConfig(request);
+        IActionResult result = await _controller.UpdateBlacklistSyncConfig(request);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();

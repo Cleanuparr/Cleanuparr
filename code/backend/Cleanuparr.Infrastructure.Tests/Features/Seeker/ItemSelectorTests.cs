@@ -282,7 +282,7 @@ public sealed class ItemSelectorTests
     [Fact]
     public void NewestWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
     {
-        var selector = new NewestWeightedSelector();
+        NewestWeightedSelector selector = new NewestWeightedSelector();
         List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
         [
             (1, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
@@ -357,7 +357,7 @@ public sealed class ItemSelectorTests
     [Fact]
     public void OldestSearchWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
     {
-        var selector = new OldestSearchWeightedSelector();
+        OldestSearchWeightedSelector selector = new OldestSearchWeightedSelector();
         List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
         [
             (1, null, null, 0),
@@ -443,7 +443,7 @@ public sealed class ItemSelectorTests
     [Fact]
     public void BalancedWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
     {
-        var selector = new BalancedWeightedSelector();
+        BalancedWeightedSelector selector = new BalancedWeightedSelector();
         List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
         [
             (1, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
