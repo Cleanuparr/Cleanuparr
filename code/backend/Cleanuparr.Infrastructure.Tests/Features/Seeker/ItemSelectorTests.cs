@@ -441,22 +441,22 @@ public sealed class ItemSelectorTests
     }
 
     [Fact]
-    public void BalancedWeighted_Select_HighestRankWinsClearlyMoreOftenThanLowest()
+    public void BalancedWeighted_Select_CombinesSearchAndAddDateRankings()
     {
         BalancedWeightedSelector selector = new BalancedWeightedSelector();
         List<(long Id, DateTimeOffset? Added, DateTimeOffset? LastSearched, double Gap)> candidates =
         [
             (1, new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero), null, 0),
-            (2, new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), 0),
-            (3, new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), 0),
-            (4, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (2, new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (3, new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), 0),
+            (4, new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero), 0),
         ];
 
-        (int highWins, int lowWins) = CountWins(selector, candidates, 1, 4);
+        (int bestInBothWins, int bestInSearchOnlyWins) = CountWins(selector, candidates, 1, 2);
 
-        // Weights 4,3,2,1 give p=0.4 vs 0.1: high ~4000, low ~1000 out of 10000 draws.
-        highWins.ShouldBeGreaterThan(3000);
-        lowWins.ShouldBeLessThan(2000);
+        // Item 2 wins about 2000 of 10000 draws, 3000 by search date alone and 1000 by add date alone.
+        bestInBothWins.ShouldBeGreaterThan(3000);
+        bestInSearchOnlyWins.ShouldBeInRange(1500, 2500);
     }
 
     #endregion
