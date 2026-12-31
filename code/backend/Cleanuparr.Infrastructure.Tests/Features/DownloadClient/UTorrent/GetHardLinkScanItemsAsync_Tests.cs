@@ -18,7 +18,7 @@ public class GetHardLinkScanItemsAsync_Tests : UTorrentServiceDCTests
             new UTorrentProperties { Hash = "hash1", Pex = 1, Trackers = "" }, TimeProvider.System);
 
     [Fact]
-    public async Task NullFilesResponse_ReturnsNoFiles()
+    public async Task NullFilesResponse_ReturnsNull()
     {
         // Arrange
         var sut = _fixture.CreateSut();
@@ -26,6 +26,23 @@ public class GetHardLinkScanItemsAsync_Tests : UTorrentServiceDCTests
         _fixture.ClientWrapper
             .GetTorrentFilesAsync("hash1")
             .Returns((List<UTorrentFile>?)null);
+
+        // Act
+        var result = await sut.GetHardLinkScanItemsAsync(CreateWrapper());
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task EmptyFilesResponse_ReturnsNoFiles()
+    {
+        // Arrange
+        var sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper
+            .GetTorrentFilesAsync("hash1")
+            .Returns(new List<UTorrentFile>());
 
         // Act
         var result = await sut.GetHardLinkScanItemsAsync(CreateWrapper());
