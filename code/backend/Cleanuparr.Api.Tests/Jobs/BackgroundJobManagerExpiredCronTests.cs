@@ -173,6 +173,30 @@ public sealed class BackgroundJobManagerExpiredCronTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartAsync_SchedulesEveryJobWithItsConfiguredCron()
+    {
+        (BackgroundJobManager manager, IScheduler scheduler) = await ArrangeAsync(
+            queueCleanerCron: "0 1 * * * ?",
+            malwareBlockerCron: "0 2 * * * ?",
+            downloadCleanerCron: "0 3 * * * ?",
+            blacklistSyncCron: "0 4 * * * ?");
+
+        await manager.StartAsync(CancellationToken.None);
+
+        foreach ((string jobName, string cron) in new[]
+        {
+            ("QueueCleaner", "0 1 * * * ?"),
+            ("MalwareBlocker", "0 2 * * * ?"),
+            ("DownloadCleaner", "0 3 * * * ?"),
+            ("BlacklistSynchronizer", "0 4 * * * ?"),
+        })
+        {
+            ITrigger trigger = (await scheduler.GetTriggersOfJob(new JobKey(jobName))).ShouldHaveSingleItem();
+            trigger.ShouldBeAssignableTo<ICronTrigger>()!.CronExpressionString.ShouldBe(cron);
+        }
+    }
+
+    [Fact]
     public async Task StartAsync_ValidCron_SchedulesLaterJobs()
     {
         (BackgroundJobManager manager, IScheduler scheduler) = await ArrangeAsync();

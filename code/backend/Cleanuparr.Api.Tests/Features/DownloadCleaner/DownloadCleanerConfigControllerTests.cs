@@ -129,6 +129,31 @@ public class DownloadCleanerConfigControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateDownloadCleanerConfig_AlreadyEnabledWithChangedCron_ReschedulesJob()
+    {
+        // Arrange
+        var existing = await _dataContext.DownloadCleanerConfigs.FirstAsync();
+        existing.Enabled = true;
+        existing.CronExpression = "0 0 * * * ?";
+        await _dataContext.SaveChangesAsync();
+
+        var request = new UpdateDownloadCleanerConfigRequest
+        {
+            Enabled = true,
+            CronExpression = "0 30 * * * ?",
+            IgnoredDownloads = new List<string>(),
+        };
+
+        // Act
+        var result = await _controller.UpdateDownloadCleanerConfig(request);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>();
+        await _jobManagementService.Received(1).StartJob(JobType.DownloadCleaner, null, "0 30 * * * ?");
+        await _jobManagementService.DidNotReceive().StopJob(Arg.Any<JobType>());
+    }
+
+    [Fact]
     public async Task UpdateDownloadCleanerConfig_Disabled_StopsJob()
     {
         // Arrange — pre-enable
