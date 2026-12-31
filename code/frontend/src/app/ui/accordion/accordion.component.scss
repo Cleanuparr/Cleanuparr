@@ -14,7 +14,7 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4) var(--space-6);
     background: none;
     border: none;
     cursor: pointer;
@@ -70,7 +70,7 @@
   }
 
   &__content {
-    padding: var(--space-3) var(--space-5) var(--space-5);
+    padding: var(--space-3) var(--space-6) var(--space-5);
     animation: slide-up var(--duration-normal) var(--ease-default);
 
     // Inner content materialises slightly after the container expands
