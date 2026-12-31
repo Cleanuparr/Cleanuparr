@@ -90,6 +90,10 @@
     pointer-events: auto;
     position: relative;
     isolation: isolate;
+    --btn-disabled-opacity: 1;
+    --btn-disabled-bg: var(--surface-section);
+    --btn-disabled-color: var(--text-tertiary);
+    --btn-disabled-shadow: none;
 
     &::before {
       content: '';
