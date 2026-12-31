@@ -1,6 +1,5 @@
 using Cleanuparr.Domain.Entities.RTorrent.Response;
 using Cleanuparr.Domain.Enums;
-using Cleanuparr.Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
@@ -27,17 +26,9 @@ public partial class RTorrentService
         result.Found = true;
         SetDownloadClientContext();
 
-        List<string>? trackers;
-        try
-        {
-            trackers = ignoredDownloads.Count > 0
-                ? await _client.GetTrackersAsync(downloadId)
-                : [];
-        }
-        catch (RTorrentClientException exception) when (RTorrentClient.IsTorrentNotFoundError(exception))
-        {
-            trackers = null;
-        }
+        List<string>? trackers = ignoredDownloads.Count > 0
+            ? await _client.GetTrackersAsync(downloadId)
+            : [];
 
         if (trackers is null)
         {
@@ -59,10 +50,6 @@ public partial class RTorrentService
         try
         {
             files = await _client.GetTorrentFilesAsync(downloadId);
-        }
-        catch (RTorrentClientException exception) when (RTorrentClient.IsTorrentNotFoundError(exception))
-        {
-            files = null;
         }
         catch (Exception exception)
         {

@@ -45,7 +45,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TorrentGoneBeforeFiles_WithNullReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    public async Task Control_NullFilesReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
         var sut = _fixture.CreateSut();
@@ -69,31 +69,7 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TorrentGoneBeforeFiles_WithNotFoundFault_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
-    {
-        const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
-        SeedTorrent(hash, isPrivate);
-
-        _fixture.ClientWrapper
-            .GetTorrentFilesAsync(hash)
-            .ThrowsAsync(new RTorrentClientException(NotFoundFault));
-
-        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
-
-        lookup.ShouldBeOfType<DecidedLookup>();
-        DownloadCheckResult result = lookup.Result;
-        result.Found.ShouldBeFalse();
-        result.Item.ShouldBeNull();
-        result.IsPrivate.ShouldBe(isPrivate);
-        result.ShouldRemove.ShouldBeFalse();
-        result.DeleteReason.ShouldBe(DeleteReason.None);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TorrentGoneBeforeTrackers_WithNullReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    public async Task Control_NullTrackersReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
     {
         const string hash = "TEST-HASH";
         var sut = _fixture.CreateSut();
@@ -102,31 +78,6 @@ public class FindQueueItemAsync_FileErrorScenarios : RTorrentServiceTests
         _fixture.ClientWrapper
             .GetTrackersAsync(hash)
             .Returns((List<string>?)null);
-
-        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, ["other-category"]);
-
-        lookup.ShouldBeOfType<DecidedLookup>();
-        DownloadCheckResult result = lookup.Result;
-        result.Found.ShouldBeFalse();
-        result.Item.ShouldBeNull();
-        result.IsPrivate.ShouldBe(isPrivate);
-        result.ShouldRemove.ShouldBeFalse();
-        result.DeleteReason.ShouldBe(DeleteReason.None);
-        await _fixture.ClientWrapper.DidNotReceive().GetTorrentFilesAsync(download.Hash);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TorrentGoneBeforeTrackers_WithNotFoundFault_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
-    {
-        const string hash = "TEST-HASH";
-        var sut = _fixture.CreateSut();
-        RTorrentTorrent download = SeedTorrent(hash, isPrivate, withTrackers: false);
-
-        _fixture.ClientWrapper
-            .GetTrackersAsync(hash)
-            .ThrowsAsync(new RTorrentClientException(NotFoundFault));
 
         QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, ["other-category"]);
 
