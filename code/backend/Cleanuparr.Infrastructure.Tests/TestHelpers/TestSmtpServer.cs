@@ -137,6 +137,10 @@ public sealed class TestSmtpServer : IDisposable
 
                     await WriteAsync(writer, "235 2.7.0 Authentication successful");
                 }
+                else if (_advertiseAuth && !_sawAuth && line.StartsWith("MAIL FROM", StringComparison.OrdinalIgnoreCase))
+                {
+                    await WriteAsync(writer, "530 5.7.0 Authentication required");
+                }
                 else if (line.StartsWith("MAIL FROM", StringComparison.OrdinalIgnoreCase)
                     || line.StartsWith("RCPT TO", StringComparison.OrdinalIgnoreCase))
                 {
