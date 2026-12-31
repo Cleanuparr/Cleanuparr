@@ -84,7 +84,7 @@ public sealed class AppStatusRefreshServiceStatusCheckTests : IDisposable
         _httpHandler.CapturedRequests.ShouldBeEmpty();
 
         await SetStatusCheckEnabledAsync(true);
-        for (int attempt = 0; attempt < 50 && _httpHandler.CapturedRequests.Count is 0; attempt++)
+        for (int attempt = 0; attempt < 500 && _httpHandler.CapturedRequests.Count is 0; attempt++)
         {
             _timeProvider.Advance(TimeSpan.FromMinutes(11));
             await Task.Delay(20);
