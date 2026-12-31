@@ -768,6 +768,37 @@ test.describe('Seeker stats layout and labels', () => {
     });
   });
 
+  test('shortens a long instance name instead of widening its card on phones', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await mockSeekerStats(page);
+    await page.route(/\/api\/seeker\/search-stats\/summary/, (route) =>
+      inlineJson(route, {
+        ...SEEKER_SUMMARY,
+        perInstanceStats: [
+          {
+            ...SEEKER_SUMMARY.perInstanceStats[0],
+            instanceName: 'Sonarr for documentaries and foreign language shows',
+          },
+        ],
+      }),
+    );
+    await page.goto('/seeker-stats');
+
+    const card = page.locator('.instance-card');
+    await expect(card).toBeVisible();
+    await expectStableLayout(page, async () => {
+      const cardBox = await boxOf(card);
+      const listBox = await boxOf(page.locator('.instance-cards'));
+      expect(cardBox.right).toBeLessThanOrEqual(listBox.right + 1);
+      const clipped = await card
+        .locator('.instance-card__name')
+        .evaluate((element) => element.scrollWidth > element.clientWidth);
+      expect(clipped).toBe(true);
+    });
+  });
+
   test('sizes the search input to the full toolbar width on phones', async ({
     authenticatedPage: page,
   }) => {
