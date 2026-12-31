@@ -5,6 +5,7 @@ using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.Arr.ForceImport;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
@@ -394,6 +395,15 @@ public abstract class GenericHandler : IHandler
             await _dryRunInterceptor.InterceptAsync(() => decision.DownloadService.DeleteDownload(decision.Download, true));
             _logger.LogInformation(
                 "download removed from download client {Client} | {Title}",
+                decision.DownloadService.ClientConfig.Name, decision.Item.Title
+            );
+
+            return true;
+        }
+        catch (DownloadNotFoundException)
+        {
+            _logger.LogInformation(
+                "download already absent from download client {Client} | {Title}",
                 decision.DownloadService.ClientConfig.Name, decision.Item.Title
             );
 
