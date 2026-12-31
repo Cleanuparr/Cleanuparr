@@ -53,9 +53,18 @@ public sealed class LoggingRetentionTests : IDisposable
 
     private static void WritePastRoll(Logger logger)
     {
-        logger.Information(new string('a', 600_000));
-        logger.Information(new string('b', 600_000));
-        logger.Dispose();
+        TextWriter previousOutput = Console.Out;
+        Console.SetOut(TextWriter.Null);
+        try
+        {
+            logger.Information(new string('a', 600_000));
+            logger.Information(new string('b', 600_000));
+            logger.Dispose();
+        }
+        finally
+        {
+            Console.SetOut(previousOutput);
+        }
     }
 
     private string OldFile(string name, DateTime? lastWriteUtc = null)
