@@ -253,11 +253,11 @@
         }
       </div>
     } @empty {
-      @if (loaded()) {
+      @if (loaded() || noActiveCycle()) {
         <app-empty-state
           icon="tablerSearch"
           heading="No search events"
-          description="Search events will appear here once the Seeker runs."
+          [description]="noActiveCycle() ? 'This instance has no active cycle.' : 'Search events will appear here once the Seeker runs.'"
         />
       }
     }

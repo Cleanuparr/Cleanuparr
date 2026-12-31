@@ -149,13 +149,27 @@ export class SearchesTabComponent {
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.seekerSearches, PaginationService.DEFAULT_PAGE_SIZE),
   );
 
+  private readonly needsSummary = computed(() => {
+    const a = this.applied();
+    return a.cycleFilter === 'current' && !!this.selectedInstanceId();
+  });
+
+  readonly noActiveCycle = computed(() => {
+    if (!this.needsSummary() || !this.summaryResource.hasValue()) {
+      return false;
+    }
+    const instanceId = this.selectedInstanceId();
+    const instance = this.summaryResource.value()?.perInstanceStats.find((s) => s.instanceId === instanceId);
+    return !instance?.currentCycleId;
+  });
+
   private readonly eventsParams = computed<SearchEventsQuery | undefined>(() => {
     const instanceId = this.selectedInstanceId() || undefined;
     const search = this.searchQuery() || undefined;
     const a = this.applied();
 
     let cycleId: string | undefined;
-    if (a.cycleFilter === 'current' && instanceId) {
+    if (this.needsSummary()) {
       if (!this.summaryResource.hasValue()) {
         return undefined;
       }
@@ -192,7 +206,8 @@ export class SearchesTabComponent {
 
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly eventsTotalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
-  readonly loadError = computed(() => !!this.eventsResource.error());
+  readonly loadError = computed(() =>
+    !!this.eventsResource.error() || (this.needsSummary() && !!this.summaryResource.error()));
   readonly loaded = computed(() => {
     const status = this.eventsResource.status();
     return status === 'resolved' || status === 'reloading';

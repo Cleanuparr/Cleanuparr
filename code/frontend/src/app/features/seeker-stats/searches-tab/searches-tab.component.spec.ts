@@ -654,6 +654,23 @@ describe('SearchesTabComponent', () => {
     expect(queries.length).toBe(initialQueryCount);
   });
 
+  it('shows the empty state with a no active cycle description when the instance has no current cycle', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-alpha');
+    component.updateDraft('cycleFilter', 'current');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    const emptyState: HTMLElement = fixture.nativeElement.querySelector('app-empty-state');
+    expect(emptyState).not.toBeNull();
+    expect(emptyState.querySelector('.empty-state__heading')?.textContent?.trim()).toBe('No search events');
+    expect(emptyState.querySelector('.empty-state__description')?.textContent?.trim()).toBe(
+      'This instance has no active cycle.',
+    );
+  });
+
   it('does not request events when current cycle filter is applied but summary load fails', () => {
     const { fixture, component, queries } = setup({ summaryLoadFails: true });
     const initialQueryCount = queries.length;
@@ -813,6 +830,37 @@ describe('SearchesTabComponent', () => {
     fixture.detectChanges();
 
     expect(renderedChips(fixture)).toEqual([{ name: 'Status', value: 'Completed' }]);
+  });
+
+  it('shows the load error with Retry when the summary fails and the current cycle filter needs it', () => {
+    let fail = true;
+    const { fixture, component, queries, summaryCalls } = setup({ failSummary: () => fail });
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'sonarr-beta');
+    component.updateDraft('cycleFilter', 'current');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load searches');
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    expect(retry.textContent?.trim()).toBe('Retry');
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(2);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(queries[queries.length - 1].cycleId).toBe('cycle-aaaaaaaa-1111');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('keeps the events list visible when the summary fails and no current cycle filter needs it', () => {
+    const { fixture } = setup({ summaryLoadFails: true });
+
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
   });
 
   describe('reset cycle', () => {
