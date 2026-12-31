@@ -337,7 +337,7 @@ export class NotificationProviderModalComponent {
       untracked(() => {
         const next = provider ? this.buildModelFromProvider(provider) : createDefaultModalModel();
         this.modalType.set(provider ? provider.type : initialType);
-        this.modalModel.set(next);
+        this.modalForm().reset(next);
         this.openSnapshot.set(JSON.stringify(next));
         this.appriseCliChecked = false;
         this.appriseCliStatus.set(null);

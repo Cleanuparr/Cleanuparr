@@ -8,7 +8,7 @@
       hint="Enable or disable this provider" />
     <app-input label="Name" placeholder="My Provider" [formField]="modalForm.name"
       hint="A unique name to identify this provider"
-      [error]="modalForm.name().errors()[0]?.message" />
+      [error]="modalForm.name().touched() ? modalForm.name().errors()[0]?.message : undefined" />
     @if (supportsImages()) {
       <app-toggle label="Include Images" [formField]="modalForm.includeImages"
         hint="Attach the movie or series poster when available"
@@ -19,7 +19,7 @@
     @if (modalType() === 'Discord') {
       <app-input label="Webhook URL" placeholder="https://discord.com/api/webhooks/..." type="password" [revealable]="false" [formField]="modalForm.webhookUrl"
         hint="Your Discord or Fluxer webhook URL. Create one in your Discord server's channel settings under Integrations."
-        [error]="modalForm.webhookUrl().errors()[0]?.message"
+        [error]="modalForm.webhookUrl().touched() ? modalForm.webhookUrl().errors()[0]?.message : undefined"
         helpKey="notifications/discord:webhookUrl" featureId="fluxer-webhooks" />
       <app-input label="Username" placeholder="Cleanuparr" [formField]="modalForm.username"
         hint="Override the default webhook username. Leave empty to use the webhook's default name."
@@ -33,11 +33,11 @@
     @if (modalType() === 'Telegram') {
       <app-input label="Bot Token" placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" type="password" [revealable]="false" [formField]="modalForm.botToken"
         hint="Create a bot with BotFather and paste the API token"
-        [error]="modalForm.botToken().errors()[0]?.message"
+        [error]="modalForm.botToken().touched() ? modalForm.botToken().errors()[0]?.message : undefined"
         helpKey="notifications/telegram:botToken" />
       <app-input label="Chat ID" placeholder="-1001234567890" [formField]="modalForm.chatId"
         hint="Start a conversation with the bot or add it to your group to get the chat ID"
-        [error]="modalForm.chatId().errors()[0]?.message"
+        [error]="modalForm.chatId().touched() ? modalForm.chatId().errors()[0]?.message : undefined"
         helpKey="notifications/telegram:chatId" />
       <app-input label="Topic ID" placeholder="Optional" [formField]="modalForm.topicId"
         hint="Specify a Topic ID to send to a specific thread (supergroups only)"
@@ -51,7 +51,7 @@
     @if (modalType() === 'Notifiarr') {
       <app-input label="API Key" placeholder="Enter API key" type="password" [revealable]="false" [formField]="modalForm.apiKey"
         hint="Your Notifiarr API key from your dashboard. Requires Passthrough integration."
-        [error]="modalForm.apiKey().errors()[0]?.message"
+        [error]="modalForm.apiKey().touched() ? modalForm.apiKey().errors()[0]?.message : undefined"
         helpKey="notifications/notifiarr:apiKey" />
       <app-input label="Channel ID" placeholder="Enter Discord channel ID" [formField]="modalForm.channelId"
         hint="The Discord channel ID where notifications will be sent."
@@ -66,11 +66,11 @@
       @if (modalForm.appriseMode().value() === 'Api') {
         <app-input label="Server URL" placeholder="http://localhost:8000" [formField]="modalForm.appriseUrl"
           hint="The URL of your Apprise server where notifications will be sent."
-          [error]="modalForm.appriseUrl().errors()[0]?.message"
+          [error]="modalForm.appriseUrl().touched() ? modalForm.appriseUrl().errors()[0]?.message : undefined"
           helpKey="notifications/apprise:url" />
         <app-input label="Configuration Key" placeholder="Enter key" [formField]="modalForm.appriseKey"
           hint="The key that identifies your Apprise configuration on the server."
-          [error]="modalForm.appriseKey().errors()[0]?.message"
+          [error]="modalForm.appriseKey().touched() ? modalForm.appriseKey().errors()[0]?.message : undefined"
           helpKey="notifications/apprise:key" />
       }
       @if (modalForm.appriseMode().value() === 'Cli') {
@@ -89,7 +89,7 @@
         }
         <app-chip-input label="Service URLs" placeholder="discord://webhook_id/token" [formField]="modalForm.appriseServiceUrls"
           hint="Add Apprise service URLs. Example: discord://webhook_id/token."
-          [error]="modalForm.appriseServiceUrls().errors()[0]?.message"
+          [error]="modalForm.appriseServiceUrls().touched() ? modalForm.appriseServiceUrls().errors()[0]?.message : undefined"
           helpKey="notifications/apprise:serviceUrls" />
       }
       <app-input label="Tags" placeholder="all" [formField]="modalForm.appriseTags"
@@ -101,11 +101,11 @@
     @if (modalType() === 'Ntfy') {
       <app-input label="Server URL" placeholder="https://ntfy.sh" [formField]="modalForm.ntfyServerUrl"
         hint="The URL of your ntfy server. Use https://ntfy.sh for the public service or your self-hosted instance."
-        [error]="modalForm.ntfyServerUrl().errors()[0]?.message"
+        [error]="modalForm.ntfyServerUrl().touched() ? modalForm.ntfyServerUrl().errors()[0]?.message : undefined"
         helpKey="notifications/ntfy:serverUrl" />
       <app-chip-input label="Topics" placeholder="cleanuparr" [formField]="modalForm.ntfyTopics"
         hint="Enter the ntfy topics you want to publish to."
-        [error]="modalForm.ntfyTopics().errors()[0]?.message"
+        [error]="modalForm.ntfyTopics().touched() ? modalForm.ntfyTopics().errors()[0]?.message : undefined"
         helpKey="notifications/ntfy:topics" />
       <app-select label="Authentication" [options]="ntfyAuthOptions" [formField]="modalForm.ntfyAuthType"
         hint="Choose how to authenticate with the ntfy server."
@@ -113,17 +113,17 @@
       @if (modalForm.ntfyAuthType().value() === 'BasicAuth') {
         <app-input label="Username" placeholder="Enter username" [formField]="modalForm.ntfyUsername"
           hint="Your username for basic authentication."
-          [error]="modalForm.ntfyUsername().errors()[0]?.message"
+          [error]="modalForm.ntfyUsername().touched() ? modalForm.ntfyUsername().errors()[0]?.message : undefined"
           helpKey="notifications/ntfy:username" />
         <app-input label="Password" placeholder="Enter password" type="password" [revealable]="false" [formField]="modalForm.ntfyPassword"
           hint="Your password for basic authentication."
-          [error]="modalForm.ntfyPassword().errors()[0]?.message"
+          [error]="modalForm.ntfyPassword().touched() ? modalForm.ntfyPassword().errors()[0]?.message : undefined"
           helpKey="notifications/ntfy:password" />
       }
       @if (modalForm.ntfyAuthType().value() === 'AccessToken') {
         <app-input label="Access Token" placeholder="Enter access token" type="password" [revealable]="false" [formField]="modalForm.ntfyAccessToken"
           hint="Your access token for bearer token authentication."
-          [error]="modalForm.ntfyAccessToken().errors()[0]?.message"
+          [error]="modalForm.ntfyAccessToken().touched() ? modalForm.ntfyAccessToken().errors()[0]?.message : undefined"
           helpKey="notifications/ntfy:accessToken" />
       }
       <app-select label="Priority" [options]="ntfyPriorityOptions" [formField]="modalForm.ntfyPriority"
@@ -138,11 +138,11 @@
     @if (modalType() === 'Pushover') {
       <app-input label="API Token" placeholder="Enter API token" type="password" [revealable]="false" [formField]="modalForm.pushoverApiToken"
         hint="Your application API token from Pushover. Create one at pushover.net/apps/build."
-        [error]="modalForm.pushoverApiToken().errors()[0]?.message"
+        [error]="modalForm.pushoverApiToken().touched() ? modalForm.pushoverApiToken().errors()[0]?.message : undefined"
         helpKey="notifications/pushover:apiToken" />
       <app-input label="User Key" placeholder="Enter user key" type="password" [revealable]="false" [formField]="modalForm.pushoverUserKey"
         hint="Your user/group key from your Pushover dashboard."
-        [error]="modalForm.pushoverUserKey().errors()[0]?.message"
+        [error]="modalForm.pushoverUserKey().touched() ? modalForm.pushoverUserKey().errors()[0]?.message : undefined"
         helpKey="notifications/pushover:userKey" />
       <app-chip-input label="Devices" placeholder="myphone" [formField]="modalForm.pushoverDevices"
         hint="Leave empty to send to all devices, or enter specific device names."
@@ -152,11 +152,11 @@
         helpKey="notifications/pushover:priority" />
       @if (modalForm.pushoverPriority().value() === 'Emergency') {
         <app-number-input label="Retry (seconds)" [formField]="modalForm.pushoverRetry" [step]="30"
-          [error]="modalForm.pushoverRetry().errors()[0]?.message"
+          [error]="modalForm.pushoverRetry().touched() ? modalForm.pushoverRetry().errors()[0]?.message : undefined"
           hint="How often (in seconds) the notification will be resent until acknowledged. Minimum 30 seconds."
           helpKey="notifications/pushover:retry" />
         <app-number-input label="Expire (seconds)" [formField]="modalForm.pushoverExpire"
-          [error]="modalForm.pushoverExpire().errors()[0]?.message"
+          [error]="modalForm.pushoverExpire().touched() ? modalForm.pushoverExpire().errors()[0]?.message : undefined"
           hint="How long (in seconds) the notification will continue to be retried. Maximum 10800 seconds (3 hours)."
           helpKey="notifications/pushover:expire" />
       }
@@ -177,11 +177,11 @@
     @if (modalType() === 'Gotify') {
       <app-input label="Server URL" placeholder="https://gotify.example.com" [formField]="modalForm.gotifyServerUrl"
         hint="The base URL of your Gotify server instance."
-        [error]="modalForm.gotifyServerUrl().errors()[0]?.message"
+        [error]="modalForm.gotifyServerUrl().touched() ? modalForm.gotifyServerUrl().errors()[0]?.message : undefined"
         helpKey="notifications/gotify:serverUrl" />
       <app-input label="Application Token" placeholder="Enter application token" type="password" [revealable]="false" [formField]="modalForm.gotifyApplicationToken"
         hint="The application token from your Gotify server. Create one under Apps in the Gotify web UI."
-        [error]="modalForm.gotifyApplicationToken().errors()[0]?.message"
+        [error]="modalForm.gotifyApplicationToken().touched() ? modalForm.gotifyApplicationToken().errors()[0]?.message : undefined"
         helpKey="notifications/gotify:applicationToken" />
       <app-select label="Priority" [options]="gotifyPriorityOptions" [formField]="modalForm.gotifyPriority"
         hint="Message priority. Higher priority may trigger more intrusive notifications on clients."
@@ -192,14 +192,14 @@
     @if (modalType() === 'Webhook') {
       <app-input label="URL" placeholder="https://example.com/hook" type="password" [revealable]="false" [formField]="modalForm.webhookTargetUrl"
         hint="The endpoint that receives the JSON payload. Must be an http or https URL."
-        [error]="modalForm.webhookTargetUrl().errors()[0]?.message"
+        [error]="modalForm.webhookTargetUrl().touched() ? modalForm.webhookTargetUrl().errors()[0]?.message : undefined"
         helpKey="notifications/webhook:url" />
       <app-select label="Method" [options]="webhookMethodOptions" [formField]="modalForm.webhookMethod"
         hint="The HTTP method used to send the payload."
         helpKey="notifications/webhook:method" />
       <app-chip-input label="Headers" placeholder="X-Api-Key: secret" [formField]="modalForm.webhookHeaders"
         hint="Name: Value. Values are hidden after saving; remove and re-add a header to change it."
-        [error]="modalForm.webhookHeaders().errors()[0]?.message"
+        [error]="modalForm.webhookHeaders().touched() ? modalForm.webhookHeaders().errors()[0]?.message : undefined"
         helpKey="notifications/webhook:headers" />
       <div class="sample-payload">
         <h4 class="sample-payload__title">Sample payload</h4>
@@ -211,11 +211,11 @@
     @if (modalType() === 'Email') {
       <app-input label="Host" placeholder="smtp.example.com" [formField]="modalForm.emailHost"
         hint="The SMTP server hostname."
-        [error]="modalForm.emailHost().errors()[0]?.message"
+        [error]="modalForm.emailHost().touched() ? modalForm.emailHost().errors()[0]?.message : undefined"
         helpKey="notifications/email:host" />
       <app-number-input label="Port" [formField]="modalForm.emailPort" [step]="1"
         hint="The SMTP server port. Typically 587 (STARTTLS), 465 (SSL) or 25 (plain)."
-        [error]="modalForm.emailPort().errors()[0]?.message"
+        [error]="modalForm.emailPort().touched() ? modalForm.emailPort().errors()[0]?.message : undefined"
         helpKey="notifications/email:port" />
       <app-select label="Encryption" [options]="emailEncryptionOptions" [formField]="modalForm.emailEncryption"
         hint="Preferred uses TLS when the server offers it. Always requires TLS. Never disables TLS and sends in plain text."
@@ -228,11 +228,11 @@
         helpKey="notifications/email:password" />
       <app-input label="From" placeholder="Cleanuparr &lt;cleanuparr@example.com&gt;" [formField]="modalForm.emailFrom"
         hint="The sender address. Accepts an address or Name &lt;address&gt;."
-        [error]="modalForm.emailFrom().errors()[0]?.message"
+        [error]="modalForm.emailFrom().touched() ? modalForm.emailFrom().errors()[0]?.message : undefined"
         helpKey="notifications/email:from" />
       <app-chip-input label="To" placeholder="you@example.com" [formField]="modalForm.emailTo"
         hint="One or more recipient addresses."
-        [error]="modalForm.emailTo().errors()[0]?.message"
+        [error]="modalForm.emailTo().touched() ? modalForm.emailTo().errors()[0]?.message : undefined"
         helpKey="notifications/email:to" />
     }
 

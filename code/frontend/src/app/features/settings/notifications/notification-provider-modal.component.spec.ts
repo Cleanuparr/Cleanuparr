@@ -421,6 +421,9 @@ describe('NotificationProviderModalComponent', () => {
     component.modalModel.update((m) => ({ ...m, name: 'Provider' }));
     fixture.detectChanges();
 
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
+
     expect(errorMessages(fixture)).toContain('At least one topic is required');
   });
 
@@ -509,6 +512,9 @@ describe('NotificationProviderModalComponent', () => {
     component.modalModel.update((m) => ({ ...m, name: 'Provider' }));
     fixture.detectChanges();
 
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
+
     expect(errorMessages(fixture)).toEqual(errors);
     expect(component.modalForm().invalid()).toBe(true);
     expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
@@ -532,6 +538,8 @@ describe('NotificationProviderModalComponent', () => {
 
     component.modalType.set(NotificationProviderType.Gotify);
     fixture.detectChanges();
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
 
     expect(component.modalForm().invalid()).toBe(true);
     expect(component.modalForm.webhookUrl().errors()).toEqual([]);
@@ -551,6 +559,8 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.modalForm().invalid()).toBe(false);
 
     component.modalModel.update((m) => ({ ...m, appriseMode: AppriseMode.Cli }));
+    fixture.detectChanges();
+    component.modalForm().markAsTouched();
     fixture.detectChanges();
 
     expect(providerFieldLabels(fixture)).toEqual(['Mode', 'Service URLs', 'Tags']);
@@ -614,6 +624,8 @@ describe('NotificationProviderModalComponent', () => {
 
     component.modalModel.update((m) => ({ ...m, ntfyAuthType: NtfyAuthenticationType.BasicAuth }));
     fixture.detectChanges();
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
 
     expect(providerFieldLabels(fixture)).toContain('Username');
     expect(providerFieldLabels(fixture)).toContain('Password');
@@ -649,6 +661,8 @@ describe('NotificationProviderModalComponent', () => {
     expect(providerFieldLabels(fixture)).not.toContain('Retry (seconds)');
 
     component.modalModel.update((m) => ({ ...m, pushoverPriority: PushoverPriority.Emergency }));
+    fixture.detectChanges();
+    component.modalForm().markAsTouched();
     fixture.detectChanges();
 
     expect(providerFieldLabels(fixture)).toContain('Retry (seconds)');
@@ -718,6 +732,8 @@ describe('NotificationProviderModalComponent', () => {
 
     component.modalModel.update((m) => ({ ...m, webhookHeaders: ['no-separator'] }));
     fixture.detectChanges();
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
 
     expect(errorMessages(fixture)).toEqual(['Each header must use the format Name: Value']);
     expect(component.modalForm().invalid()).toBe(true);
@@ -783,6 +799,8 @@ describe('NotificationProviderModalComponent', () => {
 
     component.modalModel.update((m) => ({ ...m, emailPort: 0 }));
     fixture.detectChanges();
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
     expect(errorMessages(fixture)).toEqual(['Minimum port is 1']);
     expect(component.modalForm().invalid()).toBe(true);
 
@@ -800,6 +818,8 @@ describe('NotificationProviderModalComponent', () => {
     const { fixture, component } = setup({ editingProvider: EMAIL_PROVIDER });
 
     component.modalModel.update((m) => ({ ...m, emailFrom: 'not-an-address' }));
+    fixture.detectChanges();
+    component.modalForm().markAsTouched();
     fixture.detectChanges();
     expect(errorMessages(fixture)).toEqual(['Enter a valid email address']);
     expect(component.modalForm().invalid()).toBe(true);
@@ -1076,6 +1096,97 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.visible()).toBe(true);
     expect(component.saving()).toBe(false);
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it.each(FIELD_SETS.map(({ type }) => type))('opens %s without error messages and with Save and Test disabled', (type) => {
+    const { fixture } = setup({ initialType: type });
+
+    expect(errorMessages(fixture)).toEqual([]);
+    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+  });
+
+  it('opens an existing provider with a missing required value without errors and refuses Save', () => {
+    const { fixture } = setup({
+      editingProvider: { ...TELEGRAM_PROVIDER, configuration: {} },
+    });
+
+    expect(errorMessages(fixture)).toEqual([]);
+    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+  });
+
+  function inputFor(fixture: ComponentFixture<NotificationProviderModalComponent>, label: string): HTMLInputElement {
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes(label))!;
+    return field.querySelector('input')!;
+  }
+
+  it('shows the Discord Webhook URL error only after focus and blur', () => {
+    const { fixture } = setup({ initialType: NotificationProviderType.Discord });
+    const input = inputFor(fixture, 'Webhook URL');
+
+    expect(errorMessages(fixture)).toEqual([]);
+    input.focus();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual(['Webhook URL is required']);
+  });
+
+  it('shows the Telegram Chat ID error only after focus and blur', () => {
+    const { fixture } = setup({ initialType: NotificationProviderType.Telegram });
+    const input = inputFor(fixture, 'Chat ID');
+
+    expect(errorMessages(fixture)).toEqual([]);
+    input.focus();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual(['Chat ID is required']);
+  });
+
+  it('shows the ntfy Topics error only after the chip input is blurred', () => {
+    const { fixture } = setup({ initialType: NotificationProviderType.Ntfy });
+    const chipField = Array.from(fixture.nativeElement.querySelectorAll('app-chip-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Topics'))!;
+    const input = chipField.querySelector('input')!;
+
+    expect(errorMessages(fixture)).toEqual([]);
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual(['At least one topic is required']);
+  });
+
+  it('shows the Email Port error after the number input gets an invalid value and is blurred', () => {
+    const { fixture } = setup({ initialType: NotificationProviderType.Email });
+    const numberField = Array.from(fixture.nativeElement.querySelectorAll('app-number-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Port'))!;
+    const input = numberField.querySelector('input')!;
+
+    expect(errorMessages(fixture)).toEqual([]);
+    input.value = '0';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual(['Minimum port is 1']);
+  });
+
+  it('starts clean when the modal opens a second time', () => {
+    const { fixture, component } = setup({ initialType: NotificationProviderType.Telegram });
+    const input = inputFor(fixture, 'Bot Token');
+
+    input.focus();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(errorMessages(fixture)).toEqual(['Bot token is required']);
+
+    component.visible.set(false);
+    fixture.detectChanges();
+    component.visible.set(true);
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual([]);
   });
 
   it('tracks pending changes only while the modal is open', () => {
