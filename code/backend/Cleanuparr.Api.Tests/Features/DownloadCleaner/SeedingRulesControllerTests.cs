@@ -264,7 +264,7 @@ public class SeedingRulesControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateSeedingRule_EmptyCategories_ReturnsBadRequest()
+    public async Task CreateSeedingRule_EmptyCategories_ThrowsValidationException()
     {
         var client = SeedingRulesTestDataFactory.AddDownloadClient(_dataContext);
         var request = CreateValidRequest(categories: []);
