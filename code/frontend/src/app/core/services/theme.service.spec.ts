@@ -151,7 +151,7 @@ describe('ThemeService', () => {
   it('keeps text on the primary color readable for bright and dark custom accents', () => {
     const service = setup();
 
-    for (const [hex, text] of [['#fde68a', '#000000'], ['#8f45e6', ''], ['#ffffff', '#000000'], ['#111827', '']]) {
+    for (const [hex, text] of [['#fde68a', '#000000'], ['#8f45e6', ''], ['#ffffff', '#000000'], ['#111827', ''], ['#ff7171', '#000000']]) {
       service.setCustomAccent(hex);
       TestBed.tick();
 

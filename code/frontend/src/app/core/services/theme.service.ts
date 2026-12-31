@@ -283,7 +283,7 @@ export class ThemeService {
 
     this.clearInlinePrimaryText();
     const solid = hslToRgb(hsl.h, s, anchorLightness(700, hsl.l));
-    if (relativeLuminance(solid.r, solid.g, solid.b) > WHITE_TEXT_MAX_LUMINANCE)
+    if (relativeLuminance(Math.round(solid.r), Math.round(solid.g), Math.round(solid.b)) > WHITE_TEXT_MAX_LUMINANCE)
     {
       this.root.style.setProperty('--color-primary-text', '#000000');
       this.root.style.setProperty('--color-primary-solid-hover', 'var(--brand-600)');
