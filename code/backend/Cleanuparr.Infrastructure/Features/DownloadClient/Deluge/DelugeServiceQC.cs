@@ -34,6 +34,7 @@ public partial class DelugeService
 
         if (torrent.IsIgnored(ignoredDownloads))
         {
+            result.IsIgnored = true;
             _logger.LogInformation("skip | download is ignored | {name}", torrent.Name);
             return new DecidedLookup(result);
         }

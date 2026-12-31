@@ -81,7 +81,94 @@ public class FindQueueItemAsync_BasicScenarios : QBitServiceTests
 
         // Assert
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TorrentIgnoredByHash_ReturnsIgnoredResult()
+    {
+        const string hash = "test-hash";
+        QBitService sut = _fixture.CreateSut();
+        ArrangeTorrent(hash, ignored => ignored.Category = "other-category");
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { hash });
+        DownloadCheckResult result = lookup.Result;
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TorrentIgnoredByTag_ReturnsIgnoredResult()
+    {
+        const string hash = "test-hash";
+        const string tag = "ignored-tag";
+        QBitService sut = _fixture.CreateSut();
+        ArrangeTorrent(hash, ignored => ignored.Tags = new List<string> { tag }.AsReadOnly());
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { tag });
+        DownloadCheckResult result = lookup.Result;
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TorrentIgnoredByTrackerDomain_ReturnsIgnoredResult()
+    {
+        const string hash = "test-hash";
+        const string trackerDomain = "tracker.example.com";
+        QBitService sut = _fixture.CreateSut();
+        ArrangeTorrent(hash, ignoreTrackers: false);
+
+        _fixture.ClientWrapper
+            .GetTorrentTrackersAsync(hash)
+            .Returns(new[] { new TorrentTracker { Url = $"https://{trackerDomain}/announce" } });
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, new[] { trackerDomain });
+        DownloadCheckResult result = lookup.Result;
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+    }
+
+    private void ArrangeTorrent(string hash, Action<TorrentInfo>? configure = null, bool ignoreTrackers = true)
+    {
+        TorrentInfo torrentInfo = new()
+        {
+            Hash = hash,
+            Name = "Test Torrent",
+            State = TorrentState.Downloading
+        };
+        configure?.Invoke(torrentInfo);
+
+        _fixture.ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+            .Returns(new[] { torrentInfo });
+
+        if (ignoreTrackers)
+        {
+            _fixture.ClientWrapper
+                .GetTorrentTrackersAsync(hash)
+                .Returns(Array.Empty<TorrentTracker>());
+        }
+
+        _fixture.ClientWrapper
+            .GetTorrentPropertiesAsync(hash)
+            .Returns(new TorrentProperties
+            {
+                AdditionalData = new Dictionary<string, JToken>
+                {
+                    { "is_private", JToken.FromObject(false) }
+                }
+            });
     }
 
     [Fact]

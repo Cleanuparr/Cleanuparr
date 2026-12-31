@@ -46,6 +46,7 @@ public class FindQueueItemAsync_IgnoredDownloadScenarios : UTorrentServiceTests
         DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
     }
 
@@ -85,6 +86,7 @@ public class FindQueueItemAsync_IgnoredDownloadScenarios : UTorrentServiceTests
         DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
     }
 
@@ -123,6 +125,7 @@ public class FindQueueItemAsync_IgnoredDownloadScenarios : UTorrentServiceTests
         DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
     }
 }

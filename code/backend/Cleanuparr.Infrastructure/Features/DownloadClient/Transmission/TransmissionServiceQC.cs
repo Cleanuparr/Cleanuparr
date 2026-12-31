@@ -29,6 +29,7 @@ public partial class TransmissionService
 
         if (torrent.IsIgnored(ignoredDownloads))
         {
+            result.IsIgnored = true;
             _logger.LogInformation("skip | download is ignored | {Name}", torrent.Name);
             return new DecidedLookup(result);
         }

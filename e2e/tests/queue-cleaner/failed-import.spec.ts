@@ -1,6 +1,7 @@
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
-import type { WireMockClient } from '../helpers/mocks';
+import { ArrStubs } from '../helpers/mocks';
+import type { MockServers, WireMockClient } from '../helpers/mocks';
 import {
   cleanupQueueCheckEnvironment,
   eventsFor,
@@ -19,12 +20,12 @@ let baselineSonarrStrikes: number;
 let token: string;
 let admin: CleanuparrApi;
 
-async function setQueueCleaner(failedImport: Record<string, unknown>): Promise<void> {
+async function setQueueCleaner(failedImport: Record<string, unknown>, ignoredDownloads: string[] = []): Promise<void> {
   const res = await admin.queueCleaner.updateConfig({
     ...baselineQc,
     cronExpression: farFutureCron(),
     useAdvancedScheduling: true,
-    ignoredDownloads: [],
+    ignoredDownloads,
     processNoContentId: false,
     downloadingMetadataMaxStrikes: 0,
     failedImport: {
@@ -61,6 +62,31 @@ function failedImportRecord(
     statusMessages: [{ title, messages: ['Unable to import automatically'] }],
     ...overrides,
   };
+}
+
+function importCandidate(downloadId: string): Record<string, unknown> {
+  return {
+    id: 1,
+    path: '/downloads/ignored-failed-import.mkv',
+    relativePath: 'ignored-failed-import.mkv',
+    folderName: null,
+    downloadId,
+    indexerFlags: 0,
+    releaseType: 'singleEpisode',
+    quality: { quality: { id: 3, name: 'WEBDL-1080p' }, revision: { version: 1, real: 0 } },
+    languages: [{ id: 1, name: 'English' }],
+    series: { id: 9 },
+    episodes: [{ id: 91 }],
+    rejections: [{ reason: 'Unable to determine if file is a sample', type: 'permanent' }],
+  };
+}
+
+async function manualImportCommands(mocks: MockServers, downloadId: string): Promise<Array<Record<string, any>>> {
+  const requests = await mocks.arr.findRequests({ method: 'POST', urlPath: '/api/v3/command' });
+  return requests
+    .map((request) => (request.body ? JSON.parse(request.body) : {}))
+    .filter((body) => body.Name === 'ManualImport')
+    .filter((body) => (body.Files ?? []).some((file: Record<string, any>) => file.DownloadId === downloadId));
 }
 
 async function torrentDeleteRequests(mocks: { downloadClient: WireMockClient }): Promise<number> {
@@ -206,5 +232,77 @@ test.describe.serial('Queue Cleaner failed imports', () => {
         timeout: 30_000,
       })
       .toBe(true);
+  });
+
+  test('ignored category is never struck or removed for a failed import', async ({ api, mocks }) => {
+    const ignoredHash = uniqueHash();
+    const controlHash = uniqueHash();
+    const category = `ignored-strikes-${Date.now()}`;
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash: ignoredHash, name: 'ignored-strikes', progress: 0.5, category },
+      { hash: controlHash, name: 'control-strikes', progress: 0.5 },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7051, 'ignored-strikes', ignoredHash),
+      failedImportRecord(7052, 'control-strikes', controlHash),
+    ]);
+    await setQueueCleaner({}, [category]);
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+    await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
+    await expect
+      .poll(async () => (await queueDeletes(mocks.arr)).some((call) => call.id === 7052), {
+        message: 'the control download was not removed at the strike limit',
+        timeout: 30_000,
+      })
+      .toBe(true);
+
+    expect(await eventsFor(api, 'FailedImportStrike', ignoredHash), 'an ignored download must not be struck').toHaveLength(0);
+    expect((await queueDeletes(mocks.arr)).some((call) => call.id === 7051), 'an ignored download must not be removed').toBe(false);
+  });
+
+  test('ignored category suppresses force import until the ignore entry is removed', async ({ api, mocks }) => {
+    const hash = uniqueHash();
+    const category = `ignored-failed-${Date.now()}`;
+
+    await stubQbitMock(mocks.downloadClient, [
+      { hash, name: 'ignored-failed-import', progress: 0.5, category },
+    ]);
+    await stubArrQueue(mocks, [
+      failedImportRecord(7041, 'ignored-failed-import', hash, {
+        trackedDownloadState: 'importBlocked',
+        statusMessages: [{ title: 'ignored-failed-import.mkv', messages: ['Unable to determine if file is a sample'] }],
+      }),
+    ]);
+    await mocks.arr.stubMany([
+      ArrStubs.arrManualImportStub(hash, [importCandidate(hash)]),
+      ArrStubs.arrCommandListStub([]),
+      ArrStubs.arrCommandTriggerStub(),
+    ]);
+
+    const failedImport = { maxStrikes: 3, forceImport: true, forceImportMaxTries: 3 };
+    await setQueueCleaner(failedImport, [category]);
+
+    for (let run = 0; run < 3; run++) {
+      await runJob(token, 'QueueCleaner');
+    }
+
+    expect(await manualImportCommands(mocks, hash), 'an ignored download must not be force imported').toHaveLength(0);
+
+    await setQueueCleaner(failedImport, []);
+
+    await expect
+      .poll(async () => {
+        await runJob(token, 'QueueCleaner');
+        return (await manualImportCommands(mocks, hash)).length;
+      }, {
+        message: 'the download was never force imported after the ignore entry was removed',
+        timeout: 60_000,
+        intervals: [2_000],
+      })
+      .toBeGreaterThan(0);
   });
 });

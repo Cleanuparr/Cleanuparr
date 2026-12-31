@@ -20,6 +20,11 @@ public sealed record DownloadCheckResult
     public bool Found { get; set; }
 
     /// <summary>
+    /// True if the download matches an ignored pattern; otherwise false.
+    /// </summary>
+    public bool IsIgnored { get; set; }
+
+    /// <summary>
     /// True if the download should be deleted from the client; otherwise false.
     /// </summary>
     public bool DeleteFromClient { get; set; }

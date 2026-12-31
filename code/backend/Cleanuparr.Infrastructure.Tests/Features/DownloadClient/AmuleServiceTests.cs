@@ -246,6 +246,25 @@ public class AmuleServiceTests : IDisposable
 
         lookup.ShouldBeOfType<DecidedLookup>();
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ShouldRemove_IgnoredByCategory_IsFoundButNotEvaluated()
+    {
+        _fixture.ClientWrapper.GetDownloadsAsync().Returns([AmuleTestData.Download(categoryIndex: 1)]);
+        _fixture.ClientWrapper.GetCategoriesAsync().Returns([
+            AmuleTestData.Category(0, "Default", "/downloads/incoming"),
+            AmuleTestData.Category(1, "ignored-category", "/downloads/ignored"),
+        ]);
+
+        QueueItemLookup lookup = await _fixture.CreateSut().FindQueueItemAsync(AmuleTestData.Hash, ["ignored-category"]);
+        DownloadCheckResult result = lookup.Result;
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
     }
 

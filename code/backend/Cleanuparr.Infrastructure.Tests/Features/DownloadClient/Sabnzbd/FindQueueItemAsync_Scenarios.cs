@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Entities.Sabnzbd;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
+using Cleanuparr.Infrastructure.Features.DownloadClient.Sabnzbd;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -195,7 +196,29 @@ public class FindQueueItemAsync_Scenarios : SabnzbdServiceTests
         DownloadCheckResult result = lookup.Result;
 
         result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
         result.ShouldRemove.ShouldBeFalse();
         _fixture.Logger.HasLogContainingAtLeastOnce(LogLevel.Information, "download is ignored").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task IgnoredByCategory_ReturnsFoundButNotRemoved()
+    {
+        const string nzoId = "SABnzbd_nzo_ignored_category";
+        const string category = "ignored-category";
+        SabnzbdService sut = _fixture.CreateSut();
+
+        _fixture.ClientWrapper.GetQueueAsync(nzoId).Returns(new SabnzbdQueueData
+        {
+            Slots = [new SabnzbdQueueSlot { NzoId = nzoId, Filename = "Ignored.Release", Status = "Downloading", Category = category, Mb = 100, MbLeft = 50 }]
+        });
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(nzoId, [category]);
+        lookup.ShouldBeOfType<DecidedLookup>();
+        DownloadCheckResult result = lookup.Result;
+
+        result.Found.ShouldBeTrue();
+        result.IsIgnored.ShouldBeTrue();
+        result.ShouldRemove.ShouldBeFalse();
     }
 }
