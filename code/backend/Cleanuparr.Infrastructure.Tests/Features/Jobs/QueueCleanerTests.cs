@@ -1342,6 +1342,70 @@ public class QueueCleanerTests : IDisposable
         r.DeleteReason.ShouldBe(DeleteReason.FailedImport);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task ProcessInstanceAsync_PrivateFailedImport_RemoveFromClientFollowsDeletePrivate(bool deletePrivate, bool expectedRemoveFromClient)
+    {
+        // Arrange
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+
+        QueueCleanerConfig queueCleanerConfig = _fixture.DataContext.QueueCleanerConfigs.First();
+        queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { DeletePrivate = deletePrivate, ChangeCategory = false };
+        _fixture.DataContext.SaveChanges();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        mockArrClient.IsRecordValid(Arg.Any<QueueRecord>()).Returns(true);
+        mockArrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
+        mockArrClient.ShouldRemoveFromQueue(
+            Arg.Any<InstanceType>(),
+            Arg.Any<QueueRecord>(),
+            Arg.Any<bool>(),
+            Arg.Any<short>()
+        ).Returns(true);
+
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Sonarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        QueueRecord queueRecord = new()
+        {
+            Id = 1,
+            DownloadId = "private-failed-import",
+            Title = "Private Failed Import",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 1
+        };
+
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .Returns([queueRecord]);
+
+        IMockDownloadService mockDownloadService = _fixture.CreateMockDownloadService();
+        mockDownloadService
+            .FindQueueItemAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyList<string>>()
+            )
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false, IsPrivate = true }));
+
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(mockDownloadService);
+
+        QueueCleanerJob sut = CreateSut();
+
+        // Act
+        await sut.ExecuteAsync();
+
+        // Assert
+        QueueItemRemoveRequest r = _fixture.RemovalQueue.ShouldHaveSingle();
+        r.DeleteReason.ShouldBe(DeleteReason.FailedImport);
+        r.ArrTarget().RemoveFromClient.ShouldBe(expectedRemoveFromClient);
+    }
+
     [Fact]
     public async Task ProcessInstanceAsync_SkipsItem_WhenMissingContentId_AndProcessNoContentIdIsFalse()
     {
@@ -2022,11 +2086,7 @@ public class QueueCleanerTests : IDisposable
         TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
 
         var queueCleanerConfig = _fixture.DataContext.QueueCleanerConfigs.First();
-        // Set DeletePrivate = true so RemoveFromClient would be true without the ChangeCategory override.
-        // This makes the RemoveFromClient == false assertion below conclusive.
         queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { ChangeCategory = true, DeletePrivate = false };
-        // The gate prevents both flags being true at once; DeletePrivate stays false here, and
-        // IsPrivate=false from the mock makes removeFromClient resolve to !changeCategory.
         _fixture.DataContext.SaveChanges();
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -2063,9 +2123,7 @@ public class QueueCleanerTests : IDisposable
                 Arg.Any<string>(),
                 Arg.Any<List<string>>()
             )
-            // IsPrivate=false ensures the failed-import path computes
-            // removeFromClient = !changeCategory && (!IsPrivate || DeletePrivate) = !changeCategory && true.
-            // So RemoveFromClient == false in the assertion is only satisfiable due to changeCategory=true.
+            // IsPrivate=false makes removeFromClient resolve to !changeCategory.
             .Returns(new DecidedLookup(new DownloadCheckResult { Found = true, ShouldRemove = false, IsPrivate = false }));
 
         _fixture.DownloadServiceFactory
