@@ -103,7 +103,8 @@ public sealed class QueueTrackerRequestTests
         QueueItemLookup lookup = await sut.FindQueueItemAsync(Hash, Array.Empty<string>());
 
         lookup.ShouldBeOfType<DecidedLookup>();
-        lookup.Result.Found.ShouldBeTrue();
+        lookup.Result.Found.ShouldBeFalse();
+        lookup.Result.Item.ShouldBeNull();
         lookup.Result.IsPrivate.ShouldBe(isPrivate);
         lookup.Result.ShouldRemove.ShouldBeFalse();
         lookup.Result.DeleteReason.ShouldBe(DeleteReason.None);
@@ -137,8 +138,8 @@ public sealed class QueueTrackerRequestTests
         QueueItemLookup lookup = await sut.FindQueueItemAsync(Hash, ["other-category"]);
 
         lookup.ShouldBeOfType<DecidedLookup>();
-        lookup.Result.Found.ShouldBeTrue();
-        lookup.Result.Item.ShouldNotBeNull().DownloadId.ShouldBe(Hash);
+        lookup.Result.Found.ShouldBeFalse();
+        lookup.Result.Item.ShouldBeNull();
         lookup.Result.IsPrivate.ShouldBe(isPrivate);
         lookup.Result.ShouldRemove.ShouldBeFalse();
         await fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
