@@ -45,41 +45,42 @@ public sealed class UTorrentContractFixture : IAsyncLifetime
                 .Build();
 
             await _container.StartAsync();
-
-            DownloadClientConfig config = new()
-            {
-                Name = "utorrent-contract",
-                TypeName = DownloadClientTypeName.uTorrent,
-                Type = DownloadClientType.Torrent,
-                Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}"),
-                Username = "admin",
-                Password = string.Empty
-            };
-
-            _http = new HttpClient();
-            _cache = new MemoryCache(new MemoryCacheOptions());
-            ILoggerFactory loggerFactory = NullLoggerFactory.Instance;
-            UTorrentHttpService httpService = new(_http, config, loggerFactory.CreateLogger<UTorrentHttpService>());
-            UTorrentAuthenticator authenticator = new(
-                _cache,
-                httpService,
-                config,
-                loggerFactory.CreateLogger<UTorrentAuthenticator>(),
-                TimeProvider.System);
-            UTorrentResponseParser responseParser = new(loggerFactory.CreateLogger<UTorrentResponseParser>());
-            Client = new UTorrentClient(
-                config,
-                authenticator,
-                httpService,
-                responseParser,
-                loggerFactory.CreateLogger<UTorrentClient>());
-
-            await WaitForLoginAsync();
         }
         catch (Exception exception)
         {
             UnavailableReason = $"Docker or uTorrent is unavailable: {exception.Message}";
+            return;
         }
+
+        DownloadClientConfig config = new()
+        {
+            Name = "utorrent-contract",
+            TypeName = DownloadClientTypeName.uTorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}"),
+            Username = "admin",
+            Password = string.Empty
+        };
+
+        _http = new HttpClient();
+        _cache = new MemoryCache(new MemoryCacheOptions());
+        ILoggerFactory loggerFactory = NullLoggerFactory.Instance;
+        UTorrentHttpService httpService = new(_http, config, loggerFactory.CreateLogger<UTorrentHttpService>());
+        UTorrentAuthenticator authenticator = new(
+            _cache,
+            httpService,
+            config,
+            loggerFactory.CreateLogger<UTorrentAuthenticator>(),
+            TimeProvider.System);
+        UTorrentResponseParser responseParser = new(loggerFactory.CreateLogger<UTorrentResponseParser>());
+        Client = new UTorrentClient(
+            config,
+            authenticator,
+            httpService,
+            responseParser,
+            loggerFactory.CreateLogger<UTorrentClient>());
+
+        await WaitForLoginAsync();
     }
 
     private async Task WaitForLoginAsync()

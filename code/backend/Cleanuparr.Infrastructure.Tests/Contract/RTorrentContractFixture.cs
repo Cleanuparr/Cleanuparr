@@ -38,24 +38,25 @@ public sealed class RTorrentContractFixture : IAsyncLifetime
                 .Build();
 
             await _container.StartAsync();
-
-            DownloadClientConfig config = new()
-            {
-                Name = "rtorrent-contract",
-                TypeName = DownloadClientTypeName.rTorrent,
-                Type = DownloadClientType.Torrent,
-                Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}/RPC2")
-            };
-
-            _http = new HttpClient();
-            Client = new RTorrentClient(config, _http);
-
-            await WaitForRpcAsync();
         }
         catch (Exception exception)
         {
             UnavailableReason = $"Docker or rTorrent is unavailable: {exception.Message}";
+            return;
         }
+
+        DownloadClientConfig config = new()
+        {
+            Name = "rtorrent-contract",
+            TypeName = DownloadClientTypeName.rTorrent,
+            Type = DownloadClientType.Torrent,
+            Host = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(WebPort)}/RPC2")
+        };
+
+        _http = new HttpClient();
+        Client = new RTorrentClient(config, _http);
+
+        await WaitForRpcAsync();
     }
 
     private async Task WaitForRpcAsync()
