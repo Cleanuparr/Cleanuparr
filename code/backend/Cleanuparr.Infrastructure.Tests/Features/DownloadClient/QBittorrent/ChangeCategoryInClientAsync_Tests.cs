@@ -12,6 +12,7 @@ public class ChangeCategoryInClientAsync_Tests : QBitServiceDCTests
 {
     public ChangeCategoryInClientAsync_Tests(QBitServiceFixture fixture) : base(fixture)
     {
+        _fixture.SetupExistingTorrent("hash1");
     }
 
     [Fact]

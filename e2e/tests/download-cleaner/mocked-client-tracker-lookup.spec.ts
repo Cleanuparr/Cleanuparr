@@ -247,6 +247,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
     expect(await dlc.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/trackers' })).toHaveLength(0);
     const deletes = await dlc.findRequests({ method: 'POST', urlPath: '/api/v2/torrents/delete' });
     expect(deletes.some((request) => (request.body ?? '').includes(hash))).toBe(true);
+    expect(await dlc.findRequests({ method: 'GET', urlPath: '/api/v2/torrents/files' })).toHaveLength(0);
   });
 
   test('qBittorrent: seeding rule with a tracker pattern requests trackers', async () => {

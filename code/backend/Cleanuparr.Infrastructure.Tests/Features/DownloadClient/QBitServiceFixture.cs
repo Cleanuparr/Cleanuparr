@@ -13,6 +13,7 @@ using Cleanuparr.Persistence.Models.Configuration;
 using Microsoft.Extensions.Logging;
 using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using NSubstitute;
+using QBittorrent.Client;
 
 namespace Cleanuparr.Infrastructure.Tests.Features.DownloadClient;
 
@@ -90,6 +91,13 @@ public class QBitServiceFixture : IDisposable
             config,
             ClientWrapper
         );
+    }
+
+    public void SetupExistingTorrent(string hash)
+    {
+        ClientWrapper
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(hash)))
+            .Returns([new TorrentInfo { Hash = hash }]);
     }
 
     public void ResetMocks()

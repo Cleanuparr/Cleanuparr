@@ -291,7 +291,8 @@ public sealed class DownloadCleanerTrackerRequestsTests : IDisposable
         QBitServiceFixture qbitFixture = new();
         qbitFixture.ClientWrapper.LoginAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(Task.CompletedTask);
         qbitFixture.ClientWrapper
-            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q =>
+                q.Filter == TorrentListFilter.Completed || (q.Hashes != null && q.Hashes.Contains(Hash))))
             .Returns(
             [
                 new TorrentInfo

@@ -187,8 +187,8 @@ public partial class QBitService
     private async Task EnsureTorrentExistsAsync(string hash)
     {
         // qBittorrent answers a write for a torrent it no longer has with success.
-        IReadOnlyList<TorrentContent>? files = await _client.GetTorrentContentsAsync(hash);
-        if (files is null)
+        IReadOnlyList<TorrentInfo>? torrents = await _client.GetTorrentListAsync(new TorrentListQuery { Hashes = [hash] });
+        if (torrents is null or { Count: 0 })
         {
             throw new DownloadNotFoundException($"torrent no longer exists in the download client: {hash}");
         }

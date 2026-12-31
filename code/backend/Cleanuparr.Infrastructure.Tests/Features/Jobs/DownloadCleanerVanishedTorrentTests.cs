@@ -102,11 +102,11 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Filter == TorrentListFilter.Completed))
             .Returns([vanished, live]);
         fixture.ClientWrapper
-            .GetTorrentContentsAsync(VanishedHash)
-            .Returns((IReadOnlyList<TorrentContent>?)null);
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(VanishedHash)))
+            .Returns([]);
         fixture.ClientWrapper
-            .GetTorrentContentsAsync(LiveHash)
-            .Returns(Array.Empty<TorrentContent>());
+            .GetTorrentListAsync(Arg.Is<TorrentListQuery>(q => q.Hashes != null && q.Hashes.Contains(LiveHash)))
+            .Returns([live]);
         fixture.ClientWrapper.LoginAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(Task.CompletedTask);
         return fixture;
     }
@@ -142,6 +142,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<bool>());
         await qbitFixture.ClientWrapper.Received(1)
             .DeleteAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), Arg.Any<bool>());
+        await qbitFixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
         await _fixture.EventPublisher.Received(1)
             .PublishDownloadCleaned(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
     }
@@ -170,6 +171,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             .PauseAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)));
         await qbitFixture.ClientWrapper.Received(1)
             .PauseAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)));
+        await qbitFixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
         await _fixture.EventPublisher.Received(1)
             .PublishDownloadStopped(Arg.Any<double>(), Arg.Any<TimeSpan>(), "completed", CleanReason.MaxRatioReached);
     }
@@ -182,8 +184,8 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         AllowDryRunWrites();
         QBitServiceFixture qbitFixture = CreateQBitFixture();
         qbitFixture.ClientWrapper
-            .GetTorrentContentsAsync(VanishedHash)
-            .Returns(Array.Empty<TorrentContent>(), (IReadOnlyList<TorrentContent>?)null);
+            .GetTorrentContentsAsync(Arg.Any<string>())
+            .Returns(Array.Empty<TorrentContent>());
         QBitService service = qbitFixture.CreateSut(client);
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
 
@@ -196,6 +198,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>());
         await qbitFixture.ClientWrapper.Received(1)
             .SetTorrentCategoryAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
+        await qbitFixture.ClientWrapper.Received(1).GetTorrentContentsAsync(LiveHash);
         await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", false);
     }
 
@@ -207,8 +210,8 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
         AllowDryRunWrites();
         QBitServiceFixture qbitFixture = CreateQBitFixture();
         qbitFixture.ClientWrapper
-            .GetTorrentContentsAsync(VanishedHash)
-            .Returns(Array.Empty<TorrentContent>(), (IReadOnlyList<TorrentContent>?)null);
+            .GetTorrentContentsAsync(Arg.Any<string>())
+            .Returns(Array.Empty<TorrentContent>());
         QBitService service = qbitFixture.CreateSut(client);
         _fixture.DownloadServiceFactory.GetDownloadService(Arg.Any<DownloadClientConfig>()).Returns(service);
 
@@ -221,6 +224,7 @@ public sealed class DownloadCleanerVanishedTorrentTests : IDisposable
             .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(VanishedHash)), Arg.Any<string>());
         await qbitFixture.ClientWrapper.Received(1)
             .AddTorrentTagAsync(Arg.Is<IEnumerable<string>>(h => h.Contains(LiveHash)), "unlinked");
+        await qbitFixture.ClientWrapper.Received(1).GetTorrentContentsAsync(LiveHash);
         await _fixture.EventPublisher.Received(1).PublishCategoryChanged("completed", "unlinked", true);
     }
 
