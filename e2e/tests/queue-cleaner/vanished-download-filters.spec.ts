@@ -151,11 +151,11 @@ function xmlMethodStub(method: string, valueXml: string, hash?: string): Mapping
   };
 }
 
-function rTorrentTorrentStub(hash: string): Mapping {
+function rTorrentTorrentStub(hash: string, isPrivate = false): Mapping {
   const fields: Array<[string, string | number]> = [
     ['d.hash', hash],
     ['d.name', `rtorrent-${hash.slice(0, 6)}`],
-    ['d.is_private', 0],
+    ['d.is_private', isPrivate ? 1 : 0],
     ['d.size_bytes', 100_000],
     ['d.completed_bytes', 50_000],
     ['d.down.rate', 1024],
@@ -375,7 +375,7 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 8111)).toBe(false);
   });
 
-  test('rTorrent: skipped download vanishes before its tracker request while control is struck', async ({ api, mocks }) => {
+  test('rTorrent: private download that vanishes before its tracker request stays protected', async ({ api, mocks }) => {
     test.setTimeout(120_000);
     const vanishedHash = uniqueHash();
     const controlHash = uniqueHash();
@@ -391,7 +391,7 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
     });
 
     await mocks.downloadClient.stubMany([
-      rTorrentTorrentStub(vanishedHash.toUpperCase()),
+      rTorrentTorrentStub(vanishedHash.toUpperCase(), true),
       rTorrentTorrentStub(controlHash.toUpperCase()),
       rTorrentFaultStub('t.multicall', vanishedHash.toUpperCase()),
       xmlMethodStub('t.multicall', '<value><array><data></data></array></value>', controlHash.toUpperCase()),
@@ -400,7 +400,7 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
       failedImportRecord(8113, 'rtorrent-vanished-trackers', vanishedHash),
       failedImportRecord(8114, 'rtorrent-vanished-trackers-control', controlHash),
     ]);
-    await setQueueCleaner({ skipIfNotFoundInClient: true });
+    await setQueueCleaner({ skipIfNotFoundInClient: false, ignorePrivate: true });
     await admin.queueCleaner.patch({ ignoredDownloads: ['an-unused-category'] });
 
     for (let run = 0; run < 3; run++) {
@@ -408,7 +408,7 @@ test.describe.serial('Queue Cleaner vanished downloads in Deluge, rTorrent and u
     }
     await waitForEventCount(api, 'FailedImportStrike', controlHash, 3);
 
-    expect(await eventsFor(api, 'FailedImportStrike', vanishedHash), 'a vanished rTorrent download must be skipped')
+    expect(await eventsFor(api, 'FailedImportStrike', vanishedHash), 'a vanished private rTorrent download must not be struck')
       .toHaveLength(0);
     expect((await queueDeletes(mocks.arr)).some((call) => call.id === 8113)).toBe(false);
   });
