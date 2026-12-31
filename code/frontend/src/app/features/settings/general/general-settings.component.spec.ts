@@ -433,7 +433,7 @@ describe('GeneralSettingsComponent', () => {
     expect(note().textContent).not.toContain('Takes effect when you save');
   });
 
-  it('keeps both safety sentences in one text element while a change is pending', () => {
+  it('keeps both safety sentences in one text element with a space between them while a change is pending', () => {
     const { fixture, component } = setup();
 
     component.genForm.dryRun().value.set(false);
@@ -445,7 +445,8 @@ describe('GeneralSettingsComponent', () => {
     ) as HTMLElement[];
 
     expect(textElements).toHaveLength(1);
-    expect(textElements[0].textContent).toContain('Dry run is off');
-    expect(textElements[0].textContent).toContain('Takes effect when you save');
+    expect(textElements[0].textContent).toContain(
+      'Dry run is off. Cleanuparr removes downloads for real when a rule matches. Takes effect when you save.',
+    );
   });
 });
