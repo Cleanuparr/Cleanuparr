@@ -25,9 +25,16 @@ public partial class RTorrentService
         result.Found = true;
         SetDownloadClientContext();
 
-        List<string> trackers = ignoredDownloads.Count > 0
-            ? await _client.GetTrackersAsync(downloadId) ?? []
+        List<string>? trackers = ignoredDownloads.Count > 0
+            ? await _client.GetTrackersAsync(downloadId)
             : [];
+
+        if (trackers is null)
+        {
+            _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", download.Name);
+            return new DecidedFileBlocking(new BlockFilesResult { IsPrivate = result.IsPrivate });
+        }
+
         var torrentWrapper = new RTorrentItemWrapper(download, trackers, _timeProvider, _downloadClientConfig.UseFloodTags);
         result.Item = torrentWrapper;
 

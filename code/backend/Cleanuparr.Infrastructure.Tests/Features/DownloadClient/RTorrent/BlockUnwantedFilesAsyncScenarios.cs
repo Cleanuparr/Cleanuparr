@@ -55,6 +55,22 @@ public class BlockUnwantedFilesAsyncScenarios : RTorrentServiceTests
     }
 
     [Fact]
+    public async Task TorrentGoneBeforeItsTrackers_ReturnsNotFoundWithPrivateFlag()
+    {
+        const string hash = "GONE-HASH";
+        RTorrentService sut = _fixture.CreateSut();
+        _fixture.ClientWrapper.GetTorrentAsync(hash).Returns(MakeDownload(hash, isPrivate: true));
+        _fixture.ClientWrapper.GetTrackersAsync(hash).Returns((List<string>?)null);
+
+        FileBlockingLookup lookup = await sut.FindForFileBlockingAsync(hash, ["other-category"]);
+
+        lookup.ShouldBeOfType<DecidedFileBlocking>();
+        lookup.Result.Found.ShouldBeFalse();
+        lookup.Result.Item.ShouldBeNull();
+        lookup.Result.IsPrivate.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task AllFilesAreMalware_MarksForRemoval_WithAllFilesBlockedReason()
     {
         const string hash = "ALL-MALWARE-HASH";
