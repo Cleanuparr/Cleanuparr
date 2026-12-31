@@ -12,7 +12,7 @@ import {
 } from '../helpers/app-api';
 import { addSeedingRule, deleteClient, requireOk, runCleanup } from '../helpers/download-cleaner';
 import { WireMockClient, type Mapping } from '../helpers/mocks/wiremock-client';
-import { TEST_CONFIG } from '../helpers/test-config';
+import { TEST_CONFIG, farFutureCron } from '../helpers/test-config';
 
 function qbitTorrent(hash: string, category: string): Record<string, unknown> {
   return {
@@ -142,7 +142,7 @@ test.describe.serial('Download Cleaner tracker lookup requirements', () => {
     await requireOk(
       updateDownloadCleanerConfig(token, {
         enabled: true,
-        cronExpression: '0 0 0 1 1 ?',
+        cronExpression: farFutureCron(),
         useAdvancedScheduling: true,
         ignoredDownloads,
       }),
