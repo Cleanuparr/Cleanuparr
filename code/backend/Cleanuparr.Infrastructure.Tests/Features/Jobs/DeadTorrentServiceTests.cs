@@ -1,15 +1,19 @@
 using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Events.Interfaces;
 using Cleanuparr.Infrastructure.Features.DownloadCleaner.Services;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.ItemStriker;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration;
 using Cleanuparr.Persistence.Models.Configuration.DownloadCleaner;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 
@@ -153,6 +157,26 @@ public sealed class DeadTorrentServiceTests : IDisposable
         await ProcessAsync(_downloadService, downloads);
 
         await _categoryChangeService.Received(1).ChangeCategoryAsync(_downloadService, torrent, "cleanuparr-dead", false);
+    }
+
+    [Fact]
+    public async Task ChangeCategoryThrowsNotFound_SkipsTorrent_AndMovesNext()
+    {
+        AddConfig();
+        _striker.StrikeAndCheckLimit(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ushort>(), StrikeType.DeadTorrent)
+            .Returns(true);
+        ITorrentItemWrapper vanished = CreateTorrent("hash1", "movies", 0);
+        ITorrentItemWrapper next = CreateTorrent("hash2", "movies", 0);
+        _downloadService
+            .ChangeCategoryInClientAsync(vanished, Arg.Any<string>(), Arg.Any<bool>())
+            .ThrowsAsync(new DownloadNotFoundException("hash1"));
+        IEventPublisher eventPublisher = Substitute.For<IEventPublisher>();
+        DeadTorrentService sut = new(_logger, _timeProvider, _striker, new CategoryChangeService(new PassThroughDryRunInterceptor(), eventPublisher));
+
+        await sut.ProcessAsync(_downloadService, [vanished, next], await _dataContext.LoadSettingsAsync(_downloadService));
+
+        await _downloadService.Received(1).ChangeCategoryInClientAsync(next, "cleanuparr-dead", false);
+        await eventPublisher.Received(1).PublishCategoryChanged("movies", "cleanuparr-dead", false);
     }
 
     [Fact]
