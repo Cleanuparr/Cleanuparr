@@ -15,6 +15,11 @@
   padding: 0;
   list-style: none;
 
+  // 32px rows plus this gap leave room for 44px targets
+  @include touch {
+    row-gap: var(--space-3);
+  }
+
   &__clear {
     display: flex;
     align-items: center;
@@ -72,6 +77,7 @@
     // 24px button plus 10px of reach on each side makes a 44px target
     @include touch {
       position: relative;
+      margin-left: calc(10px - var(--space-1));
 
       &::after {
         content: '';
