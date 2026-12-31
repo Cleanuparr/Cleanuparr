@@ -1,4 +1,6 @@
+using Cleanuparr.Domain.Entities;
 using Cleanuparr.Domain.Entities.RTorrent.Response;
+using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -135,9 +137,9 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
     [Fact]
     public async Task DoesNotRequestTrackers_WhenTrackersAreNotRequested()
     {
-        var sut = _fixture.CreateSut();
+        RTorrentService sut = _fixture.CreateSut();
 
-        var downloads = new List<RTorrentTorrent>
+        List<RTorrentTorrent> downloads = new()
         {
             new RTorrentTorrent { Hash = "HASH1", Name = "Torrent 1", State = 1, Complete = 1, IsPrivate = 0, Label = "" }
         };
@@ -146,7 +148,7 @@ public class GetSeedingDownloads_Tests : RTorrentServiceDCTests
             .GetAllTorrentsAsync()
             .Returns(downloads);
 
-        var result = await sut.GetSeedingDownloads(false);
+        List<ITorrentItemWrapper> result = await sut.GetSeedingDownloads(false);
 
         result.ShouldHaveSingleItem().TrackerDomains.ShouldBeEmpty();
         await _fixture.ClientWrapper.DidNotReceive().GetTrackersAsync(Arg.Any<string>());
