@@ -152,6 +152,31 @@ public class DelugeClientSerializationTests
         ex.Message.ShouldBe("Not authenticated");
     }
 
+    [Theory]
+    [InlineData("AttributeError: 'NoneType' object has no attribute 'call'")]
+    [InlineData("torrent_id 5a64675bf2d466929fc6a916e3a975fa6940975b not in session.")]
+    [InlineData("KeyError: '5a64675bf2d466929fc6a916e3a975fa6940975b'")]
+    public async Task GetTorrentFiles_WithUnknownHashError_ReturnsNull(string message)
+    {
+        string response = "{\"id\":1,\"result\":null,\"error\":{\"message\":\"" + message.Replace("\"", "\\\"") + "\",\"code\":4}}";
+        (DelugeClient client, _) = CreateClient(response);
+
+        DelugeContents? contents = await client.GetTorrentFiles("5a64675bf2d466929fc6a916e3a975fa6940975b");
+
+        contents.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Control_GetTorrentFiles_WithUnrelatedError_Throws()
+    {
+        (DelugeClient client, _) =
+            CreateClient("""{"id":1,"result":null,"error":{"message":"Not authenticated","code":1}}""");
+
+        DelugeClientException ex = await Should.ThrowAsync<DelugeClientException>(
+            () => client.GetTorrentFiles("5a64675bf2d466929fc6a916e3a975fa6940975b"));
+        ex.Message.ShouldBe("Not authenticated");
+    }
+
     [Fact]
     public async Task GetTorrentFiles_WithNestedDirectory_DeserializesWithoutIndex()
     {

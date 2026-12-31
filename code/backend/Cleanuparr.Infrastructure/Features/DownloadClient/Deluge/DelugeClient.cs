@@ -106,7 +106,7 @@ public sealed class DelugeClient
         }
     }
 
-    private static bool IsTorrentNotFoundError(string? message, string hash)
+    internal static bool IsTorrentNotFoundError(string? message, string hash)
     {
         if (string.IsNullOrEmpty(message))
         {
@@ -131,7 +131,14 @@ public sealed class DelugeClient
 
     public async Task<DelugeContents?> GetTorrentFiles(string hash)
     {
-        return await SendRequest<DelugeContents?>("web.get_torrent_files", hash);
+        try
+        {
+            return await SendRequest<DelugeContents?>("web.get_torrent_files", hash);
+        }
+        catch (DelugeClientException e) when (IsTorrentNotFoundError(e.Message, hash))
+        {
+            return null;
+        }
     }
 
     public async Task ChangeFilesPriority(string hash, List<int> priorities)

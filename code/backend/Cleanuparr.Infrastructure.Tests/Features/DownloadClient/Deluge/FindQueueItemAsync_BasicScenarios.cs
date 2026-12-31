@@ -68,6 +68,82 @@ public class FindQueueItemAsync_BasicScenarios : DelugeServiceTests
         result.DeleteReason.ShouldBe(DeleteReason.None);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentGoneBeforeFiles_WithNullReply_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        var sut = _fixture.CreateSut();
+
+        var downloadStatus = new DownloadStatus
+        {
+            Hash = hash,
+            Name = "Test Torrent",
+            State = DelugeState.Downloading,
+            Private = isPrivate,
+            DownloadSpeed = 1000,
+            Trackers = new List<Tracker>(),
+            DownloadLocation = "/downloads"
+        };
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(downloadStatus);
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns((DelugeContents?)null);
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        DownloadCheckResult result = lookup.Result;
+        result.Found.ShouldBeFalse();
+        result.Item.ShouldBeNull();
+        result.IsPrivate.ShouldBe(isPrivate);
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TorrentGoneBeforeFiles_WithNotFoundError_ReturnsNotFoundWithPrivateFlag(bool isPrivate)
+    {
+        const string hash = "test-hash";
+        var sut = _fixture.CreateSut();
+
+        var downloadStatus = new DownloadStatus
+        {
+            Hash = hash,
+            Name = "Test Torrent",
+            State = DelugeState.Downloading,
+            Private = isPrivate,
+            DownloadSpeed = 1000,
+            Trackers = new List<Tracker>(),
+            DownloadLocation = "/downloads"
+        };
+
+        _fixture.ClientWrapper
+            .GetTorrentStatus(hash)
+            .Returns(downloadStatus);
+
+        _fixture.ClientWrapper
+            .GetTorrentFiles(hash)
+            .Returns<DelugeContents?>(_ => throw new DelugeClientException($"KeyError: '{hash}'"));
+
+        QueueItemLookup lookup = await sut.FindQueueItemAsync(hash, Array.Empty<string>());
+
+        lookup.ShouldBeOfType<DecidedLookup>();
+        DownloadCheckResult result = lookup.Result;
+        result.Found.ShouldBeFalse();
+        result.Item.ShouldBeNull();
+        result.IsPrivate.ShouldBe(isPrivate);
+        result.ShouldRemove.ShouldBeFalse();
+        result.DeleteReason.ShouldBe(DeleteReason.None);
+    }
+
     [Fact]
     public async Task TorrentFound_SetsIsPrivateCorrectly_WhenPrivate()
     {
