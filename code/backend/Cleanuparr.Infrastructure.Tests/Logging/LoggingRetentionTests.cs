@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Cleanuparr.Infrastructure.Tests.Logging;
 
+[Collection(LoggingStateCollection.Name)]
 public sealed class LoggingRetentionTests : IDisposable
 {
     private readonly string _logsPath;
