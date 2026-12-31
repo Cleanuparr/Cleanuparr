@@ -132,7 +132,7 @@
   }
 }
 
-// Action row inside a card or accordion: aligns with the fields above it
+// Action row inside a card or accordion: buttons align with the right edge of the content
 @mixin card-actions {
   display: flex;
   justify-content: flex-end;

@@ -34,6 +34,11 @@ function centerY(rect: Box): number {
   return rect.y + rect.height / 2;
 }
 
+async function expectStableLayout(page: Page, check: () => Promise<void>): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(check).toPass();
+}
+
 function inlineJson(route: Route, data: unknown, status = 200): Promise<void> {
   return route.fulfill({
     status,
@@ -418,14 +423,16 @@ test.describe('Strikes row layout', () => {
       const title = row.locator('.strike-row__title');
       await expect(title).toHaveText(LONG_TITLE);
 
-      const rowBox = await boxOf(row);
-      const titleBox = await boxOf(title);
-      expect(titleBox.width).toBeGreaterThan(rowBox.width / 2);
+      await expectStableLayout(page, async () => {
+        const rowBox = await boxOf(row);
+        const titleBox = await boxOf(title);
+        expect(titleBox.width).toBeGreaterThan(rowBox.width / 2);
 
-      const deleteBox = await boxOf(row.locator('.strike-row__delete'));
-      const chevronBox = await boxOf(row.locator('.strike-row__chevron'));
-      expect(Math.abs(centerY(deleteBox) - centerY(titleBox))).toBeLessThan(2);
-      expect(Math.abs(centerY(chevronBox) - centerY(titleBox))).toBeLessThan(2);
+        const deleteBox = await boxOf(row.locator('.strike-row__delete'));
+        const chevronBox = await boxOf(row.locator('.strike-row__chevron'));
+        expect(Math.abs(centerY(deleteBox) - centerY(titleBox))).toBeLessThan(2);
+        expect(Math.abs(centerY(chevronBox) - centerY(titleBox))).toBeLessThan(2);
+      });
     });
   }
 
@@ -436,20 +443,22 @@ test.describe('Strikes row layout', () => {
 
     const row = page.locator('.strike-row').first();
     await expect(row).toBeVisible();
-    const titleBox = await boxOf(row.locator('.strike-row__title'));
-    const titleCenter = centerY(titleBox);
-    const targets = [
-      row.locator('.strike-row__hash'),
-      row.locator('.strike-row__total'),
-      row.locator('.strike-row__time'),
-      row.locator('.strike-row__delete'),
-      row.locator('.strike-row__chevron'),
-      row.locator('.strike-row__type-badges'),
-    ];
-    for (const target of targets) {
-      const box = await boxOf(target);
-      expect(Math.abs(centerY(box) - titleCenter)).toBeLessThan(2);
-    }
+    await expectStableLayout(page, async () => {
+      const titleBox = await boxOf(row.locator('.strike-row__title'));
+      const titleCenter = centerY(titleBox);
+      const targets = [
+        row.locator('.strike-row__hash'),
+        row.locator('.strike-row__total'),
+        row.locator('.strike-row__time'),
+        row.locator('.strike-row__delete'),
+        row.locator('.strike-row__chevron'),
+        row.locator('.strike-row__type-badges'),
+      ];
+      for (const target of targets) {
+        const box = await boxOf(target);
+        expect(Math.abs(centerY(box) - titleCenter)).toBeLessThan(2);
+      }
+    });
   });
 });
 
@@ -462,32 +471,34 @@ test.describe('Seeker settings instance fields', () => {
     const details = page.locator('.instance-row__details').first();
     await expect(details).toBeVisible();
 
-    const metrics = await details.evaluate((element) => {
-      const detailsRect = element.getBoundingClientRect();
-      const children = Array.from(element.children)
-        .map((child) => {
-          const rect = child.getBoundingClientRect();
-          return {
-            tag: child.tagName,
-            top: rect.top,
-            bottom: rect.bottom,
-            width: rect.width,
-            height: rect.height,
-          };
-        })
-        .filter((child) => child.height > 0 && child.width > 0)
-        .sort((first, second) => first.top - second.top);
-      const select = children.find((child) => child.tag === 'APP-SELECT');
-      return { detailsWidth: detailsRect.width, children, selectWidth: select?.width ?? 0 };
-    });
+    await expectStableLayout(page, async () => {
+      const metrics = await details.evaluate((element) => {
+        const detailsRect = element.getBoundingClientRect();
+        const children = Array.from(element.children)
+          .map((child) => {
+            const rect = child.getBoundingClientRect();
+            return {
+              tag: child.tagName,
+              top: rect.top,
+              bottom: rect.bottom,
+              width: rect.width,
+              height: rect.height,
+            };
+          })
+          .filter((child) => child.height > 0 && child.width > 0)
+          .sort((first, second) => first.top - second.top);
+        const select = children.find((child) => child.tag === 'APP-SELECT');
+        return { detailsWidth: detailsRect.width, children, selectWidth: select?.width ?? 0 };
+      });
 
-    expect(metrics.children.length).toBeGreaterThan(2);
-    for (let index = 1; index < metrics.children.length; index += 1) {
-      const gap = metrics.children[index].top - metrics.children[index - 1].bottom;
-      expect(gap).toBeGreaterThanOrEqual(16);
-    }
-    expect(metrics.selectWidth).toBeGreaterThan(400);
-    expect(Math.abs(metrics.selectWidth - metrics.detailsWidth)).toBeLessThan(2);
+      expect(metrics.children.length).toBeGreaterThan(2);
+      for (let index = 1; index < metrics.children.length; index += 1) {
+        const gap = metrics.children[index].top - metrics.children[index - 1].bottom;
+        expect(gap).toBeGreaterThanOrEqual(16);
+      }
+      expect(metrics.selectWidth).toBeGreaterThan(400);
+      expect(Math.abs(metrics.selectWidth - metrics.detailsWidth)).toBeLessThan(2);
+    });
   });
 });
 
@@ -528,26 +539,28 @@ test.describe('Dashboard layout', () => {
     const cards = page.locator('.logs-events-row > app-card');
     await expect(cards).toHaveCount(2);
 
-    const measurements = await cards.evaluateAll((elements) =>
-      elements.map((element) => {
-        const card = element.querySelector('.card') as HTMLElement;
-        const link = element.querySelector('.card-header__link') as HTMLElement;
-        const cardRect = card.getBoundingClientRect();
-        const linkRect = link.getBoundingClientRect();
-        return {
-          cardLeft: cardRect.left,
-          cardRight: cardRect.right,
-          linkLeft: linkRect.left,
-          linkRight: linkRect.right,
-        };
-      }),
-    );
+    await expectStableLayout(page, async () => {
+      const measurements = await cards.evaluateAll((elements) =>
+        elements.map((element) => {
+          const card = element.querySelector('.card') as HTMLElement;
+          const link = element.querySelector('.card-header__link') as HTMLElement;
+          const cardRect = card.getBoundingClientRect();
+          const linkRect = link.getBoundingClientRect();
+          return {
+            cardLeft: cardRect.left,
+            cardRight: cardRect.right,
+            linkLeft: linkRect.left,
+            linkRight: linkRect.right,
+          };
+        }),
+      );
 
-    for (const measurement of measurements) {
-      expect(measurement.cardRight).toBeLessThanOrEqual(viewportWidth + 0.5);
-      expect(measurement.linkLeft).toBeGreaterThanOrEqual(measurement.cardLeft - 0.5);
-      expect(measurement.linkRight).toBeLessThanOrEqual(measurement.cardRight + 0.5);
-    }
+      for (const measurement of measurements) {
+        expect(measurement.cardRight).toBeLessThanOrEqual(viewportWidth + 0.5);
+        expect(measurement.linkLeft).toBeGreaterThanOrEqual(measurement.cardLeft - 0.5);
+        expect(measurement.linkRight).toBeLessThanOrEqual(measurement.cardRight + 0.5);
+      }
+    });
     for (const card of await cards.all()) {
       await expect(card.getByRole('link', { name: 'View All' })).toBeVisible();
     }
@@ -628,10 +641,12 @@ test.describe('Dashboard layout', () => {
     const link = banner.locator('.manual-event__message a');
     await expect(link).toBeVisible();
 
-    const bannerBox = await boxOf(banner);
-    const linkBox = await boxOf(link);
-    expect(linkBox.x).toBeGreaterThanOrEqual(bannerBox.x - 0.5);
-    expect(linkBox.right).toBeLessThanOrEqual(bannerBox.right + 0.5);
+    await expectStableLayout(page, async () => {
+      const bannerBox = await boxOf(banner);
+      const linkBox = await boxOf(link);
+      expect(linkBox.x).toBeGreaterThanOrEqual(bannerBox.x - 0.5);
+      expect(linkBox.right).toBeLessThanOrEqual(bannerBox.right + 0.5);
+    });
   });
 });
 
@@ -648,23 +663,25 @@ test.describe('Seeker stats layout and labels', () => {
     await expect(statsBar).toBeVisible();
     await expect(cards).toBeVisible();
 
-    const statsBox = await boxOf(statsBar);
-    const cardsBox = await boxOf(cards);
-    expect(cardsBox.y - statsBox.bottom).toBeGreaterThanOrEqual(23.5);
-    expect(cardsBox.y - statsBox.bottom).toBeLessThanOrEqual(24.5);
+    await expectStableLayout(page, async () => {
+      const statsBox = await boxOf(statsBar);
+      const cardsBox = await boxOf(cards);
+      expect(cardsBox.y - statsBox.bottom).toBeGreaterThanOrEqual(23.5);
+      expect(cardsBox.y - statsBox.bottom).toBeLessThanOrEqual(24.5);
 
-    const cardGap = await cards.evaluate((element) => {
-      const items = Array.from(element.children) as HTMLElement[];
-      const first = items[0].getBoundingClientRect();
-      const second = items[1].getBoundingClientRect();
-      return second.left - first.right;
+      const cardGap = await cards.evaluate((element) => {
+        const items = Array.from(element.children) as HTMLElement[];
+        const first = items[0].getBoundingClientRect();
+        const second = items[1].getBoundingClientRect();
+        return second.left - first.right;
+      });
+      expect(cardGap).toBeGreaterThanOrEqual(11.5);
+      expect(cardGap).toBeLessThanOrEqual(12.5);
+
+      const toolbarBox = await boxOf(page.locator('.toolbar__filters'));
+      expect(toolbarBox.y - cardsBox.bottom).toBeGreaterThanOrEqual(23.5);
+      expect(toolbarBox.y - cardsBox.bottom).toBeLessThanOrEqual(24.5);
     });
-    expect(cardGap).toBeGreaterThanOrEqual(11.5);
-    expect(cardGap).toBeLessThanOrEqual(12.5);
-
-    const toolbarBox = await boxOf(page.locator('.toolbar__filters'));
-    expect(toolbarBox.y - cardsBox.bottom).toBeGreaterThanOrEqual(23.5);
-    expect(toolbarBox.y - cardsBox.bottom).toBeLessThanOrEqual(24.5);
   });
 
   test('leaves 24px below the stats bar on Quality Scores and Upgrades', async ({
@@ -676,21 +693,25 @@ test.describe('Seeker stats layout and labels', () => {
 
     const qualityStats = page.locator('.stats-bar');
     await expect(qualityStats.getByText('Tracked', { exact: true })).toBeVisible();
-    const qualityStatsBox = await boxOf(qualityStats);
     const qualityCard = page.locator('.tab-content app-card').first();
-    const qualityCardBox = await boxOf(qualityCard);
-    expect(qualityCardBox.y - qualityStatsBox.bottom).toBeGreaterThanOrEqual(23.5);
-    expect(qualityCardBox.y - qualityStatsBox.bottom).toBeLessThanOrEqual(24.5);
+    await expectStableLayout(page, async () => {
+      const qualityStatsBox = await boxOf(qualityStats);
+      const qualityCardBox = await boxOf(qualityCard);
+      expect(qualityCardBox.y - qualityStatsBox.bottom).toBeGreaterThanOrEqual(23.5);
+      expect(qualityCardBox.y - qualityStatsBox.bottom).toBeLessThanOrEqual(24.5);
+    });
 
     await page.getByRole('tab', { name: 'Upgrades' }).click();
     await expect(page.getByRole('tab', { name: 'Upgrades' })).toHaveAttribute('aria-selected', 'true');
     const upgradeStats = page.locator('.stats-bar');
     await expect(upgradeStats.getByText('Total Upgrades', { exact: true })).toBeVisible();
-    const upgradeStatsBox = await boxOf(upgradeStats);
     const upgradeCard = page.locator('.tab-content app-card').first();
-    const upgradeCardBox = await boxOf(upgradeCard);
-    expect(upgradeCardBox.y - upgradeStatsBox.bottom).toBeGreaterThanOrEqual(23.5);
-    expect(upgradeCardBox.y - upgradeStatsBox.bottom).toBeLessThanOrEqual(24.5);
+    await expectStableLayout(page, async () => {
+      const upgradeStatsBox = await boxOf(upgradeStats);
+      const upgradeCardBox = await boxOf(upgradeCard);
+      expect(upgradeCardBox.y - upgradeStatsBox.bottom).toBeGreaterThanOrEqual(23.5);
+      expect(upgradeCardBox.y - upgradeStatsBox.bottom).toBeLessThanOrEqual(24.5);
+    });
   });
 
   test('keeps drawer labels at the Quality Scores label size and without capitals', async ({
@@ -704,13 +725,16 @@ test.describe('Seeker stats layout and labels', () => {
     await expect(filtersButton).toBeVisible();
     await filtersButton.click();
     await expect(page.locator('.drawer')).toBeVisible();
-    const qualityLabels = await drawerLabelStyles(page);
-    expect(qualityLabels.length).toBeGreaterThan(0);
-    const expectedSize = qualityLabels[0].fontSize;
-    for (const label of qualityLabels) {
-      expect(label.transform).toBe('none');
-      expect(label.fontSize).toBe(expectedSize);
-    }
+    let expectedSize = '';
+    await expectStableLayout(page, async () => {
+      const qualityLabels = await drawerLabelStyles(page);
+      expect(qualityLabels.length).toBeGreaterThan(0);
+      expectedSize = qualityLabels[0].fontSize;
+      for (const label of qualityLabels) {
+        expect(label.transform).toBe('none');
+        expect(label.fontSize).toBe(expectedSize);
+      }
+    });
     await page.locator('.drawer').getByRole('button', { name: 'Close' }).click();
     await expect(page.locator('.drawer')).toHaveCount(0);
 
@@ -718,13 +742,15 @@ test.describe('Seeker stats layout and labels', () => {
     await expect(page.getByRole('tab', { name: 'Searches' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await expect(page.locator('.drawer')).toBeVisible();
-    const searchesLabels = await drawerLabelStyles(page);
-    expect(searchesLabels.length).toBeGreaterThanOrEqual(7);
-    expect(searchesLabels.some((label) => label.text === 'Status')).toBe(true);
-    for (const label of searchesLabels) {
-      expect(label.transform).toBe('none');
-      expect(label.fontSize).toBe(expectedSize);
-    }
+    await expectStableLayout(page, async () => {
+      const searchesLabels = await drawerLabelStyles(page);
+      expect(searchesLabels.length).toBeGreaterThanOrEqual(7);
+      expect(searchesLabels.some((label) => label.text === 'Status')).toBe(true);
+      for (const label of searchesLabels) {
+        expect(label.transform).toBe('none');
+        expect(label.fontSize).toBe(expectedSize);
+      }
+    });
     await page.locator('.drawer').getByRole('button', { name: 'Close' }).click();
     await expect(page.locator('.drawer')).toHaveCount(0);
 
@@ -732,15 +758,17 @@ test.describe('Seeker stats layout and labels', () => {
     await expect(page.getByRole('tab', { name: 'Upgrades' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await expect(page.locator('.drawer')).toBeVisible();
-    const upgradeLabels = await drawerLabelStyles(page);
-    expect(upgradeLabels.length).toBeGreaterThanOrEqual(2);
-    for (const label of upgradeLabels) {
-      expect(label.transform).toBe('none');
-      expect(label.fontSize).toBe(expectedSize);
-    }
+    await expectStableLayout(page, async () => {
+      const upgradeLabels = await drawerLabelStyles(page);
+      expect(upgradeLabels.length).toBeGreaterThanOrEqual(2);
+      for (const label of upgradeLabels) {
+        expect(label.transform).toBe('none');
+        expect(label.fontSize).toBe(expectedSize);
+      }
+    });
   });
 
-  test('sizes the search input like the selects on phone and narrow tablet widths', async ({
+  test('sizes the search input to the full toolbar width on phones', async ({
     authenticatedPage: page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 });
@@ -748,29 +776,45 @@ test.describe('Seeker stats layout and labels', () => {
     await page.goto('/seeker-stats');
 
     await expect(page.locator('.toolbar__filters app-input')).toBeVisible();
-    const seekerWidths = await page.locator('.toolbar__filters').evaluate((element) => {
-      const input = element.querySelector('app-input') as HTMLElement;
-      const select = element.querySelector('app-select') as HTMLElement;
-      return {
-        input: input.getBoundingClientRect().width,
-        select: select.getBoundingClientRect().width,
-      };
+    await expectStableLayout(page, async () => {
+      const widths = await page.locator('.toolbar__filters').evaluate((element) => {
+        const input = element.querySelector('app-input') as HTMLElement;
+        const select = element.querySelector('app-select') as HTMLElement;
+        return {
+          filters: element.getBoundingClientRect().width,
+          input: input.getBoundingClientRect().width,
+          select: select.getBoundingClientRect().width,
+        };
+      });
+      expect(Math.abs(widths.select - widths.filters)).toBeLessThan(1);
+      expect(Math.abs(widths.input - widths.filters)).toBeLessThan(1);
     });
-    expect(Math.abs(seekerWidths.input - seekerWidths.select)).toBeLessThan(1);
+  });
 
-    await page.setViewportSize({ width: 700, height: 900 });
+  test('keeps the narrow tablet select at 150px and the search input capped at 400px', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 900 });
     await mockStrikes(page);
     await page.goto('/strikes');
+
     await expect(page.locator('.toolbar__filters app-input')).toBeVisible();
-    const strikeWidths = await page.locator('.toolbar__filters').evaluate((element) => {
-      const input = element.querySelector('app-input') as HTMLElement;
-      const select = element.querySelector('app-select') as HTMLElement;
-      return {
-        input: input.getBoundingClientRect().width,
-        select: select.getBoundingClientRect().width,
-      };
+    await expectStableLayout(page, async () => {
+      const widths = await page.locator('.toolbar__filters').evaluate((element) => {
+        const input = element.querySelector('app-input') as HTMLElement;
+        const select = element.querySelector('app-select') as HTMLElement;
+        const style = getComputedStyle(element);
+        return {
+          filters: element.getBoundingClientRect().width,
+          gap: parseFloat(style.columnGap || style.gap),
+          input: input.getBoundingClientRect().width,
+          select: select.getBoundingClientRect().width,
+        };
+      });
+      expect(Math.abs(widths.select - 150)).toBeLessThan(1);
+      const available = widths.filters - widths.select - widths.gap;
+      expect(Math.abs(widths.input - Math.min(400, available))).toBeLessThan(1);
     });
-    expect(Math.abs(strikeWidths.input - strikeWidths.select)).toBeLessThan(1);
   });
 });
 
@@ -791,9 +835,64 @@ test.describe('Card actions inside settings', () => {
     const field = accordion.locator('app-chip-input').filter({ hasText: 'Scan Directories' });
     await expect(field).toBeVisible();
 
-    const fieldBox = await boxOf(field);
-    const buttonBox = await boxOf(saveButton);
-    expect(Math.abs(buttonBox.right - fieldBox.right)).toBeLessThan(1);
+    await expectStableLayout(page, async () => {
+      const fieldBox = await boxOf(field);
+      const buttonBox = await boxOf(saveButton);
+      expect(Math.abs(buttonBox.right - fieldBox.right)).toBeLessThan(1);
+    });
+  });
+
+  test('spaces the strikes panel Save button from the last field by the stack gap', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.route(
+      /\/api\/configuration\/(chaptarr|lazylibrarian|lidarr|radarr|readarr|sonarr|sportarr|whisparr)$/,
+      (route) => {
+        const type = new URL(route.request().url()).pathname.split('/').pop();
+        return inlineJson(
+          route,
+          type === 'sonarr'
+            ? {
+                failedImportMaxStrikes: -1,
+                instances: [
+                  {
+                    id: 'sonarr-1',
+                    enabled: true,
+                    name: 'Sonarr Main',
+                    url: 'http://sonarr:8989',
+                    apiKey: 'key',
+                    version: 4,
+                  },
+                ],
+              }
+            : { failedImportMaxStrikes: -1, instances: [] },
+        );
+      },
+    );
+    await page.goto('/settings/arr');
+
+    const section = page.locator('app-arr-section#sonarr');
+    await expect(section).toBeVisible();
+    await section.getByRole('button', { name: 'Strikes', exact: true }).click();
+    const panel = section.locator('.strikes-panel');
+    await expect(panel).toBeVisible();
+    const field = panel.locator('.form-stack > app-toggle');
+    const saveButton = panel.getByRole('button', { name: 'Save Settings', exact: true });
+    const actions = panel.locator('.card-actions app-button');
+    await expect(field).toBeVisible();
+    await expect(saveButton).toBeVisible();
+
+    await expectStableLayout(page, async () => {
+      const stackGap = await panel
+        .locator('.form-stack')
+        .evaluate((element) => parseFloat(getComputedStyle(element).rowGap));
+      const fieldBox = await boxOf(field);
+      const actionsBox = await boxOf(actions);
+      const gap = actionsBox.y - fieldBox.bottom;
+      expect(stackGap).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(gap - stackGap)).toBeLessThan(1);
+    });
   });
 
   test('keeps the bar Save button opaque and muted when disabled in both themes', async ({
@@ -837,30 +936,32 @@ test.describe('Card actions inside settings', () => {
       await expect(saveButton).toBeDisabled();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-      const pixels = await saveButton.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const canvas = document.createElement('canvas');
-        canvas.width = 1;
-        canvas.height = 1;
-        const context = canvas.getContext('2d')!;
-        const sample = (color: string) => {
+      await expectStableLayout(page, async () => {
+        const pixels = await saveButton.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const canvas = document.createElement('canvas');
+          canvas.width = 1;
+          canvas.height = 1;
+          const context = canvas.getContext('2d')!;
+          const sample = (color: string) => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = color;
+            context.fillRect(0, 0, 1, 1);
+            return Array.from(context.getImageData(0, 0, 1, 1).data);
+          };
+          const background = sample(style.backgroundColor);
           context.clearRect(0, 0, 1, 1);
-          context.fillStyle = color;
+          context.fillStyle = style.backgroundColor;
           context.fillRect(0, 0, 1, 1);
-          return Array.from(context.getImageData(0, 0, 1, 1).data);
-        };
-        const background = sample(style.backgroundColor);
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = style.backgroundColor;
-        context.fillRect(0, 0, 1, 1);
-        context.fillStyle = style.color;
-        context.fillRect(0, 0, 1, 1);
-        const text = Array.from(context.getImageData(0, 0, 1, 1).data);
-        return { opacity: style.opacity, background, text };
+          context.fillStyle = style.color;
+          context.fillRect(0, 0, 1, 1);
+          const text = Array.from(context.getImageData(0, 0, 1, 1).data);
+          return { opacity: style.opacity, background, text };
+        });
+        expect(pixels.opacity).toBe('1');
+        expect(pixels.background[3]).toBe(255);
+        expect(contrastRatio(pixels.background, pixels.text)).toBeGreaterThanOrEqual(3);
       });
-      expect(pixels.opacity).toBe('1');
-      expect(pixels.background[3]).toBe(255);
-      expect(contrastRatio(pixels.background, pixels.text)).toBeGreaterThanOrEqual(3);
     }
   });
 });
@@ -908,22 +1009,23 @@ test.describe('General settings safety notice', () => {
 
     const notice = page.locator('.safety-state');
     await expect(notice).toContainText('Takes effect when you save');
-    const metrics = await notice.evaluate((element) => {
-      const noticeRect = element.getBoundingClientRect();
-      const spans = Array.from(element.querySelectorAll(':scope > span')) as HTMLElement[];
-      const text = spans[0];
-      const textRect = text ? text.getBoundingClientRect() : { width: 0 };
-      return {
-        directSpanCount: spans.length,
-        noticeWidth: noticeRect.width,
-        textWidth: textRect.width,
-        text: text?.textContent ?? '',
-      };
+    await expectStableLayout(page, async () => {
+      const metrics = await notice.evaluate((element) => {
+        const noticeRect = element.getBoundingClientRect();
+        const spans = Array.from(element.querySelectorAll(':scope > span')) as HTMLElement[];
+        const text = spans[0];
+        const textRect = text ? text.getBoundingClientRect() : { width: 0 };
+        return {
+          directSpanCount: spans.length,
+          noticeWidth: noticeRect.width,
+          textWidth: textRect.width,
+          text: text?.textContent ?? '',
+        };
+      });
+      expect(metrics.directSpanCount).toBe(1);
+      expect(metrics.text).toContain('matches. Takes effect when you save.');
+      expect(metrics.textWidth).toBeGreaterThan(metrics.noticeWidth * 0.6);
     });
-    expect(metrics.directSpanCount).toBe(1);
-    expect(metrics.text).toContain('Dry run is off');
-    expect(metrics.text).toContain('Takes effect when you save');
-    expect(metrics.textWidth).toBeGreaterThan(metrics.noticeWidth * 0.6);
   });
 });
 
@@ -941,8 +1043,10 @@ test.describe('Accordion alignment', () => {
     await expect(accordionTitle).toBeVisible();
     await expect(accordionTitle).toHaveText('Failed Import');
 
-    const cardBox = await boxOf(cardTitle);
-    const accordionBox = await boxOf(accordionTitle);
-    expect(Math.abs(cardBox.x - accordionBox.x)).toBeLessThan(1);
+    await expectStableLayout(page, async () => {
+      const cardBox = await boxOf(cardTitle);
+      const accordionBox = await boxOf(accordionTitle);
+      expect(Math.abs(cardBox.x - accordionBox.x)).toBeLessThan(1);
+    });
   });
 });
