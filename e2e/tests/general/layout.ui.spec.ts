@@ -36,7 +36,7 @@ function centerY(rect: Box): number {
 
 async function expectStableLayout(page: Page, check: () => Promise<void>): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(check).toPass();
+  await expect(check).toPass({ timeout: 5_000 });
 }
 
 function inlineJson(route: Route, data: unknown, status = 200): Promise<void> {
