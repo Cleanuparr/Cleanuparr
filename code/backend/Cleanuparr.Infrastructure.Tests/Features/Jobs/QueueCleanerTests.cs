@@ -99,7 +99,8 @@ public class QueueCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_LoadsStallRulesFromDatabase()
     {
         // Arrange
-        TestDataContextFactory.AddStallRule(_fixture.DataContext, enabled: true);
+        StallRule enabledRule = TestDataContextFactory.AddStallRule(_fixture.DataContext, enabled: true);
+        TestDataContextFactory.AddStallRule(_fixture.DataContext, name: "Disabled Stall Rule", enabled: false);
         TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -107,17 +108,25 @@ public class QueueCleanerTests : IDisposable
             .GetClient(Arg.Any<InstanceType>(), Arg.Any<float>())
             .Returns(mockArrClient);
 
+        List<StallRule>? loadedRules = null;
         _fixture.ArrQueueReader
             .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
-            .Returns([]);
+            .Returns(_ =>
+            {
+                loadedRules = ContextProvider.Get<List<StallRule>>(nameof(StallRule));
+                return [];
+            });
 
         var sut = CreateSut();
 
         // Act
         await sut.ExecuteAsync();
 
-        // Assert - no debug message about no active stall rules
-        _logger.HasNoLogContaining(LogLevel.Debug, "No active stall rules found").ShouldBeTrue();
+        // Assert
+        loadedRules.ShouldNotBeNull();
+        StallRule loadedRule = loadedRules.ShouldHaveSingleItem();
+        loadedRule.Id.ShouldBe(enabledRule.Id);
+        loadedRule.Name.ShouldBe("Test Stall Rule");
     }
 
     [Fact]
@@ -137,7 +146,8 @@ public class QueueCleanerTests : IDisposable
     public async Task ExecuteInternalAsync_LoadsSlowRulesFromDatabase()
     {
         // Arrange
-        TestDataContextFactory.AddSlowRule(_fixture.DataContext, enabled: true);
+        SlowRule enabledRule = TestDataContextFactory.AddSlowRule(_fixture.DataContext, enabled: true, minSpeed: "1KB");
+        TestDataContextFactory.AddSlowRule(_fixture.DataContext, name: "Disabled Slow Rule", enabled: false, minSpeed: "1KB");
         TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
 
         var mockArrClient = Substitute.For<IArrClient>();
@@ -145,17 +155,25 @@ public class QueueCleanerTests : IDisposable
             .GetClient(Arg.Any<InstanceType>(), Arg.Any<float>())
             .Returns(mockArrClient);
 
+        List<SlowRule>? loadedRules = null;
         _fixture.ArrQueueReader
             .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
-            .Returns([]);
+            .Returns(_ =>
+            {
+                loadedRules = ContextProvider.Get<List<SlowRule>>(nameof(SlowRule));
+                return [];
+            });
 
         var sut = CreateSut();
 
         // Act
         await sut.ExecuteAsync();
 
-        // Assert - no debug message about no active slow rules
-        _logger.HasNoLogContaining(LogLevel.Debug, "No active slow rules found").ShouldBeTrue();
+        // Assert
+        loadedRules.ShouldNotBeNull();
+        SlowRule loadedRule = loadedRules.ShouldHaveSingleItem();
+        loadedRule.Id.ShouldBe(enabledRule.Id);
+        loadedRule.Name.ShouldBe("Test Slow Rule");
     }
 
     [Fact]
