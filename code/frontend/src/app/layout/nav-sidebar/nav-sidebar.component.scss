@@ -287,6 +287,10 @@
 
 // Mobile: sidebar becomes an overlay drawer
 .sidebar--mobile {
+  // The dimmed page behind the open menu would tint a translucent sidebar grey
+  background: var(--overlay-sheen), var(--sidebar-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transform: translateX(-100%);
   transition: transform var(--duration-normal) var(--ease-default);
   z-index: var(--z-fixed);

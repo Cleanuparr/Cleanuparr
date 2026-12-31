@@ -283,6 +283,29 @@ test.describe('General: looks', () => {
     }
   });
 
+  test('the open phone menu hides the dimmed page in every look and theme', async ({ authenticatedPage }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    await authenticatedPage.goto('/settings/general');
+
+    for (const look of LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+        await authenticatedPage.reload();
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
+
+        await authenticatedPage.locator('.toolbar__menu-btn').click();
+        await expect(authenticatedPage.locator('.sidebar')).toHaveClass(/sidebar--mobile-open/);
+
+        const sidebar = await readStyles(authenticatedPage, '.sidebar');
+        expect(parseColor(sidebar.backgroundColor).a, `${look} ${theme}`).toBe(1);
+      }
+    }
+  });
+
   test('performance mode makes overlay surfaces opaque', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-performance-mode', 'true'));
 
