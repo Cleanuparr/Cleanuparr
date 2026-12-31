@@ -139,8 +139,8 @@ test.describe('Seeker stats: active filter chips', () => {
     await expect.poll(() => queries.at(-1)?.get('instanceId') ?? null).toBe('instance-beta');
     await expect.poll(() => queries.at(-1)?.getAll('searchStatus') ?? []).toEqual(['Completed', 'Failed']);
 
-    const statusRemove = row.getByRole('button', { name: 'Remove filter: Status' });
-    await row.getByRole('button', { name: 'Remove filter: Instance' }).click();
+    const statusRemove = row.getByRole('button', { name: 'Remove filter: Status, Completed, Failed', exact: true });
+    await row.getByRole('button', { name: 'Remove filter: Instance, Beta', exact: true }).click();
     await expect(chips).toHaveCount(1);
     await expect(statusRemove).toBeFocused();
     await expect(badge).toHaveText('1');
@@ -229,5 +229,44 @@ test.describe('Seeker stats: active filter chips', () => {
     expect(rowBox.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
     expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(list.y);
     expect(await row.evaluate((element) => element.closest('.toolbar') === null)).toBe(true);
+  });
+});
+
+test.describe('Seeker stats: active filter chips on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('gives every remove button its own 44px target', async ({ authenticatedPage: page }) => {
+    await mockSeekerStats(page);
+    await page.goto('/seeker-stats');
+    await expect(page.getByRole('heading', { name: 'Seeker Stats', exact: true })).toBeVisible();
+
+    const drawer = await openFilterDrawer(page);
+    await chooseSelect(drawer, 'Instance', LONG_INSTANCE_NAME);
+    await toggleStatus(drawer, 'Completed');
+    await chooseSelect(drawer, 'Search type', 'Proactive');
+    await chooseSelect(drawer, 'Search reason', 'Missing');
+    await applyFilters(drawer);
+
+    const chips = page.getByRole('list', { name: 'Active filters' }).locator('.filter-chip');
+    await expect(chips).toHaveCount(4);
+    const problems = await chips.evaluateAll((elements) => elements.flatMap((element) => {
+      const button = element.querySelector('.filter-chip__remove');
+      const value = element.querySelector('.filter-chip__value');
+      if (!button || !value) {
+        throw new Error('missing chip parts');
+      }
+      const box = button.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const hit = (left: number, top: number): Element | null => document.elementFromPoint(left, top);
+      const missed = [[-21, 0], [21, 0], [0, -21], [0, 21]]
+        .filter(([dx, dy]) => hit(x + dx, y + dy) !== button)
+        .map(([dx, dy]) => `${value.textContent}: ${dx},${dy}`);
+      if (hit(value.getBoundingClientRect().right - 1, y) !== value) {
+        missed.push(`${value.textContent}: value covered`);
+      }
+      return missed;
+    }));
+    expect(problems).toEqual([]);
   });
 });
