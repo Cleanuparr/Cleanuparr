@@ -86,8 +86,8 @@
 <!-- Filter drawer -->
 <app-drawer title="Filter upgrades" [(visible)]="drawerOpen">
   <div class="filter-group">
-    <span class="filter-group__label">Instance</span>
     <app-select
+      label="Instance"
       [value]="draft().instanceId"
       [options]="instanceOptions()"
       (valueChange)="updateDraft('instanceId', $any($event))"
@@ -95,8 +95,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Time range</span>
     <app-select
+      label="Time range"
       [value]="draft().timeRange"
       [options]="timeRangeOptions"
       (valueChange)="updateDraft('timeRange', $any($event))"

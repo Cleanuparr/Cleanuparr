@@ -250,4 +250,25 @@ describe('UpgradesTabComponent', () => {
     expect(toastError).toHaveBeenCalledWith('Failed to load instances: instances unavailable');
     expect(fixture.nativeElement).toBeDefined();
   });
+
+  it('labels every filter select for assistive tech', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const drawer = document.body.querySelector('.drawer') as HTMLElement;
+    expect(drawer).not.toBeNull();
+    const selects = Array.from(drawer.querySelectorAll('app-select'));
+    expect(selects).toHaveLength(2);
+
+    for (const select of selects) {
+      const trigger = select.querySelector('button[role="combobox"]') as HTMLButtonElement | null;
+      expect(trigger).not.toBeNull();
+      const label = select.querySelector(`label[for="${trigger!.id}"]`) as HTMLLabelElement | null;
+      expect(label).not.toBeNull();
+      expect(label!.textContent!.trim().length).toBeGreaterThan(0);
+    }
+  });
 });

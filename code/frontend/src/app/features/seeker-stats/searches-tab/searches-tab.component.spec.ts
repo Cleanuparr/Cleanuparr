@@ -709,4 +709,31 @@ describe('SearchesTabComponent', () => {
       expect(toastError).toHaveBeenCalledWith('nothing searched yet');
     });
   });
+
+  it('labels every filter select and the status chip group for assistive tech', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const drawer = document.body.querySelector('.drawer') as HTMLElement;
+    expect(drawer).not.toBeNull();
+    const selects = Array.from(drawer.querySelectorAll('app-select'));
+    expect(selects).toHaveLength(6);
+
+    for (const select of selects) {
+      const trigger = select.querySelector('button[role="combobox"]') as HTMLButtonElement | null;
+      expect(trigger).not.toBeNull();
+      const label = select.querySelector(`label[for="${trigger!.id}"]`) as HTMLLabelElement | null;
+      expect(label).not.toBeNull();
+      expect(label!.textContent!.trim().length).toBeGreaterThan(0);
+    }
+
+    const statusLabel = drawer.querySelector('#searches-status-label') as HTMLElement | null;
+    const statusGroup = drawer.querySelector('.chip-group') as HTMLElement | null;
+    expect(statusLabel?.textContent).toContain('Status');
+    expect(statusGroup?.getAttribute('role')).toBe('group');
+    expect(statusGroup?.getAttribute('aria-labelledby')).toBe('searches-status-label');
+  });
 });
