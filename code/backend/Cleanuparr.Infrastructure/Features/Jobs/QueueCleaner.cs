@@ -202,13 +202,25 @@ public sealed class QueueCleaner : GenericHandler
                 : null;
             ContextProvider.Set(ContextProvider.Keys.IsUpgrade, isUpgrade!);
 
+            bool isPrivate = false;
             (DownloadCheckResult downloadCheckResult, DownloadClientConfig? foundInClient) = await FindInClientsAsync<IQueueCheckCapable, DownloadCheckResult>(
                 record,
                 downloadServices,
-                downloadService => _queueCheckService.CheckAsync(downloadService, record.DownloadId, ignoredDownloads),
+                async downloadService =>
+                {
+                    DownloadCheckResult result = await _queueCheckService.CheckAsync(downloadService, record.DownloadId, ignoredDownloads);
+                    isPrivate |= result.IsPrivate;
+                    return result;
+                },
                 x => x.Found,
                 cancellationToken
             );
+
+            // A torrent deleted during the check is not found, but its private flag still protects it
+            if (!downloadCheckResult.Found)
+            {
+                downloadCheckResult.IsPrivate = isPrivate;
+            }
 
             if (downloadCheckResult.ShouldRemove)
             {

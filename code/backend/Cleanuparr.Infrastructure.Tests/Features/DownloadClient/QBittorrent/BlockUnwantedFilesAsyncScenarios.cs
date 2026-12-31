@@ -42,6 +42,7 @@ public class BlockUnwantedFilesAsyncScenarios : QBitServiceTests
         Name = "Malware Torrent",
         State = TorrentState.Downloading,
         DownloadSpeed = 1000,
+        Tags = [],
     };
 
     private static TorrentProperties MakeTorrentProperties(bool isPrivate = false) => new()
@@ -294,10 +295,12 @@ public class BlockUnwantedFilesAsyncScenarios : QBitServiceTests
             .GetTorrentTrackersAsync(hash)
             .Returns((IReadOnlyList<TorrentTracker>?)null);
 
-        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, ["other-category"]);
 
         result.Found.ShouldBeFalse();
         result.ShouldRemove.ShouldBeFalse();
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentPropertiesAsync(Arg.Any<string>());
+        await _fixture.ClientWrapper.DidNotReceive().GetTorrentContentsAsync(Arg.Any<string>());
         await _fixture.ClientWrapper.DidNotReceive()
             .SetFilePriorityAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TorrentContentPriority>());
     }
@@ -325,7 +328,7 @@ public class BlockUnwantedFilesAsyncScenarios : QBitServiceTests
             .IsValid(Arg.Any<string>(), Arg.Any<BlocklistType>(), Arg.Any<ConcurrentBag<string>>(), Arg.Any<ConcurrentBag<Regex>>())
             .Returns(false);
 
-        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, Array.Empty<string>());
+        BlockFilesResult result = await _fixture.BlockFilesAsync(sut, hash, ["other-category"]);
 
         result.Found.ShouldBeTrue();
         result.ShouldRemove.ShouldBeTrue();

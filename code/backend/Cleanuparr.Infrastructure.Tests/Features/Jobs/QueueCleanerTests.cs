@@ -895,6 +895,69 @@ public class QueueCleanerTests : IDisposable
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 1)]
+    public async Task ProcessInstanceAsync_WhenPrivateTorrentVanishesDuringCheck_KeepsPrivateFlag(bool skipIfNotFound, int expectedChecks)
+    {
+        TestDataContextFactory.AddSonarrInstance(_fixture.DataContext);
+        DownloadClientConfig firstClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "First client");
+        TestDataContextFactory.AddDownloadClient(_fixture.DataContext, "Second client");
+
+        QueueCleanerConfig queueCleanerConfig = _fixture.DataContext.QueueCleanerConfigs.First();
+        queueCleanerConfig.FailedImport = queueCleanerConfig.FailedImport with { SkipIfNotFoundInClient = skipIfNotFound };
+        _fixture.DataContext.SaveChanges();
+
+        IArrClient arrClient = Substitute.For<IArrClient>();
+        arrClient.IsRecordValid(Arg.Any<QueueRecord>()).Returns(true);
+        arrClient.HasContentId(Arg.Any<QueueRecord>()).Returns(true);
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Sonarr, Arg.Any<float>())
+            .Returns(arrClient);
+
+        QueueRecord queueRecord = new()
+        {
+            Id = 1,
+            DownloadId = "vanished-download-id",
+            Title = "Vanished Download",
+            Protocol = "torrent",
+            SeriesId = 1,
+            EpisodeId = 1
+        };
+        _fixture.ArrQueueReader
+            .ReadAllAsync(Arg.Any<IArrClient>(), Arg.Any<ArrInstance>())
+            .Returns([queueRecord]);
+
+        IMockDownloadService vanishedIn = _fixture.CreateMockDownloadService("First client");
+        vanishedIn
+            .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<List<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult { Found = false, IsPrivate = true }));
+        IMockDownloadService neverHadIt = _fixture.CreateMockDownloadService("Second client");
+        neverHadIt
+            .FindQueueItemAsync(Arg.Any<string>(), Arg.Any<List<string>>())
+            .Returns(new DecidedLookup(new DownloadCheckResult()));
+        _fixture.DownloadServiceFactory
+            .GetDownloadService(Arg.Any<DownloadClientConfig>())
+            .Returns(call => call.Arg<DownloadClientConfig>().Id == firstClient.Id ? vanishedIn : neverHadIt);
+
+        QueueCleanerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        await vanishedIn.Received(1).FindQueueItemAsync("vanished-download-id", Arg.Any<IReadOnlyList<string>>());
+        await neverHadIt.Received(1).FindQueueItemAsync("vanished-download-id", Arg.Any<IReadOnlyList<string>>());
+        await arrClient.Received(expectedChecks).ShouldRemoveFromQueue(
+            InstanceType.Sonarr,
+            queueRecord,
+            true,
+            Arg.Any<short>());
+        await arrClient.DidNotReceive().ShouldRemoveFromQueue(
+            Arg.Any<InstanceType>(),
+            Arg.Any<QueueRecord>(),
+            false,
+            Arg.Any<short>());
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
     public async Task ProcessInstanceAsync_WhenUsenetDownloadNotFound_HonoursSkipIfNotFoundInClient(bool skipIfNotFound, int expectedChecks)
     {
         // Arrange

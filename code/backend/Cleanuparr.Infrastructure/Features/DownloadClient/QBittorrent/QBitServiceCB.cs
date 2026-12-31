@@ -20,7 +20,9 @@ public partial class QBitService
             return new DecidedFileBlocking(result);
         }
 
-        IReadOnlyList<TorrentTracker>? trackers = await GetTrackersAsync(downloadId);
+        IReadOnlyList<TorrentTracker>? trackers = ignoredDownloads.Count > 0
+            ? await GetTrackersAsync(downloadId)
+            : [];
 
         if (trackers is null)
         {
