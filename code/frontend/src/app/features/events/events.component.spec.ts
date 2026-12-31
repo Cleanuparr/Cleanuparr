@@ -693,4 +693,34 @@ describe('EventsComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('No events yet');
   });
+
+  it('does not count a custom range without dates as an active filter', () => {
+    const { fixture } = setup({ events: [] });
+    const component: EventsComponent = fixture.componentInstance;
+
+    component.timeRange.set('custom');
+    fixture.detectChanges();
+
+    expect(component.hasFilters()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('No events yet');
+    expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
+
+    component.fromDate.set('2026-07-01T00:00');
+    fixture.detectChanges();
+
+    expect(component.hasFilters()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+  });
+
+  it('shows the filtered empty state when the current page no longer exists', () => {
+    const { fixture } = setup({ events: [], totalCount: 50 });
+    const component: EventsComponent = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.empty-state__heading').textContent.trim()).toBe('No events');
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
+  });
 });

@@ -137,15 +137,16 @@ export class EventsComponent implements OnInit, OnDestroy {
     const status = this.eventsResource.status();
     return status === 'resolved' || status === 'reloading';
   });
-  readonly hasFilters = computed(() =>
-    !!this.selectedSeverity()
-    || !!this.selectedType()
-    || !!this.timeRange()
-    || !!this.searchQuery()
-    || !!this.fromDate()
-    || !!this.toDate()
-    || !!this.selectedJobRunId()
-  );
+  readonly hasFilters = computed(() => {
+    const range = this.timeRange();
+    return !!this.selectedSeverity()
+      || !!this.selectedType()
+      || (!!range && range !== 'custom')
+      || !!this.searchQuery()
+      || !!this.fromDate()
+      || !!this.toDate()
+      || !!this.selectedJobRunId();
+  });
   readonly freshIds = freshRowKeys(
     () => (this.currentPage() === 1 ? this.events() : []),
     (event) => event.id,

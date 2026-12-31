@@ -199,7 +199,7 @@
         </div>
       } @empty {
         @if (loaded()) {
-          @if (hasFilters()) {
+          @if (hasFilters() || totalRecords() > 0) {
             <app-empty-state
               icon="tablerBell"
               heading="No events"
