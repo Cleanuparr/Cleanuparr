@@ -43,8 +43,8 @@ public class DownloadCleanerConfigControllerTests : IDisposable
         var result = await _controller.GetDownloadCleanerConfig();
 
         // Assert
-        var ok = result.ShouldBeOfType<OkObjectResult>();
-        ok.Value.ShouldNotBeNull();
+        result.ShouldBeOfType<OkObjectResult>();
+        ResponseContract.Body(result).GetProperty("clients").GetArrayLength().ShouldBe(0);
     }
 
     [Fact]
