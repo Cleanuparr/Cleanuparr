@@ -238,7 +238,12 @@ export class UpgradesTabComponent {
   }
 
   retry(): void {
-    this.upgradesResource.reload();
+    if (this.upgradesResource.error()) {
+      this.upgradesResource.reload();
+    }
+    if (this.instancesResource.error()) {
+      this.instancesResource.reload();
+    }
   }
 
   readonly itemTypeSeverity = instanceTypeHighlight;

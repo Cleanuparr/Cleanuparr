@@ -158,7 +158,12 @@ export class StrikesComponent implements OnInit, OnDestroy {
   }
 
   retry(): void {
-    this.strikesResource.reload();
+    if (this.strikesResource.error()) {
+      this.strikesResource.reload();
+    }
+    if (this.strikeTypesResource.error()) {
+      this.strikeTypesResource.reload();
+    }
   }
 
   // Helpers

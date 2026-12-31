@@ -98,6 +98,48 @@ test.describe('Page messages', () => {
     await expect(authenticatedPage.locator('app-paginator')).toBeVisible();
   });
 
+  test('strikes reloads the failed strike types when Retry recovers the page', async ({ authenticatedPage }) => {
+    let fail = true;
+    const serverError = {
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ title: 'Server error' }),
+    };
+    await authenticatedPage.route(/\/api\/strikes\?/, (route) => {
+      if (fail) {
+        return route.fulfill(serverError);
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(STRIKE_PAGE),
+      });
+    });
+    await authenticatedPage.route('**/api/strikes/types', (route) => {
+      if (fail) {
+        return route.fulfill(serverError);
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(['Stalled']),
+      });
+    });
+
+    await authenticatedPage.goto('/strikes');
+
+    const errorState = authenticatedPage.locator('app-empty-state');
+    await expect(errorState.getByRole('heading', { name: 'Could not load strikes' })).toBeVisible();
+
+    fail = false;
+    await errorState.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(authenticatedPage.getByRole('heading', { name: 'Could not load strikes' })).toHaveCount(0);
+    const typeSelect = authenticatedPage.locator('app-select').filter({ hasText: 'All Types' });
+    await typeSelect.getByRole('combobox').click();
+    await expect(typeSelect.getByRole('option', { name: 'Stalled', exact: true })).toBeVisible();
+  });
+
   test('quality scores shows a load error and loads the list after Retry', async ({ authenticatedPage }) => {
     let fail = true;
     await authenticatedPage.route(/\/api\/seeker\/cf-scores\?/, (route) => {

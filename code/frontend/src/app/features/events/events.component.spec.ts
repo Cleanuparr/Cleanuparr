@@ -48,6 +48,8 @@ interface Harness {
   filters: EventFilter[];
   toastError: ReturnType<typeof vi.fn>;
   toastSuccess: ReturnType<typeof vi.fn>;
+  severitiesCalls: () => number;
+  typeCalls: () => number;
 }
 
 describe('EventsComponent', () => {
@@ -73,6 +75,8 @@ describe('EventsComponent', () => {
     failLoad?: () => boolean;
     severitiesLoadFails?: boolean;
     typesLoadFails?: boolean;
+    failSeverities?: () => boolean;
+    failTypes?: () => boolean;
     events?: AppEvent[];
   } = {}): Harness {
     localStorage.clear();
@@ -85,6 +89,8 @@ describe('EventsComponent', () => {
     const filters: EventFilter[] = [];
     const toastErrorSpy = vi.fn();
     const toastSuccessSpy = vi.fn();
+    let severitiesCalls = 0;
+    let typeCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -105,8 +111,20 @@ describe('EventsComponent', () => {
                 totalPages: 1,
               } as PaginatedResult<AppEvent>);
             },
-            getSeverities: () => (options.severitiesLoadFails ? throwError(() => new ApiError('severities error')) : of(['Information', 'Warning', 'Error'])),
-            getEventTypes: () => (options.typesLoadFails ? throwError(() => new ApiError('types error')) : of(['StalledStrike', 'QueueItemDeleted'])),
+            getSeverities: () => {
+              severitiesCalls++;
+              if (options.severitiesLoadFails || options.failSeverities?.()) {
+                return throwError(() => new ApiError('severities error'));
+              }
+              return of(['Information', 'Warning', 'Error']);
+            },
+            getEventTypes: () => {
+              typeCalls++;
+              if (options.typesLoadFails || options.failTypes?.()) {
+                return throwError(() => new ApiError('types error'));
+              }
+              return of(['StalledStrike', 'QueueItemDeleted']);
+            },
             getEventTypeTimeline: () => of(EMPTY_TIMELINE),
           },
         },
@@ -119,7 +137,14 @@ describe('EventsComponent', () => {
 
     const fixture = TestBed.createComponent(EventsComponent);
     fixture.detectChanges();
-    return { fixture, filters, toastError: toastErrorSpy, toastSuccess: toastSuccessSpy };
+    return {
+      fixture,
+      filters,
+      toastError: toastErrorSpy,
+      toastSuccess: toastSuccessSpy,
+      severitiesCalls: () => severitiesCalls,
+      typeCalls: () => typeCalls,
+    };
   }
 
   function lastFilter(filters: EventFilter[]): EventFilter {
@@ -560,6 +585,52 @@ describe('EventsComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not load events');
     expect(fixture.nativeElement.textContent).toContain('Download stalled');
     expect(fixture.nativeElement.querySelector('.event-count')).not.toBeNull();
+  });
+
+  it('reloads the failed severity and event type options when Retry recovers the page', () => {
+    let fail = true;
+    const { fixture, severitiesCalls, typeCalls } = setup({
+      failLoad: () => fail,
+      failSeverities: () => fail,
+      failTypes: () => fail,
+    });
+
+    expect(severitiesCalls()).toBe(1);
+    expect(typeCalls()).toBe(1);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(severitiesCalls()).toBe(2);
+    expect(typeCalls()).toBe(2);
+    expect(fixture.componentInstance.severityOptions()).toEqual([
+      { label: 'All Severities', value: '' },
+      { label: 'Information', value: 'Information' },
+      { label: 'Warning', value: 'Warning' },
+      { label: 'Error', value: 'Error' },
+    ]);
+    expect(fixture.componentInstance.typeOptions()).toEqual([
+      { label: 'All Types', value: '' },
+      { label: 'Stalled Strike', value: 'StalledStrike' },
+      { label: 'Queue Item Deleted', value: 'QueueItemDeleted' },
+    ]);
+  });
+
+  it('keeps loaded severity and event type options without refetching them when Retry reloads the events', () => {
+    let fail = true;
+    const { fixture, severitiesCalls, typeCalls } = setup({ failLoad: () => fail });
+    const severitiesBefore = severitiesCalls();
+    const typesBefore = typeCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(severitiesCalls()).toBe(severitiesBefore);
+    expect(typeCalls()).toBe(typesBefore);
   });
 
   it('shows the error state instead of the empty state when a poll fails after a successful load', () => {

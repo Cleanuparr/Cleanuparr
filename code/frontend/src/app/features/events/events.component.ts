@@ -239,7 +239,15 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   retry(): void {
-    this.eventsResource.reload();
+    if (this.eventsResource.error()) {
+      this.eventsResource.reload();
+    }
+    if (this.severitiesResource.error()) {
+      this.severitiesResource.reload();
+    }
+    if (this.eventTypesResource.error()) {
+      this.eventTypesResource.reload();
+    }
   }
 
   filterByJobRunId(runId: string): void {

@@ -128,7 +128,13 @@ describe('SearchesTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { summary?: SearchStatsSummary; summaryLoadFails?: boolean; eventsLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
+  function setup(options: {
+    summary?: SearchStatsSummary;
+    summaryLoadFails?: boolean;
+    eventsLoadFails?: boolean;
+    failLoad?: () => boolean;
+    failSummary?: () => boolean;
+  } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: SearchEventsQuery[] = [];
     const toastErrorSpy = vi.fn();
@@ -144,7 +150,7 @@ describe('SearchesTabComponent', () => {
           useValue: {
             getSummary: () => {
               summaryCalls++;
-              if (options.summaryLoadFails) {
+              if (options.summaryLoadFails || options.failSummary?.()) {
                 return throwError(() => new ApiError('summary unavailable'));
               }
               return of(options.summary ?? SUMMARY);
@@ -570,6 +576,49 @@ describe('SearchesTabComponent', () => {
     expect(queries.length).toBe(before + 1);
     expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
     expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('reloads the failed summary when Retry recovers the search page', () => {
+    let fail = true;
+    const { fixture, component, summaryCalls } = setup({
+      failLoad: () => fail,
+      failSummary: () => fail,
+    });
+
+    expect(summaryCalls()).toBe(1);
+    expect(component.summary()).toBeNull();
+    expect(component.instanceOptions()).toEqual([{ label: 'All Instances', value: '' }]);
+    expect(fixture.nativeElement.textContent).toContain('Could not load searches');
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(2);
+    expect(component.summary()).toEqual(SUMMARY);
+    expect(fixture.nativeElement.querySelector('.stats-bar')).not.toBeNull();
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Beta', value: 'sonarr-beta' },
+      { label: 'Zulu', value: 'radarr-zulu' },
+      { label: 'Alpha', value: 'radarr-alpha' },
+    ]);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('keeps the loaded summary without refetching it when Retry reloads the events', () => {
+    let fail = true;
+    const { fixture, summaryCalls } = setup({ failLoad: () => fail });
+    const summaryBefore = summaryCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(summaryBefore);
   });
 
   it('toasts the error message when loading search events fails', () => {

@@ -328,7 +328,15 @@ export class QualityTabComponent {
   }
 
   retry(): void {
-    this.scoresResource.reload();
+    if (this.scoresResource.error()) {
+      this.scoresResource.reload();
+    }
+    if (this.statsResource.error()) {
+      this.statsResource.reload();
+    }
+    if (this.instancesResource.error()) {
+      this.instancesResource.reload();
+    }
   }
 
   toggleExpand(item: CfScoreEntry): void {

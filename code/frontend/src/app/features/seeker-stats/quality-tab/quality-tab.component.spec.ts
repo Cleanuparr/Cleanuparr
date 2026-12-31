@@ -87,6 +87,8 @@ interface Harness {
   lastQuery: () => CfScoresQuery;
   historyCalls: [string, number, number][];
   toastError: ReturnType<typeof vi.fn>;
+  statsCalls: () => number;
+  instancesCalls: () => number;
 }
 
 describe('QualityTabComponent', () => {
@@ -95,11 +97,21 @@ describe('QualityTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { historyFails?: boolean; scoresLoadFails?: boolean; statsLoadFails?: boolean; instancesLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
+  function setup(options: {
+    historyFails?: boolean;
+    scoresLoadFails?: boolean;
+    statsLoadFails?: boolean;
+    instancesLoadFails?: boolean;
+    failLoad?: () => boolean;
+    failStats?: () => boolean;
+    failInstances?: () => boolean;
+  } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
     const historyCalls: [string, number, number][] = [];
     const toastErrorSpy = vi.fn();
+    let statsCalls = 0;
+    let instancesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -107,13 +119,15 @@ describe('QualityTabComponent', () => {
           provide: CfScoreApi,
           useValue: {
             getStats: () => {
-              if (options.statsLoadFails) {
+              statsCalls++;
+              if (options.statsLoadFails || options.failStats?.()) {
                 return throwError(() => new ApiError('stats unavailable'));
               }
               return of(STATS);
             },
             getInstances: () => {
-              if (options.instancesLoadFails) {
+              instancesCalls++;
+              if (options.instancesLoadFails || options.failInstances?.()) {
                 return throwError(() => new ApiError('instances unavailable'));
               }
               return of({ instances: INSTANCES });
@@ -155,6 +169,8 @@ describe('QualityTabComponent', () => {
       lastQuery: () => queries[queries.length - 1],
       historyCalls,
       toastError: toastErrorSpy,
+      statsCalls: () => statsCalls,
+      instancesCalls: () => instancesCalls,
     };
   }
 
@@ -410,6 +426,51 @@ describe('QualityTabComponent', () => {
     expect(queries.length).toBe(before + 1);
     expect(fixture.nativeElement.textContent).not.toContain('Could not load quality scores');
     expect(fixture.nativeElement.textContent).toContain('The Show');
+  });
+
+  it('reloads the failed stats and instances when Retry recovers the page', () => {
+    let fail = true;
+    const { fixture, component, statsCalls, instancesCalls } = setup({
+      failLoad: () => fail,
+      failStats: () => fail,
+      failInstances: () => fail,
+    });
+
+    expect(statsCalls()).toBe(1);
+    expect(instancesCalls()).toBe(1);
+    expect(component.stats()).toBeNull();
+    expect(component.instanceOptions()).toEqual([{ label: 'All Instances', value: '' }]);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(statsCalls()).toBe(2);
+    expect(instancesCalls()).toBe(2);
+    expect(component.stats()).toEqual(STATS);
+    expect(fixture.nativeElement.querySelector('.stats-bar')).not.toBeNull();
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Sonarr Main (Sonarr)', value: 'sonarr-1' },
+      { label: 'Radarr Main (Radarr)', value: 'radarr-1' },
+      { label: 'Readarr Main (Readarr)', value: 'readarr-1' },
+    ]);
+  });
+
+  it('keeps loaded stats and instances without refetching them when Retry reloads the scores', () => {
+    let fail = true;
+    const { fixture, statsCalls, instancesCalls } = setup({ failLoad: () => fail });
+    const statsBefore = statsCalls();
+    const instancesBefore = instancesCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(statsCalls()).toBe(statsBefore);
+    expect(instancesCalls()).toBe(instancesBefore);
   });
 
   it('toasts the error message when loading CF scores fails', () => {

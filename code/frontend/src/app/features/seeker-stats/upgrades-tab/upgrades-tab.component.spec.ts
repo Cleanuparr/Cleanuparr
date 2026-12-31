@@ -54,6 +54,7 @@ interface Harness {
   queries: CfScoreUpgradesQuery[];
   lastQuery: () => CfScoreUpgradesQuery;
   toastError: ReturnType<typeof vi.fn>;
+  instancesCalls: () => number;
 }
 
 describe('UpgradesTabComponent', () => {
@@ -62,10 +63,16 @@ describe('UpgradesTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { upgradesLoadFails?: boolean; instancesLoadFails?: boolean; failLoad?: () => boolean } = {}): Harness {
+  function setup(options: {
+    upgradesLoadFails?: boolean;
+    instancesLoadFails?: boolean;
+    failLoad?: () => boolean;
+    failInstances?: () => boolean;
+  } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoreUpgradesQuery[] = [];
     const toastErrorSpy = vi.fn();
+    let instancesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -73,7 +80,8 @@ describe('UpgradesTabComponent', () => {
           provide: CfScoreApi,
           useValue: {
             getInstances: () => {
-              if (options.instancesLoadFails) {
+              instancesCalls++;
+              if (options.instancesLoadFails || options.failInstances?.()) {
                 return throwError(() => new ApiError('instances unavailable'));
               }
               return of({ instances: INSTANCES });
@@ -107,6 +115,7 @@ describe('UpgradesTabComponent', () => {
       queries,
       lastQuery: () => queries[queries.length - 1],
       toastError: toastErrorSpy,
+      instancesCalls: () => instancesCalls,
     };
   }
 
@@ -354,6 +363,42 @@ describe('UpgradesTabComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not load upgrades');
     expect(fixture.nativeElement.textContent).toContain('The Show');
     expect(fixture.nativeElement.textContent).toContain('Total Upgrades');
+  });
+
+  it('reloads the failed instances when Retry recovers the page', () => {
+    let fail = true;
+    const { fixture, component, instancesCalls } = setup({
+      failLoad: () => fail,
+      failInstances: () => fail,
+    });
+
+    expect(instancesCalls()).toBe(1);
+    expect(component.instanceOptions()).toEqual([{ label: 'All Instances', value: '' }]);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(2);
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Sonarr Main (Sonarr)', value: 'sonarr-1' },
+      { label: 'Radarr Main (Radarr)', value: 'radarr-1' },
+    ]);
+  });
+
+  it('keeps loaded instances without refetching them when Retry reloads the upgrades', () => {
+    let fail = true;
+    const { fixture, instancesCalls } = setup({ failLoad: () => fail });
+    const instancesBefore = instancesCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(instancesBefore);
   });
 
   it('toasts the error message when loading upgrades fails', () => {

@@ -66,6 +66,7 @@ interface Harness {
   filters: StrikeFilter[];
   deleted: string[];
   toastError: ReturnType<typeof vi.fn>;
+  strikeTypesCalls: () => number;
 }
 
 describe('StrikesComponent', () => {
@@ -81,6 +82,7 @@ describe('StrikesComponent', () => {
     totalCount?: number;
     strikesLoadFails?: boolean;
     failLoad?: () => boolean;
+    failStrikeTypes?: () => boolean;
     getStrikesResponse?: (call: number) => Observable<PaginatedResult<DownloadItemStrikes>>;
     deleteStrikesFails?: boolean;
     firstRemoved?: boolean;
@@ -95,6 +97,7 @@ describe('StrikesComponent', () => {
     const deleted: string[] = [];
     const toastErrorSpy = vi.fn();
     let listCalls = 0;
+    let strikeTypesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -118,7 +121,13 @@ describe('StrikesComponent', () => {
                 totalPages: 1,
               } as PaginatedResult<DownloadItemStrikes>);
             },
-            getStrikeTypes: () => of(['FailedImport', 'SlowSpeed', 'Stalled']),
+            getStrikeTypes: () => {
+              strikeTypesCalls++;
+              if (options.failStrikeTypes?.()) {
+                return throwError(() => new ApiError('strike types unavailable'));
+              }
+              return of(['FailedImport', 'SlowSpeed', 'Stalled']);
+            },
             deleteStrikesForItem: (id: string) => {
               deleted.push(id);
               if (options.deleteStrikesFails) {
@@ -141,7 +150,13 @@ describe('StrikesComponent', () => {
 
     const fixture = TestBed.createComponent(StrikesComponent);
     fixture.detectChanges();
-    return { fixture, filters, deleted, toastError: toastErrorSpy };
+    return {
+      fixture,
+      filters,
+      deleted,
+      toastError: toastErrorSpy,
+      strikeTypesCalls: () => strikeTypesCalls,
+    };
   }
 
   function lastFilter(filters: StrikeFilter[]): StrikeFilter {
@@ -353,6 +368,44 @@ describe('StrikesComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not load strikes');
     expect(fixture.nativeElement.textContent).toContain('Some Release 1080p');
     expect(fixture.nativeElement.querySelector('.strike-count')).not.toBeNull();
+  });
+
+  it('reloads the failed strike types when Retry recovers the list', () => {
+    let fail = true;
+    const { fixture, strikeTypesCalls } = setup({
+      failLoad: () => fail,
+      failStrikeTypes: () => fail,
+    });
+    const component = fixture.componentInstance;
+
+    expect(strikeTypesCalls()).toBe(1);
+    expect(component.typeOptions()).toEqual([{ label: 'All Types', value: '' }]);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(strikeTypesCalls()).toBe(2);
+    expect(component.typeOptions()).toEqual([
+      { label: 'All Types', value: '' },
+      { label: 'Failed Import', value: 'FailedImport' },
+      { label: 'Slow Speed', value: 'SlowSpeed' },
+      { label: 'Stalled', value: 'Stalled' },
+    ]);
+  });
+
+  it('keeps loaded strike types without refetching them when Retry reloads the list', () => {
+    let fail = true;
+    const { fixture, strikeTypesCalls } = setup({ failLoad: () => fail });
+    const typesBefore = strikeTypesCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(strikeTypesCalls()).toBe(typesBefore);
   });
 
   it('keeps the error state shown while a poll is still pending after a failed load', async () => {

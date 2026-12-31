@@ -388,7 +388,12 @@ export class SearchesTabComponent {
   }
 
   retry(): void {
-    this.eventsResource.reload();
+    if (this.eventsResource.error()) {
+      this.eventsResource.reload();
+    }
+    if (this.summaryResource.error()) {
+      this.summaryResource.reload();
+    }
   }
 
   private finishReset(instanceId: string): void {
