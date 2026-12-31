@@ -181,7 +181,7 @@ app-stats-card {
   gap: var(--space-6);
 
   @include tablet {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
