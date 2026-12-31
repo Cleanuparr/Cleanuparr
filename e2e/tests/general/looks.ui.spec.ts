@@ -187,6 +187,7 @@ async function assertHoverContrast(page: Page, label: string): Promise<void> {
     expect(contrastRatio(style.color, resolveBackground(style, sidebar)), `${label}: hovered ${selector}`)
       .toBeGreaterThanOrEqual(4.5);
   }
+  await page.mouse.move(0, 0);
 }
 
 async function setStored(page: Page, key: string, value: string): Promise<void> {
