@@ -900,22 +900,6 @@ public class DownloadCleanerTests : IDisposable
     [Fact]
     public async Task ExecuteInternalAsync_WhenFirstClientFails_SecondClientIsStillProcessed()
     {
-        DownloadClientConfig failingClient = TestDataContextFactory.AddDownloadClient(
-            _fixture.DataContext,
-            name: "Failing Client");
-        DownloadClientConfig workingClient = TestDataContextFactory.AddDownloadClient(
-            _fixture.DataContext,
-            name: "Working Client");
-        QBitSeedingRule seedingRule = TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
-        seedingRule.DownloadClientConfigId = workingClient.Id;
-        _fixture.DataContext.SaveChanges();
-
-        IMockDownloadService failingService = _fixture.CreateMockDownloadService("Failing Client");
-        failingService.ClientConfig.Returns(failingClient);
-        failingService
-            .GetSeedingDownloads()
-            .ThrowsAsync(new Exception("connection refused"));
-
         const string hash = "working-hash";
         ITorrentItemWrapper torrent = Substitute.For<ITorrentItemWrapper>();
         torrent.DownloadId.Returns(hash);
@@ -924,34 +908,45 @@ public class DownloadCleanerTests : IDisposable
         torrent.IsIgnored(Arg.Any<List<string>>()).Returns(false);
         torrent.IsHeldBy(Arg.Any<IReadOnlySet<string>>()).Returns(false);
 
-        IMockDownloadService workingService = _fixture.CreateMockDownloadService("Working Client");
-        workingService.ClientConfig.Returns(workingClient);
-        workingService.GetSeedingDownloads().Returns([torrent]);
-
+        int listings = 0;
         List<ITorrentItemWrapper> cleanedCandidates = [];
-        workingService
-            .FilterDownloadsToBeCleaned(
-                Arg.Any<List<ITorrentItemWrapper>>(),
-                Arg.Any<List<ISeedingRule>>())
-            .Returns(call =>
-            {
-                cleanedCandidates = call.ArgAt<List<ITorrentItemWrapper>>(0);
-                return [];
-            });
+        Dictionary<Guid, IDownloadService> services = [];
+
+        foreach (string name in new[] { "Client A", "Client B" })
+        {
+            DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, name: name);
+            QBitSeedingRule seedingRule = TestDataContextFactory.AddSeedingRule(_fixture.DataContext);
+            seedingRule.DownloadClientConfigId = client.Id;
+            _fixture.DataContext.SaveChanges();
+
+            IMockDownloadService service = _fixture.CreateMockDownloadService(name);
+            service.ClientConfig.Returns(client);
+
+            // The job reads clients in no fixed order, so the first one it asks fails.
+            service.GetSeedingDownloads().Returns(_ => ++listings == 1
+                ? Task.FromException<List<ITorrentItemWrapper>>(new Exception("connection refused"))
+                : Task.FromResult<List<ITorrentItemWrapper>>([torrent]));
+            service
+                .FilterDownloadsToBeCleaned(
+                    Arg.Any<List<ITorrentItemWrapper>>(),
+                    Arg.Any<List<ISeedingRule>>())
+                .Returns(call =>
+                {
+                    cleanedCandidates.AddRange(call.ArgAt<List<ITorrentItemWrapper>>(0));
+                    return [];
+                });
+            services[client.Id] = service;
+        }
 
         _fixture.DownloadServiceFactory
             .GetDownloadService(Arg.Any<DownloadClientConfig>())
-            .Returns(call =>
-            {
-                DownloadClientConfig config = call.Arg<DownloadClientConfig>();
-                return config.Id == failingClient.Id ? failingService : workingService;
-            });
+            .Returns(call => services[call.Arg<DownloadClientConfig>().Id]);
 
         DownloadCleaner sut = CreateSut();
 
         await ExecuteWithTimeAdvance(sut);
 
-        await failingService.Received(1).GetSeedingDownloads();
+        listings.ShouldBe(2);
         cleanedCandidates.Count.ShouldBe(1);
         cleanedCandidates[0].DownloadId.ShouldBe(hash);
     }
