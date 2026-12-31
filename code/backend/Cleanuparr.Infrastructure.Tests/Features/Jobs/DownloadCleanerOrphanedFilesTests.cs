@@ -98,13 +98,26 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
     [Fact]
     public async Task OrphanedFiles_NoEnabledClientConfigs_SkipsScan()
     {
-        TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
-        var dbClient = _fixture.DataContext.DownloadClients.First();
-        SetupDownloadService(dbClient, []);
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string orphanedDir = Path.Combine(_tempRoot, "orphaned");
+        Directory.CreateDirectory(scanDir);
+        string orphan = Path.Combine(scanDir, "orphan.mkv");
+        File.WriteAllText(orphan, "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext,
+            dbClient,
+            enabled: false,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDir);
+        SetupDownloadService(dbClient, [DecoyTorrent()]);
 
         var sut = CreateSut();
         await ExecuteWithTimeAdvance(sut);
 
+        File.Exists(orphan).ShouldBeTrue();
+        Directory.Exists(orphanedDir).ShouldBeFalse();
         _fixture.OrphanedFilesLogger.HasLogContaining(LogLevel.Debug, "No orphaned files settings have been configured").ShouldBeTrue();
     }
 
