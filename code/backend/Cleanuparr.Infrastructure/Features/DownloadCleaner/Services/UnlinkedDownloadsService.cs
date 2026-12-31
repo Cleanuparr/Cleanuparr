@@ -138,10 +138,6 @@ public sealed class UnlinkedDownloadsService : IUnlinkedDownloadsService
 
                 _logger.LogInformation(usedTag ? "tag added for {Name}" : "category changed for {Name}", torrent.Name);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
             catch (DownloadNotFoundException)
             {
                 _logger.LogDebug("skip | torrent no longer exists in the download client | {Name}", torrent.Name);
