@@ -11,6 +11,7 @@ import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { EventsComponent } from './events.component';
 import { IntersectionObserverStub } from '../../../testing/intersection-observer.stub';
+import { parseCsv } from '../../../testing/csv-parser';
 
 const PAGE_SIZE_KEY = PAGE_SIZE_STORAGE_KEYS.events;
 
@@ -687,9 +688,76 @@ describe('EventsComponent', () => {
       expect(component.showExportMenu()).toBe(false);
       expect(blobs).toHaveLength(1);
       const lines = (await blobs[0].text()).split('\n');
-      expect(lines[0].startsWith('Timestamp,Severity,EventType,Message,Item')).toBe(true);
+      expect(lines[0].startsWith('"Timestamp","Severity","EventType","Message","Item"')).toBe(true);
       expect(lines[1]).toContain('"Download stalled","Some ""quoted"" release"');
-      expect(lines[2]).toContain('QueueItemDeleted,"Removed from queue",""');
+      expect(lines[2]).toContain('"QueueItemDeleted","Removed from queue",""');
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+  });
+
+  it('keeps commas, quotes and line breaks inside their csv columns', async () => {
+    const event = appEvent({
+      id: 'event-csv',
+      timestamp: new Date('2026-07-30T12:00:00Z'),
+      severity: 'Warning',
+      eventType: 'StalledStrike',
+      message: 'line one\nline two, "check"',
+      itemTitle: 'Some "quoted", release',
+      itemHash: 'hash-1',
+      trackingId: 'track-1',
+      jobRunId: 'run-csv',
+      instanceType: 'Sonarr',
+      instanceUrl: 'http://sonarr.local:8989/, "main"',
+      downloadClientType: 'qBittorrent',
+      downloadClientName: 'Seed, "box"',
+    });
+    const { fixture } = setup({ events: [event] });
+    const blobs: Blob[] = [];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = (obj: Blob | MediaSource): string => {
+      blobs.push(obj as Blob);
+      return 'blob:stub';
+    };
+    URL.revokeObjectURL = (): void => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    try {
+      fixture.componentInstance.exportEvents('csv');
+      fixture.detectChanges();
+
+      const rows = parseCsv(await blobs[0].text());
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toEqual([
+        'Timestamp',
+        'Severity',
+        'EventType',
+        'Message',
+        'Item',
+        'Hash',
+        'TrackingId',
+        'JobRunId',
+        'InstanceType',
+        'InstanceUrl',
+        'DownloadClientType',
+        'DownloadClientName',
+      ]);
+      expect(rows[1]).toEqual([
+        String(event.timestamp),
+        'Warning',
+        'StalledStrike',
+        'line one\nline two, "check"',
+        'Some "quoted", release',
+        'hash-1',
+        'track-1',
+        'run-csv',
+        'Sonarr',
+        'http://sonarr.local:8989/, "main"',
+        'qBittorrent',
+        'Seed, "box"',
+      ]);
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;

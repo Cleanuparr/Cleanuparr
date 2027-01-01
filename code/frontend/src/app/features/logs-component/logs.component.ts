@@ -15,6 +15,7 @@ import { logLevelLabel, logSeverity } from '@shared/utils/log-display.util';
 import { jobDisplayName } from '@shared/utils/job-display.util';
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
+import { buildCsv } from '@shared/utils/csv.util';
 
 const LOG_LEVELS: SelectOption[] = [
   { label: 'All Levels', value: '' },
@@ -196,11 +197,21 @@ export class LogsComponent implements OnInit {
         ext = 'json';
         break;
       case 'csv': {
-        const header = 'Timestamp,Level,Category,Message,Exception,JobName,InstanceName,DownloadClientType,DownloadClientName,JobRunId';
-        const rows = logs.map((l) =>
-          [l.timestamp, l.level, l.category ?? '', `"${(l.message ?? '').replace(/"/g, '""')}"`, `"${(l.exception ?? '').replace(/"/g, '""')}"`, l.jobName ?? '', l.instanceName ?? '', l.downloadClientType ?? '', l.downloadClientName ?? '', l.jobRunId ?? ''].join(',')
+        content = buildCsv(
+          ['Timestamp', 'Level', 'Category', 'Message', 'Exception', 'JobName', 'InstanceName', 'DownloadClientType', 'DownloadClientName', 'JobRunId'],
+          logs.map((l) => [
+            l.timestamp,
+            l.level,
+            l.category,
+            l.message,
+            l.exception,
+            l.jobName,
+            l.instanceName,
+            l.downloadClientType,
+            l.downloadClientName,
+            l.jobRunId,
+          ]),
         );
-        content = [header, ...rows].join('\n');
         mimeType = 'text/csv';
         ext = 'csv';
         break;

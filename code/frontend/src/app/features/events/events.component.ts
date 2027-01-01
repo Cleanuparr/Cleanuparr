@@ -25,6 +25,7 @@ import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
+import { buildCsv } from '@shared/utils/csv.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -284,11 +285,23 @@ export class EventsComponent implements OnInit, OnDestroy {
         ext = 'json';
         break;
       case 'csv': {
-        const header = 'Timestamp,Severity,EventType,Message,Item,Hash,TrackingId,JobRunId,InstanceType,InstanceUrl,DownloadClientType,DownloadClientName';
-        const rows = events.map((e) =>
-          [e.timestamp, e.severity, e.eventType, `"${(e.message ?? '').replace(/"/g, '""')}"`, `"${(e.itemTitle ?? '').replace(/"/g, '""')}"`, e.itemHash ?? '', e.trackingId ?? '', e.jobRunId ?? '', e.instanceType ?? '', e.instanceUrl ?? '', e.downloadClientType ?? '', e.downloadClientName ?? ''].join(',')
+        content = buildCsv(
+          ['Timestamp', 'Severity', 'EventType', 'Message', 'Item', 'Hash', 'TrackingId', 'JobRunId', 'InstanceType', 'InstanceUrl', 'DownloadClientType', 'DownloadClientName'],
+          events.map((e) => [
+            e.timestamp,
+            e.severity,
+            e.eventType,
+            e.message,
+            e.itemTitle,
+            e.itemHash,
+            e.trackingId,
+            e.jobRunId,
+            e.instanceType,
+            e.instanceUrl,
+            e.downloadClientType,
+            e.downloadClientName,
+          ]),
         );
-        content = [header, ...rows].join('\n');
         mimeType = 'text/csv';
         ext = 'csv';
         break;

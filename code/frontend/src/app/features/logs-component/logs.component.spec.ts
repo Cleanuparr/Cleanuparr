@@ -6,6 +6,7 @@ import { ToastService } from '@core/services/toast.service';
 import { LogEntry } from '@core/models/signalr.models';
 import { LogsComponent } from './logs.component';
 import { IntersectionObserverStub } from '../../../testing/intersection-observer.stub';
+import { parseCsv } from '../../../testing/csv-parser';
 
 function entry(timestamp: string, partial: Partial<LogEntry> = {}): LogEntry {
   return {
@@ -411,7 +412,7 @@ describe('LogsComponent', () => {
 
   it.each([
     ['json', 'application/json', 'cleanuparr-logs.json', 'Connection refused'],
-    ['csv', 'text/csv', 'cleanuparr-logs.csv', 'Timestamp,Level,Category,Message'],
+    ['csv', 'text/csv', 'cleanuparr-logs.csv', '"Timestamp","Level","Category","Message"'],
   ] as const)('exports the logs as %s and closes the actions menu', async (format, type, fileName, expected) => {
     const { fixture, toastSuccess } = setup();
     const blobs: Blob[] = [];
@@ -436,6 +437,60 @@ describe('LogsComponent', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:logs');
     expect(toastSuccess).toHaveBeenCalledWith(`Logs exported as ${format.toUpperCase()}`);
     expect(fixture.componentInstance.showActionsMenu()).toBe(false);
+  });
+
+  it('keeps commas, quotes and line breaks inside their csv columns', async () => {
+    const log = entry('2026-07-30T10:00:00Z', {
+      level: 'Error',
+      category: 'Sonarr, "Main"',
+      message: 'line one\nline two, "quoted"',
+      exception: 'trace, "detail"',
+      jobName: 'QueueCleaner',
+      instanceName: 'Sonarr, "Main"',
+      downloadClientType: 'qBittorrent',
+      downloadClientName: 'Seed, "box"',
+      jobRunId: 'run-csv',
+    });
+    const { fixture } = setup([log]);
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:logs';
+      }),
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    fixture.componentInstance.exportLogs('csv');
+    fixture.detectChanges();
+
+    const rows = parseCsv(await blobs[0].text());
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual([
+      'Timestamp',
+      'Level',
+      'Category',
+      'Message',
+      'Exception',
+      'JobName',
+      'InstanceName',
+      'DownloadClientType',
+      'DownloadClientName',
+      'JobRunId',
+    ]);
+    expect(rows[1]).toEqual([
+      String(log.timestamp),
+      'Error',
+      'Sonarr, "Main"',
+      'line one\nline two, "quoted"',
+      'trace, "detail"',
+      'QueueCleaner',
+      'Sonarr, "Main"',
+      'qBittorrent',
+      'Seed, "box"',
+      'run-csv',
+    ]);
   });
 
   it('collapses an expanded log when it is toggled again', () => {
