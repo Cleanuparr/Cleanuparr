@@ -250,7 +250,8 @@ export class AuthService {
       .post<TokenResponse>('/api/auth/refresh', { refreshToken: storedRefreshToken })
       .pipe(
         map((tokens) => {
-          if (this.sessionGeneration !== sessionGeneration) {
+          const loggedOutInOtherTab = localStorage.getItem(REFRESH_TOKEN_KEY) !== storedRefreshToken;
+          if (this.sessionGeneration !== sessionGeneration || loggedOutInOtherTab) {
             this.revokeRefreshToken(tokens.refreshToken);
             return null;
           }

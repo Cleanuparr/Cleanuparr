@@ -975,6 +975,23 @@ describe('AuthService', () => {
       expect(postsTo('/api/auth/refresh')).toHaveLength(0);
     });
 
+    it('drops and revokes a refresh reply that arrives before the logout is announced', () => {
+      const refresh = new Subject<unknown>();
+      const { service, postsTo } = signIn({ responses: { '/api/auth/refresh': refresh } });
+      const results: unknown[] = [];
+      service.refreshToken().subscribe((result) => results.push(result));
+
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      refresh.next(tokens(jwt(900), 'late-refresh'));
+      refresh.complete();
+
+      expect(results).toEqual([null]);
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+      expect(postsTo('/api/auth/logout').map((post) => post.body)).toEqual([{ refreshToken: 'late-refresh' }]);
+    });
+
     it('keeps the session when the other tab has signed in again', () => {
       const { service, navigations } = signIn();
 
