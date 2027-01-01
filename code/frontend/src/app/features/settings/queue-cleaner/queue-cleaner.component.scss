@@ -24,7 +24,7 @@
   font-size: var(--font-size-sm);
 
   &__icon {
-    color: var(--color-warning, #f59e0b);
+    color: var(--color-warning-text);
     flex-shrink: 0;
     margin-top: 2px;
   }
@@ -36,7 +36,7 @@
 
   &__title {
     display: block;
-    color: var(--color-warning, #f59e0b);
+    color: var(--color-warning-text);
     margin-bottom: var(--space-1);
   }
 
