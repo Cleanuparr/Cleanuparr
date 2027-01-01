@@ -239,6 +239,7 @@ export class UpgradesTabComponent {
 
   refresh(): void {
     this.upgradesResource.reload();
+    this.instancesResource.reload();
   }
 
   retry(): void {

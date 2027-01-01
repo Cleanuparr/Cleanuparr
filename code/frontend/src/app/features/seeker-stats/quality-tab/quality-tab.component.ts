@@ -329,6 +329,7 @@ export class QualityTabComponent {
   refresh(): void {
     this.scoresResource.reload();
     this.statsResource.reload();
+    this.instancesResource.reload();
   }
 
   retry(): void {

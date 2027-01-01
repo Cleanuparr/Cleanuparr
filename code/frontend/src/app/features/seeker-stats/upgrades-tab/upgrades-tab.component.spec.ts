@@ -693,6 +693,41 @@ describe('UpgradesTabComponent', () => {
     expect(instancesCalls()).toBe(instancesBefore);
   });
 
+  it('reloads the instances that feed the instance filter on Refresh', () => {
+    const { fixture, component, instancesCalls } = setup();
+    expect(instancesCalls()).toBe(1);
+
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(2);
+  });
+
+  it('keeps the selected instance when Refresh removes it from the instance list', () => {
+    const { fixture, component, instancesCalls, lastQuery } = setup({
+      getInstancesResponse: (call) => of({
+        instances: call === 1 ? INSTANCES : INSTANCES.filter((instance) => instance.id !== 'radarr-1'),
+      }),
+    });
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-1');
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(component.instanceOptions()).toContainEqual({ label: 'Radarr Main (Radarr)', value: 'radarr-1' });
+
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(2);
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Sonarr Main (Sonarr)', value: 'sonarr-1' },
+    ]);
+    expect(component.selectedInstanceId()).toBe('radarr-1');
+    expect(renderedChips(fixture)).toEqual([{ name: 'Instance', value: 'radarr-1' }]);
+    expect(lastQuery().instanceId).toBe('radarr-1');
+  });
+
   it('toasts the error message when loading upgrades fails', () => {
     const { fixture, toastError } = setup({ upgradesLoadFails: true });
 
