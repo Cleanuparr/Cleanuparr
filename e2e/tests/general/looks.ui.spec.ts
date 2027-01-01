@@ -2,7 +2,33 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/base';
 import { chipInput, ensureAccordionExpanded, ensureToggle, toggle } from '../helpers/ui';
 
-const LOOKS = ['clear-glass', 'accent-light', 'accent-edges', 'cool-slate'] as const;
+const LOOKS = [
+  'clear-glass',
+  'accent-light',
+  'accent-edges',
+  'cool-slate',
+  'classic',
+  'retro',
+  'christmas',
+  'terminal',
+  'paper',
+  'midnight',
+  'blueprint',
+  'halloween',
+  'high-contrast',
+] as const;
+
+const NEW_LOOKS = [
+  'classic',
+  'retro',
+  'christmas',
+  'terminal',
+  'paper',
+  'midnight',
+  'blueprint',
+  'halloween',
+  'high-contrast',
+] as const;
 
 interface Rgba {
   r: number;
@@ -260,10 +286,11 @@ test.describe('General: looks', () => {
         const activeStyle = getComputedStyle(active);
         const sidebarStyle = getComputedStyle(sidebar);
         const modalStyle = getComputedStyle(modal);
+        const rootStyle = getComputedStyle(document.documentElement);
         return {
-          ground: getComputedStyle(document.body).backgroundColor,
-          menu: `${activeStyle.backgroundColor}|${activeStyle.backgroundImage}|${sidebarStyle.backgroundColor}|${sidebarStyle.backgroundImage}`,
-          modal: `${modalStyle.backgroundColor}|${modalStyle.backgroundImage}`,
+          ground: `${getComputedStyle(document.body).backgroundColor}|${rootStyle.getPropertyValue('--radius-lg')}|${rootStyle.getPropertyValue('--font-family')}`,
+          menu: `${activeStyle.backgroundColor}|${activeStyle.backgroundImage}|${activeStyle.borderRadius}|${activeStyle.outlineStyle}|${sidebarStyle.backgroundColor}|${sidebarStyle.backgroundImage}`,
+          modal: `${modalStyle.backgroundColor}|${modalStyle.backgroundImage}|${modalStyle.border}`,
         };
       });
 
@@ -321,6 +348,27 @@ test.describe('General: looks', () => {
     }
   });
 
+  test('text reaches 4.5:1 with a very dark custom accent in every look', async ({ authenticatedPage }) => {
+    await authenticatedPage.evaluate(() => {
+      localStorage.setItem('cleanuparr-accent', 'custom');
+      localStorage.setItem('cleanuparr-custom-accent', '#000000');
+    });
+
+    for (const look of LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+        await authenticatedPage.goto('/settings/general');
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+        await assertContrasts(authenticatedPage, `dark accent ${look} ${theme}`);
+      }
+    }
+  });
+
   test('text on accent colored controls stays readable with a bright custom accent', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => {
       localStorage.setItem('cleanuparr-accent', 'custom');
@@ -372,34 +420,70 @@ test.describe('General: looks', () => {
     }
   });
 
-  test('performance mode makes overlay surfaces opaque', async ({ authenticatedPage }) => {
+  test('performance mode makes overlay surfaces opaque in every look', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-performance-mode', 'true'));
-
-    await authenticatedPage.goto('/settings/download-clients');
-    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
-    await authenticatedPage.getByRole('button', { name: 'Add Client', exact: true }).click();
-    await expect(authenticatedPage.locator('.modal')).toBeVisible();
-    const modal = await readStyles(authenticatedPage, '.modal');
-    expect(parseColor(modal.backgroundColor).a).toBe(1);
-    expect(modal.backdropFilter).toBe('none');
-
-    await authenticatedPage.goto('/seeker-stats?tab=quality');
-    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
-    await authenticatedPage.getByRole('button', { name: /Filters/ }).click();
-    await expect(authenticatedPage.locator('.drawer')).toBeVisible();
-    const drawer = await readStyles(authenticatedPage, '.drawer');
-    expect(parseColor(drawer.backgroundColor).a).toBe(1);
-    expect(drawer.backdropFilter).toBe('none');
-
     await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+
+    for (const look of LOOKS) {
+      await authenticatedPage.evaluate((selectedLook) => {
+        localStorage.setItem('cleanuparr-look', selectedLook);
+      }, look);
+
+      await authenticatedPage.goto('/settings/download-clients');
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
+      await authenticatedPage.getByRole('button', { name: 'Add Client', exact: true }).click();
+      await expect(authenticatedPage.locator('.modal')).toBeVisible();
+      const modal = await readStyles(authenticatedPage, '.modal');
+      expect(parseColor(modal.backgroundColor).a, `${look} modal`).toBe(1);
+      expect(modal.backdropFilter, `${look} modal`).toBe('none');
+
+      await authenticatedPage.goto('/seeker-stats?tab=quality');
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+      await authenticatedPage.getByRole('button', { name: /Filters/ }).click();
+      await expect(authenticatedPage.locator('.drawer')).toBeVisible();
+      const drawer = await readStyles(authenticatedPage, '.drawer');
+      expect(parseColor(drawer.backgroundColor).a, `${look} drawer`).toBe(1);
+      expect(drawer.backdropFilter, `${look} drawer`).toBe('none');
+
+      await authenticatedPage.goto('/settings/general');
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+      await authenticatedPage.locator('.toolbar__menu-btn').click();
+      const sidebar = authenticatedPage.locator('.sidebar');
+      await expect(sidebar).toHaveClass(/sidebar--mobile-open/);
+      const sidebarStyle = await readStyles(authenticatedPage, '.sidebar');
+      expect(parseColor(sidebarStyle.backgroundColor).a, `${look} sidebar`).toBe(1);
+      expect(sidebarStyle.backdropFilter, `${look} sidebar`).toBe('none');
+    }
+
+    await authenticatedPage.evaluate(() => {
+      localStorage.setItem('cleanuparr-look', 'christmas');
+      localStorage.setItem('cleanuparr-theme', 'dark');
+    });
     await authenticatedPage.goto('/settings/general');
-    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-performance-mode', 'true');
-    await authenticatedPage.locator('.toolbar__menu-btn').click();
-    const sidebar = authenticatedPage.locator('.sidebar');
-    await expect(sidebar).toHaveClass(/sidebar--mobile-open/);
-    const sidebarStyle = await readStyles(authenticatedPage, '.sidebar');
-    expect(parseColor(sidebarStyle.backgroundColor).a).toBe(1);
-    expect(sidebarStyle.backdropFilter).toBe('none');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+    const snow = await authenticatedPage.evaluate(() => {
+      const main = document.querySelector('.shell__main');
+      if (!main) {
+        throw new Error('Missing shell main');
+      }
+      const style = getComputedStyle(main, '::before');
+      return { display: style.display, animationName: style.animationName };
+    });
+    expect(snow.display).toBe('none');
+    expect(snow.animationName).toBe('none');
+
+    await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-look', 'terminal'));
+    await authenticatedPage.goto('/settings/general');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'terminal');
+    const cursor = await authenticatedPage.evaluate(() => {
+      const title = document.querySelector('.page-header__title');
+      if (!title) {
+        throw new Error('Missing page title');
+      }
+      return getComputedStyle(title, '::after').animationName;
+    });
+    expect(cursor).toBe('none');
   });
 
   test('logo accent uses the SVG purple for default and follows blue', async ({ authenticatedPage }) => {
@@ -427,5 +511,80 @@ test.describe('General: looks', () => {
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', 'dark');
     const darkBlue = await logoAccentColor(authenticatedPage);
     expect(darkBlue).toMatchObject({ r: 96, g: 165, b: 250, a: 1 });
+  });
+  test('pages do not scroll sideways at 360 px in the new looks', async ({ authenticatedPage }) => {
+    await authenticatedPage.setViewportSize({ width: 360, height: 800 });
+
+    for (const look of NEW_LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+
+        for (const route of ['/settings/general', '/settings/appearance']) {
+          await authenticatedPage.goto(route);
+          await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+          await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
+          await expect(authenticatedPage.locator('.shell__content-inner')).toBeVisible();
+
+          const overflow = await authenticatedPage.evaluate(() => {
+            const targets: [string, Element | null][] = [
+              ['html', document.documentElement],
+              ['body', document.body],
+              ['.shell__content', document.querySelector('.shell__content')],
+              ['.shell__content-inner', document.querySelector('.shell__content-inner')],
+            ];
+            return targets.map(([name, element]) => {
+              if (!element) {
+                throw new Error(`Missing overflow target: ${name}`);
+              }
+              return { name, excess: element.scrollWidth - element.clientWidth };
+            });
+          });
+
+          for (const item of overflow) {
+            expect(item.excess, `${look} ${theme} ${route} ${item.name}`).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
+  });
+
+  test('falling snow stops with reduced motion', async ({ authenticatedPage }) => {
+    await authenticatedPage.evaluate(() => {
+      localStorage.setItem('cleanuparr-look', 'christmas');
+      localStorage.setItem('cleanuparr-theme', 'dark');
+    });
+    await authenticatedPage.goto('/settings/general');
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+
+    const running = await authenticatedPage.evaluate(() => {
+      const main = document.querySelector('.shell__main');
+      if (!main) {
+        throw new Error('Missing shell main');
+      }
+      const style = getComputedStyle(main, '::before');
+      return { display: style.display, animationName: style.animationName };
+    });
+    expect(running.display).not.toBe('none');
+    expect(running.animationName).toBe('xfall');
+
+    await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
+    await authenticatedPage.reload();
+    await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+
+    const stopped = await authenticatedPage.evaluate(() => {
+      const main = document.querySelector('.shell__main');
+      if (!main) {
+        throw new Error('Missing shell main');
+      }
+      const style = getComputedStyle(main, '::before');
+      return {
+        animationName: style.animationName,
+        animationDuration: style.animationDuration,
+      };
+    });
+    expect(stopped.animationName === 'none' || parseFloat(stopped.animationDuration) === 0).toBe(true);
   });
 });
