@@ -1302,7 +1302,7 @@ describe('NotificationProviderModalComponent', () => {
     const { fixture, component, api } = setup({ editingProvider: provider });
     const input = chipInputFor(fixture, label);
 
-    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(false);
+    expect(footerButtons(fixture).some((button) => button.disabled)).toBe(false);
 
     input.value = 'pending';
     input.dispatchEvent(new Event('input'));
@@ -1333,7 +1333,7 @@ describe('NotificationProviderModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.modalModel().ntfyTopics).toEqual(['alpha', 'beta', 'gamma']);
-    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(false);
+    expect(footerButtons(fixture).some((button) => button.disabled)).toBe(false);
 
     footerButtons(fixture)[1].click();
     fixture.detectChanges();
