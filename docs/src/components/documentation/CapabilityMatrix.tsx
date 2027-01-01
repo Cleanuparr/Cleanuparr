@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import useBrokenLinks from '@docusaurus/useBrokenLinks';
 import { IconCheck, IconX } from '@tabler/icons-react';
@@ -138,7 +139,7 @@ export default function CapabilityMatrix({ id, clients, groups, notes, legend = 
                 {group.rows.map((row, rowIndex) => (
                   <tr key={row.feature}>
                     <th className={styles.capabilityFeatureCell}>
-                      {row.link ? <a href={row.link}>{row.feature}</a> : row.feature}
+                      {row.link ? <Link to={row.link}>{row.feature}</Link> : row.feature}
                     </th>
                     {row.cells.map((rawCell, cellIndex) => {
                       const cell = normalizeCell(rawCell);
