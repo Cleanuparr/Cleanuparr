@@ -38,111 +38,30 @@ export interface LookMetadata {
 
 const BRAND_ACCENT = 'var(--brand-500)';
 
+type PaletteColors = readonly [ground: string, surface: string, accent: string, edge: string];
+
+function palette([ground, surface, accent, edge]: PaletteColors): LookPreviewPalette {
+  return { ground, surface, accent, edge };
+}
+
+function look(id: Look, label: string, dark: PaletteColors, light: PaletteColors): LookMetadata {
+  return { id, label, preview: { dark: palette(dark), light: palette(light) } };
+}
+
 export const LOOK_METADATA: readonly LookMetadata[] = [
-  {
-    id: 'clear-glass',
-    label: 'Clear glass',
-    preview: {
-      dark: { ground: '#141415', surface: '#3b3b40', accent: BRAND_ACCENT, edge: '#3b3b40' },
-      light: { ground: '#eeeef0', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#ffffff' },
-    },
-  },
-  {
-    id: 'accent-light',
-    label: 'Accent light',
-    preview: {
-      dark: { ground: '#121213', surface: '#2e2e32', accent: BRAND_ACCENT, edge: '#2e2e32' },
-      light: { ground: '#f3f3f5', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#ffffff' },
-    },
-  },
-  {
-    id: 'accent-edges',
-    label: 'Accent edges',
-    preview: {
-      dark: { ground: '#131314', surface: '#303035', accent: BRAND_ACCENT, edge: '#303035' },
-      light: { ground: '#f1f1f3', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#ffffff' },
-    },
-  },
-  {
-    id: 'cool-slate',
-    label: 'Cool slate',
-    preview: {
-      dark: { ground: '#101318', surface: '#323944', accent: BRAND_ACCENT, edge: '#323944' },
-      light: { ground: '#e9edf2', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#ffffff' },
-    },
-  },
-  {
-    id: 'classic',
-    label: 'Classic',
-    preview: {
-      dark: { ground: '#202124', surface: '#2a2b2f', accent: BRAND_ACCENT, edge: '#3c3e44' },
-      light: { ground: '#f4f5f7', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#dde0e5' },
-    },
-  },
-  {
-    id: 'retro',
-    label: 'Retro',
-    preview: {
-      dark: { ground: '#0b3a3e', surface: '#3a3a3f', accent: '#2a3fd0', edge: '#55555c' },
-      light: { ground: '#008080', surface: '#c3c3c3', accent: '#2a3fd0', edge: '#8a8a8a' },
-    },
-  },
-  {
-    id: 'christmas',
-    label: 'Christmas',
-    preview: {
-      dark: { ground: '#0c1a2b', surface: '#15293f', accent: '#d3343a', edge: '#2c4a68' },
-      light: { ground: '#dcebf6', surface: '#ffffff', accent: '#d3343a', edge: '#bcd3e5' },
-    },
-  },
-  {
-    id: 'terminal',
-    label: 'Terminal',
-    preview: {
-      dark: { ground: '#050805', surface: '#080d09', accent: '#22c55e', edge: '#1c4a24' },
-      light: { ground: '#f3f1e7', surface: '#f3f1e7', accent: '#22c55e', edge: '#0e5327' },
-    },
-  },
-  {
-    id: 'paper',
-    label: 'Paper',
-    preview: {
-      dark: { ground: '#1b1a18', surface: '#1b1a18', accent: '#a63a2b', edge: '#4b4740' },
-      light: { ground: '#f6f1e6', surface: '#f6f1e6', accent: '#a63a2b', edge: '#cdc3ae' },
-    },
-  },
-  {
-    id: 'midnight',
-    label: 'Midnight',
-    preview: {
-      dark: { ground: '#000000', surface: '#000000', accent: BRAND_ACCENT, edge: '#262626' },
-      light: { ground: '#ffffff', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#dedede' },
-    },
-  },
-  {
-    id: 'blueprint',
-    label: 'Blueprint',
-    preview: {
-      dark: { ground: '#0d2f5a', surface: '#0f3565', accent: '#2c8cd6', edge: '#5f8fc4' },
-      light: { ground: '#f5f9fd', surface: '#ffffff', accent: '#2c8cd6', edge: '#6f9cc8' },
-    },
-  },
-  {
-    id: 'halloween',
-    label: 'Halloween',
-    preview: {
-      dark: { ground: '#100d14', surface: '#1c1722', accent: '#e26812', edge: '#42364f' },
-      light: { ground: '#f6ead9', surface: '#fffaf2', accent: '#e26812', edge: '#e0c5a3' },
-    },
-  },
-  {
-    id: 'high-contrast',
-    label: 'High contrast',
-    preview: {
-      dark: { ground: '#000000', surface: '#000000', accent: BRAND_ACCENT, edge: '#ffffff' },
-      light: { ground: '#ffffff', surface: '#ffffff', accent: BRAND_ACCENT, edge: '#000000' },
-    },
-  },
+  look('clear-glass', 'Clear glass', ['#141415', '#3b3b40', BRAND_ACCENT, '#3b3b40'], ['#eeeef0', '#ffffff', BRAND_ACCENT, '#ffffff']),
+  look('accent-light', 'Accent light', ['#121213', '#2e2e32', BRAND_ACCENT, '#2e2e32'], ['#f3f3f5', '#ffffff', BRAND_ACCENT, '#ffffff']),
+  look('accent-edges', 'Accent edges', ['#131314', '#303035', BRAND_ACCENT, '#303035'], ['#f1f1f3', '#ffffff', BRAND_ACCENT, '#ffffff']),
+  look('cool-slate', 'Cool slate', ['#101318', '#323944', BRAND_ACCENT, '#323944'], ['#e9edf2', '#ffffff', BRAND_ACCENT, '#ffffff']),
+  look('classic', 'Classic', ['#202124', '#2a2b2f', BRAND_ACCENT, '#3c3e44'], ['#f4f5f7', '#ffffff', BRAND_ACCENT, '#dde0e5']),
+  look('retro', 'Retro', ['#0b3a3e', '#3a3a3f', '#2a3fd0', '#55555c'], ['#008080', '#c3c3c3', '#2a3fd0', '#8a8a8a']),
+  look('christmas', 'Christmas', ['#0c1a2b', '#15293f', '#d3343a', '#2c4a68'], ['#dcebf6', '#ffffff', '#d3343a', '#bcd3e5']),
+  look('terminal', 'Terminal', ['#050805', '#080d09', '#22c55e', '#1c4a24'], ['#f3f1e7', '#f3f1e7', '#22c55e', '#0e5327']),
+  look('paper', 'Paper', ['#1b1a18', '#1b1a18', '#a63a2b', '#4b4740'], ['#f6f1e6', '#f6f1e6', '#a63a2b', '#cdc3ae']),
+  look('midnight', 'Midnight', ['#000000', '#000000', BRAND_ACCENT, '#262626'], ['#ffffff', '#ffffff', BRAND_ACCENT, '#dedede']),
+  look('blueprint', 'Blueprint', ['#0d2f5a', '#0f3565', '#2c8cd6', '#5f8fc4'], ['#f5f9fd', '#ffffff', '#2c8cd6', '#6f9cc8']),
+  look('halloween', 'Halloween', ['#100d14', '#1c1722', '#e26812', '#42364f'], ['#f6ead9', '#fffaf2', '#e26812', '#e0c5a3']),
+  look('high-contrast', 'High contrast', ['#000000', '#000000', BRAND_ACCENT, '#ffffff'], ['#ffffff', '#ffffff', BRAND_ACCENT, '#000000']),
 ];
 
 export function lookMetadata(look: Look): LookMetadata {
