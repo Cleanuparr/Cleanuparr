@@ -397,6 +397,7 @@ aside[class*='docSidebarContainer_'] {
 /* Table of contents */
 .theme-doc-toc-desktop {
   width: var(--toc-width);
+  max-width: 100%;
 }
 
 .theme-doc-toc-desktop::before {
