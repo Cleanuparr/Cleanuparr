@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DatabaseMigration;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Providers;
 using Cleanuparr.Persistence.Models.Auth;
@@ -224,7 +225,7 @@ public class SqliteToPostgresMigrationTests
                 .WithImage("postgres:17")
                 .Build();
 
-            await container.StartAsync();
+            await container.StartWithRetryAsync();
             return container;
         }
         catch (DockerUnavailableException exception)

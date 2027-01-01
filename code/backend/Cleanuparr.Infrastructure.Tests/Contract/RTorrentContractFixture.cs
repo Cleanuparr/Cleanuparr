@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.DownloadClient.RTorrent;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence.Models.Configuration;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -37,7 +38,7 @@ public sealed class RTorrentContractFixture : IAsyncLifetime
                     .ForStatusCodeMatching(_ => true)))
                 .Build();
 
-            await _container.StartAsync();
+            await _container.StartWithRetryAsync();
         }
         catch (Exception exception)
         {

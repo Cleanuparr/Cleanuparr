@@ -1,3 +1,4 @@
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Transmission.API.RPC;
@@ -42,7 +43,7 @@ public abstract class TransmissionFixture : IAsyncLifetime
                     .ForStatusCodeMatching(_ => true)))
                 .Build();
 
-            await _container.StartAsync();
+            await _container.StartWithRetryAsync();
 
             RpcUrl = $"http://{_container.Hostname}:{_container.GetMappedPublicPort(RpcPort)}/transmission/rpc";
             Client = CreateClient(Username, Password);

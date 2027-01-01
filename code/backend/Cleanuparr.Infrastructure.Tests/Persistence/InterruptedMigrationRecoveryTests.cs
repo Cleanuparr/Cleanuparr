@@ -165,7 +165,7 @@ public sealed class InterruptedMigrationRecoveryTests : IDisposable
                 .WithImage("postgres:17")
                 .Build();
 
-            await container.StartAsync().WaitAsync(TimeSpan.FromMinutes(2));
+            await container.StartWithRetryAsync();
             return container;
         }
         catch (DockerUnavailableException exception)

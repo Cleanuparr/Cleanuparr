@@ -7,6 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="..\Cleanuparr.Infrastructure.Tests\TestHelpers\ContainerStartExtensions.cs" Link="TestHelpers\ContainerStartExtensions.cs" />
         <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="data\*.json" />
         <Content Include="Contract\qBittorrent.conf;Contract\seed.torrent;Contract\seed-private.torrent" CopyToOutputDirectory="PreserveNewest" />
