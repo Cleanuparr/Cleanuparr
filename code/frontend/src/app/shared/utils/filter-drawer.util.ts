@@ -16,6 +16,10 @@ export interface FilterDrawer<T> {
   apply(): void;
   /** Updates a single draft field. */
   updateDraft<K extends keyof T>(key: K, value: T[K]): void;
+  /** Resets one applied field back to its empty value. */
+  clearField<K extends keyof T>(key: K): void;
+  /** Resets every applied field back to its empty value. */
+  clearAll(): void;
   /** Count of applied filters that differ from the empty value. */
   readonly activeCount: Signal<number>;
 }
@@ -52,6 +56,14 @@ export function createFilterDrawer<T extends Record<string, unknown>>(empty: T):
     draft.update((d) => ({ ...d, [key]: value }));
   };
 
+  const clearField = <K extends keyof T>(key: K): void => {
+    applied.update((a) => ({ ...a, [key]: empty[key] }));
+  };
+
+  const clearAll = (): void => {
+    applied.set({ ...empty });
+  };
+
   return {
     applied: applied.asReadonly(),
     draft,
@@ -60,8 +72,18 @@ export function createFilterDrawer<T extends Record<string, unknown>>(empty: T):
     reset,
     apply,
     updateDraft,
+    clearField,
+    clearAll,
     activeCount,
   };
+}
+
+/** Label of the option matching `value`, or the raw value when the list has no match. */
+export function optionLabel(
+  options: readonly { label: string; value: unknown }[],
+  value: unknown,
+): string {
+  return options.find((option) => option.value === value)?.label ?? String(value);
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

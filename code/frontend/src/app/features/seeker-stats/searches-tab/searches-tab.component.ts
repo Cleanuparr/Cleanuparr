@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, inject, signal, computed, effect, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { DatePipe } from '@angular/common';
@@ -6,9 +6,9 @@ import { NgIcon } from '@ng-icons/core';
 import {
   CardComponent, BadgeComponent, ButtonComponent, SelectComponent,
   InputComponent, PaginatorComponent, EmptyStateComponent, TooltipComponent,
-  DrawerComponent,
+  DrawerComponent, FilterChipsComponent,
 } from '@ui';
-import type { SelectOption } from '@ui';
+import type { SelectOption, FilterChip } from '@ui';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import { SearchStatsApi, SearchEventsSortBy, SortDirection } from '@core/api/search-stats.api';
 import type { SearchEventsQuery } from '@core/api/search-stats.api';
@@ -22,7 +22,7 @@ import type { ApiError } from '@core/interceptors/error.interceptor';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
-import { createFilterDrawer } from '@shared/utils/filter-drawer.util';
+import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
 import {
   cycleProgress,
   formatCycleDuration,
@@ -87,6 +87,7 @@ const STATUS_OPTIONS: readonly { value: SearchCommandStatus; label: string }[] =
     AnimatedCounterComponent,
     TooltipComponent,
     DrawerComponent,
+    FilterChipsComponent,
     StickyAwareDirective,
     NewBadgeComponent,
     SeekerPreviewDrawerComponent,
@@ -138,6 +139,10 @@ export class SearchesTabComponent {
   readonly applied = this.filters.applied;
   readonly draft = this.filters.draft;
   readonly drawerOpen = this.filters.drawerOpen;
+  private readonly filtersButton = viewChild<unknown, ElementRef<HTMLElement>>('filtersButton', { read: ElementRef });
+  readonly focusFiltersButton = (): void => {
+    this.filtersButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
+  };
 
   readonly eventsPage = signal(1);
   readonly pageSize = signal(
@@ -237,6 +242,37 @@ export class SearchesTabComponent {
 
   readonly activeFilterCount = this.filters.activeCount;
 
+  readonly filterChips = computed<FilterChip[]>(() => {
+    const a = this.applied();
+    const chips: FilterChip[] = [];
+    if (a.instanceId) {
+      chips.push({ key: 'instanceId', name: 'Instance', value: optionLabel(this.instanceOptions(), a.instanceId) });
+    }
+    if (a.cycleFilter !== 'all') {
+      chips.push({ key: 'cycleFilter', name: 'Cycle', value: optionLabel(this.cycleFilterOptions, a.cycleFilter) });
+    }
+    if (a.statuses.length > 0) {
+      chips.push({
+        key: 'statuses',
+        name: 'Status',
+        value: a.statuses.map((status) => optionLabel(this.statusOptions, status)).join(', '),
+      });
+    }
+    if (a.searchType) {
+      chips.push({ key: 'searchType', name: 'Search type', value: optionLabel(this.searchTypeOptions, a.searchType) });
+    }
+    if (a.searchReason) {
+      chips.push({ key: 'searchReason', name: 'Search reason', value: optionLabel(this.searchReasonOptions, a.searchReason) });
+    }
+    if (a.contentKind) {
+      chips.push({ key: 'contentKind', name: 'Content kind', value: optionLabel(this.contentKindOptions, a.contentKind) });
+    }
+    if (a.grabbed !== 'any') {
+      chips.push({ key: 'grabbed', name: 'Grabbed', value: optionLabel(this.triStateOptions, a.grabbed) });
+    }
+    return chips;
+  });
+
   constructor() {
     effect(() => {
       this.hub.searchStatsVersion();
@@ -296,6 +332,24 @@ export class SearchesTabComponent {
 
   applyFilters(): void {
     this.filters.apply();
+    this.syncAfterFilters();
+  }
+
+  removeFilter(key: string): void {
+    const field = key as keyof AdvancedFilters;
+    this.filters.clearField(field);
+    if (field === 'instanceId' && this.filters.applied().cycleFilter === 'current') {
+      this.filters.clearField('cycleFilter');
+    }
+    this.syncAfterFilters();
+  }
+
+  clearAllFilters(): void {
+    this.filters.clearAll();
+    this.syncAfterFilters();
+  }
+
+  private syncAfterFilters(): void {
     this.selectedInstanceId.set(this.filters.applied().instanceId);
     this.eventsPage.set(1);
   }

@@ -1,0 +1,21 @@
+@if (chips().length > 0) {
+  <ul class="filter-chips" aria-label="Active filters">
+    @for (chip of chips(); track chip.key; let i = $index) {
+      <li class="filter-chip">
+        <span class="filter-chip__name">{{ chip.name }}:</span>
+        <span class="filter-chip__value">{{ chip.value }}</span>
+        <button
+          type="button"
+          class="filter-chip__remove"
+          [attr.aria-label]="'Remove filter: ' + chip.name + ', ' + chip.value"
+          (click)="onRemove(chip, i)"
+        >
+          <ng-icon name="tablerX" />
+        </button>
+      </li>
+    }
+    <li class="filter-chips__clear">
+      <app-button variant="ghost" size="sm" (clicked)="onClearAll()">Clear all</app-button>
+    </li>
+  </ul>
+}

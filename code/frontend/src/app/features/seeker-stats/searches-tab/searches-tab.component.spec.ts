@@ -194,6 +194,13 @@ describe('SearchesTabComponent', () => {
     );
   }
 
+  function renderedChips(fixture: ComponentFixture<SearchesTabComponent>): { name: string; value: string }[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.filter-chip') as NodeListOf<HTMLElement>).map((chip) => ({
+      name: chip.querySelector('.filter-chip__name')!.textContent!.trim().replace(/:$/, ''),
+      value: chip.querySelector('.filter-chip__value')!.textContent!.trim(),
+    }));
+  }
+
   it('opens the preview drawer and requests the preview for the clicked instance', () => {
     const { fixture, component, getPreview } = setup();
 
@@ -576,6 +583,154 @@ describe('SearchesTabComponent', () => {
     fixture.detectChanges();
 
     expect(queries.length).toBe(initialQueryCount);
+  });
+
+  it('renders one chip per applied filter with drawer labels and matches the Filters badge count', () => {
+    const { fixture, component } = setup();
+
+    component.searchQuery.set('show');
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-zulu');
+    component.updateDraft('cycleFilter', 'current');
+    component.toggleStatus(SearchCommandStatus.Completed);
+    component.toggleStatus(SearchCommandStatus.Failed);
+    component.updateDraft('searchType', SeekerSearchType.Replacement);
+    component.updateDraft('searchReason', SeekerSearchReason.Missing);
+    component.updateDraft('contentKind', SeekerContentKind.Anime);
+    component.updateDraft('grabbed', 'false');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([
+      { name: 'Instance', value: 'Zulu' },
+      { name: 'Cycle', value: 'Current Cycle' },
+      { name: 'Status', value: 'Completed, Failed' },
+      { name: 'Search type', value: 'Replacement' },
+      { name: 'Search reason', value: 'Missing' },
+      { name: 'Content kind', value: 'Anime' },
+      { name: 'Grabbed', value: 'No' },
+    ]);
+    expect(component.activeFilterCount()).toBe(7);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.filter-chip').length).toBe(7);
+    expect(fixture.nativeElement.querySelector('.toolbar__actions app-badge').textContent.trim()).toBe('7');
+  });
+
+  it('shows the raw instance value on the chip while the instance name is not loaded', () => {
+    const { fixture, component } = setup({ summaryLoadFails: true });
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'missing-instance');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Instance', value: 'missing-instance' }]);
+  });
+
+  it('removes only the chosen filter, updates the query and returns to page one', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.searchQuery.set('show');
+    component.onSortByChange(SearchEventsSortBy.Title);
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-zulu');
+    component.toggleStatus(SearchCommandStatus.Completed);
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onEventsPageChange(3);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button[aria-label^="Remove filter: Instance"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Status', value: 'Completed' }]);
+    expect(component.activeFilterCount()).toBe(1);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(lastQuery()).toMatchObject({
+      page: 1,
+      instanceId: undefined,
+      search: 'show',
+      searchStatus: [SearchCommandStatus.Completed],
+      sortBy: SearchEventsSortBy.Title,
+    });
+    expect(lastQuery().cycleId).toBeUndefined();
+  });
+
+  it('drops the Current cycle filter when the Instance chip is removed', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-zulu');
+    component.updateDraft('cycleFilter', 'current');
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(renderedChips(fixture)).toEqual([
+      { name: 'Instance', value: 'Zulu' },
+      { name: 'Cycle', value: 'Current Cycle' },
+    ]);
+    component.onEventsPageChange(2);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button[aria-label^="Remove filter: Instance"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.applied().cycleFilter).toBe('all');
+    expect(renderedChips(fixture)).toEqual([]);
+    expect(component.activeFilterCount()).toBe(0);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(lastQuery()).toMatchObject({ page: 1, instanceId: undefined, cycleId: undefined });
+  });
+
+  it('clears every filter but keeps search text, sort and page size', () => {
+    const { fixture, component, lastQuery } = setup();
+
+    component.searchQuery.set('show');
+    component.onSortOrderChange(SortDirection.Asc);
+    component.onPageSizeChange(25);
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-zulu');
+    component.toggleStatus(SearchCommandStatus.Completed);
+    component.applyFilters();
+    fixture.detectChanges();
+    component.onEventsPageChange(3);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.filter-chips__clear button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.toolbar__actions button'));
+
+    expect(renderedChips(fixture)).toEqual([]);
+    expect(fixture.nativeElement.querySelector('ul[aria-label="Active filters"]')).toBeNull();
+    expect(component.activeFilterCount()).toBe(0);
+    expect(component.selectedInstanceId()).toBe('');
+    expect(component.searchQuery()).toBe('show');
+    expect(component.sortDirection()).toBe(SortDirection.Asc);
+    expect(component.pageSize()).toBe(25);
+    expect(lastQuery()).toMatchObject({
+      page: 1,
+      pageSize: 25,
+      instanceId: undefined,
+      search: 'show',
+      searchStatus: undefined,
+      sortDirection: SortDirection.Asc,
+    });
+  });
+
+  it('keeps the applied chips unchanged while the drawer draft changes', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    component.toggleStatus(SearchCommandStatus.Completed);
+    component.applyFilters();
+    fixture.detectChanges();
+
+    component.openFilters();
+    component.toggleStatus(SearchCommandStatus.Failed);
+    component.resetFilters();
+    component.drawerOpen.set(false);
+    fixture.detectChanges();
+
+    expect(renderedChips(fixture)).toEqual([{ name: 'Status', value: 'Completed' }]);
   });
 
   describe('reset cycle', () => {

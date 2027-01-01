@@ -21,7 +21,7 @@
     />
   </div>
   <div class="toolbar__actions">
-    <app-button variant="secondary" size="sm" (clicked)="openFilters()">
+    <app-button #filtersButton variant="secondary" size="sm" (clicked)="openFilters()">
       <ng-icon name="tablerFilter" />
       Filters
       @if (activeFilterCount() > 0) {
@@ -31,6 +31,13 @@
     <app-button variant="ghost" size="sm" (clicked)="refresh()">Refresh</app-button>
   </div>
 </div>
+
+<app-filter-chips
+  [chips]="filterChips()"
+  [fallbackFocus]="focusFiltersButton"
+  (remove)="removeFilter($event)"
+  (clearAll)="clearAllFilters()"
+/>
 
 <!-- Stats Bar -->
 <div class="stats-bar">
