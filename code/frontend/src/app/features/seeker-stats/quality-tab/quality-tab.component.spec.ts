@@ -1,7 +1,7 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import {
   CfScoreApi, CutoffFilter, MonitoredFilter, CfScoresSortBy, SortDirection,
 } from '@core/api/cf-score.api';
@@ -105,6 +105,7 @@ describe('QualityTabComponent', () => {
     failLoad?: () => boolean;
     failStats?: () => boolean;
     failInstances?: () => boolean;
+    getScoresResponse?: (call: number) => Observable<CfScoreEntriesResponse>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
@@ -112,6 +113,7 @@ describe('QualityTabComponent', () => {
     const toastErrorSpy = vi.fn();
     let statsCalls = 0;
     let instancesCalls = 0;
+    let scoresCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -134,6 +136,10 @@ describe('QualityTabComponent', () => {
             },
             getScores: (query: CfScoresQuery) => {
               queries.push(query);
+              scoresCalls++;
+              if (options.getScoresResponse) {
+                return options.getScoresResponse(scoresCalls);
+              }
               if (options.scoresLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('scores unavailable'));
               }
@@ -400,6 +406,23 @@ describe('QualityTabComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.stats-bar')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Tracked');
+  });
+
+  it('shows the empty state when no scores have been tracked', () => {
+    const { fixture } = setup({
+      getScoresResponse: () => of({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 }),
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('No scores tracked');
+    expect(fixture.nativeElement.textContent).toContain("Enable 'Use Custom Format Score' in Seeker settings to start tracking.");
+  });
+
+  it('shows no empty state while the score list is still loading', () => {
+    const pending = new Subject<CfScoreEntriesResponse>();
+    const { fixture } = setup({ getScoresResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No scores tracked');
   });
 
   it('shows a load error state with Retry instead of the empty state and hides the paginator', () => {
