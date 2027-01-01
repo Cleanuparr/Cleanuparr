@@ -6,7 +6,7 @@ import { ConfigSection, Important } from '@site/src/components/documentation';
 
 # Health Checks
 
-Cleanuparr provides health check endpoints that are compatible with Docker health checks and Kubernetes probes. This allows for better monitoring, automated failover, and container orchestration.
+Cleanuparr exposes health check endpoints for Docker HEALTHCHECK and Kubernetes probes.
 
 
 
@@ -16,10 +16,7 @@ Cleanuparr provides health check endpoints that are compatible with Docker healt
   title="/health - Liveness Probe"
 >
 
-**Purpose**: Basic liveness check to verify the application is running  
-**Use Case**: Docker HEALTHCHECK and Kubernetes liveness probes  
-**Response**: HTTP 200 (healthy) or 503 (unhealthy)  
-**Checks**: Application startup and basic functionality
+Basic liveness check that verifies the application is running. Used for Docker HEALTHCHECK and Kubernetes liveness probes. Returns HTTP 200 when healthy or 503 when unhealthy.
 
 `/health` and `/health/ready` ignore letter case and accept a trailing slash.
 
@@ -33,10 +30,7 @@ curl http://localhost:11011/health
   title="/health/ready - Readiness Probe"
 >
 
-**Purpose**: Verify the application is ready to serve traffic  
-**Use Case**: Kubernetes readiness probes and load balancer health checks  
-**Response**: HTTP 200 (ready) or 503 (not ready)  
-**Checks**: Database connectivity, file system access, download client health
+Readiness probe that verifies the application is ready to serve traffic. Used for Kubernetes readiness probes and load balancer health checks. Returns HTTP 200 when ready or 503 when not ready. Checks database connectivity, file system access and download client health.
 
 ```bash
 curl http://localhost:11011/health/ready
@@ -48,11 +42,7 @@ curl http://localhost:11011/health/ready
   title="/health/detailed - Detailed Status"
 >
 
-**Purpose**: Health status for monitoring and debugging  
-**Use Case**: Monitoring systems and troubleshooting  
-**Response**: Detailed JSON with status of all components  
-**Authentication**: Required  
-**Checks**: All health checks with timing and detailed status
+Detailed health status for monitoring and debugging. Returns a JSON body with the status of all components. Requires authentication. Checks every health check with timing and detailed status.
 
 ```bash
 curl http://localhost:11011/health/detailed
@@ -68,9 +58,7 @@ curl http://localhost:11011/health/detailed
   title="Application Health"
 >
 
-- Verifies the application is running and responsive
-- Basic functionality test
-- Used for liveness probes
+Checks that the application is running. Used for liveness probes.
 
 </ConfigSection>
 
@@ -78,9 +66,8 @@ curl http://localhost:11011/health/detailed
   title="Database Health"
 >
 
-- Tests database connectivity
-- Reports `Degraded` when the database has migrations that aren't included in the running build, which can happen after a downgrade
-- Used for readiness probes
+- Tests database connectivity.
+- Reports `Degraded` when the database has migrations that aren't included in the running build, which can happen after a downgrade.
 
 </ConfigSection>
 
@@ -88,9 +75,8 @@ curl http://localhost:11011/health/detailed
   title="File System Health"
 >
 
-- Verifies access to configuration directories
-- Validates working directory access
-- Used for readiness probes
+- Verifies access to configuration directories.
+- Validates working directory access.
 
 <Important>
 File write tests are not performed during health checks to avoid creating temporary files on every check.
@@ -102,10 +88,7 @@ File write tests are not performed during health checks to avoid creating tempor
   title="Download Client Health"
 >
 
-- Integrates with existing download client monitoring
-- Reports status of all configured download clients
-- Considers overall health based on client availability
-- Used for readiness probes
+Uses the existing download client monitoring. Reports the status of all configured download clients and the overall health based on client availability.
 
 </ConfigSection>
 
@@ -143,12 +126,12 @@ The response contains the result for every enabled download client and media man
   title="Environment Variables"
 >
 
-Health check endpoints are affected by these environment variables:
+These environment variables control the endpoint URLs:
 
 - **`PORT`**: Application port (default: 11011)
-- **`BASE_PATH`**: Base path for the application (affects health check URLs)
+- **`BASE_PATH`**: Base path for the application, which changes the health check URLs
 
-If you set `BASE_PATH=/cleanuparr`, health checks will be available at:
+If you set `BASE_PATH=/cleanuparr`, health checks are available at:
 - `localhost:[PORT]/cleanuparr/health`
 - `localhost:[PORT]/cleanuparr/health/ready`
 - `localhost:[PORT]/cleanuparr/health/detailed`
@@ -163,14 +146,11 @@ If you set `BASE_PATH=/cleanuparr`, health checks will be available at:
   title="Common Issues"
 >
 
-**Health check timeout**  
-Increase timeout values if the application is slow to respond
+Health check timeout: Increase timeout values if the application is slow to respond.
 
-**File system permission errors**  
-Check container user permissions and mount points
+File system permission errors: Check container user permissions and mount points.
 
-**Download client unavailability**  
-Review download client configurations and network connectivity
+Download client unavailability: Review download client configurations and network connectivity.
 
 </ConfigSection>
 

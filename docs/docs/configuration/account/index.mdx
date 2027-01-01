@@ -6,17 +6,13 @@ import { ConfigSection, Note, Important, Warning } from '@site/src/components/do
 
 # Account Settings
 
-Manage your account security and external identity provider integrations.
-
-
-
 <SectionTitle>OIDC Settings</SectionTitle>
 
 <ConfigSection
   title="Enable OIDC"
 >
 
-Master switch to enable or disable OIDC authentication. When disabled, the OIDC login button is hidden and all OIDC-related settings are ignored.
+Enables OIDC authentication. When off, the OIDC login button is hidden and OIDC settings are ignored.
 
 </ConfigSection>
 
@@ -24,9 +20,9 @@ Master switch to enable or disable OIDC authentication. When disabled, the OIDC 
   title="Provider Name"
 >
 
-The display name shown on the login button. Set this to the name of your identity provider so users know where they're signing in.
+This name appears on the login button.
 
-**Examples:**
+Examples:
 ```
 Authentik
 Authelia
@@ -40,11 +36,11 @@ My SSO
   title="Issuer URL"
 >
 
-The OpenID Connect issuer URL from your identity provider. Cleanuparr uses this to automatically discover your provider's endpoints (authorization, token, user info, etc.).
+OpenID Connect issuer URL from your identity provider. Cleanuparr discovers the provider's endpoints (authorization, token, user info and so on) from it.
 
-This URL must use **HTTPS** (except `localhost` for development purposes). You can find it in your provider's application or client settings — it is sometimes called the "Discovery URL" or "OpenID Configuration URL".
+This URL must use **HTTPS** (except `localhost` for development purposes). It is sometimes called the "Discovery URL" or "OpenID Configuration URL" in your provider's application or client settings.
 
-**Where to find it:**
+Where to find it:
 
 | Provider | Issuer URL format |
 |----------|-------------------|
@@ -62,9 +58,9 @@ If you are unsure, visit `{your-provider-url}/.well-known/openid-configuration` 
   title="Client ID"
 >
 
-The client identifier assigned to Cleanuparr by your identity provider. You get this when you create a new application/client in your provider.
+Client identifier assigned to Cleanuparr by your identity provider. Your provider gives it to you when you create the application.
 
-**Where to find it:**
+Where to find it:
 
 | Provider | Location |
 |----------|----------|
@@ -78,7 +74,7 @@ The client identifier assigned to Cleanuparr by your identity provider. You get 
   title="Client Secret"
 >
 
-The client secret assigned by your identity provider. This is **optional** — whether you need it depends on your provider's configuration:
+Client secret assigned by your identity provider. It is **optional**, and whether you need it depends on your provider's configuration:
 
 - **Confidential client** (most common): A secret is required. Your provider generates one when you create the application.
 - **Public client**: No secret is needed. Some providers support this for applications that cannot securely store a secret.
@@ -91,14 +87,14 @@ If you are unsure, your provider most likely requires a secret.
   title="Scopes"
 >
 
-Space-separated list of OIDC scopes to request from your identity provider. Scopes control what information Cleanuparr receives about the authenticated user.
+Space-separated OIDC scopes to request from your identity provider. Scopes control which user details Cleanuparr receives.
 
-**Default:** `openid profile email`
+Default: `openid profile email`
 
-You typically do not need to change this. The default scopes request the user's identity (`openid`), profile information (`profile`), and email address (`email`).
+You usually do not need to change this. The default scopes request the user's identity (`openid`), profile information (`profile`) and email address (`email`).
 
 <Note>
-Only change this if your provider requires different scopes or you have a specific need. The `openid` scope is always required.
+Only change this if your provider requires different scopes. The `openid` scope is always required.
 </Note>
 
 </ConfigSection>
@@ -107,14 +103,14 @@ Only change this if your provider requires different scopes or you have a specif
   title="Redirect URL"
 >
 
-The base URL where Cleanuparr is accessible from the outside. Cleanuparr appends callback paths automatically — you only need to provide the base URL.
+Public base URL where Cleanuparr is accessible from outside. Cleanuparr appends the callback paths automatically, so provide only the base URL.
 
-**Leave this empty** to let Cleanuparr auto-detect the URL from incoming requests. Set it explicitly if:
+Leave this empty to let Cleanuparr auto-detect the URL from incoming requests. Set it explicitly if:
 - Cleanuparr is behind a reverse proxy
 - The auto-detected URL is incorrect
-- You access Cleanuparr via a custom domain
+- You access Cleanuparr through a custom domain
 
-**Examples:**
+Examples:
 ```
 https://cleanuparr.example.com
 https://media.example.com/cleanuparr
@@ -135,15 +131,15 @@ Replace `https://cleanuparr.example.com` with your actual base URL.
   title="Link Account"
 >
 
-Linking an account is **optional**. By default, when no account is linked, **any user who can authenticate with your identity provider and has access to this app** is allowed to sign in. Your provider controls who has access — if a user can log in to the configured OIDC client, they are permitted into Cleanuparr.
+Linking an account is **optional**. By default, when no account is linked, **any user who can authenticate with your identity provider and has access to this app** is allowed to sign in. Your provider controls who has access. A user who can log in to the configured OIDC client is permitted into Cleanuparr.
 
 <Warning>
-The unlinked mode delegates **all** access decisions to your identity provider. This is appropriate for self-hosted providers where you control every account. It is **dangerous** when using public providers with open registration. Anyone who can sign up at that provider would be able to sign in to Cleanuparr as the administrator. If you use a public provider, link a specific account.
+The unlinked mode delegates **all** access decisions to your identity provider. This is appropriate for self-hosted providers where you control every account. It is **dangerous** when using public providers with open registration. Anyone who can sign up at that provider can sign in to Cleanuparr as the administrator. If you use a public provider, link a specific account.
 </Warning>
 
-If you want to **restrict access to a single identity**, click the **Link Account** button to connect your Cleanuparr account to a specific user from your provider. This opens your provider's login page, where you authenticate and authorize Cleanuparr. Once linked, **only that specific identity** can sign in via OIDC — all other users from your provider will be rejected.
+If you want to **restrict access to a single identity**, click **Link Account** to connect your Cleanuparr account to a specific user from your provider. This opens your provider's login page, where you authenticate and authorize Cleanuparr. Once linked, **only that specific identity** can sign in via OIDC. All other users from your provider are rejected.
 
-**Steps to link:**
+Steps to link:
 1. Fill in all OIDC settings above and click **Save OIDC Settings**.
 2. Click **Link Account**.
 3. Sign in with your identity provider when prompted.
@@ -161,10 +157,10 @@ Unlinking through the API (`DELETE /api/account/oidc/link`) requires your accoun
   title="Exclusive Mode"
 >
 
-When enabled, **only OIDC login is allowed**. Username/password login and Plex login are completely disabled. This is useful if you want to enforce that all authentication goes through your identity provider.
+Allows only OIDC login. Username and password login and Plex login are disabled. Enable it to force all authentication through your identity provider.
 
 <Warning>
-**Lockout risk:** If your identity provider goes down or becomes unreachable while exclusive mode is active, you will not be able to sign in to Cleanuparr. To recover, you would need to directly modify the database to disable exclusive mode.
+Lockout risk: If your identity provider goes down or becomes unreachable while exclusive mode is active, you cannot sign in to Cleanuparr. To recover, you would need to directly modify the database to disable exclusive mode.
 
 Only enable this if your identity provider is reliable and you have a recovery plan.
 </Warning>
