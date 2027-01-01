@@ -145,6 +145,16 @@ async function readStyles(page: Page, selector: string): Promise<ComputedColors 
   }, selector);
 }
 
+async function enableSave(page: Page): Promise<void> {
+  await toggle(page, 'Display Support Banner').click();
+  const save = page.getByRole('button', { name: 'Save Settings' });
+  await expect(save).toBeEnabled();
+  // The glow on an enabled save button never ends, so wait for the color transitions only.
+  await save.evaluate((element) => Promise.allSettled(
+    element.getAnimations().filter((animation) => animation instanceof CSSTransition).map((transition) => transition.finished),
+  ));
+}
+
 async function assertContrasts(page: Page, label: string): Promise<void> {
   const data = await page.evaluate(() => {
     const grab = (element: Element): ComputedColors => {
@@ -159,7 +169,7 @@ async function assertContrasts(page: Page, label: string): Promise<void> {
     const section = document.querySelector('.sidebar__section-label');
     const title = document.querySelector('.page-header__title');
     const card = document.querySelector('.card');
-    const button = document.querySelector('.btn--primary');
+    const button = document.querySelector('.btn--primary:not(:disabled)');
     const items = Array.from(document.querySelectorAll('.sidebar__item'));
     if (!sidebar || !section || !title || !card || !button || items.length === 0) {
       throw new Error('Missing contrast targets');
@@ -319,7 +329,7 @@ test.describe('General: looks', () => {
         await expect(html).toHaveAttribute('data-look', look);
         await expect(html).toHaveAttribute('data-theme', theme);
         await expect(authenticatedPage.getByRole('heading', { name: 'General Settings', exact: true })).toBeVisible();
-        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+        await enableSave(authenticatedPage);
 
         await assertContrasts(authenticatedPage, `${look} ${theme}`);
         await assertHoverContrast(authenticatedPage, `${look} ${theme}`);
@@ -342,7 +352,7 @@ test.describe('General: looks', () => {
         await authenticatedPage.goto('/settings/general');
         await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
         await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+        await enableSave(authenticatedPage);
         await assertContrasts(authenticatedPage, `bright accent ${look} ${theme}`);
       }
     }
@@ -363,7 +373,7 @@ test.describe('General: looks', () => {
         await authenticatedPage.goto('/settings/general');
         await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
         await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(authenticatedPage.locator('.btn--primary').first()).toBeVisible();
+        await enableSave(authenticatedPage);
         await assertContrasts(authenticatedPage, `dark accent ${look} ${theme}`);
       }
     }
@@ -462,6 +472,7 @@ test.describe('General: looks', () => {
     });
     await authenticatedPage.goto('/settings/general');
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+    await expect(authenticatedPage.locator('.shell__main')).toBeVisible();
     const snow = await authenticatedPage.evaluate(() => {
       const main = document.querySelector('.shell__main');
       if (!main) {
@@ -476,6 +487,7 @@ test.describe('General: looks', () => {
     await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-look', 'terminal'));
     await authenticatedPage.goto('/settings/general');
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'terminal');
+    await expect(authenticatedPage.locator('.page-header__title')).toBeVisible();
     const cursor = await authenticatedPage.evaluate(() => {
       const title = document.querySelector('.page-header__title');
       if (!title) {
@@ -512,6 +524,7 @@ test.describe('General: looks', () => {
     const darkBlue = await logoAccentColor(authenticatedPage);
     expect(darkBlue).toMatchObject({ r: 96, g: 165, b: 250, a: 1 });
   });
+
   test('pages do not scroll sideways at 360 px in the new looks', async ({ authenticatedPage }) => {
     await authenticatedPage.setViewportSize({ width: 360, height: 800 });
 
@@ -528,25 +541,50 @@ test.describe('General: looks', () => {
           await expect(authenticatedPage.locator('html')).toHaveAttribute('data-theme', theme);
           await expect(authenticatedPage.locator('.shell__content-inner')).toBeVisible();
 
-          const overflow = await authenticatedPage.evaluate(() => {
+          const overflow = () => authenticatedPage.evaluate(() => {
             const targets: [string, Element | null][] = [
               ['html', document.documentElement],
               ['body', document.body],
               ['.shell__content', document.querySelector('.shell__content')],
               ['.shell__content-inner', document.querySelector('.shell__content-inner')],
             ];
-            return targets.map(([name, element]) => {
+            return targets.flatMap(([name, element]) => {
               if (!element) {
                 throw new Error(`Missing overflow target: ${name}`);
               }
-              return { name, excess: element.scrollWidth - element.clientWidth };
+              const excess = element.scrollWidth - element.clientWidth;
+              return excess > 1 ? [`${name} ${excess}px`] : [];
             });
           });
 
-          for (const item of overflow) {
-            expect(item.excess, `${look} ${theme} ${route} ${item.name}`).toBeLessThanOrEqual(1);
-          }
+          await expect.poll(overflow, { message: `${look} ${theme} ${route}` }).toEqual([]);
         }
+      }
+    }
+  });
+
+  test('a save button that cannot be used looks different in every look', async ({ authenticatedPage }) => {
+    for (const look of LOOKS) {
+      for (const theme of ['dark', 'light'] as const) {
+        await authenticatedPage.evaluate(({ selectedLook, selectedTheme }) => {
+          localStorage.setItem('cleanuparr-look', selectedLook);
+          localStorage.setItem('cleanuparr-theme', selectedTheme);
+        }, { selectedLook: look, selectedTheme: theme });
+        await authenticatedPage.goto('/settings/general');
+        await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+
+        const save = authenticatedPage.getByRole('button', { name: 'Save Settings' });
+        const colors = () => save.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { color: style.color, backgroundColor: style.backgroundColor };
+        });
+        await expect(save).toBeDisabled();
+        const disabled = await colors();
+        const background = parseColor(disabled.backgroundColor);
+        expect(contrastRatio(disabled.color, background), `${look} ${theme}`).toBeGreaterThanOrEqual(2);
+
+        await enableSave(authenticatedPage);
+        await expect.poll(colors, { message: `${look} ${theme}` }).not.toEqual(disabled);
       }
     }
   });
@@ -558,6 +596,7 @@ test.describe('General: looks', () => {
     });
     await authenticatedPage.goto('/settings/general');
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+    await expect(authenticatedPage.locator('.shell__main')).toBeVisible();
 
     const running = await authenticatedPage.evaluate(() => {
       const main = document.querySelector('.shell__main');
@@ -568,11 +607,12 @@ test.describe('General: looks', () => {
       return { display: style.display, animationName: style.animationName };
     });
     expect(running.display).not.toBe('none');
-    expect(running.animationName).toBe('xfall');
+    expect(running.animationName).toBe('snow-fall');
 
     await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
     await authenticatedPage.reload();
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
+    await expect(authenticatedPage.locator('.shell__main')).toBeVisible();
 
     const stopped = await authenticatedPage.evaluate(() => {
       const main = document.querySelector('.shell__main');
