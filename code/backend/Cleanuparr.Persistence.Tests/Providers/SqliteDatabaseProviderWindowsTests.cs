@@ -61,7 +61,13 @@ public sealed class SqliteDatabaseProviderWindowsTests : IDisposable
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
+            await ((Task)acquisition).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+            if (acquisition.IsCompletedSuccessfully)
+            {
+                (await acquisition).Dispose();
+            }
         }
     }
 }
