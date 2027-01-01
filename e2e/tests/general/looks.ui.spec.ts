@@ -227,6 +227,31 @@ async function assertHoverContrast(page: Page, label: string): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
+async function mockStrikeRow(page: Page): Promise<void> {
+  await page.route(/\/api\/strikes(\?|$)/, (route) => route.fulfill({
+    json: {
+      items: [{
+        downloadItemId: 'item-1',
+        downloadId: '0123456789abcdef0123456789abcdef01234567',
+        title: 'Readable strike',
+        isMarkedForRemoval: true,
+        isRemoved: false,
+        isReturning: false,
+        hasDryRunStrikes: false,
+        totalStrikes: 3,
+        strikesByType: { FailedImport: 1, SlowSpeed: 1, Stalled: 1 },
+        latestStrikeAt: '2026-12-30T10:00:00Z',
+        firstStrikeAt: '2026-12-30T09:00:00Z',
+        strikes: [],
+      }],
+      page: 1,
+      pageSize: 50,
+      totalCount: 1,
+      totalPages: 1,
+    },
+  }));
+}
+
 async function setStored(page: Page, key: string, value: string): Promise<void> {
   await page.evaluate(({ storageKey, storageValue }) => {
     localStorage.setItem(storageKey, storageValue);
@@ -576,18 +601,19 @@ test.describe('General: looks', () => {
         const save = authenticatedPage.getByRole('button', { name: 'Save Settings' });
         const colors = () => save.evaluate((element) => {
           const style = getComputedStyle(element);
-          return { color: style.color, backgroundColor: style.backgroundColor };
+          return {
+            color: style.color,
+            backgroundColor: style.backgroundColor,
+            outline: style.outlineStyle === 'none' ? style.backgroundColor : style.outlineColor,
+          };
         });
         await expect(save).toBeDisabled();
         const disabled = await colors();
         const background = parseColor(disabled.backgroundColor);
         expect(contrastRatio(disabled.color, background), `${look} ${theme}`).toBeGreaterThanOrEqual(2);
-        // Retro draws a grey button with an outline
-        if (look !== 'retro') {
-          const ground = parseColor((await readStyles(authenticatedPage, 'body')).backgroundColor);
-          expect(contrastRatio(disabled.backgroundColor, ground), `${look} ${theme}: button on page`)
-            .toBeGreaterThanOrEqual(1.4);
-        }
+        const ground = parseColor((await readStyles(authenticatedPage, 'body')).backgroundColor);
+        const edges = [disabled.backgroundColor, disabled.outline].map((color) => contrastRatio(color, ground));
+        expect(Math.max(...edges), `${look} ${theme}: button on page`).toBeGreaterThanOrEqual(1.4);
 
         await enableSave(authenticatedPage);
         await expect.poll(colors, { message: `${look} ${theme}` }).not.toEqual(disabled);
@@ -611,21 +637,29 @@ test.describe('General: looks', () => {
   test('text and filters outside the cards stay readable in every look and theme', async ({ authenticatedPage }) => {
     const pages = [
       { route: '/events', targets: ['.page-header__title', '.event-count'] },
-      { route: '/logs', targets: ['.page-header__title', '.log-count'] },
-      { route: '/strikes', targets: ['.page-header__title', '.strike-count'] },
+      { route: '/logs?jobRunId=pw-run', targets: ['.page-header__title', '.log-count', '.active-filter', '.export-menu__item'] },
+      { route: '/strikes', targets: ['.page-header__title', '.strike-count', '.paginator__info', '.badge'] },
       {
         route: '/seeker-stats',
         targets: ['.tabs__tab', '.stats-bar__label', '.stats-bar__value', '.toolbar__filters .select-label'],
       },
     ];
 
+    await mockStrikeRow(authenticatedPage);
     await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
     for (const { route, targets } of pages) {
       await authenticatedPage.goto(route);
+      if (targets.includes('.export-menu__item')) {
+        await authenticatedPage.getByRole('button', { name: 'Actions', exact: true }).click();
+      }
+      if (targets.includes('.tabs__tab')) {
+        await authenticatedPage.locator('.tabs__tab').last().hover();
+      }
       for (const target of targets) {
         await expect(authenticatedPage.locator(target).first()).toBeVisible();
       }
 
+      let firstLook: { backgroundColor: string; borderBottomWidth: string; boxShadow: string } | undefined;
       for (const look of LOOKS) {
         for (const theme of ['dark', 'light'] as const) {
           const poor = () => authenticatedPage.evaluate(({ selectedLook, selectedTheme, selectors }) => {
@@ -658,11 +692,63 @@ test.describe('General: looks', () => {
           }, { selectedLook: look, selectedTheme: theme, selectors: targets });
           await expect.poll(poor, { message: `${look} ${theme} ${route}` }).toEqual([]);
 
-          const filters = await readStyles(authenticatedPage, '.toolbar:has(.toolbar__filters)');
+          const filters = await authenticatedPage.locator('.toolbar:has(.toolbar__filters)').evaluate((element) => {
+            const { backgroundColor, borderBottomWidth, boxShadow } = getComputedStyle(element);
+            return { backgroundColor, borderBottomWidth, boxShadow };
+          });
+          firstLook ??= filters;
           expect.soft(parseColor(filters.backgroundColor).a, `${look} ${theme} ${route}: filter bar`).toBe(0);
+          expect.soft(filters, `${look} ${theme} ${route}: filter bar`).toEqual(firstLook);
         }
       }
     }
+  });
+
+  test('wrapped instance card buttons stay on the right in Terminal', async ({ authenticatedPage }) => {
+    await authenticatedPage.route(/\/api\/seeker\/search-stats\/summary/, (route) => route.fulfill({
+      json: {
+        totalSearchesAllTime: 5,
+        searchesLast7Days: 5,
+        searchesLast30Days: 5,
+        uniqueItemsSearched: 5,
+        pendingReplacementSearches: 0,
+        enabledInstances: 1,
+        perInstanceStats: [{
+          instanceId: 'sonarr-1',
+          instanceName: 'Sonarr Main',
+          instanceType: 'Sonarr',
+          instanceVersion: 4,
+          itemsTracked: 10,
+          totalSearchCount: 5,
+          lastSearchedAt: '2026-12-30T10:00:00Z',
+          lastProcessedAt: '2026-12-30T10:00:00Z',
+          currentCycleId: 'cycle-0001',
+          cycleItemsSearched: 3,
+          cycleItemsTotal: 8,
+          cycleStartedAt: '2026-12-29T09:00:00Z',
+          cycleItemsRemaining: 5,
+          cycleCompletedAt: null,
+          lastCycleStartedAt: null,
+          lastCycleCompletedAt: null,
+          funnel: null,
+        }],
+      },
+    }));
+    await authenticatedPage.setViewportSize({ width: 360, height: 800 });
+    await setStored(authenticatedPage, 'cleanuparr-look', 'terminal');
+    await authenticatedPage.goto('/seeker-stats');
+    const actions = authenticatedPage.locator('.instance-card__actions');
+    await expect(actions).toBeVisible();
+    // The closing menu squeezes the page right after loading
+    await expect.poll(async () => (await authenticatedPage.locator('.instance-card__footer').boundingBox())?.width)
+      .toBeGreaterThan(250);
+
+    const gaps = () => actions.evaluate((element) => {
+      const buttons = Array.from(element.querySelectorAll('button'), (button) => button.getBoundingClientRect());
+      const right = element.getBoundingClientRect().right;
+      return { rows: new Set(buttons.map((box) => box.top)).size, gaps: buttons.map((box) => Math.round(right - box.right)) };
+    });
+    await expect.poll(gaps).toEqual({ rows: 2, gaps: [0, 0] });
   });
 
   test('the login page shows the logo in every look', async ({ browser }) => {
