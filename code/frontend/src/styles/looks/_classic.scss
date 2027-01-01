@@ -118,7 +118,7 @@ $light: (
 
 @include look-palette($look, $dark, $light);
 
-:root[data-look='classic'] .toolbar { background: var(--surface-card); border-bottom: 1px solid var(--divider); }
+:root[data-look='classic'] app-toolbar .toolbar { background: var(--surface-card); border-bottom: 1px solid var(--divider); }
 :root[data-look='classic'] .sidebar__logo-text { color: #fff; }
 :root[data-look='classic'] .sidebar__brand { border-color: rgba(255,255,255,.12); }
 :root[data-look='classic'] .sidebar__nav { padding: 0; gap: 0; }
