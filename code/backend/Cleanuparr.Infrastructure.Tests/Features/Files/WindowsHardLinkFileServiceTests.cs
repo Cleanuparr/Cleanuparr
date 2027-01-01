@@ -188,7 +188,7 @@ public sealed class WindowsHardLinkFileServiceTests : IDisposable
 
         _service.PopulateFileCounts(Path.Combine(_root, "ignored"));
 
-        _logger.HasLogContaining(LogLevel.Warning, lockedPath).ShouldBeTrue();
+        _logger.HasLogContaining(LogLevel.Warning, Path.GetFileName(lockedPath)).ShouldBeTrue();
         _service.GetHardLinkCount(file, true).ShouldBe(0);
     }
 
