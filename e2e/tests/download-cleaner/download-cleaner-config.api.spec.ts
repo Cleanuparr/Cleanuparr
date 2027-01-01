@@ -69,6 +69,37 @@ test.describe.serial('DownloadCleaner — config', () => {
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
+  test('an empty schedule is refused while enabled and kept while disabled', async ({ api }) => {
+    const before = await (await api.downloadCleaner.getConfig()).json();
+    const enabled = {
+      ...before,
+      enabled: true,
+      cronExpression: '0 0/30 * * * ?',
+    };
+
+    try {
+      expect((await api.downloadCleaner.updateConfig(enabled)).status).toBe(200);
+
+      for (const cronExpression of ['', '   ']) {
+        const refused = await api.downloadCleaner.updateConfig({ ...enabled, cronExpression });
+        expect(refused.status).toBe(400);
+        expect(await refused.text()).toContain('Cron expression cannot be null or empty');
+      }
+      const kept = await (await api.downloadCleaner.getConfig()).json();
+      expect(kept.cronExpression).toBe('0 0/30 * * * ?');
+
+      for (const cronExpression of ['', '   ']) {
+        const disabled = await api.downloadCleaner.updateConfig({ ...enabled, enabled: false, cronExpression });
+        expect(disabled.status).toBe(200);
+        const after = await (await api.downloadCleaner.getConfig()).json();
+        expect(after.enabled).toBe(false);
+        expect(after.cronExpression).toBe(cronExpression);
+      }
+    } finally {
+      expect((await api.downloadCleaner.updateConfig(before)).status).toBe(200);
+    }
+  });
+
   test('GET requires auth', async ({ anonymousApi }) => {
     const res = await anonymousApi.downloadCleaner.getConfig();
     expect(res.status).toBe(401);
