@@ -12,7 +12,7 @@ public enum SensitiveDataType
     Full,
 
     /// <summary>
-    /// Apprise URL mask: shows only the scheme of each service URL (discord://••••••••).
+    /// Apprise URL mask: shows the scheme and position of each service URL (discord://••••••••#1).
     /// Use for Apprise service URL strings that contain multiple notification service URLs.
     /// </summary>
     AppriseUrl,

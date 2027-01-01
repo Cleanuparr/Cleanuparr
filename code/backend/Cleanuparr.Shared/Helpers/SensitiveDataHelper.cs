@@ -17,7 +17,7 @@ public static partial class SensitiveDataHelper
 
     /// <summary>
     /// Returns true if the given value contains the sensitive data placeholder.
-    /// Uses Contains (not Equals) to handle Apprise URLs like "discord://••••••••".
+    /// Uses Contains (not Equals) to handle Apprise URLs like "discord://••••••••#1".
     /// </summary>
     public static bool IsPlaceholder(this string? value)
         => value is not null && value.Contains(Placeholder, StringComparison.Ordinal);
