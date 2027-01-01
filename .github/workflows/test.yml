@@ -90,6 +90,7 @@ jobs:
         run: dotnet test code/backend/cleanuparr.sln --configuration Release --no-build --verbosity normal --logger trx --collect:"XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory ./coverage
 
       - name: Upload test results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: test-results
@@ -97,6 +98,7 @@ jobs:
           retention-days: 30
 
       - name: Upload coverage reports
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
@@ -114,6 +116,7 @@ jobs:
           name: backend-coverage
 
       - name: Test Summary
+        if: ${{ !cancelled() }}
         run: |
           echo "## Test Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -178,6 +181,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload test results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: windows-test-results
@@ -185,6 +189,7 @@ jobs:
           retention-days: 30
 
       - name: Upload coverage reports
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: windows-coverage-report
@@ -202,6 +207,7 @@ jobs:
           name: backend-windows-coverage
 
       - name: Test Summary
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           "## Test Results" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
