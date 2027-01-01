@@ -723,13 +723,14 @@ test.describe('General: looks', () => {
         const { entry: hovered, menu } = await colors();
         return hovered === menu;
       }, { message: theme }).toBe(false);
-      const { entry: hovered, text } = await colors();
+      const { entry: hovered, menu, text } = await colors();
       expect(contrastRatio(text, parseColor(hovered)), theme).toBeGreaterThanOrEqual(4.5);
 
       const clear = authenticatedPage.locator('.export-menu__item--danger');
       const textColor = await clear.evaluate((element) => getComputedStyle(element).color);
       await clear.hover();
       await expect(clear, theme).toHaveCSS('color', textColor);
+      await expect(clear, theme).not.toHaveCSS('background-color', menu);
       await expect(clear, theme).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
   });
