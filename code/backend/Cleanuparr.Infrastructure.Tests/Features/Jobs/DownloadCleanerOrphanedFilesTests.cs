@@ -1226,6 +1226,35 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         File.Exists(orphanFile).ShouldBeFalse();
     }
 
+    [SkippableFact]
+    [Trait("Category", "Windows")]
+    public async Task OrphanedFiles_OnWindows_ClaimedFolderMatchesDifferentCasingAndSeparators()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        string claimedDir = Path.Combine(scanDir, "Show");
+        string orphanFile = Path.Combine(scanDir, "orphan.mkv");
+        Directory.CreateDirectory(claimedDir);
+        File.WriteAllText(Path.Combine(claimedDir, "episode.mkv"), "x");
+        File.WriteAllText(orphanFile, "x");
+
+        DownloadClientConfig dbClient = TestDataContextFactory.AddDownloadClient(_fixture.DataContext);
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext, dbClient,
+            scanDirectories: [scanDir],
+            orphanedDirectory: Path.Combine(_tempRoot, "orphaned"));
+
+        ITorrentItemWrapper torrent = MakeTorrent("renamed-display", scanDir);
+        IMockDownloadService svc = SetupDownloadService(dbClient, [torrent]);
+        svc.GetRelativeFilePathsAsync(Arg.Any<IDownloadItem>())
+            .Returns(Task.FromResult<IReadOnlyCollection<string>>(["show/episode.mkv"]));
+
+        await ExecuteWithTimeAdvance(CreateSut());
+
+        Directory.Exists(claimedDir).ShouldBeTrue();
+        File.Exists(orphanFile).ShouldBeFalse();
+    }
+
     [Fact]
     public async Task OrphanedFiles_FilesInSameTopLevelFolder_ClaimOneFolderAndKeepIt()
     {
