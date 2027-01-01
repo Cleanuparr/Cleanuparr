@@ -6,8 +6,7 @@ export default function SupportHero() {
     <header className={styles.hero}>
       <h1 className={styles.heroTitle}>Support Cleanuparr</h1>
       <p className={styles.heroLead}>
-        Cleanuparr is free and open source. Donations cover hosting and maintenance costs;
-        bug reports, documentation and code contributions help as well.
+        Cleanuparr is free and open source. Donations cover hosting and maintenance costs.
       </p>
     </header>
   );

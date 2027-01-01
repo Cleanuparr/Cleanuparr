@@ -42,7 +42,7 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'github',
     title: 'GitHub Sponsors',
-    description: 'Monthly or one-time contributions through GitHub Sponsors.',
+    description: 'Monthly or one-time.',
     icon: <IconHeart size={24} stroke={1.5} />,
     buttonText: 'Sponsor on GitHub',
     url: 'https://github.com/sponsors/Cleanuparr',
@@ -51,7 +51,7 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'buymeacoffee',
     title: 'Buy Me A Coffee',
-    description: 'One-time donations through Buy Me A Coffee.',
+    description: 'One-time.',
     icon: <IconCoffee size={24} stroke={1.5} />,
     buttonText: 'Buy me a coffee',
     url: 'https://buymeacoffee.com/flaminel',
@@ -60,9 +60,9 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'crypto',
     title: 'Cryptocurrency',
-    description: 'Bitcoin and Ethereum addresses. Select a currency to view its address or scan the QR code.',
+    description: 'Bitcoin or Ethereum.',
     icon: <IconCurrencyBitcoin size={24} stroke={1.5} />,
-    buttonText: 'View crypto options',
+    buttonText: 'View addresses',
     type: 'modal'
   }
 ];
@@ -115,10 +115,10 @@ export const alternativeSupport: AlternativeSupport[] = [
   },
   {
     title: 'Write documentation',
-    description: 'Improve the documentation by opening a pull request in the repository.',
+    description: 'Fix or extend these pages.',
     icon: <IconBook size={20} stroke={1.5} />,
-    link: 'https://github.com/Cleanuparr/Cleanuparr/pulls',
-    linkText: 'Open pull requests'
+    link: 'https://github.com/Cleanuparr/Cleanuparr/tree/main/docs',
+    linkText: 'View the docs folder'
   },
   {
     title: 'Share the project',

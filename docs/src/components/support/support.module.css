@@ -92,13 +92,6 @@
   margin-top: auto;
 }
 
-.alternativeLead {
-  margin: 0 0 24px;
-  color: var(--text);
-  font-size: 16px;
-  line-height: 28px;
-}
-
 .alternativeGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

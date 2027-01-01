@@ -6,9 +6,6 @@ export default function AlternativeSupport() {
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Other ways to help</h2>
-      <p className={styles.alternativeLead}>
-        Bug reports, documentation fixes, code contributions and help answering questions in Discord all help.
-      </p>
       <div className={styles.alternativeGrid}>
         {alternativeSupport.map((item, index) => (
           <div key={index} className={styles.alternativeItem}>
