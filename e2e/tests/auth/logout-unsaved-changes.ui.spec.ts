@@ -30,6 +30,8 @@ test.describe('Auth: logout with unsaved changes', () => {
     );
     await page.getByRole('button', { name: 'Save Settings' }).click();
     expect((await saved).status()).toBe(200);
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    expect((await api.general.getJsonConfig()).displaySupportBanner).toBe(!displaySupportBanner);
 
     await banner.click();
     await page.getByRole('button', { name: 'Logout' }).click();

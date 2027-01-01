@@ -158,11 +158,12 @@ describe('auth guards', () => {
     });
 
     it('ends the session when the user leaves', async () => {
-      const { auth, router, posts, settled } = await openPage(true);
+      const { auth, router, posts, settled, askToLeave } = await openPage(true);
 
       auth.requestLogout();
       await settled();
 
+      expect(askToLeave).toHaveBeenCalledOnce();
       expect(router.url).toBe(ROUTES.login);
       expect(auth.isAuthenticated()).toBe(false);
       expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
