@@ -91,6 +91,7 @@ describe('DashboardComponent', () => {
     manualEventsError?: ApiError;
     manualEventsErrorFromCall?: number;
     dismissManualEventError?: ApiError;
+    dismissManualEventPending?: Subject<unknown>;
     dismissAllManualEventsError?: ApiError;
     triggerJobError?: ApiError;
     cfScoreStatsError?: ApiError;
@@ -165,6 +166,9 @@ describe('DashboardComponent', () => {
               resolved.push(id);
               if (options.dismissManualEventError) {
                 return throwError(() => options.dismissManualEventError);
+              }
+              if (options.dismissManualEventPending) {
+                return options.dismissManualEventPending;
               }
               return of(undefined);
             },
@@ -558,6 +562,68 @@ describe('DashboardComponent', () => {
     expect(resolved).toEqual(['live-0', 'backlog-0']);
     expect(eventIds(fixture)).toEqual(['backlog-1']);
     expect(component.manualEventCount()).toBe(3);
+  });
+
+  it('sends one dismiss request, disables the button and lowers the total once while it runs', () => {
+    const pending = new Subject<unknown>();
+    const { fixture, resolved } = setup({
+      pages: [{ items: manualEventPage('m', 2), totalCount: 5 }],
+      dismissManualEventPending: pending,
+    });
+    const component = fixture.componentInstance;
+    const event = component.currentManualEvent()!;
+    const dismissButton = (): HTMLButtonElement => {
+      const buttons = Array.from(
+        fixture.nativeElement.querySelectorAll('.manual-event__actions button'),
+      ) as HTMLButtonElement[];
+      return buttons.find((button) => button.textContent?.trim() === 'Dismiss')!;
+    };
+
+    component.dismissManualEvent(event);
+    fixture.detectChanges();
+    expect(resolved).toEqual(['m-0']);
+    expect(dismissButton().disabled).toBe(true);
+
+    component.dismissManualEvent(event);
+    dismissButton().click();
+    fixture.detectChanges();
+    expect(resolved).toEqual(['m-0']);
+
+    pending.next(undefined);
+    fixture.detectChanges();
+
+    expect(component.manualEventCount()).toBe(4);
+    expect(eventIds(fixture)).toEqual(['m-1']);
+    expect(resolved).toEqual(['m-0']);
+    expect(dismissButton().disabled).toBe(false);
+  });
+
+  it('keeps the total and enables dismiss again after the request fails', () => {
+    const pending = new Subject<unknown>();
+    const { fixture, toastError } = setup({
+      pages: [{ items: manualEventPage('m', 2), totalCount: 5 }],
+      dismissManualEventPending: pending,
+    });
+    const component = fixture.componentInstance;
+    const event = component.currentManualEvent()!;
+    const dismissButton = (): HTMLButtonElement => {
+      const buttons = Array.from(
+        fixture.nativeElement.querySelectorAll('.manual-event__actions button'),
+      ) as HTMLButtonElement[];
+      return buttons.find((button) => button.textContent?.trim() === 'Dismiss')!;
+    };
+
+    component.dismissManualEvent(event);
+    fixture.detectChanges();
+    expect(dismissButton().disabled).toBe(true);
+
+    pending.error(new ApiError('boom'));
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('boom');
+    expect(component.manualEventCount()).toBe(5);
+    expect(eventIds(fixture)).toEqual(['m-0', 'm-1']);
+    expect(dismissButton().disabled).toBe(false);
   });
 
   it('tops up from the next slice only once dismissing takes the buffer to the refill threshold', () => {

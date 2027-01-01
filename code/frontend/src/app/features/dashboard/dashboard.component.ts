@@ -290,9 +290,32 @@ export class DashboardComponent {
       });
   }
 
+  private readonly dismissingManualEventIds = signal<ReadonlySet<string>>(new Set());
+
+  isDismissingManualEvent(eventId: string): boolean {
+    return this.dismissingManualEventIds().has(eventId);
+  }
+
+  private setDismissingManualEvent(eventId: string, dismissing: boolean): void {
+    this.dismissingManualEventIds.update((ids) => {
+      const next = new Set(ids);
+      if (dismissing) {
+        next.add(eventId);
+      } else {
+        next.delete(eventId);
+      }
+      return next;
+    });
+  }
+
   dismissManualEvent(event: ManualEvent): void {
+    if (this.isDismissingManualEvent(event.id)) {
+      return;
+    }
+    this.setDismissingManualEvent(event.id, true);
     this.eventsApi.resolveManualEvent(event.id).subscribe({
       next: () => {
+        this.setDismissingManualEvent(event.id, false);
         this.hub.removeManualEvent(event.id);
         this.loadedManualEvents.update((cur) => cur.filter((e) => e.id !== event.id));
         this.totalUnresolvedManualEvents.update((t) => Math.max(0, t - 1));
@@ -302,7 +325,10 @@ export class DashboardComponent {
         }
         this.toast.success('Event dismissed');
       },
-      error: (err: ApiError) => this.toast.error(err.message),
+      error: (err: ApiError) => {
+        this.setDismissingManualEvent(event.id, false);
+        this.toast.error(err.message);
+      },
     });
   }
 
