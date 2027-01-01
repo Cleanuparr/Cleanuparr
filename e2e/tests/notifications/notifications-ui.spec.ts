@@ -203,8 +203,9 @@ test.describe('Notifications UI', () => {
       authenticationType: 'None',
       priority: 'Default',
     });
-    expect(create.status, await create.text()).toBeLessThan(300);
-    const providerId = (await create.json()).id as string;
+    const created = await create.text();
+    expect(create.status, created).toBeLessThan(300);
+    const providerId = (JSON.parse(created) as { id: string }).id;
 
     try {
       await loginAndGotoSettings(page, 'notifications');
