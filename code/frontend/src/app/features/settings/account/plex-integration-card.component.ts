@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, input, output, signal, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, input, linkedSignal, output, signal, DestroyRef } from '@angular/core';
 import { CardComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
@@ -26,6 +26,10 @@ export class PlexIntegrationCardComponent {
   readonly linked = input(false);
   readonly username = input('');
   readonly oidcExclusiveMode = input(false);
+
+  // The parent reload can be slow or fail after a change
+  readonly isLinked = linkedSignal(() => this.linked());
+  readonly linkedUsername = linkedSignal(() => this.username());
 
   /** Emitted after a successful link/unlink so the parent can reload account info. */
   readonly changed = output<void>();
@@ -80,7 +84,9 @@ export class PlexIntegrationCardComponent {
   private pollPlexLink(pinId: number, password: string, authWindow: Window | null): void {
     pollPlexPin({
       verify: () => this.api.verifyPlexLink(pinId, password),
-      onCompleted: () => {
+      onCompleted: (result) => {
+        this.linkedUsername.set(result.plexUsername ?? '');
+        this.isLinked.set(true);
         this.plexLinking.set(false);
         this.toast.success('Plex account linked');
         this.changed.emit();
@@ -111,6 +117,7 @@ export class PlexIntegrationCardComponent {
     this.plexUnlinking.set(true);
     this.api.unlinkPlex().subscribe({
       next: () => {
+        this.isLinked.set(false);
         this.toast.success('Plex account unlinked');
         this.plexUnlinking.set(false);
         this.changed.emit();

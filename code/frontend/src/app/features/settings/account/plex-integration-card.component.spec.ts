@@ -277,6 +277,9 @@ describe('PlexIntegrationCardComponent', () => {
     expect(toasts).toEqual(['success:Plex account linked']);
     expect(fixture.componentInstance.changes).toEqual(['changed']);
     expect(card(fixture).plexLinking()).toBe(false);
+    expect(fixture.componentInstance.linked()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.status-value')?.textContent).toBe('ziggy');
+    expect(fixture.nativeElement.textContent).toContain('Unlink Plex Account');
 
     vi.advanceTimersByTime(10000);
 
@@ -429,6 +432,9 @@ describe('PlexIntegrationCardComponent', () => {
     expect(toasts).toEqual(['success:Plex account unlinked']);
     expect(fixture.componentInstance.changes).toEqual(['changed']);
     expect(card(fixture).plexUnlinking()).toBe(false);
+    expect(fixture.componentInstance.linked()).toBe(true);
+    expect(fixture.nativeElement.querySelector('.status-value')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Link Plex Account');
   });
 
   it('disables both actions under OIDC exclusive mode', () => {

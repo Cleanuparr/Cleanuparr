@@ -5,10 +5,10 @@
         Plex login is disabled while OIDC exclusive mode is active.
       </div>
     }
-    @if (linked()) {
+    @if (isLinked()) {
       <div class="status-row">
         <span class="status-label">Linked Account</span>
-        <span class="status-value">{{ username() }}</span>
+        <span class="status-value">{{ linkedUsername() }}</span>
       </div>
       <div class="card-actions">
         <app-button
