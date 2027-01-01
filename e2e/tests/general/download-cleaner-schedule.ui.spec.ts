@@ -8,11 +8,14 @@ test.describe('General: Download Cleaner schedule', () => {
 
   test.beforeAll(async () => {
     token = await loginAndGetToken();
-    original = await (await getDownloadCleanerConfig(token)).json();
+    const response = await getDownloadCleanerConfig(token);
+    expect(response.ok).toBe(true);
+    original = await response.json();
   });
 
   test.afterAll(async () => {
-    await updateDownloadCleanerConfig(token, original);
+    const response = await updateDownloadCleanerConfig(token, original);
+    expect(response.ok).toBe(true);
   });
 
   test('shows the default hourly schedule as every hour', async ({ authenticatedPage: page }) => {
