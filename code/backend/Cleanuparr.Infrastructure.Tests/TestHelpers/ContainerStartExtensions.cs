@@ -5,10 +5,10 @@ namespace Cleanuparr.Infrastructure.Tests.TestHelpers;
 public static class ContainerStartExtensions
 {
     private const int Attempts = 2;
-    private static readonly TimeSpan DefaultAttemptTimeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan DefaultAttemptTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// Starts the container and tries once more when an image download stalls.
+    /// Starts the container and tries once more when the start stalls.
     /// </summary>
     public static async Task StartWithRetryAsync(this IContainer container, TimeSpan? attemptTimeout = null)
     {
@@ -23,7 +23,7 @@ public static class ContainerStartExtensions
                 await container.StartAsync(cancellation.Token);
                 return;
             }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            catch (Exception) when (cancellation.IsCancellationRequested)
             {
                 if (attempt == Attempts)
                 {
