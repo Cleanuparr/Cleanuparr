@@ -1,0 +1,139 @@
+@use 'mixins' as *;
+
+$look: 'blueprint';
+
+@include look-radius($look, 0px, 9999px);
+
+@include look-default-accent($look, '#2c8cd6', '44, 140, 214', (
+  700: 30%,
+  800: 42%,
+  900: 55%,
+));
+
+$dark: (
+  'surface-ground': '#0d2f5a',
+  'surface-card': '#0f3565',
+  'surface-overlay': '#11396c',
+  'surface-elevated': '#11396c',
+  'sidebar-solid': '#0b294f',
+  'toolbar-solid': '#0b294f',
+  'elevated-solid': '#11396c',
+  'dropdown-solid': '#11396c',
+  'overlay-solid': '#11396c',
+  'glass-bg': '#0f3565',
+  'glass-bg-hover': '#17457f',
+  'glass-bg-active': '#17457f',
+  'glass-border': '#5f8fc4',
+  'glass-border-hover': '#86b0df',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#f3f9ff',
+  'text-secondary': '#d3e5f8',
+  'text-tertiary': '#b0cdec',
+  'sidebar-bg': '#0b294f',
+  'sidebar-border': '#5f8fc4',
+  'sidebar-item-text': '#dcebfb',
+  'sidebar-item-hover': 'color-mix(in srgb, #dcebfb 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': '#fff',
+  'sidebar-item-active-icon': 'currentColor',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#a9c9ea',
+  'sidebar-section-label-hover': '#dcebfb',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#0b294f',
+  'toolbar-border': '#5f8fc4',
+  'toolbar-line': 'none',
+  'surface-inset': '#0b294f',
+  'surface-inset-hover': '#0b294f',
+  'input-bg': '#0b294f',
+  'input-bg-hover': '#0b294f',
+  'input-border': '#86b0df',
+  'input-border-hover': '#b0cdec',
+  'input-placeholder': '#b0cdec',
+  'input-text': '#f3f9ff',
+  'dropdown-bg': '#11396c',
+  'divider': '#5f8fc4',
+  'scrollbar-thumb': '#86b0df',
+  'scrollbar-thumb-hover': '#b0cdec',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#86b0df',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+$light: (
+  'surface-ground': '#f5f9fd',
+  'surface-card': '#ffffff',
+  'surface-overlay': '#ffffff',
+  'surface-elevated': '#ffffff',
+  'sidebar-solid': '#ffffff',
+  'toolbar-solid': '#ffffff',
+  'elevated-solid': '#ffffff',
+  'dropdown-solid': '#ffffff',
+  'overlay-solid': '#ffffff',
+  'glass-bg': '#ffffff',
+  'glass-bg-hover': '#e8f1fa',
+  'glass-bg-active': '#e8f1fa',
+  'glass-border': '#6f9cc8',
+  'glass-border-hover': '#3f74a8',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#0c2f57',
+  'text-secondary': '#234a74',
+  'text-tertiary': '#3b618a',
+  'sidebar-bg': '#ffffff',
+  'sidebar-border': '#6f9cc8',
+  'sidebar-item-text': '#1b426d',
+  'sidebar-item-hover': 'color-mix(in srgb, #1b426d 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': '#fff',
+  'sidebar-item-active-icon': 'currentColor',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#3b618a',
+  'sidebar-section-label-hover': '#1b426d',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#ffffff',
+  'toolbar-border': '#6f9cc8',
+  'toolbar-line': 'none',
+  'surface-inset': '#ffffff',
+  'surface-inset-hover': '#ffffff',
+  'input-bg': '#ffffff',
+  'input-bg-hover': '#ffffff',
+  'input-border': '#3f74a8',
+  'input-border-hover': '#3b618a',
+  'input-placeholder': '#3b618a',
+  'input-text': '#0c2f57',
+  'dropdown-bg': '#ffffff',
+  'divider': '#6f9cc8',
+  'scrollbar-thumb': '#3f74a8',
+  'scrollbar-thumb-hover': '#3b618a',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#3f74a8',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+@include look-palette($look, $dark, $light);
+
+:root[data-look='blueprint'] { --font-label: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; --font-heading: var(--font-label); }
+:root[data-look='blueprint'][data-theme='dark'] .shell__main { background: linear-gradient(rgba(160,200,245,.20) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, rgba(160,200,245,.20) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(rgba(160,200,245,.07) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, rgba(160,200,245,.07) 1px, transparent 1px) 0 0 / 20px 20px; }
+:root[data-look='blueprint'][data-theme='light'] .shell__main { background: linear-gradient(rgba(40,110,180,.22) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, rgba(40,110,180,.22) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(rgba(40,110,180,.08) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, rgba(40,110,180,.08) 1px, transparent 1px) 0 0 / 20px 20px; }
+:root[data-look='blueprint'] .page-header__title, :root[data-look='blueprint'] .card__title, :root[data-look='blueprint'] .card-header__title, :root[data-look='blueprint'] .accordion__title, :root[data-look='blueprint'] .modal__title, :root[data-look='blueprint'] .drawer__title { font-family: var(--font-label); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+:root[data-look='blueprint'] .card__title, :root[data-look='blueprint'] .card-header__title, :root[data-look='blueprint'] .accordion__title { font-size: 15px; }
+:root[data-look='blueprint'] .card, :root[data-look='blueprint'] .accordion, :root[data-look='blueprint'] .manual-event, :root[data-look='blueprint'] .modal { border: 1px solid var(--glass-border) !important; outline: 1px solid var(--glass-border); outline-offset: 3px; }
+:root[data-look='blueprint'] .accordion + .accordion, :root[data-look='blueprint'] app-accordion + app-accordion { margin-top: 10px; display: block; }
+:root[data-look='blueprint'] .card__header, :root[data-look='blueprint'] .card-header { border-bottom: 1px dashed var(--glass-border); padding-bottom: 12px; }
+:root[data-look='blueprint'] .btn--primary, :root[data-look='blueprint'] .btn--secondary { border: 1px solid var(--glass-border-hover); }
+:root[data-look='blueprint'] .btn--secondary { background: transparent !important; }
+:root[data-look='blueprint'] .input-field, :root[data-look='blueprint'] .select-trigger, :root[data-look='blueprint'] .number-wrapper, :root[data-look='blueprint'] .size-wrapper, :root[data-look='blueprint'] .chip-wrapper { border-style: dashed; }
+:root[data-look='blueprint'] .stats__tile, :root[data-look='blueprint'] .cf-scores__stat { border: 1px dashed var(--glass-border); }
+:root[data-look='blueprint'] .sidebar__item--active, :root[data-look='blueprint'] .sidebar__item--active:hover { background: transparent; color: var(--text-primary); outline: 1px solid var(--text-primary); outline-offset: -1px; font-weight: 600; }
