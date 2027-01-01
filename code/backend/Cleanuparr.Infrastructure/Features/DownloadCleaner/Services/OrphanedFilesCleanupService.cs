@@ -76,7 +76,7 @@ public sealed class OrphanedFilesCleanupService : IOrphanedFilesCleanupService
             string? pathError = config.GetPathError();
             if (pathError is not null)
             {
-                _logger.LogWarning("skip | {Error}", pathError);
+                _logger.LogWarning("skip | {Error} | {ClientName}", pathError, config.DownloadClientConfig.Name);
                 continue;
             }
 

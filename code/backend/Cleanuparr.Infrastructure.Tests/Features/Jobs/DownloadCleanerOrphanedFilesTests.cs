@@ -1995,4 +1995,28 @@ public sealed class DownloadCleanerOrphanedFilesTests : IDisposable
         Directory.Exists(orphanedDir).ShouldBeFalse();
         _fixture.OrphanedFilesLogger.HasNoLogContaining(LogLevel.Error, "Failed to get torrents").ShouldBeTrue();
     }
+
+    [Theory]
+    [InlineData("relative-orphaned")]
+    [InlineData("/data/../orphaned")]
+    public async Task OrphanedFiles_InvalidOrphanedDirectory_SkipLogNamesClient(string orphanedDirectory)
+    {
+        string scanDir = Path.Combine(_tempRoot, "downloads");
+        Directory.CreateDirectory(scanDir);
+
+        DownloadClientConfig client = TestDataContextFactory.AddDownloadClient(_fixture.DataContext, name: "Legacy Client");
+        TestDataContextFactory.AddOrphanedFilesConfig(
+            _fixture.DataContext,
+            client,
+            scanDirectories: [scanDir],
+            orphanedDirectory: orphanedDirectory);
+
+        IMockDownloadService svc = SetupDownloadService(client, [DecoyTorrent()]);
+
+        await _fixture.OrphanedFilesService.ProcessAsync([svc], CancellationToken.None);
+
+        _fixture.OrphanedFilesLogger
+            .HasLogContainingAtLeastOnce(LogLevel.Warning, "Legacy Client")
+            .ShouldBeTrue();
+    }
 }
