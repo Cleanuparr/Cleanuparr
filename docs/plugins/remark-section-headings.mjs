@@ -64,9 +64,21 @@ function createHeading(depth, value, id, badge) {
   };
 }
 
+// Search results show a heading without its section, so headings that share a name need the section name
+function labelRepeatedHeadings(fields) {
+  for (const { heading, title, section } of fields) {
+    const isRepeated = fields.filter((field) => field.title === title).length > 1;
+    if (isRepeated && section) {
+      heading.data.searchLabel = ` (${section})`;
+    }
+  }
+}
+
 export default function remarkSectionHeadings() {
   return (tree, file) => {
     const fileName = file?.path ?? 'unknown file';
+    const fields = [];
+    let currentSection;
 
     const walkChildren = (node, prefix) => {
       if (!node.children) {
@@ -76,6 +88,10 @@ export default function remarkSectionHeadings() {
     };
 
     const walkNode = (node, prefix) => {
+      if (node.type === 'heading' && node.depth === 2) {
+        currentSection = collectText(node).trim();
+      }
+
       if (node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') {
         walkChildren(node, prefix);
         return [node];
@@ -96,6 +112,7 @@ export default function remarkSectionHeadings() {
           throw new Error(`${fileName}: <SectionTitle> needs text`);
         }
         const id = readStringAttribute(node, 'id', fileName) || generateIdFromTitle(title);
+        currentSection = title;
         return [createHeading(2, title, id)];
       }
 
@@ -113,10 +130,13 @@ export default function remarkSectionHeadings() {
           (attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === 'className',
         );
 
+        const heading = createHeading(3, title, id, badge);
+        fields.push({ heading, title, section: currentSection });
+
         const holder = { children: node.children ?? [] };
         walkChildren(holder, prefix);
 
-        const children = [createHeading(3, title, id, badge)];
+        const children = [heading];
         if (description) {
           children.push({
             type: 'paragraph',
@@ -133,6 +153,7 @@ export default function remarkSectionHeadings() {
     };
 
     walkChildren(tree, undefined);
+    labelRepeatedHeadings(fields);
   };
 }
 
@@ -167,6 +188,14 @@ export function remarkRestoreSectionIds() {
         }
         node.data.id = node.data.sectionId;
         node.data.hProperties.id = node.data.sectionId;
+        if (node.data.searchLabel) {
+          node.children.push({
+            type: 'mdxJsxTextElement',
+            name: 'span',
+            attributes: [{ type: 'mdxJsxAttribute', name: 'hidden', value: null }],
+            children: [{ type: 'text', value: node.data.searchLabel }],
+          });
+        }
         return;
       }
       (node.children ?? []).forEach(walkHeadings);
