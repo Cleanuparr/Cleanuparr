@@ -84,6 +84,12 @@ export class SizeInputComponent {
     return { numeric: null, unit: this.selectedUnit() || defaultUnit };
   }
 
+  onBeforeInput(event: InputEvent): void {
+    if (this.minValue() >= 0 && event.data?.includes('-')) {
+      event.preventDefault();
+    }
+  }
+
   onNumericInput(event: Event): void {
     const target = event.target as HTMLInputElement;
     const num = target.value === '' ? null : Number(target.value);

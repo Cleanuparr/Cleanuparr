@@ -23,6 +23,7 @@
     [value]="numericValue()"
     [attr.aria-invalid]="error() ? true : null"
     [attr.aria-describedby]="(error() || hint()) ? messageId : null"
+    (beforeinput)="onBeforeInput($event)"
     (input)="onNumericInput($event)"
   />
   <div class="size-units">
