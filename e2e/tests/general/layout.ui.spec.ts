@@ -7,6 +7,20 @@ const LONG_TITLE =
 
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 1 };
 
+const STALL_RULE = {
+  id: 'stall-1',
+  name: 'Half covered',
+  enabled: true,
+  maxStrikes: 3,
+  privacyType: 'Both',
+  contentType: 'All',
+  minCompletionPercentage: 0,
+  maxCompletionPercentage: 50,
+  resetStrikesOnProgress: false,
+  deletePrivateTorrentsFromClient: false,
+  changeCategory: false,
+};
+
 interface Box {
   x: number;
   y: number;
@@ -1081,5 +1095,143 @@ test.describe('Accordion alignment', () => {
       const accordionBox = await boxOf(accordionTitle);
       expect(Math.abs(cardBox.x - accordionBox.x)).toBeLessThan(1);
     });
+  });
+});
+
+test.describe('Collapsed menu and narrow pages', () => {
+  test('centers the logo and the icons in the collapsed menu', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto('/dashboard');
+    const sidebar = page.locator('.sidebar--collapsed');
+    await expect(sidebar).toBeVisible();
+
+    await expectStableLayout(page, async () => {
+      const offsets = await sidebar.evaluate((element) => {
+        const rail = element.getBoundingClientRect();
+        const middle = rail.x + element.clientWidth / 2;
+        return Array.from(
+          element.querySelectorAll('.sidebar__logo-img, .sidebar__nav ng-icon, .sidebar__footer ng-icon'),
+        ).map((icon) => {
+          const box = icon.getBoundingClientRect();
+          return Math.abs(box.x + box.width / 2 - middle);
+        });
+      });
+      expect(offsets.length).toBeGreaterThan(10);
+      expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  for (const { route, name, placeholder, width } of [
+    { route: '/events', name: 'Events', placeholder: 'Search events...', width: 800 },
+    { route: '/events', name: 'Events', placeholder: 'Search events...', width: 1024 },
+    { route: '/logs', name: 'Logs', placeholder: 'Search logs...', width: 900 },
+    { route: '/logs', name: 'Logs', placeholder: 'Search logs...', width: 1024 },
+  ]) {
+    test(`keeps the ${name} search box wide and clear of Refresh at ${width}px`, async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(route);
+      const search = page.locator('.toolbar__filters app-input').filter({
+        has: page.getByPlaceholder(placeholder),
+      });
+      await expect(search).toBeVisible();
+
+      await expectStableLayout(page, async () => {
+        // The page is narrower until the menu has collapsed
+        expect((await boxOf(page.locator('.sidebar--collapsed'))).width).toBe(64);
+        const searchBox = await boxOf(search);
+        const refreshBox = await boxOf(page.getByRole('button', { name: 'Refresh', exact: true }));
+        expect(searchBox.width).toBeGreaterThanOrEqual(150);
+        const apart = searchBox.right <= refreshBox.x
+          || searchBox.bottom <= refreshBox.y
+          || searchBox.y >= refreshBox.bottom;
+        expect(apart).toBe(true);
+      });
+    });
+  }
+
+  for (const width of [360, 800, 1024, 1300]) {
+    test(`keeps the log copy button on the first line at ${width}px`, async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const shared = { timestamp: '2026-07-30T12:00:00Z', level: 'Error' };
+      const message = 'Error creating download service for Transmission';
+      await mockDashboardHub(page, [
+        { ...shared, message },
+        { ...shared, message, jobName: 'QueueCleaner', exception: 'Boom' },
+        { ...shared, message, jobName: 'QueueCleaner', category: 'Sonarr', exception: 'Boom' },
+        {
+          ...shared,
+          message: `${message} ${LONG_TITLE}`,
+          jobName: 'DownloadCleaner',
+          category: 'Whisparr',
+          downloadClientType: 'Transmission',
+          exception: 'Boom',
+        },
+      ], []);
+      await page.goto('/logs');
+      const rows = page.locator('.log-entry__row');
+      await expect(rows).toHaveCount(4);
+
+      await expectStableLayout(page, async () => {
+        for (let index = 0; index < 4; index++) {
+          const row = rows.nth(index);
+          const rowBox = await boxOf(row);
+          const time = await boxOf(row.locator('.log-entry__time'));
+          const copy = await boxOf(row.locator('.log-entry__copy ng-icon'));
+          const text = await boxOf(row.locator('.log-entry__message'));
+          expect(Math.abs(centerY(copy) - centerY(time)), `row ${index}`).toBeLessThanOrEqual(1);
+          expect(rowBox.right - copy.right, `row ${index}`).toBeLessThanOrEqual(21);
+          expect(text.right, `row ${index}`).toBeLessThanOrEqual(copy.x);
+          expect(text.width, `row ${index}`).toBeGreaterThanOrEqual(200);
+        }
+      });
+    });
+  }
+
+  test('keeps the coverage gap title readable in both themes', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockQueueCleaner(page);
+    await page.route(/\/api\/queue-rules\/stall$/, (route) => inlineJson(route, [STALL_RULE]));
+
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((value) => localStorage.setItem('cleanuparr-theme', value), theme);
+      await page.goto('/settings/queue-cleaner');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const title = page.locator('.coverage-warning__title').first();
+      await ensureAccordionExpanded(page, 'Stalled Download Rules', title);
+
+      await expectStableLayout(page, async () => {
+        const pixels = await title.evaluate((element) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1;
+          canvas.height = 1;
+          const context = canvas.getContext('2d')!;
+          const paint = (colors: string[]) => {
+            context.clearRect(0, 0, 1, 1);
+            for (const color of colors) {
+              context.fillStyle = color;
+              context.fillRect(0, 0, 1, 1);
+            }
+            return Array.from(context.getImageData(0, 0, 1, 1).data);
+          };
+          const layers: string[] = [];
+          for (let node: Element | null = element; node; node = node.parentElement) {
+            layers.unshift(getComputedStyle(node).backgroundColor);
+          }
+          return {
+            background: paint(layers),
+            text: paint([...layers, getComputedStyle(element).color]),
+          };
+        });
+        expect(contrastRatio(pixels.background, pixels.text)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
   });
 });

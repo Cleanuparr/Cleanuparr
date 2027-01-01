@@ -275,12 +275,6 @@ app-events-stats-card {
 
 // Tablet responsiveness
 @include tablet {
-  .toolbar__filters {
-    app-input {
-      min-width: 0;
-    }
-  }
-
   .event-row__main {
     flex-wrap: wrap;
   }

@@ -107,29 +107,33 @@
             (keydown.enter)="isExpandable(log) ? toggleExpand(log) : null"
             (keydown.space)="isExpandable(log) ? toggleExpand(log) : null"
           >
-            <span class="log-entry__time">{{ log.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
-            <app-badge [severity]="logSeverity(log.level)" size="sm">
-              {{ logLevelLabel(log.level) }}
-            </app-badge>
-            @if (log.jobName) {
-              <app-badge severity="default" size="sm">{{ jobDisplayName(log.jobName) }}</app-badge>
-            }
-            @if (log.category && log.category !== 'SYSTEM') {
-              <app-badge severity="info" size="sm">{{ log.category }}</app-badge>
-            }
-            @if (log.downloadClientType) {
-              <app-badge severity="accent" size="sm">{{ log.downloadClientType }}</app-badge>
-            }
-            <span class="log-entry__message">{{ log.message }}</span>
-            @if (isExpandable(log)) {
-              <ng-icon
-                [name]="expandedLog() === log ? 'tablerChevronUp' : 'tablerChevronDown'"
-                class="log-entry__chevron"
-              />
-            }
-            <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
-              <ng-icon name="tablerCopy" />
-            </button>
+            <div class="log-entry__body">
+              <span class="log-entry__time">{{ log.timestamp | date:'yyyy-MM-dd HH:mm:ss' }}</span>
+              <app-badge [severity]="logSeverity(log.level)" size="sm">
+                {{ logLevelLabel(log.level) }}
+              </app-badge>
+              @if (log.jobName) {
+                <app-badge severity="default" size="sm">{{ jobDisplayName(log.jobName) }}</app-badge>
+              }
+              @if (log.category && log.category !== 'SYSTEM') {
+                <app-badge severity="info" size="sm">{{ log.category }}</app-badge>
+              }
+              @if (log.downloadClientType) {
+                <app-badge severity="accent" size="sm">{{ log.downloadClientType }}</app-badge>
+              }
+              <span class="log-entry__message">{{ log.message }}</span>
+            </div>
+            <div class="log-entry__actions">
+              @if (isExpandable(log)) {
+                <ng-icon
+                  [name]="expandedLog() === log ? 'tablerChevronUp' : 'tablerChevronDown'"
+                  class="log-entry__chevron"
+                />
+              }
+              <button class="log-entry__copy" (click)="copyLog(log); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy log">
+                <ng-icon name="tablerCopy" />
+              </button>
+            </div>
           </div>
           @if (expandedLog() === log) {
             <div class="log-entry__details">

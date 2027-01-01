@@ -246,8 +246,15 @@
 
 // Collapsed state: center icons, fade out text
 .sidebar--collapsed {
+  .sidebar__brand {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
   .sidebar__item {
     justify-content: center;
+    gap: 0;
     padding: var(--space-2);
 
     &--nested {
