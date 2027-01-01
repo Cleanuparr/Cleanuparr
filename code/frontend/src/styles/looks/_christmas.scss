@@ -147,7 +147,6 @@ $light: (
 // Moving the layer leaves the work to the compositor, a moving background repaints the page each frame
 @keyframes snow-fall { to { transform: translateY(520px); } }
 @media (prefers-reduced-motion: reduce) { :root[data-look='christmas'] .shell__main::before { animation: none; } }
-:root[data-look='christmas'][data-performance-mode='true'] .shell__main::before { display: none; animation: none; }
 
 :root[data-look='christmas'] .sidebar__item:not(.sidebar__item--active):hover,
 :root[data-look='christmas'] .sidebar__logout:hover { color: #fff; }
