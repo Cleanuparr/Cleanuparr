@@ -1034,6 +1034,19 @@ describe('DashboardComponent', () => {
     ).toContain('1 action needs you');
   });
 
+  it('says pending actions are unavailable when the reload fails before the first load finished', () => {
+    const { fixture, hubConnected, requests } = setup({
+      manualEventsResponses: [new Subject<PaginatedResult<ManualEvent>>(), new ApiError('down')],
+    });
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(2);
+    expect(
+      (fixture.nativeElement.querySelector('.status-line') as HTMLElement).textContent,
+    ).toContain('Could not load pending actions.');
+  });
+
   it('sends no second request on a normal page open (control)', () => {
     const { fixture, requests } = setup({
       pages: [{ items: [manualEvent('a', 0)], totalCount: 1 }],

@@ -353,6 +353,10 @@ export class DashboardComponent {
             return;
           }
           this.loadingMoreManualEvents.set(false);
+          if (!this.backlogLoaded()) {
+            this.backlogUnavailable.set(true);
+            this.backlogLoaded.set(true);
+          }
           this.toast.error(`Failed to load more events: ${err.message}`);
         },
       });
