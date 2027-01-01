@@ -4,7 +4,6 @@ import { useLocation } from '@docusaurus/router';
 import {
   isActiveSidebarItem,
   useDocsSidebar,
-  type SidebarItem,
 } from '@docusaurus/plugin-content-docs/client';
 import ElementNavigator from '@site/src/components/documentation/ElementNavigator';
 
@@ -12,11 +11,10 @@ function GroupLabel() {
   const { pathname } = useLocation();
   const sidebar = useDocsSidebar();
   const group = sidebar?.items.find(
-    (item: SidebarItem): item is Extract<SidebarItem, { type: 'category' }> =>
-      item.type === 'category' && isActiveSidebarItem(item, pathname),
+    (item) => item.type === 'category' && isActiveSidebarItem(item, pathname),
   );
 
-  if (!group) {
+  if (!group || group.type !== 'category') {
     return null;
   }
 
