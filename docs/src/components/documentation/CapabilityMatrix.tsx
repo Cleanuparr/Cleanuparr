@@ -1,6 +1,7 @@
 import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import useBrokenLinks from '@docusaurus/useBrokenLinks';
+import { IconCheck, IconX } from '@tabler/icons-react';
 import styles from './documentation.module.css';
 
 export type CapabilityStatus = 'yes' | 'partial' | 'no' | 'na';
@@ -50,6 +51,22 @@ const STATUS_CLASS: Record<CapabilityStatus, string> = {
   na: styles.capabilityNa,
 };
 
+const STATUS_ICON: Record<CapabilityStatus, React.ReactNode> = {
+  yes: <IconCheck size={14} stroke={2} aria-hidden="true" />,
+  partial: null,
+  no: <IconX size={14} stroke={2} aria-hidden="true" />,
+  na: null,
+};
+
+function StatusLabel({ status }: { status: CapabilityStatus }) {
+  return (
+    <span className={`${styles.capabilityStatus} ${STATUS_CLASS[status]}`}>
+      {STATUS_ICON[status]}
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
 function normalizeCell(cell: CapabilityCellInput): CapabilityCell {
   return typeof cell === 'string' ? { status: cell } : cell;
 }
@@ -71,13 +88,13 @@ export default function CapabilityMatrix({ id, clients, groups, notes, legend = 
     <div className={styles.capabilityMatrixSection} id={id}>
       {legend && (
         <div className={styles.capabilityLegend}>
-          <span className={`${styles.capabilityPill} ${styles.capabilityYes}`}>Yes</span>
+          <StatusLabel status="yes" />
           <span className={styles.capabilityLegendText}>Supported</span>
-          <span className={`${styles.capabilityPill} ${styles.capabilityPartial}`}>Partial</span>
+          <StatusLabel status="partial" />
           <span className={styles.capabilityLegendText}>Works, with caveats</span>
-          <span className={`${styles.capabilityPill} ${styles.capabilityNo}`}>No</span>
+          <StatusLabel status="no" />
           <span className={styles.capabilityLegendText}>Not supported by Cleanuparr on this client</span>
-          <span className={`${styles.capabilityPill} ${styles.capabilityNa}`}>N/A</span>
+          <StatusLabel status="na" />
           <span className={styles.capabilityLegendText}>The client has no such concept</span>
         </div>
       )}
@@ -131,9 +148,7 @@ export default function CapabilityMatrix({ id, clients, groups, notes, legend = 
                       return (
                         <td key={clients[cellIndex].name} className={styles.capabilityCell}>
                           <span className={styles.capabilityCellContent}>
-                            <span className={`${styles.capabilityPill} ${STATUS_CLASS[cell.status]}`}>
-                              {STATUS_LABEL[cell.status]}
-                            </span>
+                            <StatusLabel status={cell.status} />
                             {cell.note && (
                               <span className={styles.capabilityNoteWrap}>
                                 <a

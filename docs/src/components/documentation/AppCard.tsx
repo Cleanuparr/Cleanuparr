@@ -7,7 +7,6 @@ interface App {
   iconDark?: string;
   description?: string;
   url?: string;
-  color?: string;
 }
 
 interface AppCardProps {
@@ -21,11 +20,7 @@ export default function AppCard({ title, apps }: AppCardProps) {
       <h2 className={styles.appCardTitle}>{title}</h2>
       <div className={styles.appGrid}>
         {apps.map((app) => (
-          <div
-            key={app.name}
-            className={styles.appCard}
-            style={{ '--app-color': app.color || '#3e0d60' } as React.CSSProperties & { '--app-color': string }}
-          >
+          <div key={app.name} className={styles.appCard}>
             {app.iconLight && app.iconDark && (
               <>
                 <img
