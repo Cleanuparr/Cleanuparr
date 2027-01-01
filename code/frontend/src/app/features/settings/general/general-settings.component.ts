@@ -214,11 +214,6 @@ export class GeneralSettingsComponent implements HasPendingChanges {
       isValid: (m) => isNumberInRange(m.logArchiveTimeLimitHours, 0, 1440),
       restore: (m, saved) => ({ ...m, logArchiveTimeLimitHours: saved.logArchiveTimeLimitHours }),
     },
-    {
-      isVisible: () => this.connectivityCheckVisible(),
-      isValid: (m) => m.connectivityCheckUrls.length > 0,
-      restore: (m, saved) => ({ ...m, connectivityCheckUrls: [...saved.connectivityCheckUrls] }),
-    },
   ];
 
   constructor() {

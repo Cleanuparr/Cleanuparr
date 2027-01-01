@@ -554,7 +554,7 @@ describe('GeneralSettingsComponent', () => {
     expect(saveButton(fixture).disabled).toBe(true);
   });
 
-  it('saves the last saved connectivity urls when the check is off', () => {
+  it('control: saves cleared connectivity urls when the check is off', () => {
     const { fixture, component, api } = setup({
       ...CONFIG,
       connectivityCheckEnabled: false,
@@ -574,9 +574,9 @@ describe('GeneralSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(api.update).toHaveBeenCalledWith(
-      expect.objectContaining({ connectivityCheckUrls: ['https://example.com/health'] }),
+      expect.objectContaining({ connectivityCheckEnabled: false, connectivityCheckUrls: [] }),
     );
-    expect(component.genForm.connectivityCheckUrls().value()).toEqual(['https://example.com/health']);
+    expect(component.genForm.connectivityCheckUrls().value()).toEqual([]);
     expect(component.dirty()).toBe(false);
   });
 
