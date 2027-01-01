@@ -21,7 +21,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
-import { createDebouncedSearch, keepPageInRange } from '@shared/utils/paged-list.util';
+import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const DEFAULT_SORT_BY = CfScoresSortBy.Title;
 const DEFAULT_SORT_DIRECTION = SortDirection.Asc;
@@ -137,6 +137,21 @@ export class QualityTabComponent {
     defaultValue: { instances: [] as CfScoreInstance[] },
   });
 
+  private readonly scoresErrorToast = createLoadErrorToast(
+    this.scoresResource,
+    (err) => this.toast.error(`Failed to load CF scores: ${err.message}`),
+  );
+
+  private readonly statsErrorToast = createLoadErrorToast(
+    this.statsResource,
+    (err) => this.toast.error(`Failed to load CF score stats: ${err.message}`),
+  );
+
+  private readonly instancesErrorToast = createLoadErrorToast(
+    this.instancesResource,
+    (err) => this.toast.error(`Failed to load instances: ${err.message}`),
+  );
+
   readonly items = computed(() => this.scoresResource.hasValue() ? this.scoresResource.value().items : []);
   readonly totalRecords = computed(() => this.scoresResource.hasValue() ? this.scoresResource.value().totalCount : 0);
   readonly loadError = computed(() => !!this.scoresResource.error());
@@ -228,24 +243,6 @@ export class QualityTabComponent {
       this.scoresResource.reload();
       this.statsResource.reload();
     });
-    effect(() => {
-      const err = this.scoresResource.error();
-      if (err) {
-        this.toast.error(`Failed to load CF scores: ${err.message}`);
-      }
-    });
-    effect(() => {
-      const err = this.statsResource.error();
-      if (err) {
-        this.toast.error(`Failed to load CF score stats: ${err.message}`);
-      }
-    });
-    effect(() => {
-      const err = this.instancesResource.error();
-      if (err) {
-        this.toast.error(`Failed to load instances: ${err.message}`);
-      }
-    });
   }
 
   applySearch(): void {
@@ -327,6 +324,9 @@ export class QualityTabComponent {
   }
 
   refresh(): void {
+    this.scoresErrorToast.requestToast();
+    this.statsErrorToast.requestToast();
+    this.instancesErrorToast.requestToast();
     this.scoresResource.reload();
     this.statsResource.reload();
     this.instancesResource.reload();
@@ -334,12 +334,15 @@ export class QualityTabComponent {
 
   retry(): void {
     if (this.scoresResource.error()) {
+      this.scoresErrorToast.requestToast();
       this.scoresResource.reload();
     }
     if (this.statsResource.error()) {
+      this.statsErrorToast.requestToast();
       this.statsResource.reload();
     }
     if (this.instancesResource.error()) {
+      this.instancesErrorToast.requestToast();
       this.instancesResource.reload();
     }
   }

@@ -807,6 +807,71 @@ describe('SearchesTabComponent', () => {
     expect(component.cycleDuration(instance({ cycleStartedAt: null }))).toBe('—');
   });
 
+  it('toasts once per resource when hub refreshes keep failing', () => {
+    const { fixture, toastError, hubVersion } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+    expect(count(summaryMessage)).toBe(1);
+    expect(count(eventsMessage)).toBe(1);
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+    hubVersion.set(2);
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(1);
+    expect(count(eventsMessage)).toBe(1);
+  });
+
+  it('toasts again on the second failure after a successful hub refresh (control)', () => {
+    let fail = false;
+    const { fixture, toastError, hubVersion } = setup({ failSummary: () => fail, failLoad: () => fail });
+    const count = (): number => toastError.mock.calls
+      .filter(([m]) => m === 'Failed to load search events: events unavailable').length;
+
+    fail = true;
+    hubVersion.set(1);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = false;
+    hubVersion.set(2);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = true;
+    hubVersion.set(3);
+    fixture.detectChanges();
+    expect(count()).toBe(2);
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(2);
+    expect(count(eventsMessage)).toBe(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(2);
+    expect(count(eventsMessage)).toBe(2);
+  });
+
   it('toasts the error message when loading search stats fails', () => {
     const { fixture, toastError } = setup({ summaryLoadFails: true });
 

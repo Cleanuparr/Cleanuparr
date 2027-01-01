@@ -710,6 +710,68 @@ describe('EventsComponent', () => {
     expect(filters.length).toBe(afterInit + 1);
   });
 
+  it('toasts once while repeated polls keep failing', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, toastError } = setup({ failLoad: () => true });
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(toastError).toHaveBeenCalledWith('Failed to load events: failed to fetch events');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('toasts again on the second failure after a successful load (control)', () => {
+    vi.useFakeTimers();
+    try {
+      let fail = false;
+      const { fixture, toastError } = setup({ failLoad: () => fail });
+
+      fail = true;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(1);
+
+      fail = false;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(1);
+
+      fail = true;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({ failLoad: () => true });
+    expect(toastError).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({ failLoad: () => true });
+    expect(toastError).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(2);
+  });
+
   it('toasts the error message when loading events fails', () => {
     const { fixture, toastError } = setup({ eventsLoadFails: true });
 

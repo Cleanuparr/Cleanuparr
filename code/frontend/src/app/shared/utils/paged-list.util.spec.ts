@@ -1,7 +1,13 @@
 import { ResourceStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PaginatedResult } from '@core/models/pagination.model';
-import { createDebouncedSearch, DebouncedSearch, keepPageInRange } from './paged-list.util';
+import {
+  createDebouncedSearch,
+  createLoadErrorToast,
+  DebouncedSearch,
+  keepPageInRange,
+  LoadErrorToast,
+} from './paged-list.util';
 
 describe('createDebouncedSearch', () => {
   afterEach(() => {
@@ -171,5 +177,97 @@ describe('keepPageInRange', () => {
     TestBed.tick();
 
     expect(currentPage()).toBe(3);
+  });
+});
+
+describe('createLoadErrorToast', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function setup() {
+    const status = signal<ResourceStatus>('loading');
+    const error = signal<Error | undefined>(undefined);
+    const show = vi.fn();
+    let toast!: LoadErrorToast;
+    TestBed.runInInjectionContext(() => {
+      toast = createLoadErrorToast({ status, error }, show);
+    });
+    TestBed.tick();
+    return { status, error, show, toast };
+  }
+
+  it('toasts once while repeated loads keep failing', () => {
+    const { status, error, show } = setup();
+
+    status.set('error');
+    error.set(new Error('first'));
+    TestBed.tick();
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ message: 'first' }));
+
+    status.set('reloading');
+    TestBed.tick();
+    status.set('error');
+    error.set(new Error('second'));
+    TestBed.tick();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('toasts again after a successful load', () => {
+    const { status, error, show } = setup();
+    status.set('error');
+    error.set(new Error('first'));
+    TestBed.tick();
+
+    status.set('resolved');
+    error.set(undefined);
+    TestBed.tick();
+    status.set('error');
+    error.set(new Error('second'));
+    TestBed.tick();
+
+    expect(show).toHaveBeenCalledTimes(2);
+  });
+
+  it('requestToast makes the next failure toast again', () => {
+    const { status, error, show, toast } = setup();
+    status.set('error');
+    error.set(new Error('first'));
+    TestBed.tick();
+
+    toast.requestToast();
+    status.set('reloading');
+    TestBed.tick();
+    status.set('error');
+    error.set(new Error('second'));
+    TestBed.tick();
+
+    expect(show).toHaveBeenCalledTimes(2);
+  });
+
+  it('requestToast does not toast when the next load succeeds', () => {
+    const { status, error, show, toast } = setup();
+    status.set('error');
+    error.set(new Error('first'));
+    TestBed.tick();
+
+    toast.requestToast();
+    status.set('reloading');
+    TestBed.tick();
+    status.set('resolved');
+    error.set(undefined);
+    TestBed.tick();
+
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not toast on a successful load', () => {
+    const { status, show } = setup();
+
+    status.set('resolved');
+    TestBed.tick();
+
+    expect(show).not.toHaveBeenCalled();
   });
 });

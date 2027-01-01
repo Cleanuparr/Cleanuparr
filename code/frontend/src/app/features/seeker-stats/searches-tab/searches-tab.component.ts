@@ -23,7 +23,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
-import { createDebouncedSearch, keepPageInRange } from '@shared/utils/paged-list.util';
+import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 import {
   cycleProgress,
   formatCycleDuration,
@@ -206,6 +206,16 @@ export class SearchesTabComponent {
     defaultValue: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } as PaginatedResult<SearchEvent>,
   });
 
+  private readonly summaryErrorToast = createLoadErrorToast(
+    this.summaryResource,
+    (err) => this.toast.error(`Failed to load search stats: ${err.message}`),
+  );
+
+  private readonly eventsErrorToast = createLoadErrorToast(
+    this.eventsResource,
+    (err) => this.toast.error(`Failed to load search events: ${err.message}`),
+  );
+
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly eventsTotalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
   readonly loadError = computed(() =>
@@ -306,18 +316,6 @@ export class SearchesTabComponent {
       this.summaryResource.reload();
       this.eventsResource.reload();
     });
-    effect(() => {
-      const err = this.summaryResource.error();
-      if (err) {
-        this.toast.error(`Failed to load search stats: ${err.message}`);
-      }
-    });
-    effect(() => {
-      const err = this.eventsResource.error();
-      if (err) {
-        this.toast.error(`Failed to load search events: ${err.message}`);
-      }
-    });
   }
 
   applySearch(): void {
@@ -401,15 +399,19 @@ export class SearchesTabComponent {
   }
 
   refresh(): void {
+    this.summaryErrorToast.requestToast();
+    this.eventsErrorToast.requestToast();
     this.summaryResource.reload();
     this.eventsResource.reload();
   }
 
   retry(): void {
     if (this.eventsResource.error()) {
+      this.eventsErrorToast.requestToast();
       this.eventsResource.reload();
     }
     if (this.summaryResource.error()) {
+      this.summaryErrorToast.requestToast();
       this.summaryResource.reload();
     }
   }

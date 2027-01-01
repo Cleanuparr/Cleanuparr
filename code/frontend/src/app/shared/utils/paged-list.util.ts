@@ -98,3 +98,42 @@ export function keepPageInRange<T>(
     }
   });
 }
+
+/** Result of {@link createLoadErrorToast}. */
+export interface LoadErrorToast {
+  /** Lets the next failed load toast again, for a reload the user asked for. */
+  requestToast(): void;
+}
+
+/**
+ * Toasts a failed load once until a load succeeds again.
+ * Must be called from an injection context.
+ */
+export function createLoadErrorToast(
+  resource: {
+    readonly status: Signal<ResourceStatus>;
+    readonly error: Signal<Error | undefined>;
+  },
+  show: (error: Error) => void,
+): LoadErrorToast {
+  let notified = false;
+
+  effect(() => {
+    const status = resource.status();
+    const error = resource.error();
+    if (status === 'resolved') {
+      notified = false;
+      return;
+    }
+    if (status === 'error' && error && !notified) {
+      notified = true;
+      show(error);
+    }
+  });
+
+  return {
+    requestToast: () => {
+      notified = false;
+    },
+  };
+}

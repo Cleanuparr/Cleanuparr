@@ -773,6 +773,84 @@ describe('QualityTabComponent', () => {
     expect(instancesCalls()).toBe(instancesBefore);
   });
 
+  it('toasts once per resource when hub refreshes keep failing', () => {
+    const { fixture, toastError, hubVersion } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const scoresMessage = 'Failed to load CF scores: scores unavailable';
+    const statsMessage = 'Failed to load CF score stats: stats unavailable';
+    const instancesMessage = 'Failed to load instances: instances unavailable';
+    expect(count(scoresMessage)).toBe(1);
+    expect(count(statsMessage)).toBe(1);
+    expect(count(instancesMessage)).toBe(1);
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+    hubVersion.set(2);
+    fixture.detectChanges();
+
+    expect(count(scoresMessage)).toBe(1);
+    expect(count(statsMessage)).toBe(1);
+    expect(count(instancesMessage)).toBe(1);
+  });
+
+  it('toasts again on the second failure after a successful hub refresh (control)', () => {
+    let fail = false;
+    const { fixture, toastError, hubVersion } = setup({ failLoad: () => fail, failStats: () => fail });
+    const count = (): number => toastError.mock.calls
+      .filter(([m]) => m === 'Failed to load CF scores: scores unavailable').length;
+
+    fail = true;
+    hubVersion.set(1);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = false;
+    hubVersion.set(2);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = true;
+    hubVersion.set(3);
+    fixture.detectChanges();
+    expect(count()).toBe(2);
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(count('Failed to load CF scores: scores unavailable')).toBe(2);
+    expect(count('Failed to load CF score stats: stats unavailable')).toBe(2);
+    expect(count('Failed to load instances: instances unavailable')).toBe(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(count('Failed to load CF scores: scores unavailable')).toBe(2);
+    expect(count('Failed to load CF score stats: stats unavailable')).toBe(2);
+    expect(count('Failed to load instances: instances unavailable')).toBe(2);
+  });
+
   it('toasts the error message when loading CF scores fails', () => {
     const { fixture, toastError } = setup({ scoresLoadFails: true });
 
