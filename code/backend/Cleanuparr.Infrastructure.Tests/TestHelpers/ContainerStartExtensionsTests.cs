@@ -53,7 +53,7 @@ public sealed class ContainerStartExtensionsTests
         IContainer container = Substitute.For<IContainer>();
         container.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new InvalidOperationException("no docker")));
 
-        await Should.ThrowAsync<InvalidOperationException>(() => container.StartWithRetryAsync(ShortTimeout));
+        await Should.ThrowAsync<InvalidOperationException>(() => container.StartWithRetryAsync());
 
         await container.Received(1).StartAsync(Arg.Any<CancellationToken>());
     }

@@ -23,7 +23,7 @@ public static class ContainerStartExtensions
                 await container.StartAsync(cancellation.Token);
                 return;
             }
-            catch (Exception) when (cancellation.IsCancellationRequested)
+            catch (Exception exception) when (exception is OperationCanceledException or TimeoutException)
             {
                 if (attempt == Attempts)
                 {
