@@ -1,13 +1,15 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SelectComponent } from '@ui/select/select.component';
 import { ModalComponent } from './modal.component';
 
 @Component({
-  imports: [ModalComponent],
+  imports: [ModalComponent, SelectComponent],
   template: `
     <button class="opener">Open</button>
     <app-modal [title]="title()" [(visible)]="visible">
       <input class="first" />
+      <app-select [options]="[{ label: 'One', value: 1 }]" />
       <button modal-footer class="save">Save</button>
     </app-modal>
   `,
@@ -69,5 +71,23 @@ describe('ModalComponent', () => {
     await fixture.whenStable();
 
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.opener'));
+  });
+
+  it('stays open when Escape closes an open select, and closes on the next Escape', async () => {
+    await open();
+    const trigger: HTMLElement = fixture.nativeElement.querySelector('.select-trigger');
+    const pressEscape = (): void => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    trigger.click();
+    fixture.detectChanges();
+
+    pressEscape();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.componentInstance.visible()).toBe(true);
+
+    pressEscape();
+    expect(fixture.componentInstance.visible()).toBe(false);
   });
 });

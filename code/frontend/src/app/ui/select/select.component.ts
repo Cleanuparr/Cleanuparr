@@ -167,6 +167,8 @@ export class SelectComponent {
   private onEscapeKey(event: KeyboardEvent): void {
     if (this.isOpen()) {
       event.preventDefault();
+      // The window around the select closes on Escape too
+      event.stopPropagation();
       this.close();
     }
   }
