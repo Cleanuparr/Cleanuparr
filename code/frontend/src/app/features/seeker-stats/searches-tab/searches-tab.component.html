@@ -257,8 +257,8 @@
 <!-- Filter drawer -->
 <app-drawer title="Filter searches" [(visible)]="drawerOpen">
   <div class="filter-group">
-    <span class="filter-group__label">Instance</span>
     <app-select
+      label="Instance"
       [value]="draft().instanceId"
       [options]="instanceOptions()"
       (valueChange)="updateDraft('instanceId', $any($event))"
@@ -266,8 +266,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Cycle</span>
     <app-select
+      label="Cycle"
       [value]="draft().cycleFilter"
       [options]="cycleFilterOptions"
       [disabled]="!draft().instanceId"
@@ -279,8 +279,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Status</span>
-    <div class="chip-group">
+    <span id="searches-status-label" class="filter-group__label">Status</span>
+    <div class="chip-group" role="group" aria-labelledby="searches-status-label">
       @for (opt of statusOptions; track opt.value) {
         <button
           type="button"
@@ -294,8 +294,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Search type</span>
     <app-select
+      label="Search type"
       [value]="draft().searchType"
       [options]="searchTypeOptions"
       (valueChange)="updateDraft('searchType', $any($event))"
@@ -303,8 +303,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Search reason</span>
     <app-select
+      label="Search reason"
       [value]="draft().searchReason"
       [options]="searchReasonOptions"
       (valueChange)="updateDraft('searchReason', $any($event))"
@@ -312,8 +312,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Content kind</span>
     <app-select
+      label="Content kind"
       [value]="draft().contentKind"
       [options]="contentKindOptions"
       (valueChange)="updateDraft('contentKind', $any($event))"
@@ -321,8 +321,8 @@
   </div>
 
   <div class="filter-group">
-    <span class="filter-group__label">Grabbed</span>
     <app-select
+      label="Grabbed"
       [value]="draft().grabbed"
       [options]="triStateOptions"
       (valueChange)="updateDraft('grabbed', $any($event))"

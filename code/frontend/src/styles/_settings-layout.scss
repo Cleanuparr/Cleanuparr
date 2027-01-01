@@ -90,6 +90,10 @@
     pointer-events: auto;
     position: relative;
     isolation: isolate;
+    --btn-disabled-opacity: 1;
+    --btn-disabled-bg: color-mix(in srgb, var(--color-primary-solid) 45%, var(--surface-ground));
+    --btn-disabled-color: var(--text-tertiary);
+    --btn-disabled-shadow: none;
 
     &::before {
       content: '';
@@ -124,6 +128,22 @@
       &::before {
         display: none;
       }
+    }
+  }
+}
+
+// Action row inside a card or accordion: buttons align with the right edge of the content
+@mixin card-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+
+  @include mobile {
+    > * {
+      flex: 1;
+      display: flex;
+      --btn-width: 100%;
     }
   }
 }

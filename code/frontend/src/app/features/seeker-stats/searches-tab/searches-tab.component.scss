@@ -12,11 +12,7 @@
   @include sticky-page-header;
 
   &__filters {
-    app-input {
-      flex: 1;
-      min-width: 150px;
-      max-width: 300px;
-    }
+    --toolbar-input-max-width: 300px;
   }
 }
 
@@ -24,7 +20,7 @@
 .stats-bar {
   display: flex;
   gap: var(--space-4);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-6);
 
   &__item {
     display: flex;
@@ -53,10 +49,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-6);
 }
 
 .instance-card {
+  min-width: 0;
   position: relative;
   z-index: 0;
 
@@ -270,11 +267,9 @@
   gap: var(--space-2);
 
   &__label {
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: var(--text-secondary);
   }
 
   &__hint {

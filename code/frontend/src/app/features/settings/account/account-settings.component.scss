@@ -6,7 +6,7 @@
 .form-stack { @include form-stack; }
 .form-row { @include form-row; }
 .form-divider { @include form-divider; }
-.form-actions { @include form-actions; }
+.card-actions { @include card-actions; }
 
 .oidc-link-section {
   display: flex;

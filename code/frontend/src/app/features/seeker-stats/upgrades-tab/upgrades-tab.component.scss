@@ -10,13 +10,17 @@
 .toolbar {
   @include data-toolbar;
   @include sticky-page-header;
+
+  &__filters {
+    --toolbar-input-max-width: 300px;
+  }
 }
 
 // Stats bar
 .stats-bar {
   display: flex;
   gap: var(--space-4);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-6);
 
   &__item {
     display: flex;
@@ -137,14 +141,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-
-  &__label {
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
 }
 
 // Table cell content

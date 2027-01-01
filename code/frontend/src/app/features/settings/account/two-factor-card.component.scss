@@ -3,7 +3,7 @@
 
 .form-stack { @include form-stack; }
 .form-divider { @include form-divider; }
-.form-actions { @include form-actions; }
+.card-actions { @include card-actions; }
 
 .section-hint { @include section-hint; }
 .retry-countdown { @include retry-countdown; }

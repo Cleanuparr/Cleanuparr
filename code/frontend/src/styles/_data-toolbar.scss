@@ -49,6 +49,12 @@
       width: 180px;
       flex-shrink: 0;
     }
+
+    app-input {
+      flex: 1;
+      min-width: 150px;
+      max-width: var(--toolbar-input-max-width, 400px);
+    }
   }
 
   &__actions {
@@ -81,6 +87,7 @@
       app-input {
         width: 100%;
         min-width: 0;
+        max-width: none;
       }
     }
 

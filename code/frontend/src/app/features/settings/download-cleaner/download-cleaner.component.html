@@ -53,7 +53,7 @@
           helpKey="download-cleaner:ignoredDownloads"
         />
       }
-      <div class="form-actions">
+      <div class="card-actions">
         <app-button variant="primary" [glowing]="dirty()" [loading]="saving()" [disabled]="saving() || saved() || hasGlobalErrors() || !dirty()" (clicked)="save()">
           {{ saved() ? 'Saved!' : 'Save Settings' }}
         </app-button>
@@ -202,7 +202,7 @@
                     [error]="unlinkedForm.categories().errors()[0]?.message"
                     helpKey="download-cleaner:unlinkedCategories" />
                 }
-                <div class="form-actions">
+                <div class="card-actions">
                   <app-button variant="primary" [glowing]="unlinkedDirty()" [loading]="unlinkedSaving()" [disabled]="unlinkedSaving() || unlinkedSaved() || !unlinkedDirty() || unlinkedForm.categories().invalid()" (clicked)="saveUnlinkedConfig()">
                     {{ unlinkedSaved() ? 'Saved!' : 'Save' }}
                   </app-button>
@@ -244,7 +244,7 @@
                     [error]="deadTorrentForm.categories().errors()[0]?.message"
                     helpKey="download-cleaner:deadTorrentCategories" />
                 }
-                <div class="form-actions">
+                <div class="card-actions">
                   <app-button variant="primary" [glowing]="deadTorrentDirty()" [loading]="deadTorrentSaving()" [disabled]="deadTorrentSaving() || deadTorrentSaved() || !deadTorrentDirty() || deadTorrentForm.categories().invalid() || deadTorrentForm.maxStrikes().invalid()" (clicked)="saveDeadTorrentConfig()">
                     {{ deadTorrentSaved() ? 'Saved!' : 'Save' }}
                   </app-button>
@@ -301,7 +301,7 @@
                     helpKey="download-cleaner:orphanedFilesPurgeAfterHours"
                   />
                 }
-                <div class="form-actions">
+                <div class="card-actions">
                   <app-button
                     variant="primary"
                     [glowing]="orphanedFilesDirty()"

@@ -432,4 +432,21 @@ describe('GeneralSettingsComponent', () => {
 
     expect(note().textContent).not.toContain('Takes effect when you save');
   });
+
+  it('keeps both safety sentences in one text element with a space between them while a change is pending', () => {
+    const { fixture, component } = setup();
+
+    component.genForm.dryRun().value.set(false);
+    fixture.detectChanges();
+
+    const note = fixture.nativeElement.querySelector('.safety-state') as HTMLElement;
+    const textElements = Array.from(note.children).filter(
+      (child) => child.tagName !== 'NG-ICON',
+    ) as HTMLElement[];
+
+    expect(textElements).toHaveLength(1);
+    expect(textElements[0].textContent).toContain(
+      'Dry run is off. Cleanuparr removes downloads for real when a rule matches. Takes effect when you save.',
+    );
+  });
 });

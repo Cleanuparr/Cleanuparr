@@ -337,7 +337,7 @@ describe('ArrSectionComponent', () => {
     component.failedImportForm.maxStrikes().value.set(5);
     fixture.detectChanges();
 
-    const saveButton = fixture.nativeElement.querySelector('.form-actions button') as HTMLButtonElement;
+    const saveButton = fixture.nativeElement.querySelector('.card-actions button') as HTMLButtonElement;
     saveButton.click();
     fixture.detectChanges();
 
@@ -353,7 +353,7 @@ describe('ArrSectionComponent', () => {
     fixture.componentRef.setInput('reloading', true);
     fixture.detectChanges();
 
-    const saveButton = fixture.nativeElement.querySelector('.form-actions button') as HTMLButtonElement;
+    const saveButton = fixture.nativeElement.querySelector('.card-actions button') as HTMLButtonElement;
     expect(component.hasPendingChanges()).toBe(true);
     expect(saveButton.disabled).toBe(true);
 
@@ -396,7 +396,7 @@ describe('ArrSectionComponent', () => {
 
     component.failedImportForm.maxStrikes().value.set(1);
     fixture.detectChanges();
-    const saveButton = fixture.nativeElement.querySelector('.form-actions button') as HTMLButtonElement;
+    const saveButton = fixture.nativeElement.querySelector('.card-actions button') as HTMLButtonElement;
     expect(saveButton.disabled).toBe(true);
   });
 
