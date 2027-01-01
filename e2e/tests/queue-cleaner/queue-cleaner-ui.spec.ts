@@ -123,6 +123,7 @@ test.describe('Queue Cleaner UI', () => {
     const modal = await openSlowModal(page);
     const minSpeed = modal.locator('app-size-input').filter({ hasText: 'Min Speed' });
     const activeUnit = minSpeed.locator('.size-unit-btn--active');
+    await minSpeed.locator('input').fill('5');
     await minSpeed.getByRole('button', { name: 'MB/s' }).click();
     await expect(activeUnit).toHaveText('MB/s');
     await modal.getByRole('button', { name: 'Cancel' }).click();
