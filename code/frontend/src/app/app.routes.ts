@@ -132,6 +132,7 @@ export const routes: Routes = [
               import(
                 '@features/settings/account/account-settings.component'
               ).then((m) => m.AccountSettingsComponent),
+            canDeactivate: [pendingChangesGuard],
           },
           {
             path: 'appearance',
