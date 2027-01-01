@@ -121,6 +121,7 @@ public sealed class StallRuleTests
     [InlineData("abc")]
     [InlineData("100")]
     [InlineData("KB")]
+    [InlineData("-5KB")]
     public void Validate_WithInvalidMinimumProgressFormat_ThrowsValidationException(string minimumProgress)
     {
         var rule = new StallRule

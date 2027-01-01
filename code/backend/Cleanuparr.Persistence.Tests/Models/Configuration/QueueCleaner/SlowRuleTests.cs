@@ -169,6 +169,9 @@ public sealed class SlowRuleTests
     [InlineData("abc")]
     [InlineData("100")]
     [InlineData("KB")]
+    [InlineData("-5KB")]
+    [InlineData("-5MB")]
+    [InlineData("-5GB")]
     public void Validate_WithInvalidMinSpeedFormat_ThrowsValidationException(string minSpeed)
     {
         var rule = new SlowRule
@@ -239,6 +242,7 @@ public sealed class SlowRuleTests
     [InlineData("invalid")]
     [InlineData("abc")]
     [InlineData("100")]
+    [InlineData("-5MB")]
     public void Validate_WithInvalidIgnoreAboveSizeFormat_ThrowsValidationException(string ignoreAboveSize)
     {
         var rule = new SlowRule

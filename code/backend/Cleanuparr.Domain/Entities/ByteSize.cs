@@ -66,21 +66,21 @@ public readonly struct ByteSize : IComparable<ByteSize>, IEquatable<ByteSize>
         input = input.Trim().ToUpperInvariant();
 
         if (input.EndsWith("KB", StringComparison.InvariantCultureIgnoreCase) &&
-            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double kb))
+            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double kb) && kb >= 0)
         {
             result = FromKilobytes(kb);
             return true;
         }
 
         if (input.EndsWith("MB", StringComparison.InvariantCultureIgnoreCase) &&
-            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double mb))
+            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double mb) && mb >= 0)
         {
             result = FromMegabytes(mb);
             return true;
         }
 
         if (input.EndsWith("GB", StringComparison.InvariantCultureIgnoreCase) &&
-            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double gb))
+            double.TryParse(input[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double gb) && gb >= 0)
         {
             result = FromGigabytes(gb);
             return true;
