@@ -839,6 +839,25 @@ describe('QueueCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
+  it('saves the last saved strike limit when include mode was saved without patterns', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, maxStrikes: 0, patterns: [], patternMode: PatternMode.Include },
+    });
+
+    component.qcForm.failedMaxStrikes().value.set(3);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0];
+    expect(sent.failedImport.maxStrikes).toBe(0);
+    expect(component.qcForm.failedMaxStrikes().value()).toBe(0);
+    expect(component.dirty()).toBe(false);
+  });
+
   it('control: keeps the cron expression invalid while the queue cleaner is on', () => {
     const { fixture, component } = setup({ ...CONFIG, useAdvancedScheduling: true });
 

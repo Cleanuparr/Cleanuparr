@@ -142,7 +142,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
 
   readonly jobDetailsVisible = computed(() => this.model().enabled);
   private readonly basicScheduleVisible = computed(() => this.jobDetailsVisible() && !this.model().useAdvancedScheduling);
-  private readonly cronScheduleVisible = computed(() => this.jobDetailsVisible() && this.model().useAdvancedScheduling);
+  readonly cronScheduleVisible = computed(() => this.jobDetailsVisible() && this.model().useAdvancedScheduling);
 
   readonly failedSubFieldsDisabled = computed(() => this.model().failedMaxStrikes === 0);
 
@@ -266,6 +266,12 @@ export class QueueCleanerComponent implements HasPendingChanges {
         failedPatternMode: saved.failedPatternMode,
         failedPatterns: [...saved.failedPatterns],
       }),
+    },
+    {
+      // Include mode without patterns is only valid, and only saved, with the limit at 0.
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => m.failedMaxStrikes === 0 || m.failedPatternMode !== PatternMode.Include || m.failedPatterns.length > 0,
+      restore: (m, saved) => ({ ...m, failedMaxStrikes: saved.failedMaxStrikes }),
     },
     {
       isVisible: () => this.jobDetailsVisible(),
