@@ -45,7 +45,7 @@
         placeholder="Search events..."
         type="search"
         [(value)]="searchQuery"
-        (entered)="onFilterChange()"
+        (entered)="applySearch()"
       />
     </div>
     <div class="toolbar__actions">

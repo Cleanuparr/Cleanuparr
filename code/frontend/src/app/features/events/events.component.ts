@@ -24,6 +24,7 @@ import {
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
+import { createDebouncedSearch } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -69,7 +70,9 @@ export class EventsComponent implements OnInit, OnDestroy {
   );
   readonly selectedSeverity = signal<unknown>('');
   readonly selectedType = signal<unknown>('');
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
   readonly fromDate = signal('');
   readonly toDate = signal('');
   readonly timeRange = signal<unknown>('');
@@ -88,7 +91,7 @@ export class EventsComponent implements OnInit, OnDestroy {
     };
     const severity = this.selectedSeverity() as string;
     const type = this.selectedType() as string;
-    const search = this.searchQuery();
+    const search = this.appliedSearchQuery();
     const from = this.fromDate();
     const to = this.toDate();
     const jobRunId = this.selectedJobRunId();
@@ -142,7 +145,7 @@ export class EventsComponent implements OnInit, OnDestroy {
     return !!this.selectedSeverity()
       || !!this.selectedType()
       || (!!range && range !== 'custom')
-      || !!this.searchQuery()
+      || !!this.appliedSearchQuery()
       || !!this.fromDate()
       || !!this.toDate()
       || !!this.selectedJobRunId();
@@ -181,6 +184,10 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onTimeRangeChange(): void {

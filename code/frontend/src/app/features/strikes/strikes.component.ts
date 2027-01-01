@@ -17,6 +17,7 @@ import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
 import { PaginatedResult } from '@core/models/pagination.model';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
+import { createDebouncedSearch } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -56,7 +57,9 @@ export class StrikesComponent implements OnInit, OnDestroy {
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.strikes, PaginationService.DEFAULT_PAGE_SIZE),
   );
   readonly selectedType = signal<unknown>('');
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
 
   private readonly strikeFilter = computed<StrikeFilter>(() => {
     const filter: StrikeFilter = {
@@ -64,7 +67,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
       pageSize: this.pageSize(),
     };
     const type = this.selectedType() as string;
-    const search = this.searchQuery();
+    const search = this.appliedSearchQuery();
     if (type) {
       filter.type = type;
     }
@@ -118,6 +121,10 @@ export class StrikesComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onPageChange(page: number): void {

@@ -21,6 +21,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
+import { createDebouncedSearch } from '@shared/utils/paged-list.util';
 
 const DEFAULT_SORT_BY = CfScoresSortBy.Title;
 const DEFAULT_SORT_DIRECTION = SortDirection.Asc;
@@ -73,7 +74,9 @@ export class QualityTabComponent {
   readonly pageSize = signal(
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.seekerQuality, PaginationService.DEFAULT_PAGE_SIZE),
   );
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
   readonly selectedInstanceId = signal<string>('');
 
   readonly sortBy = signal<CfScoresSortBy>(DEFAULT_SORT_BY);
@@ -108,7 +111,7 @@ export class QualityTabComponent {
     return {
       page: this.currentPage(),
       pageSize: this.pageSize(),
-      search: this.searchQuery() || undefined,
+      search: this.appliedSearchQuery() || undefined,
       instanceId: this.selectedInstanceId() || undefined,
       sortBy: this.sortBy(),
       sortDirection: this.sortDirection(),
@@ -244,8 +247,8 @@ export class QualityTabComponent {
     });
   }
 
-  onFilterChange(): void {
-    this.currentPage.set(1);
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onSortByChange(value: CfScoresSortBy): void {

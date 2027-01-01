@@ -19,6 +19,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
+import { createDebouncedSearch } from '@shared/utils/paged-list.util';
 
 const DEFAULT_SORT_BY = CfUpgradesSortBy.UpgradedAt;
 const DEFAULT_SORT_DIRECTION = SortDirection.Desc;
@@ -67,7 +68,9 @@ export class UpgradesTabComponent {
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.seekerUpgrades, PaginationService.DEFAULT_PAGE_SIZE),
   );
 
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
   readonly selectedInstanceId = signal<string>('');
 
   readonly sortBy = signal<CfUpgradesSortBy>(DEFAULT_SORT_BY);
@@ -91,7 +94,7 @@ export class UpgradesTabComponent {
       pageSize: this.pageSize(),
       instanceId: this.selectedInstanceId() || undefined,
       days: Number.isFinite(days) ? days : undefined,
-      search: this.searchQuery() || undefined,
+      search: this.appliedSearchQuery() || undefined,
       sortBy: this.sortBy(),
       sortDirection: this.sortDirection(),
     };
@@ -176,8 +179,8 @@ export class UpgradesTabComponent {
     });
   }
 
-  onSearchFilterChange(): void {
-    this.currentPage.set(1);
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onSortByChange(value: CfUpgradesSortBy): void {

@@ -1,5 +1,5 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { CfScoreApi, CfUpgradesSortBy, SortDirection } from '@core/api/cf-score.api';
@@ -55,11 +55,13 @@ interface Harness {
   lastQuery: () => CfScoreUpgradesQuery;
   toastError: ReturnType<typeof vi.fn>;
   instancesCalls: () => number;
+  hubVersion: WritableSignal<number>;
 }
 
 describe('UpgradesTabComponent', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
@@ -69,10 +71,12 @@ describe('UpgradesTabComponent', () => {
     failLoad?: () => boolean;
     failInstances?: () => boolean;
     getUpgradesResponse?: (call: number) => Observable<CfScoreUpgradesResponse>;
+    getInstancesResponse?: (call: number) => Observable<{ instances: CfScoreInstance[] }>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoreUpgradesQuery[] = [];
     const toastErrorSpy = vi.fn();
+    const hubVersion = signal(0);
     let instancesCalls = 0;
     let upgradesCalls = 0;
 
@@ -83,6 +87,9 @@ describe('UpgradesTabComponent', () => {
           useValue: {
             getInstances: () => {
               instancesCalls++;
+              if (options.getInstancesResponse) {
+                return options.getInstancesResponse(instancesCalls);
+              }
               if (options.instancesLoadFails || options.failInstances?.()) {
                 return throwError(() => new ApiError('instances unavailable'));
               }
@@ -103,7 +110,7 @@ describe('UpgradesTabComponent', () => {
         },
         {
           provide: AppHubService,
-          useValue: { cfScoresVersion: signal(0) },
+          useValue: { cfScoresVersion: hubVersion },
         },
         {
           provide: ToastService,
@@ -122,6 +129,7 @@ describe('UpgradesTabComponent', () => {
       lastQuery: () => queries[queries.length - 1],
       toastError: toastErrorSpy,
       instancesCalls: () => instancesCalls,
+      hubVersion,
     };
   }
 
@@ -229,7 +237,7 @@ describe('UpgradesTabComponent', () => {
     expect(lastQuery().page).toBe(4);
 
     component.searchQuery.set('movie');
-    component.onSearchFilterChange();
+    component.applySearch();
     fixture.detectChanges();
     expect(lastQuery()).toMatchObject({ page: 1, search: 'movie' });
 
@@ -242,6 +250,202 @@ describe('UpgradesTabComponent', () => {
     component.onPageSizeChange(-5);
     fixture.detectChanges();
     expect(component.pageSize()).toBe(20);
+  });
+
+  it('moves to page one and sends one search request 300 ms after typing on a later page', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+
+      component.onPageChange(3);
+      fixture.detectChanges();
+      expect(lastQuery().page).toBe(3);
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('collapses several keystrokes into one search request 300 ms after the last change', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('a');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('ab');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies the search at once on Enter and cancels the pending wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the search on page one after 300 ms and returns to page one', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      component.onPageChange(2);
+      fixture.detectChanges();
+      const beforeClear = queries.length;
+
+      component.searchQuery.set('');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps page one when searching from page one (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, component, queries, lastQuery } = setup();
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(component.currentPage()).toBe(1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while a filter change runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.openFilters();
+      component.updateDraft('timeRange', '7');
+      component.applyFilters();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({ page: 1, search: undefined, days: 7 });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc', days: 7 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while Refresh runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({ page: 2, search: undefined });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending search when the component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const bigUpgrades: CfScoreUpgradesResponse = { ...UPGRADES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries } = setup({ getUpgradesResponse: () => of(bigUpgrades) });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      fixture.destroy();
+      vi.advanceTimersByTime(300);
+
+      expect(queries.length).toBe(beforeSearch);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders a row per upgrade and reports the total from the response', () => {
@@ -312,6 +516,7 @@ describe('UpgradesTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('movie');
+    component.applySearch();
     component.onSortByChange(CfUpgradesSortBy.Title);
     component.onPageSizeChange(20);
     component.openFilters();

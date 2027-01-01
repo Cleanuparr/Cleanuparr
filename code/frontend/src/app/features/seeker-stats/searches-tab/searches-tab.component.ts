@@ -23,6 +23,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
+import { createDebouncedSearch } from '@shared/utils/paged-list.util';
 import {
   cycleProgress,
   formatCycleDuration,
@@ -129,8 +130,6 @@ export class SearchesTabComponent {
     ];
   });
 
-  readonly searchQuery = signal('');
-
   readonly sortBy = signal<SearchEventsSortBy>(DEFAULT_SORT_BY);
   readonly sortDirection = signal<SortDirection>(DEFAULT_SORT_DIRECTION);
 
@@ -148,6 +147,9 @@ export class SearchesTabComponent {
   readonly pageSize = signal(
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.seekerSearches, PaginationService.DEFAULT_PAGE_SIZE),
   );
+  private readonly search = createDebouncedSearch(() => this.eventsPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
 
   private readonly needsSummary = computed(() => {
     const a = this.applied();
@@ -165,7 +167,7 @@ export class SearchesTabComponent {
 
   private readonly eventsParams = computed<SearchEventsQuery | undefined>(() => {
     const instanceId = this.selectedInstanceId() || undefined;
-    const search = this.searchQuery() || undefined;
+    const search = this.appliedSearchQuery() || undefined;
     const a = this.applied();
 
     let cycleId: string | undefined;
@@ -317,8 +319,8 @@ export class SearchesTabComponent {
     });
   }
 
-  onSearchFilterChange(): void {
-    this.eventsPage.set(1);
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onEventsPageChange(page: number): void {

@@ -119,4 +119,67 @@ test.describe('Core: strikes page', () => {
       ]);
     }
   });
+
+  test('resets to page one when searching from page two', async ({ authenticatedPage }) => {
+    const strike = (index: number, title = `Strike Item ${index}`): StrikeItem & Record<string, unknown> => ({
+      downloadItemId: `pw-item-${index}`,
+      downloadId: `hash-pw-${index}`,
+      title,
+      isMarkedForRemoval: false,
+      isRemoved: false,
+      isReturning: false,
+      hasDryRunStrikes: false,
+      totalStrikes: 1,
+      strikesByType: { Stalled: 1 },
+      latestStrikeAt: '2026-07-30T12:00:00Z',
+      firstStrikeAt: '2026-07-30T12:00:00Z',
+      strikes: [],
+    });
+    const items = Array.from({ length: 51 }, (_, index) => strike(index + 1));
+    const target = strike(99, 'Target Strike');
+    const requests: URL[] = [];
+
+    await authenticatedPage.route('**/api/strikes/types', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    );
+    await authenticatedPage.route(/\/api\/strikes\?/, (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url);
+      if (url.searchParams.get('search') === 'Target') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [target], page: 1, pageSize: 50, totalCount: 1, totalPages: 1 }),
+        });
+      }
+      const page = Number(url.searchParams.get('page') ?? '1');
+      const pageItems = items.slice((page - 1) * 50, page * 50);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: pageItems, page, pageSize: 50, totalCount: items.length, totalPages: 2 }),
+      });
+    });
+
+    await authenticatedPage.goto('/strikes');
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toBeVisible();
+
+    const search = authenticatedPage.getByRole('searchbox', { name: 'Search by title or hash...' });
+    const searched = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/strikes'
+        && url.searchParams.get('search') === 'Target'
+        && url.searchParams.get('page') === '1';
+    });
+    await search.fill('Target');
+    expect((await searched).status()).toBe(200);
+
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Target Strike' })).toBeVisible();
+    const targetRequests = requests.filter((url) => url.searchParams.get('search') === 'Target');
+    expect(targetRequests).toHaveLength(1);
+    expect(targetRequests[0].searchParams.get('page')).toBe('1');
+  });
 });

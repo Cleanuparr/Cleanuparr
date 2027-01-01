@@ -166,6 +166,7 @@ describe('EventsComponent', () => {
     component.selectedSeverity.set('Error');
     component.selectedType.set('QueueItemDeleted');
     component.searchQuery.set('stalled');
+    component.applySearch();
     component.fromDate.set('2026-07-01T00:00');
     component.toDate.set('2026-07-31T00:00');
     fixture.detectChanges();
@@ -183,6 +184,7 @@ describe('EventsComponent', () => {
     component.selectedSeverity.set('');
     component.selectedType.set('');
     component.searchQuery.set('');
+    component.applySearch();
     component.fromDate.set('');
     component.toDate.set('');
     fixture.detectChanges();
@@ -266,6 +268,222 @@ describe('EventsComponent', () => {
 
     expect(component.currentPage()).toBe(1);
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, severity: 'Error' });
+  });
+
+  it('moves to page one and sends one search request 300 ms after typing on a later page', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+
+      component.onPageChange(3);
+      fixture.detectChanges();
+      expect(lastFilter(filters).page).toBe(3);
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('collapses several keystrokes into one search request 300 ms after the last change', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('a');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('ab');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies the search at once on Enter and cancels the pending wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the search on page one after 300 ms and returns to page one', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      component.onPageChange(2);
+      fixture.detectChanges();
+      const beforeClear = filters.length;
+
+      component.searchQuery.set('');
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeClear);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeClear + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps page one when searching from page one (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(component.currentPage()).toBe(1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while a filter change runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.selectedSeverity.set('Error');
+      component.onFilterChange();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, severity: 'Error' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, severity: 'Error', search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while Refresh runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastFilter(filters)).toEqual({ page: 2, pageSize: 50 });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending search when the component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      fixture.destroy();
+      vi.advanceTimersByTime(300);
+
+      expect(filters.length).toBe(beforeSearch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts only the applied search as an active filter', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup({ events: [] });
+      const component = fixture.componentInstance;
+
+      expect(component.hasFilters()).toBe(false);
+
+      component.searchQuery.set('stalled');
+      fixture.detectChanges();
+      expect(component.hasFilters()).toBe(false);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(component.hasFilters()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('filters by a job run and drops the filter again, resetting the page each time', () => {
@@ -678,7 +896,13 @@ describe('EventsComponent', () => {
     { name: 'time range', apply: (c) => c.timeRange.set('24') },
     { name: 'from date', apply: (c) => c.fromDate.set('2026-07-01T00:00') },
     { name: 'to date', apply: (c) => c.toDate.set('2026-07-31T00:00') },
-    { name: 'search', apply: (c) => c.searchQuery.set('stalled') },
+    {
+      name: 'search',
+      apply: (c) => {
+        c.searchQuery.set('stalled');
+        c.applySearch();
+      },
+    },
     { name: 'job run', apply: (c) => c.filterByJobRunId('run-a') },
   ];
 
