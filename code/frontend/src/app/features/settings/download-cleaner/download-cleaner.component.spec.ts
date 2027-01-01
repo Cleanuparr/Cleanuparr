@@ -220,6 +220,14 @@ describe('DownloadCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
+  it('shows the schedule of a new installation as every hour', async () => {
+    const { component } = await setup({ ...CONFIG, cronExpression: '0 0 * * * ?' });
+
+    expect(component.dcForm.scheduleUnit().value()).toBe(ScheduleUnit.Hours);
+    expect(component.dcForm.scheduleEvery().value()).toBe(1);
+    expect(component.dirty()).toBe(false);
+  });
+
   it('loads the global config, parses the cron into schedule fields and selects the first client', async () => {
     const { fixture, component } = await setup();
 

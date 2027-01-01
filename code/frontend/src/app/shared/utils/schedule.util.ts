@@ -60,6 +60,10 @@ export function parseCronToJobSchedule(cronExpression: string): JobSchedule | un
       }
     }
 
+    if (parts[0] === '0' && parts[1] === '0' && parts[2] === '*') {
+      return { every: 1, type: ScheduleUnit.Hours };
+    }
+
     // Every n hours — handle both */n and 0/n formats
     if (parts[0] === '0' && parts[1] === '0' && (parts[2].startsWith('*/') || parts[2].startsWith('0/'))) {
       const hours = parseInt(parts[2].substring(2));
