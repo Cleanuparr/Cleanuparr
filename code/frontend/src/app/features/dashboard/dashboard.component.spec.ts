@@ -433,7 +433,9 @@ describe('DashboardComponent', () => {
     expect(requests).toEqual([{ pageSize: 20, isResolved: false, toDate: undefined }]);
     expect(component.hasMoreBacklog()).toBe(true);
 
-    component.manualEventIndex.set(19);
+    for (let index = 0; index < 19; index++) {
+      component.nextManualEvent();
+    }
     fixture.detectChanges();
     expect(component.canNavigateNext()).toBe(true);
 
@@ -449,9 +451,88 @@ describe('DashboardComponent', () => {
     expect(component.manualEventIndex()).toBe(20);
     expect(component.hasMoreBacklog()).toBe(false);
 
-    component.manualEventIndex.set(24);
+    for (let index = 0; index < 4; index++) {
+      component.nextManualEvent();
+    }
     fixture.detectChanges();
+    expect(component.manualEventIndex()).toBe(24);
     expect(component.canNavigateNext()).toBe(false);
+  });
+
+  it('keeps the first shown event by id when a newer event arrives', () => {
+    const { fixture, hubManualEvents } = setup({
+      pages: [{ items: manualEventPage('backlog', 2, 10), totalCount: 2 }],
+    });
+    const component = fixture.componentInstance;
+
+    expect(component.currentManualEvent()!.id).toBe('backlog-0');
+
+    hubManualEvents.set([manualEvent('live-new', 0)]);
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['live-new', 'backlog-0', 'backlog-1']);
+    expect(component.currentManualEvent()!.id).toBe('backlog-0');
+    expect(component.manualEventIndex()).toBe(1);
+    expect(
+      (fixture.nativeElement.querySelector('.manual-event__counter') as HTMLElement).textContent!.trim(),
+    ).toBe('2 of 3');
+  });
+
+  it('keeps the shown event by id when a newer event arrives after navigating to the second one', () => {
+    const { fixture, hubManualEvents } = setup({
+      pages: [{ items: manualEventPage('backlog', 2, 10), totalCount: 2 }],
+    });
+    const component = fixture.componentInstance;
+
+    component.nextManualEvent();
+    fixture.detectChanges();
+    expect(component.currentManualEvent()!.id).toBe('backlog-1');
+
+    hubManualEvents.set([manualEvent('live-new', 0)]);
+    fixture.detectChanges();
+
+    expect(component.currentManualEvent()!.id).toBe('backlog-1');
+    expect(component.manualEventIndex()).toBe(2);
+    expect(
+      (fixture.nativeElement.querySelector('.manual-event__counter') as HTMLElement).textContent!.trim(),
+    ).toBe('3 of 3');
+  });
+
+  it('keeps the shown event by id when an earlier event is resolved elsewhere', () => {
+    const { fixture, hubManualEvents } = setup({
+      pages: [{ items: manualEventPage('backlog', 3, 10), totalCount: 3 }],
+    });
+    const component = fixture.componentInstance;
+
+    component.nextManualEvent();
+    fixture.detectChanges();
+    expect(component.currentManualEvent()!.id).toBe('backlog-1');
+
+    hubManualEvents.set([manualEvent('backlog-0', 10, { isResolved: true })]);
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['backlog-1', 'backlog-2']);
+    expect(component.currentManualEvent()!.id).toBe('backlog-1');
+    expect(component.manualEventIndex()).toBe(0);
+  });
+
+  it('shows the event taking the position, clamped to the end, when the shown event is resolved elsewhere', () => {
+    const { fixture, hubManualEvents } = setup({
+      pages: [{ items: manualEventPage('backlog', 3, 10), totalCount: 3 }],
+    });
+    const component = fixture.componentInstance;
+
+    component.nextManualEvent();
+    component.nextManualEvent();
+    fixture.detectChanges();
+    expect(component.currentManualEvent()!.id).toBe('backlog-2');
+
+    hubManualEvents.set([manualEvent('backlog-2', 12, { isResolved: true })]);
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['backlog-0', 'backlog-1']);
+    expect(component.currentManualEvent()!.id).toBe('backlog-1');
+    expect(component.manualEventIndex()).toBe(1);
   });
 
   it('drops a dismissed event from the hub and the backlog and lowers the count', () => {
@@ -509,7 +590,9 @@ describe('DashboardComponent', () => {
       pages: [{ items: manualEventPage('backlog', 20, 10), totalCount: 30 }],
     });
     const component = fixture.componentInstance;
-    component.manualEventIndex.set(5);
+    for (let index = 0; index < 5; index++) {
+      component.nextManualEvent();
+    }
 
     confirmState.answer = false;
     await component.dismissAllManualEvents();
@@ -583,7 +666,9 @@ describe('DashboardComponent', () => {
 
     expect(requests).toHaveLength(1);
 
-    component.manualEventIndex.set(19);
+    for (let index = 0; index < 19; index++) {
+      component.nextManualEvent();
+    }
     fixture.detectChanges();
     component.nextManualEvent();
     fixture.detectChanges();

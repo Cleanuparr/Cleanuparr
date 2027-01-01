@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, computed, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
@@ -126,7 +126,34 @@ export class DashboardComponent {
     mergeUnresolvedManualEvents(this.hub.manualEvents(), this.loadedManualEvents())
   );
 
-  readonly manualEventIndex = signal(0);
+  private readonly shownManualEventId = linkedSignal<ManualEvent[], string | null>({
+    source: () => this.unresolvedManualEvents(),
+    computation: (events, previous) => {
+      if (events.length === 0) {
+        return null;
+      }
+      const previousId = previous?.value ?? null;
+      if (previousId !== null && events.some((event) => event.id === previousId)) {
+        return previousId;
+      }
+      if (!previous || previous.source.length === 0) {
+        return events[0].id;
+      }
+      const previousIndex = previous.source.findIndex((event) => event.id === previousId);
+      const targetIndex = previousIndex < 0 ? 0 : Math.min(previousIndex, events.length - 1);
+      return events[targetIndex].id;
+    },
+  });
+
+  readonly manualEventIndex = computed(() => {
+    const events = this.unresolvedManualEvents();
+    const shownId = this.shownManualEventId();
+    if (shownId === null) {
+      return 0;
+    }
+    const index = events.findIndex((event) => event.id === shownId);
+    return index < 0 ? 0 : index;
+  });
 
   // True unresolved count; live pushes may exceed the last known server total
   readonly manualEventCount = computed(() =>
@@ -179,9 +206,11 @@ export class DashboardComponent {
   });
 
   readonly currentManualEvent = computed(() => {
-    const events = this.unresolvedManualEvents();
-    const idx = this.manualEventIndex();
-    return events[idx] ?? null;
+    const shownId = this.shownManualEventId();
+    if (shownId === null) {
+      return null;
+    }
+    return this.unresolvedManualEvents().find((event) => event.id === shownId) ?? null;
   });
 
   readonly canNavigatePrev = computed(() => this.manualEventIndex() > 0);
@@ -191,8 +220,12 @@ export class DashboardComponent {
 
   // Manual event navigation
   prevManualEvent(): void {
-    if (this.canNavigatePrev()) {
-      this.manualEventIndex.update((i) => i - 1);
+    if (!this.canNavigatePrev()) {
+      return;
+    }
+    const target = this.unresolvedManualEvents()[this.manualEventIndex() - 1];
+    if (target) {
+      this.shownManualEventId.set(target.id);
     }
   }
 
@@ -200,16 +233,22 @@ export class DashboardComponent {
     if (!this.canNavigateNext()) {
       return;
     }
+    const events = this.unresolvedManualEvents();
     const nextIdx = this.manualEventIndex() + 1;
-    if (nextIdx >= this.unresolvedManualEvents().length) {
+    if (nextIdx >= events.length) {
       // Reached the end of what's loaded — fetch the next keyset slice first
       this.loadManualEvents(false, () => {
-        const maxIdx = this.unresolvedManualEvents().length - 1;
-        this.manualEventIndex.set(Math.min(nextIdx, maxIdx));
+        const loaded = this.unresolvedManualEvents();
+        const currentIdx = loaded.findIndex((event) => event.id === this.shownManualEventId());
+        const targetIdx = Math.min(currentIdx < 0 ? nextIdx : currentIdx + 1, loaded.length - 1);
+        const target = loaded[targetIdx];
+        if (target) {
+          this.shownManualEventId.set(target.id);
+        }
       });
       return;
     }
-    this.manualEventIndex.set(nextIdx);
+    this.shownManualEventId.set(events[nextIdx].id);
   }
 
   // Keyset pagination: cursor on the oldest loaded event's timestamp (via the endpoint's
@@ -237,10 +276,6 @@ export class DashboardComponent {
             this.backlogLoaded.set(true);
           }
           this.hasMoreBacklog.set(res.items.length === DashboardComponent.MANUAL_PAGE_SIZE && newItems.length > 0);
-          const maxIdx = this.unresolvedManualEvents().length - 1;
-          if (this.manualEventIndex() > maxIdx) {
-            this.manualEventIndex.set(Math.max(0, maxIdx));
-          }
           this.loadingMoreManualEvents.set(false);
           after?.();
         },
@@ -261,10 +296,6 @@ export class DashboardComponent {
         this.hub.removeManualEvent(event.id);
         this.loadedManualEvents.update((cur) => cur.filter((e) => e.id !== event.id));
         this.totalUnresolvedManualEvents.update((t) => Math.max(0, t - 1));
-        const maxIdx = this.unresolvedManualEvents().length - 1;
-        if (this.manualEventIndex() > maxIdx) {
-          this.manualEventIndex.set(Math.max(0, maxIdx));
-        }
         // Top up from the next keyset slice before the buffer runs dry
         if (this.unresolvedManualEvents().length <= DashboardComponent.MANUAL_REFILL_THRESHOLD && this.hasMoreBacklog()) {
           this.loadManualEvents(false);
@@ -289,7 +320,6 @@ export class DashboardComponent {
         this.hub.clearManualEvents();
         this.loadedManualEvents.set([]);
         this.totalUnresolvedManualEvents.set(0);
-        this.manualEventIndex.set(0);
         this.hasMoreBacklog.set(false);
         this.toast.success(`Dismissed ${res.resolvedCount} events`);
       },
