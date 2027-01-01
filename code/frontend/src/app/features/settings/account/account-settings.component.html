@@ -13,9 +13,7 @@
       Retry
     </app-button>
   </app-empty-state>
-} @else if (loader.showSpinner()) {
-  <app-loading-state message="Loading account settings..." />
-} @else if (!loader.loading() && account()) {
+} @else if (account()) {
 <div class="settings-form">
   <!-- Change Username -->
   <app-change-username-card
@@ -116,4 +114,6 @@
     </div>
   </app-card>
 </div>
+} @else if (loader.showSpinner()) {
+  <app-loading-state message="Loading account settings..." />
 }
