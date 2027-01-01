@@ -2,7 +2,7 @@
   <div class="form-stack">
     <div class="status-row">
       <span class="status-label">Status</span>
-      @if (enabled()) {
+      @if (active()) {
         <span class="status-value status-value--active">Active</span>
       } @else {
         <span class="status-value status-value--inactive">Disabled</span>
@@ -42,7 +42,7 @@
       </div>
     }
 
-    @if (enabled()) {
+    @if (active()) {
       <!-- 2FA Enabled: Regenerate or Disable -->
       @if (newRecoveryCodes().length === 0) {
         <div class="form-divider"></div>

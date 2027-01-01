@@ -310,6 +310,33 @@ describe('TwoFactorCardComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain(SETUP.recoveryCodes[0]);
   });
 
+  it('shows 2FA as active after enabling before the parent has reloaded', () => {
+    const { fixture } = setup();
+
+    type(fixture, 'Enter your password to enable 2FA', 'my-password');
+    click(fixture, 'Enable 2FA');
+    type(fixture, 'Enter 6-digit code from your app', '123456');
+    click(fixture, 'Verify & Enable 2FA');
+
+    expect(fixture.componentInstance.enabled()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.status-value').textContent).toBe('Active');
+    expect(button(fixture, 'Enable 2FA')).toBeUndefined();
+    expect(recoveryCodes(fixture)).toEqual(SETUP.recoveryCodes);
+  });
+
+  it('shows 2FA as disabled after disabling before the parent has reloaded', async () => {
+    const { fixture } = setup({ enabled: true });
+
+    type(fixture, 'Enter your password', 'my-password');
+    type(fixture, 'Enter 6-digit code or recovery code', '123456');
+    await card(fixture).confirmDisable2fa();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.enabled()).toBe(true);
+    expect(fixture.nativeElement.querySelector('.status-value').textContent).toBe('Disabled');
+    expect(button(fixture, 'Disable 2FA')).toBeUndefined();
+  });
+
   it('discards the pending setup when it is cancelled', () => {
     const { fixture } = setup();
 
