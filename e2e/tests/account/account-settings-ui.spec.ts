@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ensureToggle, fillPasswordPrompt, loginAndGotoSettings, textInput, toggle } from '../helpers/ui';
 import { CleanuparrApi } from '../helpers/api';
+import { runCleanup } from '../helpers/download-cleaner';
 import { generateTotpCode } from '../helpers/totp';
 import { TEST_CONFIG } from '../helpers/test-config';
 
@@ -100,7 +101,7 @@ test.describe('Account Settings UI', () => {
     await expect(enableBtn).toBeEnabled();
   });
 
-  test('enabling 2FA keeps the recovery codes and unsaved OIDC edits on screen', async ({ page }) => {
+  test('enabling 2FA keeps the recovery codes and unsaved OIDC edits on screen', async ({ page }, testInfo) => {
     await loginAndGotoSettings(page, 'account');
     const card = page.locator('app-card').filter({ hasText: 'Two-Factor Authentication' });
     const oidc = page.locator('app-card').filter({ hasText: 'OIDC / SSO' });
@@ -114,17 +115,24 @@ test.describe('Account Settings UI', () => {
     await card.getByText("Can't scan? Enter manually").click();
     const secret = (await card.locator('.qr-secret').textContent())!.trim();
 
-    await textInput(card, 'Verification Code').fill(generateTotpCode(secret));
-    await card.getByRole('button', { name: 'Verify & Enable 2FA' }).click();
-
     try {
+      await textInput(card, 'Verification Code').fill(generateTotpCode(secret));
+      await card.getByRole('button', { name: 'Verify & Enable 2FA' }).click();
       await expect(card.getByText('Active', { exact: true })).toBeVisible();
       expect(await card.locator('.recovery-code').allTextContents()).toEqual(codes);
       await expect(textInput(oidc, 'Provider Name')).toHaveValue('Unsaved provider');
     } finally {
-      const token = await page.evaluate(() => localStorage.getItem('access_token'));
-      const disabled = await new CleanuparrApi({ token: token! }).account.disable2fa(TEST_CONFIG.adminPassword, codes[0].trim());
-      expect(disabled.ok).toBe(true);
+      await runCleanup(testInfo, [async () => {
+        const token = await page.evaluate(() => localStorage.getItem('access_token'));
+        const { account } = new CleanuparrApi({ token: token! });
+        const current = await account.get();
+        expect(current.ok).toBe(true);
+        if (!(await current.json()).twoFactorEnabled) {
+          return;
+        }
+        const disabled = await account.disable2fa(TEST_CONFIG.adminPassword, codes[0].trim());
+        expect(disabled.ok).toBe(true);
+      }]);
     }
   });
 
