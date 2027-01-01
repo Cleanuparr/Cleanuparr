@@ -126,6 +126,17 @@ describe('SelectComponent keyboard', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('keeps the focus on the trigger when the list is pressed', () => {
+    trigger().click();
+    fixture.detectChanges();
+    const list: HTMLElement = fixture.nativeElement.querySelector('[role="listbox"]');
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    list.dispatchEvent(press);
+
+    expect(press.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(trigger());
+  });
+
   it('leaves Escape alone while closed', () => {
     expect(pressEvent('Escape').defaultPrevented).toBe(false);
   });

@@ -41,6 +41,7 @@
       class="select-dropdown"
       [class.select-dropdown--top]="placement() === 'top'"
       role="listbox"
+      (mousedown)="$event.preventDefault()"
     >
       @for (option of options(); track option.value; let i = $index) {
         <button
