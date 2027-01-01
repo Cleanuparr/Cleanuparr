@@ -70,7 +70,8 @@
   --button-primary-text: var(--bg);
 }
 
-:root {
+html[data-theme] {
+  --ifm-table-stripe-background: transparent;
   --ifm-font-family-base: var(--font-sans);
   --ifm-font-family-monospace: var(--font-mono);
   --ifm-code-font-size: 87.5%;
@@ -209,7 +210,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1140px;
+  max-width: 1024px;
   margin: 0 auto;
   padding: 24px 32px;
 }
@@ -299,7 +300,7 @@ aside[class*='docSidebarContainer_'] {
 
 .theme-doc-sidebar-container .menu {
   width: var(--sidebar-width);
-  padding: 24px 16px 32px;
+  padding: 24px 16px 32px 32px;
   background: transparent;
   border: 0;
   font-size: 14px;
@@ -311,9 +312,9 @@ aside[class*='docSidebarContainer_'] {
 }
 
 .theme-doc-sidebar-container .menu__list-item-collapsible > .menu__link {
-  padding: 4px 0;
+  padding: 4px 12px 4px 16px;
   border-radius: var(--radius-menu);
-  color: var(--text);
+  color: var(--text-strong);
   font-size: 14px;
   font-weight: 600;
   line-height: 24px;
@@ -327,6 +328,10 @@ aside[class*='docSidebarContainer_'] {
 .theme-doc-sidebar-container .menu__list-item-collapsible > .menu__link:hover {
   background: transparent;
   color: var(--text-strong);
+}
+
+.theme-doc-sidebar-item-category-level-1 > .menu__list {
+  padding-left: 0;
 }
 
 .theme-doc-sidebar-item-link > .menu__link {
@@ -354,12 +359,21 @@ aside[class*='docSidebarContainer_'] {
 
 .theme-doc-sidebar-container .menu__list-item-collapsible > .menu__link--active {
   background: transparent;
-  color: var(--text);
+  color: var(--text-strong);
 }
 
 /* Table of contents */
 .theme-doc-toc-desktop {
   width: var(--toc-width);
+}
+
+.theme-doc-toc-desktop::before {
+  content: 'On this page';
+  display: block;
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 32px;
 }
 
 .table-of-contents {
@@ -382,15 +396,15 @@ aside[class*='docSidebarContainer_'] {
   list-style: none;
 }
 
-.table-of-contents ul ul .table-of-contents__link {
+.table-of-contents ul .table-of-contents__link {
   padding-left: 16px;
 }
 
 .table-of-contents__link {
   display: block;
-  padding: 0;
+  padding: 6px 0;
   color: var(--text);
-  line-height: 32px;
+  line-height: 20px;
   text-decoration: none;
 }
 
@@ -401,8 +415,21 @@ aside[class*='docSidebarContainer_'] {
 }
 
 .table-of-contents__link--active,
-.table-of-contents__link--active code {
+.table-of-contents__link--active code,
+.theme-doc-toc-desktop .table-of-contents:not(:has(.table-of-contents__link--active)) > li:first-child > .table-of-contents__link {
   color: var(--accent);
+}
+
+div.theme-doc-toc-mobile {
+  margin: 0 0 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-menu);
+  background: transparent;
+  font-size: 14px;
+}
+
+.theme-doc-toc-mobile .table-of-contents {
+  border-top: 1px solid var(--border);
 }
 
 /* Markdown */
@@ -471,6 +498,15 @@ aside[class*='docSidebarContainer_'] {
   vertical-align: middle;
 }
 
+.markdown strong {
+  color: var(--text-strong);
+}
+
+.theme-admonition strong,
+.markdown [class*='admonition_'] strong {
+  color: inherit;
+}
+
 .markdown p {
   margin: 0 0 16px;
   line-height: 28px;
@@ -496,7 +532,7 @@ aside[class*='docSidebarContainer_'] {
   margin: 8px 0 0;
 }
 
-.markdown a:not(.button):not(.pagination-nav__link):not(.hash-link) {
+.markdown a:where(:not(.button):not(.pagination-nav__link):not(.hash-link)) {
   color: var(--link);
   text-decoration-line: underline;
   text-decoration-color: var(--link-underline);
@@ -504,7 +540,7 @@ aside[class*='docSidebarContainer_'] {
   text-underline-offset: 3px;
 }
 
-.markdown a:not(.button):not(.pagination-nav__link):not(.hash-link):hover {
+.markdown a:where(:not(.button):not(.pagination-nav__link):not(.hash-link)):hover {
   color: var(--text-strong);
   text-decoration-color: var(--link-underline);
 }
@@ -563,6 +599,7 @@ div.theme-code-block {
 
 .theme-code-block code {
   background: transparent;
+  padding: 0;
   font-family: var(--font-mono);
   font-size: 14px;
   line-height: 24px;
@@ -608,10 +645,6 @@ div.theme-code-block {
 .markdown th {
   color: var(--heading);
   font-weight: 600;
-}
-
-.markdown tr:nth-child(even) td {
-  background: transparent;
 }
 
 /* Built-in admonitions */
@@ -713,6 +746,10 @@ div.theme-code-block {
 
 /* Mobile sidebar */
 @media (max-width: 996px) {
+  [class*='docItemContainer_'] {
+    padding-top: 0;
+  }
+
   main .container {
     padding-right: 16px;
     padding-left: 16px;
