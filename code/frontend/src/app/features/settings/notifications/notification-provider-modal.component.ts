@@ -508,7 +508,9 @@ export class NotificationProviderModalComponent {
   }
 
   saveProvider(): void {
-    if (this.modalForm().invalid() || this.hasUncommittedInputs()) return;
+    if (this.modalForm().invalid() || this.hasUncommittedInputs()) {
+      return;
+    }
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[this.modalType()];
     const editing = this.editingProvider();
     const request = descriptor.buildRequest(this.modalModel());
