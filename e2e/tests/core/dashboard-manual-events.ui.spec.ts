@@ -11,6 +11,7 @@ interface ManualEventPayload {
 }
 
 interface HubMock {
+  ready(): Promise<void>;
   push(target: string, ...args: unknown[]): void;
   close(): void;
 }
@@ -65,6 +66,7 @@ async function mockHub(
   onInvocation?: (target: string, args: unknown[]) => void,
 ): Promise<HubMock> {
   let active: WebSocketRoute | null = null;
+  let subscribed = false;
   await page.routeWebSocket(/\/api\/hubs\/app/, (ws) => {
     active = ws;
     ws.onMessage((message) => {
@@ -100,6 +102,7 @@ async function mockHub(
             ws.send(signalRPayload({ type: 1, target: 'StrikesReceived', arguments: [[]] }));
             break;
           case 'GetJobStatus':
+            subscribed = true;
             ws.send(signalRPayload({ type: 1, target: 'JobsStatusUpdate', arguments: [[]] }));
             break;
         }
@@ -107,6 +110,7 @@ async function mockHub(
     });
   });
   return {
+    ready: () => expect.poll(() => subscribed).toBe(true),
     push: (target, ...args) => {
       if (!active) {
         throw new Error('no active hub socket');
@@ -152,6 +156,7 @@ test.describe('Core: dashboard manual events', () => {
     const banner = page.locator('.manual-event');
     await expect(banner.locator('.manual-event__message')).toContainText('Shown event');
     await expect(banner.locator('.manual-event__counter')).toHaveText('1 of 2');
+    await hub.ready();
 
     hub.push('ManualEventReceived', manualEvent('newer', '2026-12-30T11:00:00Z', 'Newer event'));
     await expect(banner.locator('.manual-event__counter')).toHaveText('2 of 3');
@@ -185,6 +190,7 @@ test.describe('Core: dashboard manual events', () => {
     const banner = page.locator('.manual-event');
     await expect(banner.locator('.manual-event__message')).toContainText('Old event');
     await expect.poll(() => listRequests).toBe(1);
+    await hub.ready();
 
     hub.close();
     events = [manualEvent('fresh', '2026-12-30T11:00:00Z', 'Fresh event')];
