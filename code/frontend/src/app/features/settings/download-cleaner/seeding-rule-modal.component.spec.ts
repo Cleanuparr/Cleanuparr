@@ -463,4 +463,36 @@ describe('SeedingRuleModalComponent', () => {
 
     expect(modal.form.name().touched()).toBe(false);
   });
+
+  it('treats waiting chip text as a pending change', () => {
+    const { fixture, modal } = setup(RULE);
+    const chip = fixture.nativeElement.querySelector('app-chip-input .chip-input') as HTMLInputElement;
+
+    type(fixture, chip, 'pending-category');
+
+    expect(modal.hasPendingChanges()).toBe(true);
+  });
+
+  it('clears waiting chip text after closing and reopening so a valid rule can be created', () => {
+    const { fixture, host } = setup();
+    const chip = fixture.nativeElement.querySelector('app-chip-input .chip-input') as HTMLInputElement;
+
+    type(fixture, chip, 'leftover');
+    host.visible.set(false);
+    fixture.detectChanges();
+    host.visible.set(true);
+    fixture.detectChanges();
+
+    const reopenedChip = fixture.nativeElement.querySelector('app-chip-input .chip-input') as HTMLInputElement;
+    expect(reopenedChip.value).toBe('');
+
+    const nameInput = fixture.nativeElement.querySelector('app-input input') as HTMLInputElement;
+    type(fixture, nameInput, 'My Rule');
+    type(fixture, numberField(fixture, 'Max Ratio'), '2');
+    type(fixture, reopenedChip, 'movies');
+    reopenedChip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(footerButton(fixture, 'Create').disabled).toBe(false);
+  });
 });

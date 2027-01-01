@@ -84,7 +84,7 @@ export class SeedingRuleModalComponent {
   /** JSON snapshot of the model as loaded when the modal opened, for dirty tracking. */
   private readonly openSnapshot = signal('');
   readonly hasPendingChanges = computed(() =>
-    this.visible() && JSON.stringify(this.model()) !== this.openSnapshot());
+    this.visible() && (JSON.stringify(this.model()) !== this.openSnapshot() || this.hasUncommittedInputs()));
 
   private readonly defaults: SeedingRuleFormModel = {
     name: '', categories: [], trackerPatterns: [], tagsAny: [], tagsAll: [],

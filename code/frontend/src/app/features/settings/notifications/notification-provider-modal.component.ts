@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, input, model, output, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, input, model, output, effect, untracked, viewChildren } from '@angular/core';
 import { form, validate, FormField } from '@angular/forms/signals';
 import {
   ButtonComponent, InputComponent, ToggleComponent, SelectComponent,
@@ -227,10 +227,13 @@ export class NotificationProviderModalComponent {
   readonly modalModel = signal<NotificationProviderFormModel>(createDefaultModalModel());
   readonly supportsImages = computed(() => NOTIFICATION_PROVIDER_DESCRIPTORS[this.modalType()].supportsImages);
 
+  private readonly chipInputs = viewChildren(ChipInputComponent);
+  readonly hasUncommittedInputs = computed(() => this.chipInputs().some(c => c.hasUncommittedInput()));
+
   /** JSON snapshot of the model as loaded when the modal opened, for dirty tracking. */
   private readonly openSnapshot = signal('');
   readonly hasPendingChanges = computed(() =>
-    this.visible() && JSON.stringify(this.modalModel()) !== this.openSnapshot());
+    this.visible() && (JSON.stringify(this.modalModel()) !== this.openSnapshot() || this.hasUncommittedInputs()));
 
   /** A required-field validator body driven by the active provider's descriptor. */
   private requiredError(field: keyof NotificationProviderFormModel, message: string) {
@@ -492,6 +495,9 @@ export class NotificationProviderModalComponent {
   }
 
   testNotification(): void {
+    if (this.hasUncommittedInputs()) {
+      return;
+    }
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[this.modalType()];
     const providerId = this.editingProvider()?.id;
     this.testing.set(true);
@@ -502,7 +508,7 @@ export class NotificationProviderModalComponent {
   }
 
   saveProvider(): void {
-    if (this.modalForm().invalid()) return;
+    if (this.modalForm().invalid() || this.hasUncommittedInputs()) return;
     const descriptor = NOTIFICATION_PROVIDER_DESCRIPTORS[this.modalType()];
     const editing = this.editingProvider();
     const request = descriptor.buildRequest(this.modalModel());
