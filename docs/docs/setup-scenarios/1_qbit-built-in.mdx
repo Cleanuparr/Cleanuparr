@@ -1,43 +1,34 @@
-import {
-  StepGuide,
-  Step,
-  Note,
-  styles
-} from '@site/src/components/documentation';
+import { StepGuide, Step, Note } from '@site/src/components/documentation';
 
 # Using qBittorrent's Built-in Blacklist
 
-Configure qBittorrent's native file exclusion features combined with Cleanuparr's Queue Cleaner for automatic malicious content blocking.
+Block malicious files with qBittorrent's file exclusions and the Queue Cleaner.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <StepGuide>
   <Step title="Configure qBittorrent Exclusions">
-    Go to qBittorrent → Options → Downloads → make sure `Excluded file names` is checked → Paste an exclusion list that you have copied.
-    - [blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist), or
-    - [permissive blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist_permissive), or
-    - create your own
+    In qBittorrent, go to Options → Downloads, check `Excluded file names`, and paste an exclusion list:
+    - [blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist)
+    - [permissive blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist_permissive)
+    - your own list
   </Step>
 
   <Step title="qBittorrent Processing">
-    qBittorrent will block files from being downloaded. In the case of malicious content, **nothing is downloaded and the torrent is marked as complete**.
+    qBittorrent blocks the files. For malicious content, **nothing is downloaded and the torrent is marked as complete**.
   </Step>
 
   <Step title="Enable Cleanuparr Queue Cleaner">
-    Use **Cleanuparr** with `Queue Cleaner` enabled.
+    Enable `Queue Cleaner` in Cleanuparr.
   </Step>
 
   <Step title="Automated Cleanup">
-    The **Queue Cleaner** will perform a cleanup process as described in the [How it works](/docs/how_it_works) section.
+    The Queue Cleaner cleans up as described in [How it works](/docs/how_it_works).
   </Step>
 </StepGuide>
 
 <Note>
-This scenario is an example for blocking malicious files. Other features can be included here by configuring the environment variables.
+This scenario covers blocking malicious files. Configure other features in their settings pages.
 </Note>
 
-</div>
 
-</div>

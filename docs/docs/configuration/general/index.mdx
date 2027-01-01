@@ -2,24 +2,9 @@
 sidebar_position: 1
 ---
 
-import {
-  ConfigSection,
-  Note,
-  Warning,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, Note, Warning } from '@site/src/components/documentation';
 
 # General
-
-General configuration settings that apply to the entire Cleanuparr application.
-
-<ElementNavigator />
-
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>System Settings</SectionTitle>
 
@@ -35,7 +20,7 @@ Shows the support section on the dashboard with links to GitHub and sponsors.
   title="Dry Run"
 >
 
-Logs all operations without making changes. Test your configuration safely before enabling live deletions and notifications.
+Logs all operations without making changes. Use it to test configuration before enabling live deletions and notifications.
 
 </ConfigSection>
 
@@ -47,14 +32,12 @@ Periodically checks for new Cleanuparr versions. Disable this if your environmen
 It also drives the [Update Available](../notifications#update-available) notification.
 
 <Note>
-When disabled, the version check and "update available" notification in the sidebar will not appear.
+When disabled, the version check and "update available" notification in the sidebar do not appear.
 </Note>
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Authentication</SectionTitle>
 
@@ -64,9 +47,9 @@ Cleanuparr asks for your password when you show or regenerate the API key, link 
   title="Disable Auth for Local Addresses"
 >
 
-Bypass authentication for requests originating from local network addresses. When enabled, users on the local network can access Cleanuparr without logging in.
+Skips authentication for requests from local network addresses.
 
-**Built-in trusted ranges:**
+Built-in trusted ranges:
 - `127.0.0.0/8` / `::1` (localhost)
 - `10.0.0.0/8` (Class A private)
 - `172.16.0.0/12` (Class B private)
@@ -95,7 +78,7 @@ proxy_set_header Host $host;
   title="Trust Forwarded Headers"
 >
 
-When running behind a reverse proxy (e.g. Nginx, Caddy, Traefik), enable this to use the `X-Forwarded-For` header to determine the client's real IP address instead of the proxy's address.
+Uses the `X-Forwarded-For` header to determine the client's real IP address instead of the proxy's address. Enable it behind a reverse proxy such as Nginx, Caddy or Traefik.
 If the proxy sends a client address that Cleanuparr cannot read, that request does not count as local.
 
 <Warning>
@@ -108,9 +91,9 @@ Only enable this if you are using a reverse proxy that you control. Enabling thi
   title="Additional Trusted Networks"
 >
 
-Add custom IP addresses or CIDR ranges that should bypass authentication, in addition to the built-in local address ranges.
+These IP addresses and CIDR ranges also bypass authentication, in addition to the built-in local address ranges.
 
-**Examples:**
+Examples:
 ```
 192.168.1.0/24
 10.0.50.0/24
@@ -119,9 +102,7 @@ Add custom IP addresses or CIDR ranges that should bypass authentication, in add
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>HTTP Configuration</SectionTitle>
 
@@ -129,7 +110,7 @@ Add custom IP addresses or CIDR ranges that should bypass authentication, in add
   title="HTTP Max Retries"
 >
 
-Number of retry attempts for failed HTTP requests to *arrs, download clients, and other services.
+Number of retry attempts for failed HTTP requests to *arr applications, download clients and other services.
 
 </ConfigSection>
 
@@ -137,7 +118,7 @@ Number of retry attempts for failed HTTP requests to *arrs, download clients, an
   title="HTTP Timeout"
 >
 
-Seconds to wait before timing out HTTP requests to *arrs, download clients, and other services.
+Seconds to wait before timing out HTTP requests to *arr applications, download clients and other services.
 
 </ConfigSection>
 
@@ -147,10 +128,10 @@ Seconds to wait before timing out HTTP requests to *arrs, download clients, and 
 
 SSL certificate validation for HTTPS connections.
 
-**Options:**
-- **Enabled:** Validate all SSL certificates. Self-signed certificates fail unless the host is `localhost`
-- **Disabled for Local Addresses:** Skip validation for local/private IP addresses only
-- **Disabled:** Skip all validation (not recommended)
+Options:
+- **Enabled:** Validate all SSL certificates. Self-signed certificates fail unless the host is `localhost`.
+- **Disabled for Local Addresses:** Skip validation for local and private IP addresses only.
+- **Disabled:** Skip all validation (not recommended).
 
 </ConfigSection>
 
@@ -164,9 +145,7 @@ The header contains the name and the version of the app, for example `Cleanuparr
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Download Management</SectionTitle>
 
@@ -179,12 +158,12 @@ Downloads matching these patterns are skipped during all cleaning operations. Ma
 - qBittorrent tag or category
 - Deluge label
 - Transmission category (last directory from the save location)
-- µTorrent label
-- rtorrent label
+- uTorrent label
+- rTorrent label
 - Tracker domain
 - Download client name as configured in your *arrs (Queue Cleaner and Malware Blocker only)
 
-**Examples:**
+Examples:
 ```
 fa800a7d7c443a2c3561d1f8f393c089036dade1
 tv-sonarr
@@ -199,24 +178,22 @@ myDownloadClient
   title="Internet Connectivity Check"
 >
 
-Skips the Queue Cleaner run when your internet connection is down, so genuine downloads are not struck or removed while everything looks stalled, slow, or failed during an outage. Disabled by default.
+Skips the Queue Cleaner run when your internet connection is down, so genuine downloads are not struck or removed while everything looks stalled, slow or failed during an outage. Disabled by default.
 
-**How it works:**
+How it works:
 - Before each Queue Cleaner run, Cleanuparr sends an HTTP `GET` to each configured URL.
 - The check passes (considered online) as soon as **at least one** URL returns a successful `2xx` response.
 - If **none** of the URLs return a successful `2xx` response (unreachable or a non-`2xx` status), the run is skipped and no strikes are added.
 
-**Connectivity Check URLs:** the endpoints to probe. Use public hosts (e.g. `https://github.com`), an internal host on your network, or a mix.
+Connectivity Check URLs: The endpoints to probe. Use public hosts (for example, `https://github.com`), an internal host on your network, or a mix.
 
 <Note>
-**Gluetun users:** if Cleanuparr shares a network with a VPN container and has no direct internet access, point the check at Gluetun's health server at `http://<gluetun host>:9999` (returns `200` when healthy, `500` when down). See the [Gluetun healthcheck documentation](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/healthcheck.md) for how to configure and expose it.
+Gluetun users: If Cleanuparr shares a network with a VPN container and has no direct internet access, point the check at Gluetun's health server at `http://<gluetun host>:9999` (returns `200` when healthy, `500` when down). See the [Gluetun healthcheck documentation](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/healthcheck.md) for how to configure and expose it.
 </Note>
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>State Management</SectionTitle>
 
@@ -224,21 +201,21 @@ Skips the Queue Cleaner run when your internet connection is down, so genuine do
   title="Strike Inactivity Window"
 >
 
-Controls how long strike data is retained using a **sliding window**. Strikes for a download are automatically cleaned up after the download goes this many hours without receiving a new strike.
+Controls how long strike data is retained using a **sliding window**. Strikes for a download are cleaned up after the download goes this many hours without receiving a new strike.
 
-**How it works:**
-- The window resets every time a new strike is recorded for a download
-- As long as a download keeps getting new strikes, all of its strike history is preserved
-- Once a download stops receiving strikes for the configured number of hours, all of its strikes are removed
-- This effectively means: "forget about downloads that haven't been problematic recently"
+How it works:
+- The window resets every time a new strike is recorded for a download.
+- As long as a download keeps getting new strikes, all of its strike history is preserved.
+- Once a download stops receiving strikes for the configured number of hours, all of its strikes are removed.
+- In short, a download's strikes are forgotten once it stops getting them.
 
-**Example:** With a value of `72` hours (3 days):
-- Download A receives strikes on Monday, Tuesday, and Wednesday. On Saturday (72 hours after the last strike on Wednesday), all of its strikes are cleaned up.
+Example: With a value of `72` hours (3 days):
+- Download A receives strikes on Monday, Tuesday and Wednesday. On Saturday (72 hours after the last strike on Wednesday), all of its strikes are cleaned up.
 - Download B receives a strike on Monday. On Thursday (72 hours later), its strike is cleaned up.
 - Download C receives strikes on Monday and Thursday. The window resets on Thursday, so cleanup happens on Sunday (72 hours after Thursday).
 
 <Note>
-Lower values clean up strikes faster, but may cause Cleanuparr to re-strike downloads it has already dealt with. This value needs to be adjusted based on your Queue Cleaner run interval.
+Lower values clean up strikes faster, but may cause Cleanuparr to re-strike downloads it has already dealt with. Adjust this value to your Queue Cleaner run interval.
 </Note>
 
 </ConfigSection>
@@ -255,7 +232,7 @@ How many days Cleanuparr keeps recorded events before deleting them. Default is 
   title="Purge All Strikes"
 >
 
-Immediately and permanently deletes all strike data for all downloads. This resets all strike counters to zero.
+Immediately and permanently deletes all strike data for all downloads.
 
 <Warning>
 This action cannot be undone. All downloads will start with zero strikes after a purge, which means previously problematic downloads may need to accumulate strikes again before being acted upon.
@@ -263,9 +240,7 @@ This action cannot be undone. All downloads will start with zero strikes after a
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Logging Settings</SectionTitle>
 
@@ -297,7 +272,7 @@ Number of non-archived log files to keep. Older files are removed or archived ba
   title="Time Limit"
 >
 
-Maximum age for non-archived logs. Older files are removed or archived based on your settings.
+Maximum age for non-archived logs.
 
 </ConfigSection>
 
@@ -305,10 +280,10 @@ Maximum age for non-archived logs. Older files are removed or archived based on 
   title="Archive Enabled"
 >
 
-Archive old log files instead of deleting them. Preserves history while reducing disk usage through compression.
+Archive old log files instead of deleting them. This preserves history while reducing disk usage through compression.
 
 <Note>
-Recommended if Cleanuparr generates many logs on your setup.
+Recommended if Cleanuparr generates many logs.
 </Note>
 
 </ConfigSection>
@@ -329,6 +304,4 @@ Maximum age for archived logs before deletion.
 
 </ConfigSection>
 
-</div>
 
-</div>

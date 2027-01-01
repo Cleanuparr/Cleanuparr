@@ -2,35 +2,22 @@
 sidebar_position: 6
 ---
 
-import {
-  ConfigSection,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, styles } from '@site/src/components/documentation';
 
 # Discord
 
-Discord is a popular communication platform that supports webhooks for automated messaging. Cleanuparr can send notifications directly to any Discord channel via webhooks.
+Send notifications to a Discord channel through a webhook.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Configuration</SectionTitle>
-
-<p className={styles.sectionDescription}>
-  Configure a Discord webhook to receive notifications in your Discord server.
-</p>
 
 <ConfigSection
   title="Webhook URL"
   id="webhook-url"
 >
 
-The Discord webhook URL for sending messages. To create a webhook:
+Webhook URL that receives the messages. To create a webhook:
 
 1. Open your Discord server and go to **Server Settings** → **Integrations** → **Webhooks**
 2. Click **New Webhook** and select the channel where notifications should appear
@@ -38,9 +25,9 @@ The Discord webhook URL for sending messages. To create a webhook:
 
 Webhook URLs follow the format: `https://discord.com/api/webhooks/{id}/{token}`
 
-Fluxer webhooks work too, hosted or self-hosted: `https://fluxer.com/api/v1/webhooks/{id}/{token}`. For a self-hosted server, use its own address.
+Fluxer webhooks also work, hosted or self-hosted: `https://fluxer.com/api/v1/webhooks/{id}/{token}`. For a self-hosted server, use its own address.
 
-Reference: https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks
+Reference: [Intro to Webhooks](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks)
 
 </ConfigSection>
 
@@ -49,7 +36,7 @@ Reference: https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webh
   id="username"
 >
 
-Override the default webhook username displayed in Discord. If left empty, the webhook's default name (configured in Discord) will be used.
+Username shown in Discord. When empty, the webhook's default name configured in Discord is used.
 
 Maximum length: 80 characters.
 
@@ -60,12 +47,10 @@ Maximum length: 80 characters.
   id="avatar-url"
 >
 
-Override the default webhook avatar with a custom image URL. If left empty, the webhook's default avatar (configured in Discord) will be used.
+Custom image URL for the webhook avatar. When empty, the webhook's default avatar configured in Discord is used.
 
 Must be a valid URL pointing to an image file.
 
 </ConfigSection>
 
-</div>
 
-</div>

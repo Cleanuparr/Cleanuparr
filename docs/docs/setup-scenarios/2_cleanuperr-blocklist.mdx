@@ -1,39 +1,30 @@
-import {
-  StepGuide,
-  Step,
-  Note,
-  styles
-} from '@site/src/components/documentation';
+import { StepGuide, Step, Note } from '@site/src/components/documentation';
 
 # Using Cleanuparr's Malware Blocker
 
-Configure Cleanuparr's Malware Blocker feature to automatically filter downloads based on custom blocklists.
+Block files with the Malware Blocker and custom blocklists.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <StepGuide>
   <Step title="Enable Malware Blocker">
-    Use **Cleanuparr** with `Malware Blocker` enabled.
+    Enable `Malware Blocker` in Cleanuparr.
   </Step>
 
   <Step title="Configure Blocklist">
-    Configure the `Blocklist Path` to use a blacklist:
-    - [blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist), or
-    - [permissive blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist_permissive), or
-    - create your own
+    Set `Blocklist Path` to a blacklist:
+    - [blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist)
+    - [permissive blacklist](https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/refs/heads/main/blacklist_permissive)
+    - your own list
   </Step>
 
   <Step title="Automated Processing">
-    The **Malware Blocker** will perform a cleanup process as described in the [How it works](/docs/how_it_works) section.
+    The Malware Blocker processes downloads as described in [How it works](/docs/how_it_works).
   </Step>
 </StepGuide>
 
 <Note>
-This scenario is an example for blocking malicious files. Other features can be included here by configuring the environment variables.
+This scenario covers blocking malicious files. Configure other features in their settings pages.
 </Note>
 
-</div>
 
-</div>

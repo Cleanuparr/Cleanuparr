@@ -2,36 +2,27 @@
 sidebar_position: 6
 ---
 
-import {
-  ConfigSection,
-  SectionTitle,
-  ElementNavigator,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection } from '@site/src/components/documentation';
 
 # Download Client
 
 Configure download client connections for torrents and Usenet. See [Supported Apps](../../supported-apps#capabilities) for which Cleanuparr features each client supports.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <ConfigSection
   title="Enable Download Client"
 >
 
-Controls whether this download client instance is active and will be used by Cleanuparr for operations.
+Enables this download client for Cleanuparr operations.
 
-**When Enabled**:
-- Client will be available for slow, stalled and private tracker operations.
-- Health checks will monitor this client.
+When enabled:
+- The client is available for slow, stalled and private tracker operations.
+- Health checks monitor this client.
 
-**When Disabled**:
-- Client will be ignored by all Cleanuparr operations.
-- No health checks will be performed.
+When disabled:
+- Cleanuparr ignores the client in all operations.
+- No health checks run for it.
 
 </ConfigSection>
 
@@ -39,7 +30,7 @@ Controls whether this download client instance is active and will be used by Cle
   title="Client Name"
 >
 
-A descriptive name to identify this download client instance in the Cleanuparr interface.
+This name identifies the download client in the UI.
 
 </ConfigSection>
 
@@ -47,13 +38,11 @@ A descriptive name to identify this download client instance in the Cleanuparr i
   title="Client Type"
 >
 
-Specifies which download client software this configuration connects to.
+Selects which download client software this configuration connects to.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Connection Settings
@@ -63,11 +52,11 @@ Specifies which download client software this configuration connects to.
   title="Client Host"
 >
 
-The complete URL to access your download client's web interface.
+URL of the download client web interface.
 
-**Format**: `protocol://hostname:port`
+Format: `protocol://hostname:port`
 
-**Examples**:
+Examples:
 - `http://localhost:8080` (local qBittorrent)
 - `https://seedbox.example.com:8080` (remote qBittorrent with SSL)
 - `http://192.168.1.100:8112` (local network Deluge)
@@ -81,14 +70,14 @@ The complete URL to access your download client's web interface.
   title="URL Base Path"
 >
 
-URL path prefix if your download client runs behind a reverse proxy with a subpath.
+URL path prefix when your download client runs behind a reverse proxy with a subpath.
 
-**When to Use**:
-- Client accessed via reverse proxy (Nginx, Apache, Traefik).
-- Client uses non-root URL path.
-- Multiple services share same domain/port.
+Use it when:
+- The client is accessed through a reverse proxy (Nginx, Apache, Traefik).
+- The client uses a non-root URL path.
+- Multiple services share the same domain and port.
 
-**Examples**:
+Examples:
 - `qbittorrent` → Full URL: `http://domain.com/qbittorrent`
 - `downloads/deluge` → Full URL: `http://domain.com/downloads/deluge`
 - `transmission` → Full URL: `http://domain.com/transmission`
@@ -99,18 +88,18 @@ URL path prefix if your download client runs behind a reverse proxy with a subpa
   title="External URL"
 >
 
-Optional external URL used in notification messages instead of the internal host URL. This is useful for Docker users where internal container URLs (e.g., `http://qbittorrent:8080`) are not reachable from outside the Docker network.
+URL used in notifications instead of the internal host URL. Set it when internal container URLs (for example `http://qbittorrent:8080`) are not reachable from your browser, such as in Docker.
 
-**When to Use**:
-- Running Cleanuparr in Docker with internal container networking.
+Use it when:
+- Cleanuparr runs in Docker with internal container networking.
 - Notification links need to be clickable from your browser or phone.
-- Internal URLs differ from externally-accessible URLs.
+- Internal URLs differ from externally accessible URLs.
 
-**Examples**:
+Examples:
 - `https://qbit.mydomain.com`
 - `http://192.168.1.100:8080`
 
-If not set, the internal host URL will be used in notifications.
+When empty, notifications use the internal host URL.
 
 </ConfigSection>
 
@@ -122,9 +111,9 @@ rTorrent only. Flood stores its tags as a comma-separated list in the torrent's 
 - Seeding rule, unlinked download and ignored download categories match any single tag.
 - Unlinked downloads add the target tag to the existing tags instead of replacing the label. The **Use Tag** setting is ignored.
 
-**Enable** when Flood manages this rTorrent.
+Enable it when Flood manages this rTorrent client.
 
-**Leave off** when you use ruTorrent or another tool that sets labels, since they treat the whole label as one value.
+Leave it off when you use ruTorrent or another tool that sets labels, since they treat the whole label as one value.
 
 </ConfigSection>
 
@@ -134,16 +123,14 @@ rTorrent only. Flood stores its tags as a comma-separated list in the torrent's 
 
 Requires aMule 3.2.0 or newer with amuleapi. In the `ngosang/amule` Docker image, amuleapi listens on port `4711`.
 
-- **Host**: the amuleapi URL. Set **URL Base Path** only if amuleapi runs with a `BasePath`.
-- **Password**: the amuleapi admin password. The guest password is rejected.
-- **Categories**: a finished file belongs to the category whose save path is the folder it sits in.
-- **Hashes**: the *arrs reach aMule through a qBittorrent-emulating bridge such as aMulerr, aMuTorrent or Mularr. Cleanuparr matches the download ids of all three.
+- **Host**: The amuleapi URL. Set **URL Base Path** only if amuleapi runs with a `BasePath`.
+- **Password**: The amuleapi admin password. The guest password is rejected.
+- **Categories**: A finished file belongs to the category whose save path is the folder it sits in.
+- **Hashes**: The *arrs reach aMule through a qBittorrent-emulating bridge such as aMulerr, aMuTorrent or Mularr. Cleanuparr matches the download ids of all three.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Authentication
@@ -169,9 +156,9 @@ Password for download client authentication.
   title="API Key"
 >
 
-API key for download client authentication, for clients that use one instead of a username/password. Required for SABnzbd; found under SABnzbd's own Config &gt; General page.
+API key for download client authentication on clients that use one instead of a username and password. Required for SABnzbd, where it is under SABnzbd's own Config &gt; General page.
 
-qBittorrent 5.2+ also supports API key auth: generate one under Options &gt; WebUI. Use either the API key or a username/password, not both.
+qBittorrent 5.2+ also supports API key auth: generate one under Options &gt; WebUI. Use either the API key or a username and password, not both.
 
 </ConfigSection>
 
@@ -184,15 +171,13 @@ Pick **Basic** or **Digest** to match the proxy's challenge.
 
 - **qBittorrent, Deluge, SABnzbd**: Username and Password log into the client itself, so the proxy gets its own **HTTP Auth Username** and **HTTP Auth Password** fields.
 - **rTorrent, Transmission, uTorrent**: Username and Password already go out as HTTP authentication, so you only pick Basic or Digest.
-- **aMule**: not supported. amuleapi puts its own token in the `Authorization` header on every call.
+- **aMule**: Not supported. amuleapi puts its own token in the `Authorization` header on every call.
 
 qBittorrent sends its API key in the `Authorization` header, which HTTP authentication also needs. Behind an HTTP auth proxy, use qBittorrent's username and password instead.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Path Mapping
@@ -202,14 +187,14 @@ qBittorrent sends its API key in the `Authorization` header, which HTTP authenti
   title="Download Directory Source and Target"
 >
 
-Some Cleanuparr features need to read the actual files on disk — unlinked download handling, orphaned files, and deleting source files. The download client and Cleanuparr do not always see those files at the same path. This is common in Docker, where each container mounts the same folder under a different path. Path mapping tells Cleanuparr how to translate the path the client reports into the path Cleanuparr can actually reach.
+Some Cleanuparr features need to read the files on disk: unlinked download handling, orphaned files and deleting source files. The download client and Cleanuparr do not always see those files at the same path. This is common in Docker, where each container mounts the same folder under a different path. Path mapping tells Cleanuparr how to translate the path the client reports into the path Cleanuparr can actually reach.
 
-- **Download Directory Source** — the path exactly as the download client reports it (e.g. `/downloads`).
-- **Download Directory Target** — the path where Cleanuparr actually finds those same files (e.g. `/mnt/data/downloads`). Cleanuparr replaces the source prefix with the target prefix.
+- **Download Directory Source**: The path exactly as the download client reports it (for example, `/downloads`).
+- **Download Directory Target**: The path where Cleanuparr finds those files (for example, `/mnt/data/downloads`). Cleanuparr replaces the source prefix with the target prefix.
 
 Leave **both fields blank** if the download client and Cleanuparr already see the files at the same path (no path translation needed).
 
-**Docker example:**
+Docker example:
 
 In a typical Docker Compose setup, each container has its own view of the filesystem. Two download clients may each report paths starting with `/downloads`, even though their files live in different host folders. Cleanuparr mounts those host folders under different paths, so it needs a mapping per client to locate the actual files.
 
@@ -247,6 +232,4 @@ Both clients report paths under the same `/downloads` prefix, but Cleanuparr mou
 
 </ConfigSection>
 
-</div>
 
-</div>

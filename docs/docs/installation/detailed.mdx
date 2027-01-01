@@ -2,18 +2,13 @@
 sidebar_position: 3
 ---
 
-import { Note, Important, SectionTitle, styles, ElementNavigator } from '@site/src/components/documentation';
+import { Note, Important } from '@site/src/components/documentation';
 
 # Installation Guide
 
-<div className={styles.documentationPage}>
-
-This guide will walk you through the installation process for Cleanuparr. Cleanuparr can be installed in several ways depending on your preference and system configuration.
-
-<ElementNavigator />
 
 <Note>
-For most users, the Docker installation method is recommended, as it provides the most consistent experience across all platforms.
+Docker is recommended. It installs all dependencies and behaves the same on every platform.
 </Note> 
 
 ## Table of Contents
@@ -35,15 +30,12 @@ For most users, the Docker installation method is recommended, as it provides th
  
 ---
 
-<div className={styles.section}>
 
 <SectionTitle>Docker Installation (Recommended)</SectionTitle>
 
-Docker is the preferred installation method as it ensures all dependencies are correctly installed and provides consistent behavior across all platforms.
-
 ### Docker Run
 
-The simplest way to run Cleanuparr is with a single Docker command:
+Run the container:
 
 ```bash
 docker run -d --name cleanuparr \
@@ -61,7 +53,7 @@ docker run -d --name cleanuparr \
 
 ### Docker Compose
 
-For easier management, create a `docker-compose.yml` file:
+Alternatively, create a `docker-compose.yml`:
 
 #### Option 1: GitHub Container Registry
 ```yaml
@@ -128,9 +120,7 @@ Replace `/path/to/config` with your desired configuration directory path on the 
 ### Database
 
 Cleanuparr uses SQLite by default, with the database files stored under `/config`. No configuration is needed for this. PostgreSQL is also supported. See the [Database](/docs/installation/database) page for configuration and data migration details.
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Unraid</SectionTitle>
 
@@ -145,22 +135,20 @@ Use the Unraid template available in the Community Applications plugin. If the t
 7. Set the repository to `ghcr.io/cleanuparr/cleanuparr:latest`
 8. Most other settings can be left at default, with the exception of the downloads folder which should be mapped to where your *arr stack / torrent client downloads its files to
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Windows Installation</SectionTitle>
 
 ### Windows Installer
 
-The easiest way to install Cleanuparr on Windows is using the provided installer.
+Run the provided installer.
 
 #### Installation Steps
 1. Download the Windows installer (`.exe`) from the [GitHub Releases](https://github.com/Cleanuparr/Cleanuparr/releases) page
 2. Double-click the downloaded `.exe` file to start installation
 3. **Important**: When Windows Defender SmartScreen appears, click "More info" and then "Run anyway"
 4. Follow the on-screen instructions to complete installation
-5. Cleanuparr will be installed as a Windows service and start automatically
+5. Cleanuparr installs as a Windows service and starts automatically
 
 #### Default Configuration
 - **Web Interface**: `http://localhost:11011`
@@ -188,8 +176,6 @@ To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and
 
 ### Windows Portable
 
-For users who prefer a portable installation:
-
 1. Download the `Cleanuparr-{version}-win-amd64.zip` from [GitHub Releases](https://github.com/Cleanuparr/Cleanuparr/releases)
 2. Extract the zip file to your desired directory (e.g., `C:\Tools\Cleanuparr\`)
 3. Run `Cleanuparr.exe` to start the application
@@ -199,25 +185,23 @@ For users who prefer a portable installation:
 The portable version requires manual startup and doesn't install as a Windows service. To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>macOS Installation</SectionTitle>
 
 ### macOS Installer
 
-Cleanuparr provides native macOS installers for both Intel and Apple Silicon Macs.
+Cleanuparr provides installers for both Intel and Apple Silicon Macs.
 
 #### Installation Steps
 1. Download the appropriate `.pkg` installer from [GitHub Releases](https://github.com/Cleanuparr/Cleanuparr/releases):
    - `Cleanuparr-{version}-macos-intel.pkg` for Intel Macs
    - `Cleanuparr-{version}-macos-arm64.pkg` for Apple Silicon Macs
 2. Double-click the downloaded `.pkg` file
-3. When macOS shows a security warning, go to **System Settings → Privacy & Security**
+3. When macOS shows a security warning for an unsigned application, go to **System Settings → Privacy & Security**
 4. Scroll down and click **"Open Anyway"** to proceed with installation
 5. Follow the installation prompts
-6. Cleanuparr will be installed as a system service and start automatically
+6. Cleanuparr installs as a system service and starts automatically
 
 #### Default Configuration
 - **Web Interface**: `http://localhost:11011`
@@ -225,17 +209,11 @@ Cleanuparr provides native macOS installers for both Intel and Apple Silicon Mac
 - **Configuration**: `/Applications/Cleanuparr.app/Contents/MacOS/config/`
 - **Service**: Managed by `launchd`
 
-<Important>
-macOS will show security warnings for unsigned applications. This is normal - click "Open Anyway" in System Settings to proceed.
-</Important>
-
 <Note>
 To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
 ### macOS Portable
-
-For users who prefer a portable installation:
 
 1. Download the appropriate zip file from [GitHub Releases](https://github.com/Cleanuparr/Cleanuparr/releases):
    - `Cleanuparr-{version}-osx-amd64.zip` for Intel Macs
@@ -250,9 +228,7 @@ For users who prefer a portable installation:
 To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Linux Installation</SectionTitle>
 
@@ -354,13 +330,11 @@ $ yay -Sy cleanuparr
 To change the port or base path for AUR installations, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Port and Base Path (Non-Docker)</SectionTitle>
 
-For all non-Docker installations (Windows, macOS, Linux portable), you can configure the PORT, BIND_ADDRESS and BASE_PATH by creating a configuration file.
+For all non-Docker installations (Windows, macOS, Linux portable), set PORT, BIND_ADDRESS and BASE_PATH in a configuration file.
 
 ### Initial Setup
 
@@ -386,7 +360,7 @@ For all non-Docker installations (Windows, macOS, Linux portable), you can confi
 
 ### Example Configurations
 
-**Running on port 8080:**
+Running on port 8080:
 ```json
 {
   "PORT": 8080
@@ -394,7 +368,7 @@ For all non-Docker installations (Windows, macOS, Linux portable), you can confi
 ```
 Access via: `http://localhost:8080`
 
-**Binding to localhost only:**
+Binding to localhost only:
 ```json
 {
   "BIND_ADDRESS": "127.0.0.1"
@@ -402,7 +376,7 @@ Access via: `http://localhost:8080`
 ```
 Only accessible from the local machine.
 
-**Running with reverse proxy at `/cleanuparr`:**
+Running with reverse proxy at `/cleanuparr`:
 ```json
 {
   "BASE_PATH": "/cleanuparr"
@@ -410,7 +384,7 @@ Only accessible from the local machine.
 ```
 Access via: `http://yourdomain.com/cleanuparr`
 
-**Custom port with base path:**
+Custom port with base path:
 ```json
 {
   "PORT": 8080,
@@ -419,20 +393,16 @@ Access via: `http://yourdomain.com/cleanuparr`
 ```
 Access via: `http://yourdomain.com:8080/apps/cleanup`
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Post Installation</SectionTitle>
 
 #### Default Configuration
 - **Web Interface**: `http://localhost:[PORT][BASE_PATH]` (default: `http://localhost:11011`)
 - Configure your download clients and *arr applications
-- Refer to the [Configuration](/docs/category/configuration) section for detailed setup instructions
+- See [Configuration](/docs/category/configuration) for the remaining setup
 
 #### Health Checks
-Cleanuparr provides health check endpoints for monitoring and container orchestration. For detailed information about available endpoints and configuration, see the [Health Checks documentation](/docs/configuration/health-checks/).
+Cleanuparr provides health check endpoints for monitoring and container orchestration. See the [Health Checks documentation](/docs/configuration/health-checks/) for available endpoints and configuration.
 
-</div>
 
-</div>

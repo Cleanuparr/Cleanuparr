@@ -2,22 +2,13 @@
 sidebar_position: 7
 ---
 
-import {
-  ConfigSection,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection } from '@site/src/components/documentation';
 
 # Notifications
 
-Configure notification services to receive alerts about Cleanuparr operations.
+Notification providers send alerts about Cleanuparr events.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>General Settings</SectionTitle>
 
@@ -25,7 +16,7 @@ Configure notification services to receive alerts about Cleanuparr operations.
   title="Enabled"
 >
 
-Enable or disable this notification provider. If enabled, notifications will be sent according to the configured event triggers.
+Enables this notification provider. The event triggers below choose what it sends.
 
 </ConfigSection>
 
@@ -38,7 +29,7 @@ Turn it off for text-only notifications.
 Discord and Notifiarr still show the small Cleanuparr logo.
 
 Available for Apprise, Discord, Notifiarr, Telegram, Email and Webhook.
-Gotify, Ntfy and Pushover never send images.
+Gotify, ntfy and Pushover never send images.
 
 </ConfigSection>
 
@@ -46,67 +37,59 @@ Gotify, Ntfy and Pushover never send images.
   title="Provider Name"
 >
 
-A unique name to identify this provider. This name will be displayed in the user interface and logs.
+This name identifies the provider in the UI and logs.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Event Configuration</SectionTitle>
 
 <ConfigSection
   title="Failed Import Strike"
-  icon="x"
 >
 
-**Triggered When**: A download receives a strike for failed import.
+Sent when a download receives a strike because it failed to import.
 
 </ConfigSection>
 
 <ConfigSection
   title="Stalled Strike"
-  icon="player-pause"
 >
 
-**Triggered When**: A download receives a strike for being stalled.
+Sent when a download receives a strike because it is stalled.
 
 </ConfigSection>
 
 <ConfigSection
   title="Slow Strike"
-  icon="gauge"
 >
 
-**Triggered When**: A download receives a strike for slow speed.
+Sent when a download receives a strike for slow speed.
 
 </ConfigSection>
 
 <ConfigSection
   title="Queue Item Deleted"
-  icon="trash"
 >
 
-**Triggered When**: A download is removed from an arr queue.
+Sent when a download is removed from an *arr queue.
 
 </ConfigSection>
 
 <ConfigSection
   title="Download Cleaned"
-  icon="sparkles"
 >
 
-**Triggered When**: Download Cleaner removes completed downloads.
+Sent when Download Cleaner removes a completed download.
 
 </ConfigSection>
 
 <ConfigSection
   title="Download Stopped"
-  icon="player-pause"
 >
 
-**Triggered When**: Download Cleaner stops a completed download.
+Sent when Download Cleaner stops a completed download.
 
 The torrent stays in the download client and its files stay on disk.
 
@@ -114,19 +97,17 @@ The torrent stays in the download client and its files stay on disk.
 
 <ConfigSection
   title="Category Changed"
-  icon="tag"
 >
 
-**Triggered When**: Download Cleaner changes a download's category.
+Sent when Download Cleaner changes a download's category.
 
 </ConfigSection>
 
 <ConfigSection
   title="Orphaned File Moved"
-  icon="folder-symlink"
 >
 
-**Triggered When**: Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
+Sent when Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
 
 You get one notification per entry.
 The first scan can move many entries at once.
@@ -135,19 +116,17 @@ The first scan can move many entries at once.
 
 <ConfigSection
   title="Orphaned File Purged"
-  icon="trash"
 >
 
-**Triggered When**: Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
+Sent when Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
 
 </ConfigSection>
 
 <ConfigSection
   title="Arr Unreachable"
-  icon="link-off"
 >
 
-**Triggered When**: The health check, which runs every 5 minutes, cannot reach an enabled media manager.
+Sent when the health check, which runs every 5 minutes, cannot reach an enabled media manager.
 
 You get a second notification when the media manager recovers.
 
@@ -157,10 +136,9 @@ Fields: name, type, error and last checked.
 
 <ConfigSection
   title="Download Client Unreachable"
-  icon="link-off"
 >
 
-**Triggered When**: The health check, which runs every 5 minutes, cannot reach an enabled download client.
+Sent when the health check, which runs every 5 minutes, cannot reach an enabled download client.
 
 You get a second notification when the download client recovers.
 
@@ -170,10 +148,9 @@ Fields: name, type, error and last checked.
 
 <ConfigSection
   title="Update Available"
-  icon="bell"
 >
 
-**Triggered When**: A newer Cleanuparr version is released.
+Sent when a newer Cleanuparr version is released.
 
 Requires [Status Check](../general#status-check) to be enabled.
 You get one notification per new version.
@@ -184,10 +161,9 @@ Fields: current version, latest version and release URL.
 
 <ConfigSection
   title="App Updated"
-  icon="sparkles"
 >
 
-**Triggered When**: Cleanuparr starts for the first time on a new version.
+Sent when Cleanuparr starts for the first time on a new version.
 
 Fields: previous version and current version.
 
@@ -195,49 +171,44 @@ Fields: previous version and current version.
 
 <ConfigSection
   title="Search Triggered"
-  icon="search"
 >
 
-**Triggered When**: The Seeker triggers a search for a missing or removed item.
+Sent when the Seeker triggers a search for a missing or removed item.
 
 </ConfigSection>
 
 <ConfigSection
   title="Search Item Grabbed"
-  icon="inbox"
 >
 
-**Triggered When**: A search results in downloads being grabbed and queued.
+Sent when a search grabs downloads and queues them.
 
 </ConfigSection>
 
 <ConfigSection
   title="Force Imported"
-  icon="check"
 >
 
-**Triggered When**: The Queue Cleaner got the *arr to import a download it had blocked, instead of striking it. Cleanuparr sends this once, after the download leaves the *arr queue.
+Sent when the Queue Cleaner made the *arr import a download it had blocked, instead of striking it. You get it once, after the download leaves the *arr queue.
 See [Force Import](../queue-cleaner#failed-import-force-import).
 
 </ConfigSection>
 
 <ConfigSection
   title="Errored Strike"
-  icon="alert-triangle"
 >
 
-**Triggered When**: A download receives a strike for erroring out.
+Sent when a download receives a strike because it reported an error.
 
-Errored strikes no longer arrive under Stalled Strike. This event is off by default, so existing providers keep receiving the same notifications they did before unless you turn it on.
+Errored strikes are not sent under Stalled Strike. This event is off by default, so existing providers keep receiving the same notifications they did before unless you turn it on.
 
 </ConfigSection>
 
 <ConfigSection
   title="Seeker Cycle Completed"
-  icon="radar"
 >
 
-**Triggered When**: The Seeker has searched every eligible item on an instance once. See [cycles](../seeker#proactive-search).
+Sent when the Seeker has searched every eligible item on an instance once. See [cycles](../seeker#proactive-search).
 
 The notification shows:
 - the instance
@@ -246,12 +217,10 @@ The notification shows:
 - how many of those searches grabbed a release
 - how many of those grabs were upgrades, from the quality cutoff or the custom format score
 
-**The numbers are a snapshot.** This notification is sent on the first Seeker run after the last search of the cycle was triggered, once that run finds nothing left to search. It does not wait for that search to finish. The *arr may still be searching, and the Seeker checks the queue for grabs for up to 30 minutes after each search. Grabs that show up after the notification are missing from its numbers. The Searches tab shows the final numbers.
+The numbers are a snapshot. This notification is sent on the first Seeker run after the last search of the cycle was triggered, once that run finds nothing left to search. It does not wait for that search to finish. The *arr may still be searching, and the Seeker checks the queue for grabs for up to 30 minutes after each search. Grabs that show up after the notification are missing from its numbers. The Searches tab shows the final numbers.
 
-**You get one notification per cycle.** After a cycle completes, the next one waits for the Min Cycle Time. If new items show up during that wait, such as an episode that just aired or a movie you just added, the Seeker searches them as part of the same current cycle. The cycle then completes again, but you are not notified again.
+You get one notification per cycle. After a cycle completes, the next one waits for the Min Cycle Time. If new items show up during that wait, such as an episode that just aired or a movie you just added, the Seeker searches them as part of the same current cycle. The cycle then completes again, but you are not notified again.
 
 </ConfigSection>
 
-</div>
 
-</div>

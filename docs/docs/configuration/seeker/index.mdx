@@ -2,32 +2,19 @@
 sidebar_position: 4.5
 ---
 
-import {
-  ConfigSection,
-  Note,
-  Important,
-  Warning,
-  ElementNavigator,
-  SectionTitle,
-  PrefixedSection,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, Note, Important, Warning, styles } from '@site/src/components/documentation';
 
 # Seeker
 
-The Seeker automates searching for missing items and quality upgrades across your Radarr, Sonarr, Lidarr, Chaptarr, Sportarr and Whisparr (v2 and v3) libraries. It runs on a configurable schedule and works through your library one item at a time to avoid overwhelming your indexers.
+The Seeker searches for missing items and quality upgrades across your Radarr, Sonarr, Lidarr, Chaptarr, Sportarr and Whisparr (v2 and v3) libraries on a configurable schedule. Each run searches one item per selected instance to spread indexer load.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <ConfigSection
   title="Search Enabled"
 >
 
-Master toggle for all searching. When disabled, neither replacement searches nor proactive searches will run.
+Turns all searching on or off. When disabled, neither replacement searches nor proactive searches run.
 
 </ConfigSection>
 
@@ -38,7 +25,7 @@ Master toggle for all searching. When disabled, neither replacement searches nor
 How often the Seeker job runs, in minutes. Available options are 2, 3, 4, 5, 6, 10, 12, 15, 20, and 30 minutes.
 
 <Warning>
-Using a very low interval will trigger searches more frequently, which significantly increases the load on your indexers. This can result in rate limit warnings or a ban from your indexer.
+A very low interval triggers searches more often and significantly increases the load on your indexers. This can cause rate limit warnings or a ban from your indexer.
 </Warning>
 
 </ConfigSection>
@@ -53,20 +40,17 @@ If the *arr cannot be reached or answers with a temporary error, the replacement
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Proactive Search</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Proactive search works through your library systematically to find items that are missing or could be upgraded. Each run processes one item at a time to keep indexer load predictable.
+  Proactive search finds missing items and quality upgrades across the library and searches for them in the matching *arr application. Each run processes one item per selected instance, picked by the selection strategy, to keep indexer load predictable.
 </p>
 
-<Note>
 Proactive search operates in cycles. Seeker tracks which items have been searched in the current cycle. Once every eligible item in an instance has been searched, the cycle completes and the next one starts after the minimum cycle time.
 
-For Radarr, each movie is one item. For Whisparr v3, each movie or scene is one item. For Lidarr, each album is one item. Seeker draws an artist first, then one of its albums. For Chaptarr, each audiobook or ebook is one item. Seeker draws an author first, then one of its books, earliest release date first. For Sportarr, each event is one item, whatever its league or season. For Sonarr, a cycle holds season units and episode units. [Search Mode](#instance-search-mode) picks the unit for regular and daily seasons. Specials and airing anime seasons go one episode at a time. Whisparr v2 treats sites as series and scenes as episodes, so its cycle holds year units like `Site 2024` and scene units like `Site 2024-05-12`. Cycle progress counts the searches still needed.
+For Radarr, each movie is one item. For Whisparr v3, each movie or scene is one item. For Lidarr, each album is one item. Seeker draws an artist first, then one of its albums. For Chaptarr, each audiobook or ebook is one item. Seeker draws an author first, then one of its books, earliest release date first. For Sportarr, each event is one item, regardless of league or season. For Sonarr, a cycle holds season units and episode units. [Search Mode](#instance-search-mode) picks the unit for regular and daily seasons. Specials and airing anime seasons go one episode at a time. Whisparr v2 treats sites as series and scenes as episodes, so its cycle holds year units like `Site 2024` and scene units like `Site 2024-05-12`. Cycle progress counts the searches still needed.
 
 The Searches tab shows per instance how many items the current cycle searched, how many are left, how long it has been running and how long the previous cycle took. Items in the download queue are not counted as left. Dry run tracks its own cycles and never moves the live one.
 
@@ -81,27 +65,12 @@ The **Eligibility** row on an instance card counts what passed each filter on th
 Each Sonarr search event records a content kind: `Standard` (a regular season or episode), `Daily` (a daily series season or episode), `Anime` (an anime season or episode) or `Special` (an episode from season 0). Radarr and replacement searches carry none. The Searches tab can filter events by content kind.
 
 On all Seeker Stats tabs, active filters show above the list. Remove one to reset that filter, or use **Clear all**. Removing the instance also resets the cycle filter.
-</Note>
 
-<Note>
 Seeker reads the Missing and Cutoff Unmet lists of each *arr instance. Proactive search on Radarr needs Radarr v5.6 or newer, the first version with those lists. Whisparr v3 needs v3.1 or newer. Lidarr albums come from the same two lists. Chaptarr books do too. Sportarr events do as well, except that the Missing list comes from Sportarr's own API so Seeker can tell postponed and cancelled events apart.
-</Note>
 
-<Note>
 Seeker skips postponed and cancelled Sportarr events. Sportarr also runs its own backlog search every 6 hours for leagues that have it enabled, so turn one of the two off to avoid searching twice.
-</Note>
 
-<Note>
-For an item to be eligible, it has to be released digitally. For example, if the item is currently in cinemas, it will be skipped until it has a proper digital release.
-</Note>
-
-<ConfigSection
-  title="Proactive Search"
->
-
-When enabled, Seeker will periodically search for missing items and quality upgrades across your library. Each run selects one item according to the configured selection strategy and triggers a search in the corresponding *arr application.
-
-</ConfigSection>
+Seeker skips items that are not released yet. By default, a movie still in cinemas waits until Radarr marks it as released.
 
 <ConfigSection
   title="Enable Missing Search"
@@ -123,7 +92,7 @@ Controls how Seeker selects which item to search next from the pool of eligible 
 - **Newest First**: Always picks the most recently added items first. Best for keeping new additions up to date quickly.
 - **Newest Weighted**: Favors recently added items, but still gives older items a chance.
 - **Random**: Every eligible item has an equal chance of being picked with no prioritization.
-- **Custom Format Gap Weighted**: Favors items furthest below their custom format cutoff, while still rotating through items that were searched long ago. Missing items count as furthest below. It needs **Use Custom Format Score** on the instance; instances without it use Balanced Weighted.
+- **Custom Format Gap Weighted**: Favors items furthest below their custom format cutoff, while still rotating through items that were searched long ago. Missing items count as furthest below. It needs **Use Custom Format Score** on the instance. Instances without it use Balanced Weighted.
 
 <Note>
 Regardless of the strategy, items already searched in the current cycle are excluded from selection. The strategy only determines the order in which unsearched items are considered.
@@ -137,7 +106,7 @@ Search times come from the *arr instance, so manual searches and searches from o
   title="Monitored Only"
 >
 
-When enabled, only items that are marked as monitored in the *arr instance will be included as search candidates. Unmonitored movies, series, and episodes are skipped entirely. For Lidarr, an album counts as monitored only when its artist is monitored too. For Chaptarr, a book counts as monitored only when its audiobook or ebook side and the same side of its author are monitored. Sportarr follows the event's own monitored flag, so the league's flag does not matter and the toggle does not appear.
+Includes only items marked as monitored in the *arr instance as search candidates. Unmonitored movies, series and episodes are skipped entirely. For Lidarr, an album counts as monitored only when its artist is monitored too. For Chaptarr, a book counts as monitored only when its audiobook or ebook side and the same side of its author are monitored. Sportarr follows the event's own monitored flag, so the league's flag does not matter and the toggle does not appear.
 
 </ConfigSection>
 
@@ -145,7 +114,7 @@ When enabled, only items that are marked as monitored in the *arr instance will 
   title="Use Cutoff"
 >
 
-When enabled, items that already have a file but have not yet met the quality profile's cutoff will be included as upgrade candidates. Items that have already met their cutoff are excluded unless Use Custom Format Score also applies to them.
+Includes items that have a file but have not met the quality profile's cutoff as upgrade candidates. It excludes items that already met their cutoff unless Use Custom Format Score also applies to them.
 
 </ConfigSection>
 
@@ -153,10 +122,10 @@ When enabled, items that already have a file but have not yet met the quality pr
   title="Use Custom Format Score"
 >
 
-When enabled, items whose current custom format score is below the quality profile's cutoff format score will be included as upgrade candidates. Seeker uses cached score data that is kept up to date by the Custom Format Score Syncer, which runs automatically when this setting is enabled.
+Includes items whose current custom format score is below the quality profile's cutoff format score as upgrade candidates. Seeker uses cached score data kept up to date by the Custom Format Score Syncer, which runs automatically when this setting is enabled.
 
 <Note>
-Custom format scores are tracked at the episode level for Sonarr and per scene for Whisparr v2. If a series has episodes with scores below the cutoff, the corresponding season will be searched. After an update to Cleanuparr, these episodes count again once the syncer has run.
+Custom format scores are tracked at the episode level for Sonarr and per scene for Whisparr v2. If a series has episodes with scores below the cutoff, the corresponding season is searched. After an update to Cleanuparr, these episodes count again once the syncer has run.
 
 For Lidarr, an album's score is the score of its first track file, the one with the lowest id. This is how Lidarr compares an album. An album with a track missing a file has no score entry.
 
@@ -169,12 +138,12 @@ This setting does not apply to Chaptarr: its books carry no custom format score.
   title="Round Robin"
 >
 
-When enabled, only one instance is processed per Seeker run. Instances are rotated based on which was processed least recently, spreading indexer load evenly across all configured instances.
+Processes only one instance per Seeker run. Instances rotate based on which was processed least recently, spreading indexer load evenly across all configured instances.
 
-When disabled, all enabled instances are processed on every run.
+When off, every enabled instance is processed on every run.
 
 <Warning>
-Disabling round robin will trigger a search for each enabled instance on every run. With a low search interval and multiple instances, this can result in a large number of indexer requests in a short period.
+Disabling round robin triggers a search for each enabled instance on every run. With a low search interval and multiple instances, this can cause a large number of indexer requests in a short period.
 </Warning>
 
 </ConfigSection>
@@ -183,7 +152,7 @@ Disabling round robin will trigger a search for each enabled instance on every r
   title="Post-Release Grace Period"
 >
 
-The number of hours to wait after content is released before including it as a search candidate. This gives indexers time to process new releases before Seeker attempts to find them.
+The number of hours to wait after content is released before including it as a search candidate. This gives indexers time to process new releases before Seeker searches for them.
 
 Set to `0` to disable the grace period and search immediately.
 
@@ -213,16 +182,14 @@ Seeker resumes proactive search at its first scheduled run after the window ends
 
 </ConfigSection>
 
-</div>
 
 <PrefixedSection prefix="instance">
 
-<div className={styles.section}>
 
 <SectionTitle>Instance Configuration</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Per-instance settings allow you to control which Radarr, Sonarr, Lidarr, Chaptarr, Sportarr and Whisparr (v2 and v3) instances participate in proactive search and how they behave.
+  Per-instance settings control which Radarr, Sonarr, Lidarr, Chaptarr, Sportarr and Whisparr (v2 and v3) instances participate in proactive search and how they behave.
 </p>
 
 <Important>
@@ -233,7 +200,7 @@ An instance must also be enabled in Arr Settings for it to be used by Seeker.
   title="Enabled"
 >
 
-Enables this instance for proactive search. When disabled, the instance will not be included in any proactive search cycles. This setting does not affect replacement searches. An instance that is disabled in Arr Settings gets no searches at all, and its queued replacement searches are dropped.
+Enables this instance for proactive search. When disabled, the instance is not included in proactive search cycles. This setting does not affect replacement searches. An instance disabled in Arr Settings gets no searches at all, and its queued replacement searches are dropped.
 
 </ConfigSection>
 
@@ -245,7 +212,7 @@ Arr tags that limit proactive search. When this list has tags, only a movie or s
 
 Skip Tags take precedence: an item carrying both an include tag and a skip tag is skipped.
 
-**Examples:**
+Examples:
 ```
 anime
 4k
@@ -257,11 +224,11 @@ anime
   title="Skip Tags"
 >
 
-Arr tags to exclude from search. Any movie or series in the corresponding *arr application that has one of these tags assigned will be skipped entirely during proactive search, even when it also carries an include tag.
+Arr tags to exclude from search. Seeker skips any movie or series in the corresponding *arr application that carries one of these tags, even when it also carries an include tag.
 
 For Chaptarr, a book uses the tags of its side: the author's audiobook tags or ebook tags.
 
-**Examples:**
+Examples:
 ```
 no-search
 skip-upgrade
@@ -274,7 +241,7 @@ manual-only
   title="Active Download Limit"
 >
 
-When the downloads in the arr queue reach this limit, Seeker skips the proactive search for that instance. This keeps Seeker from triggering new searches while the download client is busy.
+When downloads in the *arr queue reach this limit, Seeker skips the proactive search for that instance. This keeps Seeker from triggering new searches while the download client is busy.
 
 The count includes every download the client still works on, including torrents still fetching metadata and torrents queued in the client. Finished downloads waiting for import do not count.
 
@@ -290,10 +257,10 @@ Enable Ignore Struck Downloads below to leave the downloads that Queue Cleaner f
   title="Ignore Struck Downloads"
 >
 
-When enabled, a download that Queue Cleaner struck on its most recent completed run does not count toward the Active Download Limit. A slow or stalled download stops holding a slot, so Seeker keeps searching for releases that can still complete.
+A download that Queue Cleaner struck on its most recent completed run does not count toward the Active Download Limit. A slow or stalled download stops holding a slot, so Seeker keeps searching for releases that can still complete.
 
 <Important>
-Use carefully! Because of the volatility of strikes, downloads that continuously receive strikes and recover may cause more downloads than expected to accumulate in the queue.
+Downloads that keep getting strikes and recovering can accumulate in the queue.
 </Important>
 
 The strike types that count are:
@@ -304,15 +271,13 @@ The strike types that count are:
 - **Downloading Metadata**
 - **Errored**
 
-Only downloads that have received strikes in the most recent completed `Queue Cleaner` run are ignored from the active downloads limit.
-
 </ConfigSection>
 
 <ConfigSection
   title="Recent Grab Window"
 >
 
-Seeker reads the arr's grab history for this many hours and skips every item grabbed in that window, even when the download already left the queue (imported, failed and removed, grabbed by RSS or another tool).
+Seeker reads the *arr's grab history for this many hours and skips every item grabbed in that window, even when the download already left the queue (imported, failed and removed, grabbed by RSS or another tool).
 
 For Sonarr, a grabbed episode skips its whole season for the window when the season is searched whole.
 
@@ -356,7 +321,7 @@ Default is `30`, range is `1` to `365`.
   title="Min Cycle Time (Days)"
 >
 
-The minimum number of days that a complete search cycle must span before a new cycle can begin. Once all eligible items in an instance have been searched, Seeker will not start a new cycle until this many days have passed since the cycle started.
+The minimum number of days that a complete search cycle must span before a new cycle can begin. Once all eligible items in an instance have been searched, Seeker does not start a new cycle until this many days have passed since the cycle started.
 
 **Reset cycle** on the Searches tab skips this wait once.
 
@@ -419,8 +384,6 @@ The Seeker searches an anime season whole once every episode in it has aired or 
 
 </ConfigSection>
 
-</div>
 
 </PrefixedSection>
 
-</div>

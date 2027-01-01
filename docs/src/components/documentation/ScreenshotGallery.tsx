@@ -39,7 +39,6 @@ export function ScreenshotGallery({ screenshots }: ScreenshotGalleryProps) {
             <div
               className={styles.screenshotImageWrapper}
               onClick={() => openLightbox(idx)}
-              style={{ cursor: 'zoom-in' }}
             >
               <Image
                 img={screenshot.src}

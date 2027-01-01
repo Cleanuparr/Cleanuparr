@@ -2,12 +2,7 @@
 sidebar_position: 9
 ---
 
-import {
-  ConfigSection,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, styles } from '@site/src/components/documentation';
 
 # Email
 
@@ -15,16 +10,12 @@ The Email provider sends each notification through an SMTP server you choose.
 Every message carries a plain text body and an HTML body.
 The subject is the notification title.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Configuration</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Configure how Cleanuparr connects to your mail server.
+  These settings connect Cleanuparr to your SMTP server.
 </p>
 
 <ConfigSection
@@ -59,13 +50,13 @@ Common ports:
   id="encryption"
 >
 
-How Cleanuparr secures the connection.
+Sets how Cleanuparr encrypts the connection.
 
-- **Preferred**: the default. Port 465 uses SSL on connect. Other ports use STARTTLS when the server offers it, and plain text when it doesn't
-- **Always**: port 465 uses SSL on connect. Other ports use STARTTLS. The send fails when encryption isn't available
-- **Never**: no encryption
+- **Preferred**: The default. Port 465 uses SSL on connect. Other ports use STARTTLS when the server offers it, and plain text when it doesn't.
+- **Always**: Port 465 uses SSL on connect. Other ports use STARTTLS. The send fails when encryption isn't available.
+- **Never**: No encryption.
 
-The general Certificate validation setting also applies to SMTP connections.
+The [HTTP Certificate Validation](../general#http-certificate-validation) setting also applies to SMTP connections.
 
 </ConfigSection>
 
@@ -74,9 +65,7 @@ The general Certificate validation setting also applies to SMTP connections.
   id="username"
 >
 
-The account that signs in to the SMTP server. Optional.
-
-Leave it empty for servers that need no sign-in.
+Account that signs in to the SMTP server. Leave empty for servers that need no sign-in.
 
 </ConfigSection>
 
@@ -85,9 +74,7 @@ Leave it empty for servers that need no sign-in.
   id="password"
 >
 
-The password for the account. Optional.
-
-A password needs a username.
+Password for the account. A password needs a username.
 
 </ConfigSection>
 
@@ -109,9 +96,7 @@ Accepted formats:
   id="to"
 >
 
-The recipients of each message.
-
-Add one or more addresses.
+Each message is sent to one or more recipient addresses.
 
 </ConfigSection>
 
@@ -129,6 +114,4 @@ Create the App Password in your Google account. Your regular password won't work
 
 </ConfigSection>
 
-</div>
 
-</div>

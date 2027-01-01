@@ -2,101 +2,86 @@ import { useEffect } from 'react';
 import { useLocation } from '@docusaurus/router';
 import styles from './documentation.module.css';
 
-/**
- * Component that handles navigation to specific fields and sections via query parameters
- * Usage: Add ?element-id to the URL to scroll to and highlight that element
- */
 export default function ElementNavigator() {
   const location = useLocation();
 
-  // Function to perform the scroll and highlight
-  const performScroll = (elementId: string) => {
-    const element = document.getElementById(elementId);
-
-    if (element) {
-      let targetElement = element;
-
-      // If the element is an h2 section title, highlight the parent section container instead
-      if (element.tagName === 'H2' && element.classList.contains(styles.sectionTitle)) {
-        const parentSection = element.closest(`.${styles.section}`);
-        if (parentSection) {
-          targetElement = parentSection as HTMLElement;
-        }
-      }
-
-      // Scroll to the element with offset for header
-      targetElement.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
-      });
-
-      // Add highlight class
-      targetElement.classList.add(styles.highlighted);
-
-      // Remove highlight after animation completes
-      setTimeout(() => {
-        targetElement.classList.remove(styles.highlighted);
-      }, 2000);
-      
-      return true;
-    }
-    return false;
-  };
-
-  // Function to retry scrolling with multiple attempts
-  const scrollToElementWithRetry = (elementId: string, maxAttempts = 10) => {
-    let attemptCount = 0;
-    
-    const tryScroll = () => {
-      if (performScroll(elementId)) {
-        return; // Success!
-      }
-      
-      attemptCount++;
-
-      // Retry until the attempt limit
-      if (attemptCount < maxAttempts) {
-        setTimeout(tryScroll, 100);
-      }
-    };
-
-    // Start trying immediately, then retry if needed
-    tryScroll();
-  };
-
-  // Effect that listens to URL changes
   useEffect(() => {
-    // Parse query parameters
     const params = new URLSearchParams(location.search);
-
-    // Use the first query parameter key as the element ID
     const firstParam = params.keys().next();
     const elementId = firstParam.done ? null : firstParam.value;
 
-    if (elementId) {
-      scrollToElementWithRetry(elementId);
+    if (!elementId) {
+      return;
     }
-  }, [location.search, location.pathname]);
 
-  // Effect that listens to custom event from Root.tsx
-  useEffect(() => {
-    const handleElementNavigate = (event: CustomEvent) => {
-      const elementId = event.detail?.elementId;
-      if (elementId) {
-        // Use longer delay and more attempts for programmatic navigation
-        setTimeout(() => {
-          scrollToElementWithRetry(elementId, 10);
-        }, 200);
+    let attemptCount = 0;
+    let highlighted: HTMLElement | undefined;
+    let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const tryScroll = () => {
+      const element = document.getElementById(elementId);
+      if (element) {
+        const target =
+          (element.closest(`.${styles.configSection}`) as HTMLElement | null) ?? element;
+
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.classList.add(styles.highlighted);
+        highlighted = target;
+        highlightTimer = setTimeout(() => {
+          target.classList.remove(styles.highlighted);
+        }, 2000);
+        return;
+      }
+
+      attemptCount++;
+      if (attemptCount < 10) {
+        retryTimer = setTimeout(tryScroll, 100);
       }
     };
 
-    window.addEventListener('elementNavigate', handleElementNavigate as EventListener);
+    tryScroll();
 
     return () => {
-      window.removeEventListener('elementNavigate', handleElementNavigate as EventListener);
+      highlighted?.classList.remove(styles.highlighted);
+      if (highlightTimer) {
+        clearTimeout(highlightTimer);
+      }
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+      }
     };
+  }, [location.search, location.pathname]);
+
+  useEffect(() => {
+    const copySectionLink = async (event: MouseEvent) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a.hash-link');
+      const opensNewTab = event.ctrlKey || event.metaKey || event.shiftKey;
+      if (!link || opensNewTab || !navigator.clipboard) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const url = new URL(window.location.href);
+      url.search = `?${link.hash.slice(1)}`;
+      url.hash = '';
+      try {
+        await navigator.clipboard.writeText(url.toString());
+      } catch {
+        window.location.hash = link.hash;
+        return;
+      }
+
+      link.classList.add('hash-link--copied');
+      setTimeout(() => link.classList.remove('hash-link--copied'), 2000);
+    };
+
+    // Capture runs before the router handles the click.
+    document.addEventListener('click', copySectionLink, true);
+    return () => document.removeEventListener('click', copySectionLink, true);
   }, []);
 
-  // This component doesn't render anything
   return null;
 }

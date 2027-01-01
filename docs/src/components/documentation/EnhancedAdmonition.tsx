@@ -11,19 +11,10 @@ interface EnhancedAdmonitionProps {
   className?: string;
 }
 
-const admonitionConfig: Record<AdmonitionType, { icon: React.ReactNode; defaultTitle: string }> = {
-  note: {
-    icon: <IconInfoCircle size={18} stroke={1.5} />,
-    defaultTitle: 'Note'
-  },
-  important: {
-    icon: <IconAlertTriangle size={18} stroke={1.5} />,
-    defaultTitle: 'Important'
-  },
-  warning: {
-    icon: <IconAlertOctagon size={18} stroke={1.5} />,
-    defaultTitle: 'Warning'
-  }
+const admonitionConfig: Record<AdmonitionType, React.ReactNode> = {
+  note: <IconInfoCircle size={16} stroke={1.5} />,
+  important: <IconAlertTriangle size={16} stroke={1.5} />,
+  warning: <IconAlertOctagon size={16} stroke={1.5} />
 };
 
 export default function EnhancedAdmonition({
@@ -32,23 +23,23 @@ export default function EnhancedAdmonition({
   children,
   className
 }: EnhancedAdmonitionProps) {
-  const config = admonitionConfig[type];
-  const displayTitle = title || config.defaultTitle;
-
   return (
-    <div className={`${styles.enhancedAdmonition} ${styles[type]} ${className || ''}`}>
-      <div className={styles.admonitionHeader}>
-        <span className={styles.admonitionIcon} aria-label={displayTitle}>
-          {config.icon}
-        </span>
-        <strong>{displayTitle}</strong>
+    <div
+      role="note"
+      aria-label={type}
+      className={`${styles.admonition} ${styles[type]} ${className || ''}`}
+    >
+      <span className={styles.admonitionIcon} aria-hidden="true">
+        {admonitionConfig[type]}
+      </span>
+      <div className={styles.admonitionBody}>
+        {title && <strong className={styles.admonitionTitle}>{title}</strong>}
+        {children}
       </div>
-      <div>{children}</div>
     </div>
   );
 }
 
-// Convenience components
 export function Note({ title, children, className }: Omit<EnhancedAdmonitionProps, 'type'>) {
   return <EnhancedAdmonition type="note" title={title} className={className}>{children}</EnhancedAdmonition>;
 }
@@ -60,8 +51,3 @@ export function Important({ title, children, className }: Omit<EnhancedAdmonitio
 export function Warning({ title, children, className }: Omit<EnhancedAdmonitionProps, 'type'>) {
   return <EnhancedAdmonition type="warning" title={title} className={className}>{children}</EnhancedAdmonition>;
 }
-
-// Legacy exports for backwards compatibility (can be removed later)
-export { Note as EnhancedNote };
-export { Important as EnhancedImportant };
-export { Warning as EnhancedWarning };

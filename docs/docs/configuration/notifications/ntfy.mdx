@@ -2,28 +2,15 @@
 sidebar_position: 3
 ---
 
-import {
-  ConfigSection,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, styles } from '@site/src/components/documentation';
 
 # ntfy
 
-ntfy is a simple HTTP-based pub-sub notification service. You can use the public service at ntfy.sh or run your own server.
+ntfy is an HTTP publish-subscribe notification service. Use the public service at ntfy.sh or run your own server.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Configuration</SectionTitle>
-
-<p className={styles.sectionDescription}>
-  Configure ntfy to send push notifications to your devices.
-</p>
 
 <ConfigSection
   title="Server URL"
@@ -37,7 +24,7 @@ The URL of your ntfy server. Use `https://ntfy.sh` for the public service or you
   title="Topics"
 >
 
-The ntfy topics you want to publish to. You can specify multiple topics to send notifications to different channels or devices.
+These are the ntfy topics Cleanuparr publishes to. Multiple topics send notifications to different channels or devices.
 
 </ConfigSection>
 
@@ -45,10 +32,10 @@ The ntfy topics you want to publish to. You can specify multiple topics to send 
   title="Authentication Type"
 >
 
-Choose how to authenticate with the ntfy server:
-- **None**: No authentication required (public topics)
-- **Basic Auth**: Username and password authentication
-- **Access Token**: Bearer token authentication
+Sets how to authenticate with the ntfy server:
+- **None**: No authentication (public topics).
+- **Basic Auth**: Username and password authentication.
+- **Access Token**: Bearer token authentication.
 
 </ConfigSection>
 
@@ -56,7 +43,7 @@ Choose how to authenticate with the ntfy server:
   title="Username"
 >
 
-Your username for basic authentication. Required when using Basic Auth authentication type.
+Username for basic authentication. Required with the Basic Auth type.
 
 </ConfigSection>
 
@@ -64,7 +51,7 @@ Your username for basic authentication. Required when using Basic Auth authentic
   title="Password"
 >
 
-Your password for basic authentication. Required when using Basic Auth authentication type.
+Password for basic authentication. Required with the Basic Auth type.
 
 </ConfigSection>
 
@@ -72,7 +59,7 @@ Your password for basic authentication. Required when using Basic Auth authentic
   title="Access Token"
 >
 
-Your access token for bearer token authentication. Required when using Access Token authentication type.
+Access token for bearer token authentication. Required with the Access Token type.
 
 </ConfigSection>
 
@@ -80,14 +67,14 @@ Your access token for bearer token authentication. Required when using Access To
   title="Priority"
 >
 
-The priority level for notifications:
-- **Min**: No vibration or sound. The notification will be under the fold in "Other notifications".
-- **Low**: No vibration or sound. Notification will not visibly show up until notification drawer is pulled down.
+Sets the priority level for notifications:
+- **Min**: No vibration or sound. The notification appears under the fold in "Other notifications".
+- **Low**: No vibration or sound. The notification does not visibly show up until the notification drawer is pulled down.
 - **Default**: Short default vibration and sound. Default notification behavior.
 - **High**: Long vibration burst, default notification sound with a pop-over notification.
-- **Max**: Really long vibration bursts, default notification sound with a pop-over notification.
+- **Max**: Very long vibration bursts, default notification sound with a pop-over notification.
 
-Reference: https://docs.ntfy.sh/publish/#message-priority
+Reference: [Message priority](https://docs.ntfy.sh/publish/#message-priority)
 
 </ConfigSection>
 
@@ -97,10 +84,8 @@ Reference: https://docs.ntfy.sh/publish/#message-priority
 
 Tags to add to notifications.
 
-Reference: https://docs.ntfy.sh/publish/#tags-emojis
+Reference: [Tags and emojis](https://docs.ntfy.sh/publish/#tags-emojis)
 
 </ConfigSection>
 
-</div>
 
-</div>

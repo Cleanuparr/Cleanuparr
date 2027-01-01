@@ -9,8 +9,8 @@ export default function DonationMethods() {
   const { isOpen, openModal, closeModal } = useModal();
 
   return (
-    <section className={styles.donationMethodsSection}>
-      <h2 className={styles.sectionTitle}>Support the Development</h2>
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Donate</h2>
       <div className={styles.donationGrid}>
         {donationMethods.map((method) => (
           <DonationCard
@@ -20,8 +20,7 @@ export default function DonationMethods() {
           />
         ))}
       </div>
-      
       <CryptoModal isOpen={isOpen} onClose={closeModal} />
     </section>
   );
-} 
+}

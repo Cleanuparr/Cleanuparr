@@ -1,6 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import remarkSectionHeadings, { remarkRestoreSectionIds } from './plugins/remark-section-headings.mjs';
 
 const config: Config = {
   title: 'Cleanuparr',
@@ -14,6 +15,7 @@ const config: Config = {
   projectName: 'Cleanuparr.github.io',
 
   onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
 
   markdown: {
     hooks: {
@@ -26,12 +28,29 @@ const config: Config = {
     locales: ['en'],
   },
 
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        indexBlog: false,
+        indexPages: true,
+        explicitSearchResultPath: true,
+        removeDefaultStopWordFilter: true,
+      },
+    ],
+  ],
+
   presets: [
     [
       'classic',
       {
         docs: {
           sidebarPath: './sidebars.ts',
+          sidebarCollapsible: false,
+          breadcrumbs: false,
+          beforeDefaultRemarkPlugins: [remarkSectionHeadings],
+          remarkPlugins: [remarkRestoreSectionIds],
         },
         theme: {
           customCss: './src/css/custom.css',
@@ -63,20 +82,14 @@ const config: Config = {
       title: 'Cleanuparr',
       logo: {
         alt: 'Cleanuparr Logo',
-        src: 'img/cleanuparr.svg',
+        src: 'img/cleanuparr-light.svg',
+        srcDark: 'img/cleanuparr.svg',
       },
       items: [
         {
-          type: 'docSidebar',
-          sidebarId: 'configurationSidebar',
-          position: 'left',
-          label: 'Docs',
-          activeBasePath: '/docs',
-        },
-        {
           to: '/support',
           label: 'Support',
-          position: 'left',
+          position: 'right',
         },
         {
           href: 'https://github.com/Cleanuparr/Cleanuparr',
@@ -96,33 +109,16 @@ const config: Config = {
       copyright: `Copyright © ${new Date().getFullYear()} Cleanuparr. Built with Docusaurus.`,
     },
     prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      theme: {
+        ...prismThemes.vsLight,
+        styles: [...prismThemes.vsLight.styles, { types: ['attr-name'], style: { color: '#0451a5' } }],
+      },
+      darkTheme: {
+        ...prismThemes.vsDark,
+        styles: [...prismThemes.vsDark.styles, { types: ['constant'], style: { color: '#9cdcfe' } }],
+      },
+      additionalLanguages: ['bash', 'ini', 'json', 'nginx', 'powershell'],
     },
-    /*
-    algolia: {
-      // The application ID provided by Algolia
-      appId: 'Y4APRVTFUQ',
-
-      apiKey: 'bdaa942f24c8f4ed9893a5b5970405fa',
-
-      indexName: 'flmorgio',
-
-      // Optional: see doc section below
-      contextualSearch: true,
-
-      // Optional: Algolia search parameters
-      searchParameters: {},
-
-      // Optional: path for search page that enabled by default (`false` to disable it)
-      searchPagePath: 'search',
-
-      // Optional: whether the insights feature is enabled or not on Docsearch (`false` by default)
-      insights: true,
-
-      //... other Algolia params
-    },
-    */
   } satisfies Preset.ThemeConfig,
 };
 

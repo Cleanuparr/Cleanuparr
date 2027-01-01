@@ -3,17 +3,13 @@ sidebar_position: 1
 ---
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { Note, Important, SectionTitle, ElementNavigator, ClickableImage, styles } from '@site/src/components/documentation';
+import { Important, ClickableImage, styles } from '@site/src/components/documentation';
 
 # Prerequisites
 
-If you want to **successfully block** releases and never have them pop back up in your queue, you need to do the following:
+To block releases and keep them out of your queue, do the following:
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Configure Prowlarr</SectionTitle>
 
@@ -24,25 +20,23 @@ If you are using Prowlarr as your indexer manager:
 1. Go to Prowlarr
 2. Navigate to `Settings`
 3. Navigate to `Apps`
-4. Enabled advanced settings by clicking on `Show Advanced`
+4. Enable advanced settings by clicking `Show Advanced`
 5. Edit app
 6. Enable `Sync Reject Blocklisted Torrent Hashes While Grabbing`
 
-Repeat steps #5 and #6 for each Prowlarr app you have configured.
+Repeat steps 5 and 6 for each Prowlarr app you have configured.
 
   </div>
   <div className={styles.sideBySideImage}>
     <ClickableImage
       src={useBaseUrl('/img/prowlarr_settings.png')}
       alt="Prowlarr settings showing Sync Reject Blocklisted Torrent Hashes option"
-      style={{ borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', maxWidth: '100%' }}
+      style={{ maxWidth: '100%' }}
     />
   </div>
 </div>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Configure *arr</SectionTitle>
 
@@ -53,26 +47,24 @@ Repeat steps #5 and #6 for each Prowlarr app you have configured.
 If you are using Prowlarr, this step is not necessary.
 </Important>
 
-If you are using Sonarr/Radarr/Lidarr/Readarr/Chaptarr/Whisparr/Sportarr/LazyLibrarian as your indexer manager:
+If you add indexers directly in Sonarr, Radarr, Lidarr, Readarr, Chaptarr, Whisparr, Sportarr or LazyLibrarian:
 1. Go to your *arr application
 2. Navigate to `Settings`
 3. Navigate to `Indexers`
-4. Enabled advanced settings by clicking on `Show Advanced`
+4. Enable advanced settings by clicking `Show Advanced`
 5. Edit indexer
 6. Enable `Reject Blocklisted Torrent Hashes While Grabbing`
 
-Repeat steps #5 and #6 for each indexer you have configured.
+Repeat steps 5 and 6 for each indexer you have configured.
 
   </div>
   <div className={styles.sideBySideImage}>
     <ClickableImage
       src={useBaseUrl('/img/sonarr_settings.png')}
       alt="Sonarr settings showing Reject Blocklisted Torrent Hashes option"
-      style={{ borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', maxWidth: '100%' }}
+      style={{ maxWidth: '100%' }}
     />
   </div>
 </div>
 
-</div>
 
-</div>

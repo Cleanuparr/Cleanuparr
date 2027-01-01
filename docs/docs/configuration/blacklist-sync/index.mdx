@@ -2,24 +2,13 @@
 sidebar_position: 5
 ---
 
-import {
-  ConfigSection,
-  Note,
-  Warning,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, Note, Warning } from '@site/src/components/documentation';
 
 # Blacklist Synchronizer
 
-The Blacklist Synchronizer automatically synchronizes blacklist entries to all enabled qBittorrent clients every hour. This helps maintain consistent content filtering across your download clients.
+The Blacklist Synchronizer pushes blacklist entries to all enabled qBittorrent clients every hour.
 
-<ElementNavigator />
 
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Blacklist Sync</SectionTitle>
 
@@ -27,7 +16,7 @@ The Blacklist Synchronizer automatically synchronizes blacklist entries to all e
   title="Enable Blacklist Sync"
 >
 
-When enabled, Cleanuparr will automatically synchronize blacklist entries to all enabled qBittorrent clients every hour. The sync happens when the blacklist path or content changes.
+Checks the blacklist every hour and pushes the entries to all enabled qBittorrent clients when the path or content changes.
 
 <Note>
 This feature updates the qBittorrent "Excluded file names" setting, but does not enable it.
@@ -39,22 +28,20 @@ This feature updates the qBittorrent "Excluded file names" setting, but does not
   title="Blacklist Path"
 >
 
-Path to the blacklist content. This can be a local file path or an HTTP/HTTPS URL. The application computes a content hash and only pushes updates when the content changes.
+Local file path or HTTP/HTTPS URL of the blacklist. Cleanuparr computes a content hash and pushes only when the content changes.
 
 A line that contains only `*` characters is ignored.
 
-**Examples:**
+Examples:
 ```
 /data/blacklists/qbit-exclusions.txt
 https://example.com/blacklist.txt
 ```
 
 <Warning>
-If Blacklist Sync is enabled, this field is required. For remote URLs, ensure the server is reachable from Cleanuparr and the certificate is valid (or adjust HTTP certificate validation settings).
+This field is required when Blacklist Sync is enabled. For remote URLs, the server must be reachable from Cleanuparr and its certificate valid, or adjust the HTTP certificate validation settings.
 </Warning>
 
 </ConfigSection>
 
-</div>
 
-</div>

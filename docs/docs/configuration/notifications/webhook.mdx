@@ -2,38 +2,23 @@
 sidebar_position: 8
 ---
 
-import {
-  ConfigSection,
-  ElementNavigator,
-  SectionTitle,
-  styles
-} from '@site/src/components/documentation';
+import { ConfigSection, styles } from '@site/src/components/documentation';
 
 # Webhook
 
 The Webhook provider sends a JSON payload to a URL you choose.
-Use it to feed Home Assistant, n8n, Node-RED, or your own listener.
+Use it to feed Home Assistant, n8n, Node-RED or your own listener.
 
-Cleanuparr sends the same payload shape for every event.
 
-<ElementNavigator />
-
-<div className={styles.documentationPage}>
-
-<div className={styles.section}>
 
 <SectionTitle>Configuration</SectionTitle>
-
-<p className={styles.sectionDescription}>
-  Configure where Cleanuparr sends notifications.
-</p>
 
 <ConfigSection
   title="URL"
   id="url"
 >
 
-The address that receives the payload. It must be an absolute `http` or `https` URL.
+This is the absolute `http` or `https` URL that receives the payload.
 
 Examples:
 - `http://homeassistant.local:8123/api/webhook/your-webhook-id`
@@ -53,8 +38,8 @@ Cleanuparr hides the URL after you save it, because many services put a secret i
 
 The HTTP method of the request.
 
-- **POST**: the default
-- **PUT**: for receivers that expect it
+- **POST**: The default.
+- **PUT**: For receivers that expect it.
 
 </ConfigSection>
 
@@ -72,10 +57,10 @@ Examples:
 - `X-Api-Key: your-key`
 
 Rules:
-- Each header needs a name, a colon, and a value
-- Header names cannot repeat
-- `Content-Type` and `Content-Length` are reserved. Cleanuparr sets `Content-Type` to `application/json` itself
-- Body headers such as `Content-Encoding`, `Content-Language` or `Expires` aren't allowed
+- Each header needs a name, a colon and a value.
+- Header names cannot repeat.
+- `Content-Type` and `Content-Length` are reserved. Cleanuparr sets `Content-Type` to `application/json` itself.
+- Body headers such as `Content-Encoding`, `Content-Language` or `Expires` aren't allowed.
 
 Cleanuparr hides every header value after you save. The name stays visible.
 
@@ -131,8 +116,8 @@ Every payload carries every key.
 | `slowSpeedStrike` | A download gets a slow speed strike. |
 | `slowTimeStrike` | A download gets a slow time strike. |
 | `erroredStrike` | A download gets an errored strike. |
-| `queueItemDeleted` | A download is removed from an arr queue. |
-| `forceImported` | The Queue Cleaner got the arr to import a blocked download. |
+| `queueItemDeleted` | A download is removed from an *arr queue. |
+| `forceImported` | The Queue Cleaner makes the *arr import a blocked download. |
 | `downloadCleaned` | Download Cleaner removes a completed download. |
 | `downloadStopped` | Download Cleaner stops a completed download. |
 | `categoryChanged` | Download Cleaner changes a category or adds a tag. |
@@ -167,7 +152,7 @@ Values in the Example column show the format. Keys marked optional appear only i
 `severity`: `warning`.
 `title`: `Strike received with reason: Stalled`.
 `description`: the item title.
-`image`: the item poster, or `null` when the arr has none.
+`image`: the item poster, or `null` when the *arr has none.
 
 | Key | Example | Notes |
 | --- | --- | --- |
@@ -175,7 +160,7 @@ Values in the Example column show the format. Keys marked optional appear only i
 | `strikeCount` | `2` | Strikes the item has now. |
 | `hash` | `0123456789abcdef0123456789abcdef01234567` | Lowercase. |
 | `instanceType` | `Sonarr` | `Sonarr`, `Radarr`, `Lidarr`, `Readarr`, `Whisparr`, `Sportarr` or `LazyLibrarian`. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 | `ruleName` | `Stalled 3 days` | Optional. Present for `Stalled`, `SlowSpeed` and `SlowTime` strikes. It holds the name of the matching queue rule. |
 
 **Queue item deleted**
@@ -191,7 +176,7 @@ Values in the Example column show the format. Keys marked optional appear only i
 | `removedFromClient` | `True` | `True` or `False`. |
 | `hash` | `0123456789abcdef0123456789abcdef01234567` | Lowercase. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 
 **Force imported**
 
@@ -204,7 +189,7 @@ Values in the Example column show the format. Keys marked optional appear only i
 | --- | --- | --- |
 | `hash` | `0123456789abcdef0123456789abcdef01234567` | Lowercase. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 
 **Download cleaned**
 
@@ -263,7 +248,7 @@ The `title` reason is `None`, `MaxRatioReached` or `MaxSeedTimeReached`.
 | Key | Example | Notes |
 | --- | --- | --- |
 | `instanceType` | `Sonarr` | Same values as strikes. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 | `item` | `Some Show S01E02` | |
 | `searchType` | `Proactive` | `Proactive` or `Replacement`. |
 | `searchReason` | `Missing` | `Missing`, `QualityCutoffNotMet`, `CustomFormatScoreBelowCutoff` or `Replacement`. |
@@ -280,7 +265,7 @@ The `title` reason is `None`, `MaxRatioReached` or `MaxSeedTimeReached`.
 | `item` | `Some Show S01E02` | |
 | `grabbed` | `Some.Show.S01E02.1080p.WEB-DL, Some.Show.S01E02.720p.HDTV` | Grabbed releases, joined with `, `. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 
 **Seeker cycle completed**
 
@@ -293,7 +278,7 @@ The `title` reason is `None`, `MaxRatioReached` or `MaxSeedTimeReached`.
 | --- | --- | --- |
 | `instance` | `Sonarr 4K` | The instance name. |
 | `instanceType` | `Sonarr` | Same values as strikes. |
-| `url` | `http://sonarr:8989/` | The arr instance. |
+| `url` | `http://sonarr:8989/` | The *arr instance. |
 | `duration` | `2d 5h` | How long the cycle took. `<days>d <hours>h` from one day up, `<hours>h <minutes>m` below. |
 | `searched` | `120` | Searches the cycle triggered. |
 | `grabbed` | `14` | Searches that grabbed a release. |
@@ -374,6 +359,4 @@ See [Arr Unreachable](./index.mdx#arr-unreachable) and [Download Client Unreacha
 
 </ConfigSection>
 
-</div>
 
-</div>
