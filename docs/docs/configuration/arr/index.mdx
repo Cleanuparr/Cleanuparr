@@ -6,7 +6,7 @@ import { ConfigSection } from '@site/src/components/documentation';
 
 # Arr Applications
 
-Configure connections to your *arr applications (Sonarr, Radarr, Lidarr, Readarr, Chaptarr, Whisparr, Sportarr) and to LazyLibrarian. Each application type has its own configuration page where you can manage multiple instances.
+Configure connections to your *arr applications (Sonarr, Radarr, Lidarr, Readarr, Chaptarr, Whisparr, Sportarr) and to LazyLibrarian. Each type has its own page for multiple instances.
 
 
 
@@ -18,14 +18,14 @@ Configure connections to your *arr applications (Sonarr, Radarr, Lidarr, Readarr
   title="Enabled"
 >
 
-Controls whether this *arr instance is active and will be monitored by Cleanuparr.
+Enables this *arr instance for Cleanuparr operations.
 
-**When Enabled**:
-- Queue will be monitored for failed imports, stalled, and slow downloads.
-- Strikes will be tracked and items removed when limits are reached.
+When enabled:
+- Cleanuparr monitors the queue for failed imports, stalled and slow downloads.
+- Cleanuparr tracks strikes and removes items when limits are reached.
 
-**When Disabled**:
-- Instance will be ignored by all Cleanuparr operations.
+When disabled:
+- Cleanuparr ignores the instance in all operations.
 
 </ConfigSection>
 
@@ -33,7 +33,7 @@ Controls whether this *arr instance is active and will be monitored by Cleanupar
   title="Instance Name"
 >
 
-A descriptive name to identify this *arr instance in the Cleanuparr interface.
+This name identifies the instance in the UI.
 
 </ConfigSection>
 
@@ -41,11 +41,11 @@ A descriptive name to identify this *arr instance in the Cleanuparr interface.
   title="URL"
 >
 
-The internal URL to access your *arr application's API.
+Internal URL of the *arr application API.
 
-**Format**: `protocol://hostname:port`
+Format: `protocol://hostname:port`
 
-**Examples**:
+Examples:
 - `http://localhost:8989` (local Sonarr)
 - `http://sonarr:8989` (Docker container name)
 - `https://sonarr.mydomain.com` (reverse proxy with SSL)
@@ -58,18 +58,18 @@ Do not include `user:password@` in the URL. Use the API key instead.
   title="External URL"
 >
 
-Optional external URL used in notification messages instead of the internal URL. This is useful for Docker users where internal container URLs (e.g., `http://sonarr:8989`) are not reachable from outside the Docker network.
+URL used in notifications instead of the internal URL. Set it when internal container URLs (for example `http://sonarr:8989`) are not reachable from your browser, such as in Docker.
 
-**When to Use**:
-- Running Cleanuparr in Docker with internal container networking.
+Use it when:
+- Cleanuparr runs in Docker with internal container networking.
 - Notification links need to be clickable from your browser or phone.
-- Internal URLs differ from externally-accessible URLs.
+- Internal URLs differ from externally accessible URLs.
 
-**Examples**:
+Examples:
 - `https://sonarr.mydomain.com`
 - `http://192.168.1.100:8989`
 
-If not set, the internal URL will be used in notifications.
+When empty, notifications use the internal URL.
 
 Do not include `user:password@` in the URL.
 
@@ -79,7 +79,7 @@ Do not include `user:password@` in the URL.
   title="API Key"
 >
 
-The API key for authenticating with your *arr application. You can find this in your *arr application under **Settings > General > Security > API Key**.
+API key that authenticates with the *arr application. Find it under **Settings > General > Security > API Key** in the *arr application.
 
 </ConfigSection>
 
@@ -87,7 +87,7 @@ The API key for authenticating with your *arr application. You can find this in 
   title="API Version"
 >
 
-The API version for this *arr application. Select the version that matches your installed version:
+API version of the *arr application. Select the version that matches the installed version:
 
 - **Sonarr**: v4
 - **Radarr**: v6
@@ -112,9 +112,9 @@ The API version for this *arr application. Select the version that matches your 
 
 Per-app override of the Queue Cleaner's [Failed Import Max Strikes](../queue-cleaner#failed-import-max-strikes) setting.
 
-- **Off**: this app uses the Queue Cleaner's global value.
-- **On, 0**: failed import strikes are disabled for this app.
-- **On, 3 or higher**: this app uses its own max strikes value instead of the global one.
+- **Off**: This app uses the Queue Cleaner's global value.
+- **On, 0**: Failed import strikes are disabled for this app.
+- **On, 3 or higher**: This app uses its own max strikes value instead of the global one.
 
 </ConfigSection>
 
@@ -122,7 +122,7 @@ Per-app override of the Queue Cleaner's [Failed Import Max Strikes](../queue-cle
 
 ## LazyLibrarian
 
-LazyLibrarian is not an *arr application. It has its own API, so Cleanuparr treats it as a separate integration. Most settings work the same, with the differences below.
+LazyLibrarian is not an *arr application. It has its own API, so Cleanuparr treats it as a separate integration. Most settings work the same. The differences are below.
 
 ### The API key must not be read only
 
