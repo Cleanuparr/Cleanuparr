@@ -9,7 +9,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
 {
     private readonly ILogger<WindowsHardLinkFileService> _logger;
     private readonly ConcurrentDictionary<ulong, (int Count, ConcurrentBag<string> Files)> _fileIndexCounts = new();
-    private readonly ConcurrentDictionary<string, byte> _processedPaths = new();
+    private readonly ConcurrentDictionary<string, byte> _processedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public WindowsHardLinkFileService(ILogger<WindowsHardLinkFileService> logger)
     {
