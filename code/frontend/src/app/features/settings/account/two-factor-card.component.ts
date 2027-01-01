@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { createRetryCountdown, reportFailedAttempt } from '@shared/utils/retry-countdown';
 import { CardComponent, InputComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { QRCodeComponent } from 'angularx-qrcode';
@@ -22,6 +22,9 @@ export class TwoFactorCardComponent {
   private readonly confirmService = inject(ConfirmService);
 
   readonly enabled = input(false);
+
+  // The parent reload can be slow or fail after a change
+  readonly active = linkedSignal(() => this.enabled());
 
   /** Emitted after 2FA is enabled or disabled so the parent can reload account info. */
   readonly changed = output<void>();
@@ -112,6 +115,7 @@ export class TwoFactorCardComponent {
     this.enabling2fa.set(true);
     this.api.verifyEnable2fa(this.enableVerificationCode().trim()).subscribe({
       next: () => {
+        this.active.set(true);
         this.toast.success('Two-factor authentication enabled. Save your recovery codes before dismissing them!');
         this.enableSetup.set(false);
         this.enablePassword.set('');
@@ -149,6 +153,7 @@ export class TwoFactorCardComponent {
     this.disabling2fa.set(true);
     this.api.disable2fa(this.twoFaPassword(), this.twoFaCode().trim()).subscribe({
       next: () => {
+        this.active.set(false);
         this.toast.success('Two-factor authentication disabled');
         this.twoFaPassword.set('');
         this.twoFaCode.set('');

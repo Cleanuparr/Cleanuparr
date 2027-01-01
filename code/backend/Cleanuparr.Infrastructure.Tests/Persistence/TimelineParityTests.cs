@@ -37,7 +37,7 @@ public class TimelineParityTests
                 .WithImage("postgres:17")
                 .Build();
 
-            await postgresContainer.StartAsync();
+            await postgresContainer.StartWithRetryAsync();
         }
         catch (DockerUnavailableException exception)
         {

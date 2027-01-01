@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, linkedSignal, untracked, OnInit } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, required, FormField } from '@angular/forms/signals';
 import { ActivatedRoute } from '@angular/router';
@@ -9,7 +9,7 @@ import {
   EmptyStateComponent, LoadingStateComponent,
 } from '@ui';
 import { forkJoin } from 'rxjs';
-import { AccountApi } from '@core/api/account.api';
+import { AccountApi, AccountInfo } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { AuthService } from '@core/auth/auth.service';
@@ -60,8 +60,13 @@ export class AccountSettingsComponent implements OnInit {
   });
 
   readonly loader = new DeferredLoader();
-  readonly loadError = computed(() => !!this.accountResource.error());
-  readonly account = computed(() => this.accountResource.hasValue() ? this.accountResource.value()[0] : null);
+  // The cards hold unsaved input and new recovery codes, so a failed reload must not remove them.
+  readonly account = linkedSignal<AccountInfo | null, AccountInfo | null>({
+    source: () => this.accountResource.hasValue() ? this.accountResource.value()[0] : null,
+    computation: (loaded, previous) => loaded ?? previous?.value ?? null,
+  }).asReadonly();
+  readonly loadError = computed(() => !!this.accountResource.error() && !this.account());
+  private oidcLoaded = false;
 
   // OIDC
   private readonly oidcModel = signal<OidcFormModel>({
@@ -100,9 +105,11 @@ export class AccountSettingsComponent implements OnInit {
 
     effect(() => {
       const data = this.accountResource.hasValue() ? this.accountResource.value() : undefined;
-      if (!data) {
+      // A reload follows a 2FA or Plex change, neither of which touches the OIDC settings.
+      if (!data || this.oidcLoaded) {
         return;
       }
+      this.oidcLoaded = true;
       const oidc = data[1];
       untracked(() => {
         this.oidcModel.set({

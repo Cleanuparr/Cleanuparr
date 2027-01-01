@@ -233,7 +233,7 @@ public sealed class SearchCommandRetryIntegrationTests
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
         factory.RegisterRetryClient(
             Constants.HttpClientWithRetryName,
-            timeout: 5,
+            timeout: 30,
             new RetryConfig { MaxRetries = 1, ExcludeUnauthorized = true },
             CertificateValidationType.Enabled,
             sendUserAgent: false);

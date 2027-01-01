@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { fillPasswordPrompt, loginAndGotoSettings, textInput } from '../helpers/ui';
+import { ensureToggle, fillPasswordPrompt, loginAndGotoSettings, textInput, toggle } from '../helpers/ui';
+import { CleanuparrApi } from '../helpers/api';
+import { runCleanup } from '../helpers/download-cleaner';
+import { generateTotpCode } from '../helpers/totp';
 import { TEST_CONFIG } from '../helpers/test-config';
 
 // Behavior-parity spec for the non-OIDC Account settings sections.
@@ -96,6 +99,53 @@ test.describe('Account Settings UI', () => {
 
     await textInput(card, 'Password').fill('a-password');
     await expect(enableBtn).toBeEnabled();
+  });
+
+  test('enabling 2FA keeps the recovery codes and unsaved OIDC edits on screen', async ({ page }, testInfo) => {
+    await loginAndGotoSettings(page, 'account');
+    const card = page.locator('app-card').filter({ hasText: 'Two-Factor Authentication' });
+    const oidc = page.locator('app-card').filter({ hasText: 'OIDC / SSO' });
+    await ensureToggle(toggle(oidc, 'Enable OIDC'), true);
+    await textInput(oidc, 'Provider Name').fill('Unsaved provider');
+
+    await textInput(card, 'Password').fill(TEST_CONFIG.adminPassword);
+    await card.getByRole('button', { name: 'Enable 2FA' }).click();
+    await expect(card.locator('.recovery-code').first()).toBeVisible();
+    const codes = await card.locator('.recovery-code').allTextContents();
+    await card.getByText("Can't scan? Enter manually").click();
+    const secret = (await card.locator('.qr-secret').textContent())!.trim();
+
+    try {
+      await textInput(card, 'Verification Code').fill(generateTotpCode(secret));
+      const reloads = ['/api/account', '/api/account/oidc'].map((path) =>
+        page.waitForResponse((r) => r.url().endsWith(path) && r.request().method() === 'GET'),
+      );
+      const [, ...responses] = await Promise.all([
+        card.getByRole('button', { name: 'Verify & Enable 2FA' }).click(),
+        ...reloads,
+      ]);
+      for (const response of responses) {
+        expect(response.ok()).toBe(true);
+        await response.finished();
+      }
+      // Two frames give Angular time to render the reloaded data.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await expect(card.getByText('Active', { exact: true })).toBeVisible();
+      expect(await card.locator('.recovery-code').allTextContents()).toEqual(codes);
+      await expect(textInput(oidc, 'Provider Name')).toHaveValue('Unsaved provider');
+    } finally {
+      await runCleanup(testInfo, [async () => {
+        const token = await page.evaluate(() => localStorage.getItem('access_token'));
+        const { account } = new CleanuparrApi({ token: token! });
+        const current = await account.get();
+        expect(current.ok).toBe(true);
+        if (!(await current.json()).twoFactorEnabled) {
+          return;
+        }
+        const disabled = await account.disable2fa(TEST_CONFIG.adminPassword, codes[0].trim());
+        expect(disabled.ok).toBe(true);
+      }]);
+    }
   });
 
   test('Plex integration offers linking when not linked', async ({ page }) => {

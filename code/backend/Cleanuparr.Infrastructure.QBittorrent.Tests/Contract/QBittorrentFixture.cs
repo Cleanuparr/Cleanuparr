@@ -1,4 +1,5 @@
 using System.Net;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using QBittorrent.Client;
@@ -52,7 +53,7 @@ public abstract class QBittorrentFixture : IAsyncLifetime
                     .ForStatusCodeMatching(_ => true)))
                 .Build();
 
-            await _container.StartAsync();
+            await _container.StartWithRetryAsync();
         }
         catch (Exception exception)
         {

@@ -63,6 +63,8 @@ describe('AccountSettingsComponent', () => {
     loadFails?: boolean;
     pendingLoad?: boolean;
     account?: AccountInfo;
+    reload?: Observable<AccountInfo>;
+    recoveryCodes?: string[];
     saveFails?: boolean;
     saveError?: ApiError;
     linkError?: ApiError;
@@ -92,6 +94,9 @@ describe('AccountSettingsComponent', () => {
               if (options.loadFails) {
                 return throwError(() => new Error('boom'));
               }
+              if (options.reload && infoCalls > 1) {
+                return options.reload;
+              }
               return options.pendingLoad ? pendingInfo : of(options.account ?? ACCOUNT);
             },
             getOidcConfig: () => of(options.oidc ?? OIDC),
@@ -113,7 +118,8 @@ describe('AccountSettingsComponent', () => {
             regenerateApiKey: () => of({ apiKey: 'fresh-key-9999' }),
             changePassword: () => of(undefined),
             changeUsername: () => of(undefined),
-            enable2fa: () => of({ secret: 's', qrCodeUri: 'otpauth://x', recoveryCodes: [] }),
+            enable2fa: () =>
+              of({ secret: 's', qrCodeUri: 'otpauth://x', recoveryCodes: options.recoveryCodes ?? [] }),
             verifyEnable2fa: () => of(undefined),
             disable2fa: () => of(undefined),
             regenerate2fa: () => of({ secret: 's', qrCodeUri: 'otpauth://x', recoveryCodes: [] }),
@@ -187,6 +193,22 @@ describe('AccountSettingsComponent', () => {
     return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.btn')).find(
       (candidate) => candidate.textContent!.trim() === label,
     )!;
+  }
+
+  function type(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function enableTwoFactor(fixture: ComponentFixture<AccountSettingsComponent>): void {
+    type(fixture.nativeElement.querySelector('input[placeholder="Enter your password to enable 2FA"]'), 'my-password');
+    fixture.detectChanges();
+    button(fixture, 'Enable 2FA').click();
+    fixture.detectChanges();
+    type(fixture.nativeElement.querySelector('input[placeholder="Enter 6-digit code from your app"]'), '123456');
+    fixture.detectChanges();
+    button(fixture, 'Verify & Enable 2FA').click();
+    fixture.detectChanges();
   }
 
   function toggle(fixture: ComponentFixture<AccountSettingsComponent>, label: string): HTMLButtonElement {
@@ -283,6 +305,64 @@ describe('AccountSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(infoCalls()).toBe(2);
+  });
+
+  it('keeps the new recovery codes on screen while the account reloads and after it', async () => {
+    vi.useFakeTimers();
+    const reload = new Subject<AccountInfo>();
+    const { fixture } = setup({
+      account: { ...ACCOUNT, twoFactorEnabled: false },
+      reload,
+      recoveryCodes: ['aaaa-1111', 'bbbb-2222'],
+    });
+
+    enableTwoFactor(fixture);
+    vi.advanceTimersByTime(200);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('aaaa-1111');
+    expect(fixture.nativeElement.querySelector('app-loading-state')).toBeNull();
+
+    reload.next({ ...ACCOUNT, twoFactorEnabled: true });
+    reload.complete();
+    vi.useRealTimers();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('aaaa-1111');
+    expect(fixture.nativeElement.textContent).toContain('bbbb-2222');
+    expect(fixture.nativeElement.querySelector('.status-value--active')).not.toBeNull();
+  });
+
+  it('keeps the new recovery codes on screen when the account reload fails', async () => {
+    const { fixture, toasts } = setup({
+      account: { ...ACCOUNT, twoFactorEnabled: false },
+      reload: throwError(() => new Error('boom')),
+      recoveryCodes: ['aaaa-1111'],
+    });
+
+    enableTwoFactor(fixture);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('aaaa-1111');
+    expect(toasts).toContain('error:Failed to load account information: boom');
+  });
+
+  it('keeps unsaved OIDC edits when a card reloads the account', async () => {
+    const { fixture, infoCalls } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    const card = fixture.debugElement.query(By.directive(PlexIntegrationCardComponent));
+    (card.componentInstance as PlexIntegrationCardComponent).changed.emit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(infoCalls()).toBe(2);
+    expect(labelledInput(fixture, 'Client ID')!.value).toBe('edited-client');
   });
 
   it('hides the OIDC fields until OIDC is switched on', () => {

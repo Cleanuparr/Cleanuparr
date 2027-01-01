@@ -1,6 +1,7 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Events;
 using Cleanuparr.Infrastructure.Features.DryRun;
+using Cleanuparr.Infrastructure.Tests.TestHelpers;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.State;
 using Cleanuparr.Persistence.Providers;
@@ -31,7 +32,7 @@ public class EventCleanupPostgresTests
                 .WithImage("postgres:17")
                 .Build();
 
-            await container.StartAsync();
+            await container.StartWithRetryAsync();
         }
         catch (DockerUnavailableException exception)
         {
