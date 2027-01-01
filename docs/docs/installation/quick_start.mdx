@@ -7,12 +7,9 @@ import { Note } from '@site/src/components/documentation';
 # Quick Start
 
 
-The fastest way to get started with Cleanuparr:
-
-
 <SectionTitle>Docker (Recommended)</SectionTitle>
 
-**Option 1: Docker Run**
+Option 1: docker run
 ```bash
 docker run -d --name cleanuparr \
   --restart unless-stopped \
@@ -27,7 +24,7 @@ docker run -d --name cleanuparr \
   ghcr.io/cleanuparr/cleanuparr:latest
 ```
 
-**Option 2: Docker Compose**
+Option 2: Docker Compose
 ```yaml
 services:
   cleanuparr:
@@ -53,7 +50,7 @@ services:
 
 - **Web Interface**: `http://localhost:[PORT][BASE_PATH]` (default: `http://localhost:11011`)
 - Configure your download clients and *arr applications
-- Refer to the [Configuration](/docs/category/configuration) section for detailed setup instructions
+- See [Configuration](/docs/category/configuration) for the remaining setup
 
 
 <Note>

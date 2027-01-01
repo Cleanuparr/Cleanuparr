@@ -6,7 +6,7 @@ import { Note, Important } from '@site/src/components/documentation';
 
 # Versioning
 
-Learn how Cleanuparr's version numbers work and what they mean when it's time to upgrade.
+Cleanuparr's version numbers show what a release can change.
 
 
 <Important>
@@ -24,14 +24,14 @@ Versions look like `2.10.3`.
 | Minor | 2.**10**.3 | A breaking release. Upgrading may require manual action or prevent you from rolling back afterward. |
 | Patch | 2.10.**3** | Everything else: bug fixes and new features that are backwards compatible. |
 
-Although a [backup](/docs/installation/database#backup-and-restore) is always recommended when updating, be sure to create a backup at least before updating to a new minor version.
+Create a [backup](/docs/installation/database#backup-and-restore) for every update, and always before updating to a new minor version.
 
 
 
 <SectionTitle>Choosing an image tag</SectionTitle>
 
 <Note>
-Although this guide describes the Docker tags, non-Docker users can follow the same guide for the other installation methods' versioning.
+The same tags apply to non-Docker installation methods.
 </Note>
 
 Every release publishes several Docker tags that all point to the same image:
@@ -59,7 +59,7 @@ Pinning a minor version also means you won't receive future minor releases autom
 A release is considered breaking if upgrading requires manual action, or if you can no longer safely roll back to your previous version.
 
 <Important>
-Breaking changes come in different forms, but the most common is a database change (for example, changing the data type of a column) that prevents you from simply downgrading to an earlier version.
+Breaking changes come in different forms, but the most common is a database change (for example, changing the data type of a column) that prevents downgrading to an earlier version.
 
 **Always back up your configuration and/or database before upgrading.**
 </Important>
