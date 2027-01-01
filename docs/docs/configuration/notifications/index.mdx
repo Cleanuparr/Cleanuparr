@@ -50,7 +50,7 @@ This name identifies the provider in the UI and logs.
   icon="x"
 >
 
-A download receives a strike because it failed to import.
+Sent when a download receives a strike because it failed to import.
 
 </ConfigSection>
 
@@ -59,7 +59,7 @@ A download receives a strike because it failed to import.
   icon="player-pause"
 >
 
-A download receives a strike because it is stalled.
+Sent when a download receives a strike because it is stalled.
 
 </ConfigSection>
 
@@ -68,7 +68,7 @@ A download receives a strike because it is stalled.
   icon="gauge"
 >
 
-A download receives a strike for slow speed.
+Sent when a download receives a strike for slow speed.
 
 </ConfigSection>
 
@@ -77,7 +77,7 @@ A download receives a strike for slow speed.
   icon="trash"
 >
 
-A download is removed from an *arr queue.
+Sent when a download is removed from an *arr queue.
 
 </ConfigSection>
 
@@ -86,7 +86,7 @@ A download is removed from an *arr queue.
   icon="sparkles"
 >
 
-Download Cleaner removes a completed download.
+Sent when Download Cleaner removes a completed download.
 
 </ConfigSection>
 
@@ -95,7 +95,7 @@ Download Cleaner removes a completed download.
   icon="player-pause"
 >
 
-Download Cleaner stops a completed download.
+Sent when Download Cleaner stops a completed download.
 
 The torrent stays in the download client and its files stay on disk.
 
@@ -106,7 +106,7 @@ The torrent stays in the download client and its files stay on disk.
   icon="tag"
 >
 
-Download Cleaner changes a download's category.
+Sent when Download Cleaner changes a download's category.
 
 </ConfigSection>
 
@@ -115,7 +115,7 @@ Download Cleaner changes a download's category.
   icon="folder-symlink"
 >
 
-Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
+Sent when Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
 
 You get one notification per entry.
 The first scan can move many entries at once.
@@ -127,7 +127,7 @@ The first scan can move many entries at once.
   icon="trash"
 >
 
-Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
+Sent when Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
 
 </ConfigSection>
 
@@ -136,7 +136,7 @@ Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orpha
   icon="link-off"
 >
 
-The health check, which runs every 5 minutes, cannot reach an enabled media manager.
+Sent when the health check, which runs every 5 minutes, cannot reach an enabled media manager.
 
 You get a second notification when the media manager recovers.
 
@@ -149,7 +149,7 @@ Fields: name, type, error and last checked.
   icon="link-off"
 >
 
-The health check, which runs every 5 minutes, cannot reach an enabled download client.
+Sent when the health check, which runs every 5 minutes, cannot reach an enabled download client.
 
 You get a second notification when the download client recovers.
 
@@ -162,7 +162,7 @@ Fields: name, type, error and last checked.
   icon="bell"
 >
 
-A newer Cleanuparr version is released.
+Sent when a newer Cleanuparr version is released.
 
 Requires [Status Check](../general#status-check) to be enabled.
 You get one notification per new version.
@@ -176,7 +176,7 @@ Fields: current version, latest version and release URL.
   icon="sparkles"
 >
 
-Cleanuparr starts for the first time on a new version.
+Sent when Cleanuparr starts for the first time on a new version.
 
 Fields: previous version and current version.
 
@@ -187,7 +187,7 @@ Fields: previous version and current version.
   icon="search"
 >
 
-The Seeker triggers a search for a missing or removed item.
+Sent when the Seeker triggers a search for a missing or removed item.
 
 </ConfigSection>
 
@@ -196,7 +196,7 @@ The Seeker triggers a search for a missing or removed item.
   icon="inbox"
 >
 
-A search grabs downloads and queues them.
+Sent when a search grabs downloads and queues them.
 
 </ConfigSection>
 
@@ -205,7 +205,7 @@ A search grabs downloads and queues them.
   icon="check"
 >
 
-The Queue Cleaner makes the *arr import a download it had blocked instead of striking it. Cleanuparr sends this once, after the download leaves the *arr queue.
+Sent when the Queue Cleaner made the *arr import a download it had blocked, instead of striking it. You get it once, after the download leaves the *arr queue.
 See [Force Import](../queue-cleaner#failed-import-force-import).
 
 </ConfigSection>
@@ -215,7 +215,7 @@ See [Force Import](../queue-cleaner#failed-import-force-import).
   icon="alert-triangle"
 >
 
-A download receives a strike because it reported an error.
+Sent when a download receives a strike because it reported an error.
 
 Errored strikes are not sent under Stalled Strike. This event is off by default, so existing providers keep receiving the same notifications they did before unless you turn it on.
 
@@ -226,7 +226,7 @@ Errored strikes are not sent under Stalled Strike. This event is off by default,
   icon="radar"
 >
 
-The Seeker has searched every eligible item on an instance once. See [cycles](../seeker#proactive-search).
+Sent when the Seeker has searched every eligible item on an instance once. See [cycles](../seeker#proactive-search).
 
 The notification shows:
 - the instance

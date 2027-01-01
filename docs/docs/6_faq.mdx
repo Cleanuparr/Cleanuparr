@@ -18,7 +18,7 @@ import Image from '@theme/IdealImage';
 The name `Cleanuparr` reflects its purpose: to clean up your *arr applications. The `arr` suffix is a nod to the [Servarr](https://wiki.servarr.com/) ecosystem that it supports.
 Other names were already taken or I just didn't like them.
 
-It is pronounced "cleanuper", like "driver" for someone who drives. The correct spelling is `Cleanuparr`, not `CleanupArr` or `CleanUpArr`.
+It is pronounced "cleanuper": someone who cleans up, like a driver is someone who drives. The correct spelling is `Cleanuparr`, not `CleanupArr` or `CleanUpArr`.
 
 </ConfigSection>
 
@@ -104,9 +104,9 @@ The strike system prevents false positives by requiring multiple violations befo
 3. **Accumulation**: Each time the job runs and the problem persists, another strike is added.
 4. **Action**: When strikes reach the configured maximum (default: 3), the download is removed and blocked.
 
-Why it matters: A temporarily slow download due to network issues is not removed immediately. Only consistently problematic downloads are removed.
+A temporarily slow download due to network issues is not removed immediately. Only consistently problematic downloads are removed.
 
-Configuration: Adjust the maximum strikes per rule type in the <Link to="/docs/configuration/queue-cleaner">Queue Cleaner settings</Link>.
+You can adjust the maximum strikes per rule type in the <Link to="/docs/configuration/queue-cleaner">Queue Cleaner settings</Link>.
 
 </ConfigSection>
 
@@ -123,14 +123,14 @@ Dry run mode logs what Cleanuparr would do without doing it:
 - Searches are not triggered
 - Actions are logged as `[DRY RUN]`
 
-When to use it:
+Use it for:
 - Testing new configuration
 - Validating strike rules
 - Checking what would be affected by changes
 - Learning how Cleanuparr works
 - Before going live with aggressive rules
 
-How to enable: Go to Settings → General and turn on **Dry Run Mode**.
+To enable it, go to Settings → General and turn on **Dry Run Mode**.
 
 <Note>
 Always test configuration changes in dry run mode first, especially for critical production systems.

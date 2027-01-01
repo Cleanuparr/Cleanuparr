@@ -42,7 +42,7 @@ curl http://localhost:11011/health/ready
   title="/health/detailed - Detailed Status"
 >
 
-Detailed health status for monitoring and debugging. Returns a JSON body with the status of all components. Requires authentication. Checks every health check with timing and detailed status.
+Detailed health status for monitoring and debugging. Returns a JSON body with the status of all components. Requires authentication. The body lists every check with its duration and status.
 
 ```bash
 curl http://localhost:11011/health/detailed

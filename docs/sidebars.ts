@@ -35,7 +35,7 @@ const sidebars: SidebarsConfig = {
         slug: '/category/setup-scenarios',
         title: 'Setup scenarios',
         description:
-          'These scenarios show how to set up Cleanuparr with its download client and *arr applications.',
+          'Example setups for common problems.',
       },
       items: [
         'setup-scenarios/qbit-built-in',
@@ -52,7 +52,7 @@ const sidebars: SidebarsConfig = {
         slug: '/category/configuration',
         title: 'Configuration',
         description:
-          'This section documents every environment variable and setting.',
+          'Every settings page of the app, explained setting by setting.',
       },
       items: [
         'configuration/general/index',

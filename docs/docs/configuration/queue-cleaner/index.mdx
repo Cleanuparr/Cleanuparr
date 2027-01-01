@@ -221,7 +221,7 @@ Examples:
 
 With `Exclude` mode, failed imports containing these patterns are skipped and everything else is removed. With `Include` mode, only failed imports containing these patterns are removed and everything else is skipped.
 
-Patterns match any substring of the failed import messages and ignore case. Regex and wildcards do not apply. The messages appear in your *arr queue.
+Patterns match any substring of the failed import messages and ignore case. They do not support regex or wildcards. The messages appear in your *arr queue.
 
 <ClickableImage
   src={useBaseUrl('/img/failed_import_patterns.png')}
@@ -238,7 +238,7 @@ Sonarr and Radarr do not publish a list of these messages, so the lists below we
 <details>
 <summary>Known Sonarr messages</summary>
 
-Whole download (from [CompletedDownloadService.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
+**Whole download** (from [CompletedDownloadService.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
 
 - `Series title mismatch; automatic import is not possible. Check the download troubleshooting entry on the wiki for common causes.`
 - `Found matching series via grab history, but release was matched to series by ID. Automatic import is not possible. See the FAQ for details.`
@@ -249,7 +249,7 @@ Whole download (from [CompletedDownloadService.cs](https://github.com/Sonarr/Son
 - `Download doesn't contain intermediate path, Skipping.`
 - `[{0}] is not a valid local path. You may need a Remote Path Mapping. Check the download troubleshooting entry on the wiki for details.`
 
-Individual files (from [ImportDecisionMaker.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Sonarr/Sonarr/tree/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/Specifications)):
+**Individual files** (from [ImportDecisionMaker.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Sonarr/Sonarr/tree/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/Specifications)):
 
 - `Invalid season or episode`
 - `Partial season packs are not supported`
@@ -282,7 +282,7 @@ Individual files (from [ImportDecisionMaker.cs](https://github.com/Sonarr/Sonarr
 <details>
 <summary>Known Radarr messages</summary>
 
-Whole download (from [CompletedDownloadService.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
+**Whole download** (from [CompletedDownloadService.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
 
 - `Movie title mismatch, automatic import is not possible. Manual Import required.`
 - `Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.`
@@ -293,7 +293,7 @@ Whole download (from [CompletedDownloadService.cs](https://github.com/Radarr/Rad
 - `Download doesn't contain intermediate path, Skipping.`
 - `[{0}] is not a valid local path. You may need a Remote Path Mapping.`
 
-Individual files (from [ImportDecisionMaker.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/MediaFiles/MovieImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Radarr/Radarr/tree/develop/src/NzbDrone.Core/MediaFiles/MovieImport/Specifications)):
+**Individual files** (from [ImportDecisionMaker.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/MediaFiles/MovieImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Radarr/Radarr/tree/develop/src/NzbDrone.Core/MediaFiles/MovieImport/Specifications)):
 
 - `Invalid movie`
 - `Unable to parse file`
@@ -378,7 +378,7 @@ A block the *arr may still clear on its own has to survive two runs first.
 
 Cleanuparr asks the *arr to import, then waits for the answer.
 Each run spends at most one try, up to [Force Import Max Tries](#failed-import-force-import-max-tries).
-A busy *arr uses no try, and neither does an *arr Cleanuparr cannot reach.
+Waiting for a busy *arr does not count as a try, and neither does an *arr that Cleanuparr cannot reach.
 An *arr that answers with an error spends the try, so a download can never sit outside the strike path forever.
 Cleanuparr sends the notification after the download leaves the *arr queue and the *arr's history records the import.
 Only an import recorded after Cleanuparr asked counts, so an earlier import of the same download proves nothing.
@@ -541,7 +541,7 @@ Number of strikes before a download stuck in "Downloading Metadata" state is rem
 <SectionTitle>Slow Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Slow downloads download below a specified speed threshold. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
+  Slow downloads stay below a speed you set or take longer than a time you set. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
 </p>
 
 <Important>
