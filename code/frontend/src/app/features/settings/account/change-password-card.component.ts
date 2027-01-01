@@ -4,7 +4,7 @@ import { CardComponent, InputComponent, ButtonComponent, SpinnerComponent } from
 import { AccountApi } from '@core/api/account.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
-import { createRetryCountdown } from '@shared/utils/retry-countdown';
+import { createRetryCountdown, reportFailedAttempt } from '@shared/utils/retry-countdown';
 
 interface ChangePasswordFormModel {
   currentPassword: string;
@@ -78,19 +78,9 @@ export class ChangePasswordCardComponent {
         this.changingPassword.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(this.rateLimitMessage(err) ?? err.message);
+        this.toast.error(reportFailedAttempt(this.countdown, err));
         this.changingPassword.set(false);
       },
     });
-  }
-
-  private rateLimitMessage(err: unknown): string | null {
-    const retryAfter = (err as ApiError)?.retryAfterSeconds;
-    if (!retryAfter || retryAfter <= 0) {
-      return null;
-    }
-
-    this.countdown.start(retryAfter);
-    return `Too many failed attempts. Try again in ${retryAfter}s.`;
   }
 }

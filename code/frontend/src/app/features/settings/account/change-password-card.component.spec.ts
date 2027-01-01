@@ -5,7 +5,7 @@ import { ToastService } from '@core/services/toast.service';
 import { ChangePasswordCardComponent } from './change-password-card.component';
 
 describe('ChangePasswordCardComponent', () => {
-  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
+  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; wrongPasswordSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
     const toasts: string[] = [];
     const requests: ChangePasswordRequest[] = [];
     const pending = new Subject<void>();
@@ -17,9 +17,17 @@ describe('ChangePasswordCardComponent', () => {
           useValue: {
             changePassword: (request: ChangePasswordRequest) => {
               requests.push(request);
+              if (options.wrongPasswordSeconds) {
+                return throwError(() => ({
+                  message: 'Current password is incorrect',
+                  statusCode: 400,
+                  retryAfterSeconds: options.wrongPasswordSeconds,
+                }));
+              }
               if (options.rateLimitedSeconds) {
                 return throwError(() => ({
                   message: 'Account is locked',
+                  statusCode: 429,
                   retryAfterSeconds: options.rateLimitedSeconds,
                 }));
               }
@@ -190,6 +198,30 @@ describe('ChangePasswordCardComponent', () => {
     expect(fixture.componentInstance.passwordForm.newPassword().value()).toBe('');
     expect(fixture.componentInstance.passwordForm.confirmPassword().value()).toBe('');
     expect(submitButton(fixture).disabled).toBe(true);
+  });
+
+  it('reports a wrong current password and blocks the form until the wait ends', () => {
+    vi.useFakeTimers();
+
+    try {
+      const { fixture, toasts } = setup({ wrongPasswordSeconds: 2 });
+
+      fill(fixture, { current: 'wrong', next: 'Str0ng-passw0rd', confirm: 'Str0ng-passw0rd' });
+      submitButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(toasts).toEqual(['error:Current password is incorrect']);
+      expect(countdown(fixture)).toBe('Try again in 2s');
+      expect(submitButton(fixture).disabled).toBe(true);
+
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports the lockout and blocks the form until it expires', () => {

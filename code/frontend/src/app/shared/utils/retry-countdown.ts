@@ -1,4 +1,5 @@
 import { DestroyRef, Signal, signal } from '@angular/core';
+import { ApiError } from '@core/interceptors/error.interceptor';
 
 export interface RetryCountdown {
   /** Seconds left before another attempt is allowed. Zero when no lockout is running. */
@@ -43,4 +44,17 @@ export function createRetryCountdown(destroyRef: DestroyRef): RetryCountdown {
   };
 
   return { seconds: seconds.asReadonly(), start, stop };
+}
+
+/** Starts the wait a failed attempt asks for and returns the message to show. */
+export function reportFailedAttempt(countdown: RetryCountdown, err: ApiError): string {
+  const retryAfter = err.retryAfterSeconds ?? 0;
+  if (retryAfter <= 0) {
+    return err.message;
+  }
+
+  countdown.start(retryAfter);
+  return err.statusCode === 429
+    ? `Too many failed attempts. Try again in ${retryAfter}s.`
+    : err.message;
 }
