@@ -6,7 +6,7 @@ import { ConfigSection, Note, Important, Warning, styles } from '@site/src/compo
 
 # Download Cleaner
 
-The Download Cleaner automatically removes downloads from your download client after they have finished seeding according to configurable rules. This helps manage disk space and maintain optimal seeding ratios.
+The Download Cleaner removes downloads from the download client once they meet the configured seeding rules.
 
 
 <Important>
@@ -18,7 +18,7 @@ These settings need a download client to be configured.
   title="Enable Download Cleaner"
 >
 
-When enabled, the Download Cleaner will run according to the configured schedule to automatically clean completed downloads from your download client.
+Runs the Download Cleaner on its configured schedule to clean completed downloads from the download client.
 
 </ConfigSection>
 
@@ -27,8 +27,8 @@ When enabled, the Download Cleaner will run according to the configured schedule
 >
 
 Choose how to configure the Download Cleaner schedule:
-- **Basic**: Simple interval-based scheduling (every X minutes/hours/seconds)
-- **Advanced**: Full cron expression control for complex schedules
+- **Basic**: Runs at an interval in minutes, hours or seconds.
+- **Advanced**: Uses a cron expression.
 
 </ConfigSection>
 
@@ -38,7 +38,7 @@ Choose how to configure the Download Cleaner schedule:
 
 Enter a valid Quartz.NET cron expression to control when the Download Cleaner runs. The example above runs every hour.
 
-**Common Cron Examples:**
+Cron examples:
 - `0 0/5 * ? * * *` - Every 5 minutes
 - `0 0 * ? * * *` - Every hour
 - `0 0 */6 ? * * *` - Every 6 hours
@@ -49,17 +49,17 @@ Enter a valid Quartz.NET cron expression to control when the Download Cleaner ru
   title="Ignored Downloads"
 >
 
-Downloads matching these patterns will be ignored by Download Cleaner. Patterns can match any of these:
+The Download Cleaner ignores downloads matching these patterns. Patterns can match:
 - torrent hash
 - qBittorrent tag or category
 - Deluge label
 - Transmission category (last directory from the save location)
-- µTorrent label
+- uTorrent label
 - rTorrent label, or a single Flood tag when [Flood Tags](../download-client#flood-tags) is enabled
 - aMule category
 - torrent tracker domain
 
-**Examples:**
+Examples:
 ```
 fa800a7d7c443a2c3561d1f8f393c089036dade1
 tv-sonarr
@@ -74,7 +74,7 @@ mytracker.com
 <SectionTitle>Seeding Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Seeding rules define the cleanup criteria for downloads in your download client. Each rule specifies which downloads it applies to (by category, tracker, tags, and privacy type) and when they should be removed based on ratio and time limits. Rules are evaluated in priority order — the first matching rule wins.
+  Seeding rules define the cleanup criteria for downloads in your download client. Each rule sets which downloads it applies to (by category, tracker, tags and privacy type) and when they are removed (by ratio and time limits). Rules run in priority order. The first matching rule wins.
 </p>
 
 <Note>
@@ -82,7 +82,7 @@ aMule seeding rules apply to finished shared files, with the category taken from
 </Note>
 
 <Note>
-A download is cleaned when both `Max Ratio` and `Min Seed Time` are reached, OR when `Max Seed Time` is reached regardless of ratio. If `Min Seeders` is configured, the download is kept until that minimum seeder count is also met. If `Max Inactive Days` is configured, the download is kept until it has also been inactive for that many days.
+A download is cleaned when both `Max Ratio` and `Min Seed Time` are reached, or when `Max Seed Time` is reached regardless of ratio. If `Min Seeders` is configured, the download is kept until that minimum seeder count is also met. If `Max Inactive Days` is configured, the download is kept until it has also been inactive for that many days.
 </Note>
 
 <Important>
@@ -93,9 +93,9 @@ Both Max Ratio and Max Seed Time cannot be disabled (-1) at the same time. At le
   title="Rule Name"
 >
 
-A human-readable label for this seeding rule. This is a display name only and does not affect rule matching.
+A label for this seeding rule, shown in the UI. It does not affect rule matching.
 
-**Examples:**
+Examples:
 - `TV shows`
 - `Movies - private trackers`
 - `Music long seed`
@@ -110,7 +110,7 @@ One or more download client categories this rule applies to. A torrent matches i
 
 With [Flood Tags](../download-client#flood-tags) enabled on an rTorrent client, a category also matches any single Flood tag.
 
-**Examples:**
+Examples:
 - `tv-sonarr`
 - `radarr`
 - `lidarr`
@@ -121,11 +121,11 @@ With [Flood Tags](../download-client#flood-tags) enabled on an rTorrent client, 
   title="Tracker Patterns"
 >
 
-Tracker domain suffixes used to filter which torrents this rule applies to. A torrent matches if **any** of its tracker domains end with one of these patterns (case-insensitive). Leave empty to match torrents from any tracker.
+Tracker domain suffixes used to filter which torrents this rule applies to. A torrent matches if **any** of its tracker domains ends with one of these patterns (case-insensitive). Leave empty to match torrents from any tracker.
 
-**Examples:**
-- `tracker.example.com` — matches `https://tracker.example.com/announce`
-- `private.org` — matches any tracker whose domain ends with `private.org`
+Examples:
+- `tracker.example.com` matches `https://tracker.example.com/announce`
+- `private.org` matches any tracker whose domain ends with `private.org`
 
 </ConfigSection>
 
@@ -153,15 +153,15 @@ Supported by **qBittorrent** tags and **Transmission** labels.
   title="Privacy Type"
 >
 
-Controls which torrent types this rule applies to:
-- **Public**: Rule only applies to public torrents
-- **Private**: Rule only applies to private torrents
-- **Both**: Rule applies to all torrents (default)
+Which torrent types this rule applies to:
+- **Public**: Applies only to public torrents.
+- **Private**: Applies only to private torrents.
+- **Both**: Applies to all torrents (default).
 
 You can create multiple rules for the same category with different privacy types to apply different cleanup settings to public and private torrents.
 
 <Warning>
-Setting privacy type to `Private` or `Both` means private torrents matching this rule will be permanently deleted, potentially affecting your private tracker account by receiving H&R if the seeding requirements are not met.
+With `Private` or `Both`, private torrents matching this rule are permanently deleted, which can cause H&R on your private tracker if the seeding requirements are not met.
 </Warning>
 
 </ConfigSection>
@@ -200,7 +200,7 @@ When enabled, this acts as a deletion guard: downloads that have reached their r
 
 If the selected download client cannot report a seeder count for a download, the download is kept instead of being deleted.
 
-Supported by **qBittorrent**, **Deluge**, **Transmission**, and **µTorrent**.
+Supported by **qBittorrent**, **Deluge**, **Transmission** and **uTorrent**.
 
 </ConfigSection>
 
@@ -223,8 +223,8 @@ Supported by **qBittorrent** only.
 >
 
 What happens to a torrent once it meets the rule's cleanup conditions:
-- **Delete**: the torrent is removed from the download client.
-- **Stop**: the torrent is stopped in the download client and remains there.
+- **Delete**: The torrent is removed from the download client.
+- **Stop**: The torrent is stopped in the download client and remains there.
 
 **Delete Source Files** applies to **Delete** only.
 
@@ -234,7 +234,7 @@ What happens to a torrent once it meets the rule's cleanup conditions:
   title="Delete Source Files"
 >
 
-When enabled, the source files will be deleted from disk when the torrent is removed from the download client. When disabled, only the torrent entry is removed while preserving the underlying files.
+Deletes the source files from disk when the torrent is removed from the download client. When off, only the torrent entry is removed and the files stay on disk.
 
 </ConfigSection>
 
@@ -243,7 +243,7 @@ When enabled, the source files will be deleted from disk when the torrent is rem
 <SectionTitle>Orphaned Files</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  The Orphaned Files feature scans configured directories for files and directories no longer tracked by any active torrent and moves them to a dedicated orphaned directory. It runs as part of the Download Cleaner job and shares its schedule. Supported for all download clients: qBittorrent, Transmission, Deluge, rTorrent, uTorrent, and aMule. Cleanuparr skips entries when it lacks permission to reset their age.
+  The Orphaned Files feature scans configured directories for files and directories no longer tracked by any active torrent and moves them to a dedicated orphaned directory. It runs as part of the Download Cleaner job and shares its schedule. Supported for all download clients: qBittorrent, Transmission, Deluge, rTorrent, uTorrent, aMule and SABnzbd. Cleanuparr skips entries when it lacks permission to reset their age.
 </p>
 
 <p className={styles.sectionDescription}>
@@ -263,7 +263,7 @@ To decide what is orphaned, Cleanuparr compares the scan directories against the
 
 Glob patterns for file or directory names that should never be considered orphaned, even if no active torrent claims them. Matching is case-insensitive and applied to the entry name only, not the full path.
 
-**Examples:**
+Examples:
 ```
 *.nfo
 *.txt
@@ -281,13 +281,13 @@ Use `*` as a wildcard for any characters. For example, `*.nfo` matches any file 
   title="Min File Age"
 >
 
-Minimum age in hours a file or directory must have before it can be considered orphaned. This protects files that are actively being downloaded or have just finished — they may not yet be registered as a torrent save path.
+Minimum age in hours a file or directory must have before Cleanuparr considers it orphaned. This protects files still being downloaded or just finished, which may not yet be registered as a torrent save path.
 
 Files and folders created or changed later than one minute before the torrent lists start loading are never moved, even when this is set to `0`.
 
 Defaults to `24` hours. Set to `0` to disable the age check.
 
-**Example:** Set to `1` to skip any entry modified less than an hour ago.
+Example: Set to `1` to skip any entry modified less than an hour ago.
 
 </ConfigSection>
 
@@ -297,7 +297,7 @@ Defaults to `24` hours. Set to `0` to disable the age check.
 
 Number of hours after which entries in the Orphaned Directory are permanently deleted. Leave empty to keep orphaned files indefinitely.
 
-**Example:** Set to `720` to automatically purge orphaned files older than 30 days.
+Example: Set to `720` to automatically purge orphaned files older than 30 days.
 
 <Warning>
 Files deleted by this option are permanently removed from disk. Review the contents of your Orphaned Directory before enabling this setting.
@@ -317,26 +317,22 @@ Enable orphaned files scanning for this specific download client. The download c
   title="Scan Directories"
 >
 
-Absolute paths to scan for orphaned files for this download client. Each top-level entry inside these directories is checked against the save paths of all active torrents across all enabled clients. If no active torrent claims an entry, it is considered orphaned.
+Absolute paths to scan for orphaned files for this download client. Each top-level entry inside these directories is checked against the save paths of all active torrents across all enabled clients. If no active torrent claims an entry, it is considered orphaned. Each path must be accessible by Cleanuparr. If running in Docker, make sure to mount the directories accordingly.
 
-Cleanuparr never moves an entry that holds an active download. A scan directory set above your download folders keeps those folders, and nothing inside them gets cleaned.
+Cleanuparr never moves an entry that holds an active download. A scan directory set to a parent of your download folders keeps those folders, and nothing inside them gets cleaned.
 
-**Examples:**
+Examples:
 ```
 /data/downloads/completed
 /data/downloads/cross-seed
 ```
 
 <Important>
-Each path must be accessible by Cleanuparr. If running in Docker, make sure to mount the directories accordingly.
-</Important>
-
-<Important>
 Scan directories must not overlap (be equal to, a parent of, or a subdirectory of) the scan directories or orphaned directory of any other download client. Cleanuparr enforces this at save time to prevent cross-client false positives.
 </Important>
 
 <Important>
-or SABnzbd, set the scan directory to the **Completed Download Folder** configured under SABnzbd's Folders settings. Cleanuparr skips SABnzbd's completed and temporary download folders, so setting the scan directory to a parent folder won't clean anything.
+For SABnzbd, set the scan directory to the **Completed Download Folder** configured under SABnzbd's Folders settings. Cleanuparr skips SABnzbd's completed and temporary download folders, so setting the scan directory to a parent folder won't clean anything.
 </Important>
 
 </ConfigSection>
@@ -347,7 +343,7 @@ or SABnzbd, set the scan directory to the **Completed Download Folder** configur
 
 The directory where orphaned files and directories are moved for this download client. Required when the orphaned files cleanup is enabled.
 
-**Example:**
+Example:
 ```
 /data/downloads/orphaned
 ```
@@ -363,7 +359,7 @@ The orphaned directory itself is never scanned for orphans. If the destination a
 <SectionTitle>Unlinked Download Settings</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Settings for managing downloads that no longer have hardlinks to media files (indicating they may no longer be needed by the *arr applications).
+  Settings for downloads that no longer have hardlinks to media files, which usually means no *arr application needs them.
 </p>
 
 <Note>
@@ -374,10 +370,10 @@ To check hardlinks, Cleanuparr must be able to read the files on disk. If the do
   title="Enable Unlinked Download Handling"
 >
 
-Enable management of downloads that have no hardlinks remaining. This helps identify downloads that are no longer needed by your *arr applications.
+Processes downloads that no longer have hardlinks to media files. This identifies downloads your *arr applications no longer need.
 
 <Important>
-If you are using Docker, make sure to mount the downloads directory the same way it is mounted for the download client. If your download client's download directory is `/downloads`, it should be the same for Cleanuparr.
+If you use Docker, mount the downloads directory the same way as for the download client. If your download client's download directory is `/downloads`, use the same path for Cleanuparr.
 </Important>
 
 </ConfigSection>
@@ -394,7 +390,7 @@ Category to move unlinked downloads to. You must create a seeding rule for this 
   title="Use Tag"
 >
 
-When enabled, marks unlinked downloads with a tag instead of changing their category, preserving the original category. Supported by **qBittorrent** (tags) and **Transmission** (labels); not available for other clients. **rTorrent** with [Flood Tags](../download-client#flood-tags) enabled always adds a tag.
+Marks unlinked downloads with a tag instead of changing their category, which preserves the original category. Supported by **qBittorrent** (tags) and **Transmission** (labels). Other clients do not support it. **rTorrent** with [Flood Tags](../download-client#flood-tags) enabled always adds a tag.
 
 </ConfigSection>
 
@@ -413,7 +409,7 @@ Applies only while **Enable Unlinked Download Handling** is on. Skipped download
   title="Ignored Root Directory"
 >
 
-Root directories to ignore when checking for unlinked downloads. Multiple paths can be added. Useful for cross-seed setups where you want to ignore hardlinks (even though a movie is not in Radarr anymore, it can have hardlinks from cross-seed).
+Root directories to ignore when checking for unlinked downloads. Multiple paths can be added. Useful for cross-seed setups: a movie no longer in Radarr can still have hardlinks from cross-seed.
 
 ```
 /data
@@ -432,7 +428,7 @@ For the example above, the ignored root directory should be set to `/data/downlo
   title="Unlinked Categories"
 >
 
-Categories to check for unlinked downloads. Only downloads in these categories will be checked for missing hardlinks.
+Categories to check for unlinked downloads. Only downloads in these categories are checked for missing hardlinks.
 
 </ConfigSection>
 
@@ -447,8 +443,8 @@ Categories to check for unlinked downloads. Only downloads in these categories w
 <Note>
 Cleanuparr strikes a torrent on a run for either of two reasons:
 
-1. **The client reports no seeders**: a count of `0`, or no count at all. Supported on **qBittorrent**, **Transmission**, **Deluge** and **µTorrent**. Not **rTorrent**, which reports no seeder count.
-2. **A tracker reports the torrent as no longer registered**, while the client still shows seeders. Supported on **qBittorrent** and **Transmission** only, the two clients that expose per-tracker state and messages. **Deluge** and **µTorrent** expose no usable per-tracker signal, so they rely on the first reason alone.
+1. **The client reports no seeders**: a count of `0`, or no count at all. Supported on **qBittorrent**, **Transmission**, **Deluge** and **uTorrent**. Not **rTorrent**, which reports no seeder count.
+2. **A tracker reports the torrent as no longer registered**, while the client still shows seeders. Supported on **qBittorrent** and **Transmission** only, the two clients that expose per-tracker state and messages. **Deluge** and **uTorrent** expose no usable per-tracker signal, so they rely on the first reason alone.
 
 On **qBittorrent** with **Ignore Seeders** enabled, only the second reason applies.
 
