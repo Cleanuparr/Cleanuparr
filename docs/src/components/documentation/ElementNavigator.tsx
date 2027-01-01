@@ -24,7 +24,7 @@ export default function ElementNavigator() {
         const target =
           (element.closest(`.${styles.configSection}`) as HTMLElement | null) ?? element;
 
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         target.classList.add(styles.highlighted);
         highlightTimer = setTimeout(() => {
           target.classList.remove(styles.highlighted);
