@@ -45,7 +45,7 @@ If the *arr cannot be reached or answers with a temporary error, the replacement
 <SectionTitle>Proactive Search</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Proactive search finds missing items and quality upgrades across the library. Each run processes one item per selected instance to keep indexer load predictable.
+  Proactive search finds missing items and quality upgrades across the library and searches for them in the matching *arr application. Each run processes one item per selected instance, picked by the selection strategy, to keep indexer load predictable.
 </p>
 
 Proactive search operates in cycles. Seeker tracks which items have been searched in the current cycle. Once every eligible item in an instance has been searched, the cycle completes and the next one starts after the minimum cycle time.
@@ -71,14 +71,6 @@ Seeker reads the Missing and Cutoff Unmet lists of each *arr instance. Proactive
 Seeker skips postponed and cancelled Sportarr events. Sportarr also runs its own backlog search every 6 hours for leagues that have it enabled, so turn one of the two off to avoid searching twice.
 
 Seeker skips items that are not released yet. By default, a movie still in cinemas waits until Radarr marks it as released.
-
-<ConfigSection
-  title="Proactive Search"
->
-
-Periodically searches for missing items and quality upgrades across your library. Each run selects one item according to the configured selection strategy and triggers a search in the corresponding *arr application.
-
-</ConfigSection>
 
 <ConfigSection
   title="Enable Missing Search"
