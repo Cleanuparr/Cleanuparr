@@ -25,6 +25,7 @@ const REFRESH_TOKEN_KEY = 'refresh_token';
 const THEME_KEY = 'cleanuparr-theme';
 const ACCENT_KEY = 'cleanuparr-accent';
 const CUSTOM_ACCENT_KEY = 'cleanuparr-custom-accent';
+const LOOK_KEY = 'cleanuparr-look';
 const CYAN = '#06b6d4';
 
 type Theme = 'dark' | 'light';
@@ -35,12 +36,30 @@ interface Shot {
   route: string;
   theme: Theme;
   accent: Accent;
+  look?: string;
   /** Scroll `.shell__content` so the "Recent Logs"/"Recent Events" row sits near the top. */
   scrollToLogsRow?: boolean;
   mobile?: boolean;
   /** Composite shot: capture each route as a phone screen, then stitch them side by side. */
   mobileRoutes?: string[];
 }
+
+const LOOKS = [
+  'clear-glass',
+  'accent-light',
+  'accent-edges',
+  'cool-slate',
+  'classic',
+  'retro',
+  'christmas',
+  'terminal',
+  'paper',
+  'midnight',
+  'blueprint',
+  'halloween',
+  'high-contrast',
+];
+const LIGHT_LOOK_SHOTS = ['accent-light', 'classic', 'retro', 'paper', 'high-contrast'];
 
 const SHOTS: Shot[] = [
   { file: 'dashboard.png', route: '/dashboard', theme: 'dark', accent: 'default' },
@@ -64,6 +83,13 @@ const SHOTS: Shot[] = [
     mobile: true,
     mobileRoutes: ['/dashboard', '/events', '/logs'],
   },
+  ...LOOKS.map((look): Shot => ({
+    file: `look_${look}.png`,
+    route: '/dashboard',
+    theme: LIGHT_LOOK_SHOTS.includes(look) ? 'light' : 'dark',
+    accent: 'default',
+    look,
+  })),
 ];
 
 async function ensureAuth(): Promise<{ accessToken: string; refreshToken: string }> {
@@ -486,6 +512,11 @@ async function seedStorage(page: Page, tokens: { accessToken: string; refreshTok
       localStorage.setItem(args.themeKey, args.theme);
       localStorage.setItem(args.accentKey, args.accent);
       localStorage.setItem(args.customAccentKey, args.customAccent);
+      if (args.look) {
+        localStorage.setItem(args.lookKey, args.look);
+      } else {
+        localStorage.removeItem(args.lookKey);
+      }
     },
     {
       accessToken: tokens.accessToken,
@@ -498,6 +529,8 @@ async function seedStorage(page: Page, tokens: { accessToken: string; refreshTok
       themeKey: THEME_KEY,
       accentKey: ACCENT_KEY,
       customAccentKey: CUSTOM_ACCENT_KEY,
+      look: shot.look,
+      lookKey: LOOK_KEY,
     },
   );
 }
