@@ -1292,6 +1292,29 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
+  it.each([
+    { name: 'no instance is enabled', instances: [{ ...CONFIG.instances[0], enabled: false }] },
+    { name: 'there are no instances', instances: [] },
+  ])('saves proactive search as off when search is off and $name', ({ instances }) => {
+    const { fixture, component, updateConfig } = setup({
+      config: { ...CONFIG, proactiveSearchEnabled: false, instances },
+    });
+
+    component.seekerForm.proactiveSearchEnabled().value.set(true);
+    component.seekerForm.searchEnabled().value.set(false);
+    fixture.detectChanges();
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
+    expect(sent.searchEnabled).toBe(false);
+    expect(sent.proactiveSearchEnabled).toBe(false);
+    expect(component.seekerForm.proactiveSearchEnabled().value()).toBe(false);
+    expect(component.dirty()).toBe(false);
+  });
+
   it('control: saves a valid edited hidden instance field as edited', () => {
     const { fixture, component, updateConfig } = setup();
 

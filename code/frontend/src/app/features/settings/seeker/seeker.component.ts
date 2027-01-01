@@ -235,14 +235,13 @@ export class SeekerComponent implements HasPendingChanges {
       }),
     },
     {
-      isVisible: () => this.instancesVisible(),
+      isVisible: () => this.searchVisible(),
       isValid: (snapshot) => !snapshot.settings.proactiveSearchEnabled
-        || snapshot.instances.length === 0
         || snapshot.instances.some((instance) => instance.enabled),
       restore: (snapshot, saved) => {
         const savedEnabled = new Map(saved.instances.map((instance) => [instance.arrInstanceId, instance.enabled]));
         return {
-          ...snapshot,
+          settings: { ...snapshot.settings, proactiveSearchEnabled: saved.settings.proactiveSearchEnabled },
           instances: snapshot.instances.map((instance) => ({
             ...instance,
             enabled: savedEnabled.get(instance.arrInstanceId) ?? instance.enabled,
