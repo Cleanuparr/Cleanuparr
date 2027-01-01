@@ -1,5 +1,5 @@
-const CONFIG_SECTION_ATTRIBUTES = new Set(['id', 'title', 'description', 'icon', 'badge', 'className']);
-const SECTION_TITLE_ATTRIBUTES = new Set(['id', 'icon', 'className']);
+const CONFIG_SECTION_ATTRIBUTES = new Set(['id', 'title', 'description', 'badge', 'className']);
+const SECTION_TITLE_ATTRIBUTES = new Set(['id']);
 const PREFIXED_SECTION_ATTRIBUTES = new Set(['prefix']);
 
 function generateIdFromTitle(title, prefix) {
@@ -108,7 +108,6 @@ export default function remarkSectionHeadings() {
         const id = readStringAttribute(node, 'id', fileName) || generateIdFromTitle(title, prefix);
         const description = readStringAttribute(node, 'description', fileName);
         const badge = readStringAttribute(node, 'badge', fileName);
-        readStringAttribute(node, 'icon', fileName);
 
         node.attributes = (node.attributes ?? []).filter(
           (attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === 'className',

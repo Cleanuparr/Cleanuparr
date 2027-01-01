@@ -502,7 +502,6 @@ div.theme-doc-toc-mobile {
   color: var(--text-strong);
 }
 
-.theme-admonition strong,
 .markdown [class*='admonition_'] strong {
   color: inherit;
 }
@@ -656,52 +655,6 @@ div.theme-code-block {
 .markdown th {
   color: var(--heading);
   font-weight: 600;
-}
-
-/* Built-in admonitions */
-.theme-admonition {
-  display: grid;
-  grid-template-columns: 16px 1fr;
-  column-gap: 12px;
-  margin: 16px 0;
-  padding: 16px 20px;
-  border: 1px solid var(--important-border);
-  border-radius: var(--radius-card);
-  background: var(--important-bg);
-  color: var(--important-text);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.theme-admonition [class*='admonitionHeading'] {
-  grid-column: 1;
-  margin: 0;
-  font-size: 0;
-  line-height: 0;
-}
-
-.theme-admonition [class*='admonitionHeading'] svg {
-  width: 16px;
-  height: 16px;
-}
-
-.theme-admonition [class*='admonitionContent'] {
-  grid-column: 2;
-}
-
-.theme-admonition [class*='admonitionContent'] > :last-child {
-  margin-bottom: 0;
-}
-
-.theme-admonition-tip {
-  border-color: var(--note-border);
-  background: var(--note-bg);
-  color: var(--note-text);
-}
-
-.theme-admonition a {
-  color: inherit;
-  text-decoration-color: currentColor;
 }
 
 /* Pagination */

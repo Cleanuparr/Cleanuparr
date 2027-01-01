@@ -47,7 +47,6 @@ This name identifies the provider in the UI and logs.
 
 <ConfigSection
   title="Failed Import Strike"
-  icon="x"
 >
 
 Sent when a download receives a strike because it failed to import.
@@ -56,7 +55,6 @@ Sent when a download receives a strike because it failed to import.
 
 <ConfigSection
   title="Stalled Strike"
-  icon="player-pause"
 >
 
 Sent when a download receives a strike because it is stalled.
@@ -65,7 +63,6 @@ Sent when a download receives a strike because it is stalled.
 
 <ConfigSection
   title="Slow Strike"
-  icon="gauge"
 >
 
 Sent when a download receives a strike for slow speed.
@@ -74,7 +71,6 @@ Sent when a download receives a strike for slow speed.
 
 <ConfigSection
   title="Queue Item Deleted"
-  icon="trash"
 >
 
 Sent when a download is removed from an *arr queue.
@@ -83,7 +79,6 @@ Sent when a download is removed from an *arr queue.
 
 <ConfigSection
   title="Download Cleaned"
-  icon="sparkles"
 >
 
 Sent when Download Cleaner removes a completed download.
@@ -92,7 +87,6 @@ Sent when Download Cleaner removes a completed download.
 
 <ConfigSection
   title="Download Stopped"
-  icon="player-pause"
 >
 
 Sent when Download Cleaner stops a completed download.
@@ -103,7 +97,6 @@ The torrent stays in the download client and its files stay on disk.
 
 <ConfigSection
   title="Category Changed"
-  icon="tag"
 >
 
 Sent when Download Cleaner changes a download's category.
@@ -112,7 +105,6 @@ Sent when Download Cleaner changes a download's category.
 
 <ConfigSection
   title="Orphaned File Moved"
-  icon="folder-symlink"
 >
 
 Sent when Download Cleaner moves an [orphaned entry](../download-cleaner#orphaned-files) to the Orphaned Directory.
@@ -124,7 +116,6 @@ The first scan can move many entries at once.
 
 <ConfigSection
   title="Orphaned File Purged"
-  icon="trash"
 >
 
 Sent when Download Cleaner deletes an entry from the Orphaned Directory after [Purge Orphaned After](../download-cleaner#purge-orphaned-after) hours.
@@ -133,7 +124,6 @@ Sent when Download Cleaner deletes an entry from the Orphaned Directory after [P
 
 <ConfigSection
   title="Arr Unreachable"
-  icon="link-off"
 >
 
 Sent when the health check, which runs every 5 minutes, cannot reach an enabled media manager.
@@ -146,7 +136,6 @@ Fields: name, type, error and last checked.
 
 <ConfigSection
   title="Download Client Unreachable"
-  icon="link-off"
 >
 
 Sent when the health check, which runs every 5 minutes, cannot reach an enabled download client.
@@ -159,7 +148,6 @@ Fields: name, type, error and last checked.
 
 <ConfigSection
   title="Update Available"
-  icon="bell"
 >
 
 Sent when a newer Cleanuparr version is released.
@@ -173,7 +161,6 @@ Fields: current version, latest version and release URL.
 
 <ConfigSection
   title="App Updated"
-  icon="sparkles"
 >
 
 Sent when Cleanuparr starts for the first time on a new version.
@@ -184,7 +171,6 @@ Fields: previous version and current version.
 
 <ConfigSection
   title="Search Triggered"
-  icon="search"
 >
 
 Sent when the Seeker triggers a search for a missing or removed item.
@@ -193,7 +179,6 @@ Sent when the Seeker triggers a search for a missing or removed item.
 
 <ConfigSection
   title="Search Item Grabbed"
-  icon="inbox"
 >
 
 Sent when a search grabs downloads and queues them.
@@ -202,7 +187,6 @@ Sent when a search grabs downloads and queues them.
 
 <ConfigSection
   title="Force Imported"
-  icon="check"
 >
 
 Sent when the Queue Cleaner made the *arr import a download it had blocked, instead of striking it. You get it once, after the download leaves the *arr queue.
@@ -212,7 +196,6 @@ See [Force Import](../queue-cleaner#failed-import-force-import).
 
 <ConfigSection
   title="Errored Strike"
-  icon="alert-triangle"
 >
 
 Sent when a download receives a strike because it reported an error.
@@ -223,7 +206,6 @@ Errored strikes are not sent under Stalled Strike. This event is off by default,
 
 <ConfigSection
   title="Seeker Cycle Completed"
-  icon="radar"
 >
 
 Sent when the Seeker has searched every eligible item on an instance once. See [cycles](../seeker#proactive-search).
