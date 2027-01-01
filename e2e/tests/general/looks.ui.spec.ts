@@ -589,6 +589,19 @@ test.describe('General: looks', () => {
     }
   });
 
+  test('only the glass looks show a frosted patch behind the save button', async ({ authenticatedPage }) => {
+    for (const look of LOOKS) {
+      await authenticatedPage.evaluate((selectedLook) => {
+        localStorage.setItem('cleanuparr-look', selectedLook);
+      }, look);
+      await authenticatedPage.goto('/settings/general');
+      await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', look);
+      const patch = await authenticatedPage.locator('.form-actions > *').first()
+        .evaluate((element) => getComputedStyle(element, '::before').display);
+      expect(patch !== 'none', look).toBe(!NEW_LOOKS.some((flat) => flat === look));
+    }
+  });
+
   test('falling snow stops with reduced motion', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => {
       localStorage.setItem('cleanuparr-look', 'christmas');
