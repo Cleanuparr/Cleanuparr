@@ -16,7 +16,7 @@ export class RowToggleDirective {
 
   @HostListener('keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if (!this.expandable()) {
+    if (!this.expandable() || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
       return;
     }
     const isSpace = event.key === ' ' || event.key === 'Spacebar';

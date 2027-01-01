@@ -72,6 +72,17 @@ describe('RowToggleDirective', () => {
     expect(fixture.componentInstance.toggles).toBe(0);
   });
 
+  it('leaves Space and Enter with a modifier key to the browser', () => {
+    for (const key of [' ', 'Enter']) {
+      for (const modifier of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) {
+        const event = new KeyboardEvent('keydown', { key, [modifier]: true, bubbles: true, cancelable: true });
+        row().dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
+    expect(fixture.componentInstance.toggles).toBe(0);
+  });
+
   it('control: leaves a row that cannot expand with the browser default', () => {
     fixture.componentInstance.expandable.set(false);
     fixture.detectChanges();
