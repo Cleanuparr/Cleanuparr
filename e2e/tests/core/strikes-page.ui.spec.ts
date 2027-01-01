@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Route } from '@playwright/test';
 import { test, expect, TEST_CONFIG } from '../fixtures/base';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
 import { requireOk, runCleanup } from '../helpers/download-cleaner';
@@ -28,6 +29,57 @@ function mockStrike(index: number, title = `Strike Item ${index}`): Record<strin
 }
 
 test.describe('Core: strikes page', () => {
+  test('Space opens a strike row without scrolling the page', async ({ authenticatedPage }) => {
+    const items = Array.from({ length: 30 }, (_, index) => ({
+      downloadItemId: `space-row-${index}`,
+      downloadId: `space-hash-${index}`,
+      title: `Space Row ${index}`,
+      isMarkedForRemoval: false,
+      isRemoved: false,
+      isReturning: false,
+      hasDryRunStrikes: false,
+      totalStrikes: 1,
+      strikesByType: { Stalled: 1 },
+      latestStrikeAt: '2026-07-30T12:00:00Z',
+      firstStrikeAt: '2026-07-30T10:00:00Z',
+      strikes: [],
+    }));
+    const json = (route: Route, body: unknown) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+    await authenticatedPage.route(/\/api\/strikes\?/, (route) => json(route, {
+      items,
+      page: 1,
+      pageSize: 50,
+      totalCount: items.length,
+      totalPages: 1,
+    }));
+    await authenticatedPage.route('**/api/strikes/types', (route) => json(route, ['Stalled']));
+    await authenticatedPage.setViewportSize({ width: 1280, height: 480 });
+    await authenticatedPage.goto('/strikes');
+
+    await expect(authenticatedPage.locator('.strike-row')).toHaveCount(items.length);
+    const content = authenticatedPage.locator('.shell__content');
+    await expect.poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+    const row = authenticatedPage.locator('.strike-row__main').first();
+    await row.focus();
+    const scrollBefore = await authenticatedPage.evaluate(() => ({
+      windowY: window.scrollY,
+      contentTop: document.querySelector('.shell__content')?.scrollTop ?? 0,
+    }));
+
+    await authenticatedPage.keyboard.press('Space');
+
+    await expect(authenticatedPage.locator('.strike-row--expanded')).toHaveCount(1);
+    expect(await authenticatedPage.evaluate(() => ({
+      windowY: window.scrollY,
+      contentTop: document.querySelector('.shell__content')?.scrollTop ?? 0,
+    }))).toEqual(scrollBefore);
+  });
+
   test('shows a strike row, filters it out and renders the empty state', async ({ api, mocks, authenticatedPage }, testInfo) => {
     test.setTimeout(90_000);
 

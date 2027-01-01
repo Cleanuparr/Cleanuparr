@@ -94,9 +94,9 @@
           class="score-row__main"
           role="button"
           tabindex="0"
+          appRowToggle
           (click)="toggleExpand(item)"
-          (keydown.enter)="toggleExpand(item)"
-          (keydown.space)="toggleExpand(item)"
+          (rowToggle)="toggleExpand(item)"
         >
           <ng-icon name="tablerChartBar" class="score-row__icon" />
           <span class="score-row__scores">
@@ -124,9 +124,9 @@
           class="score-row__title"
           role="button"
           tabindex="0"
+          appRowToggle
           (click)="toggleExpand(item)"
-          (keydown.enter)="toggleExpand(item)"
-          (keydown.space)="toggleExpand(item)"
+          (rowToggle)="toggleExpand(item)"
         >
           {{ item.title }}
         </div>

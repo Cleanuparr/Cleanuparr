@@ -646,6 +646,34 @@ describe('QualityTabComponent', () => {
     expect(historyCalls).toHaveLength(1);
   });
 
+  it('prevents Space scrolling and repeated toggles on both row regions', () => {
+    const { fixture, component } = setup();
+    const main = fixture.nativeElement.querySelector('.score-row__main') as HTMLElement;
+    const title = fixture.nativeElement.querySelector('.score-row__title') as HTMLElement;
+    const press = (target: HTMLElement, key: string, repeat = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const opened = press(main, ' ');
+    expect(opened.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('entry-1');
+
+    const held = press(main, ' ', true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('entry-1');
+
+    const repeatEnter = press(main, 'Enter', true);
+    expect(component.expandedId()).toBe('entry-1');
+    expect(repeatEnter.defaultPrevented).toBe(false);
+
+    const collapsed = press(title, ' ');
+    expect(collapsed.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBeNull();
+  });
+
   it('stops the history spinner when the history request fails', () => {
     const { fixture, component } = setup({ historyFails: true });
 

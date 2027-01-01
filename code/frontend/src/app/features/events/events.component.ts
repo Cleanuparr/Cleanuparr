@@ -13,6 +13,7 @@ import { EventsApi } from '@core/api/events.api';
 import { ToastService } from '@core/services/toast.service';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
+import { RowToggleDirective } from '@core/directives/row-toggle.directive';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import { AppEvent, EventFilter } from '@core/models/event.models';
 import { PaginatedResult } from '@core/models/pagination.model';
@@ -46,6 +47,7 @@ const POLL_INTERVAL_MS = 10_000;
     EmptyStateComponent,
     AnimatedCounterComponent,
     StickyAwareDirective,
+    RowToggleDirective,
     EventsStatsCardComponent,
   ],
   templateUrl: './events.component.html',

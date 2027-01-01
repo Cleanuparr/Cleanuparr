@@ -104,14 +104,16 @@
           [class.event-row--fresh]="freshIds().has(event.id)"
         >
           <div class="event-row__summary">
+            <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
             <div
               class="event-row__main"
               [class.event-row__main--expandable]="isExpandable(event)"
               [attr.role]="isExpandable(event) ? 'button' : null"
               [attr.tabindex]="isExpandable(event) ? 0 : null"
+              appRowToggle
+              [expandable]="isExpandable(event)"
               (click)="isExpandable(event) ? toggleExpand(event.id) : null"
-              (keydown.enter)="isExpandable(event) ? toggleExpand(event.id) : null"
-              (keydown.space)="isExpandable(event) ? toggleExpand(event.id) : null"
+              (rowToggle)="toggleExpand(event.id)"
             >
               <button class="event-row__copy" (click)="copyEvent(event); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" title="Copy event">
                 <ng-icon name="tablerCopy" />

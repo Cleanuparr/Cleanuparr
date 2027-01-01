@@ -475,6 +475,75 @@ describe('LogsComponent', () => {
     expect(component.expandedLog()).toBeNull();
   });
 
+  it('prevents Space scrolling and repeated toggles on an expandable row', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const row = fixture.nativeElement.querySelector('.log-entry__row') as HTMLElement;
+    const press = (key: string, repeat = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      row.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const repeatEnter = press('Enter', true);
+    expect(repeatEnter.defaultPrevented).toBe(false);
+    expect(component.expandedLog()).toBeNull();
+
+    const opened = press(' ');
+    expect(opened.defaultPrevented).toBe(true);
+    expect(component.expandedLog()).toBe(LOGS[1]);
+
+    const held = press(' ', true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(component.expandedLog()).toBe(LOGS[1]);
+
+    press('Enter', true);
+    expect(component.expandedLog()).toBe(LOGS[1]);
+
+    press(' ');
+    expect(component.expandedLog()).toBeNull();
+  });
+
+  it('control: leaves a row that cannot expand with the browser default', () => {
+    const { fixture } = setup(LOGS.concat(entry('2026-07-30T09:00:00Z', { message: 'Plain' })));
+    const component = fixture.componentInstance;
+    const plain = fixture.nativeElement.querySelectorAll('.log-entry__row')[3] as HTMLElement;
+
+    for (const key of [' ', 'Enter']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      plain.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(component.expandedLog()).toBeNull();
+  });
+
+  it('control: keeps the copy button working and outside the row toggle', async () => {
+    const { fixture, toastSuccess } = setup();
+    const component = fixture.componentInstance;
+    const writeText = vi.fn(() => Promise.resolve());
+    stubClipboard(writeText);
+    const row = fixture.nativeElement.querySelector('.log-entry__row') as HTMLElement;
+    const button = row.querySelector('.log-entry__copy') as HTMLButtonElement;
+
+    for (const key of [' ', 'Enter']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(component.expandedLog()).toBeNull();
+
+    button.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith('Log copied');
+    expect(component.expandedLog()).toBeNull();
+  });
+
   it('updates the level, category and job filters from the selects', () => {
     const { fixture } = setup();
     const component = fixture.componentInstance;
