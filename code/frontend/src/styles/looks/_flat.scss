@@ -123,6 +123,10 @@ $scope: look-scope($flat-looks);
   box-shadow: none;
 }
 
+#{$scope} .form-actions > *::before {
+  display: none;
+}
+
 #{$scope} .item-row::before,
 #{$scope} .event-row::before,
 #{$scope} .log-entry::before,
