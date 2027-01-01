@@ -582,6 +582,12 @@ test.describe('General: looks', () => {
         const disabled = await colors();
         const background = parseColor(disabled.backgroundColor);
         expect(contrastRatio(disabled.color, background), `${look} ${theme}`).toBeGreaterThanOrEqual(2);
+        // Retro draws a grey button with an outline
+        if (look !== 'retro') {
+          const ground = parseColor((await readStyles(authenticatedPage, 'body')).backgroundColor);
+          expect(contrastRatio(disabled.backgroundColor, ground), `${look} ${theme}: button on page`)
+            .toBeGreaterThanOrEqual(1.4);
+        }
 
         await enableSave(authenticatedPage);
         await expect.poll(colors, { message: `${look} ${theme}` }).not.toEqual(disabled);
