@@ -24,7 +24,11 @@ export default function EnhancedAdmonition({
   className
 }: EnhancedAdmonitionProps) {
   return (
-    <div className={`${styles.admonition} ${styles[type]} ${className || ''}`}>
+    <div
+      role="note"
+      aria-label={type}
+      className={`${styles.admonition} ${styles[type]} ${className || ''}`}
+    >
       <span className={styles.admonitionIcon} aria-hidden="true">
         {admonitionConfig[type]}
       </span>

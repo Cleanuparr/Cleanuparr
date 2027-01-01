@@ -53,7 +53,7 @@ export default function CryptoModal({ isOpen, onClose }: CryptoModalProps) {
 
   return (
     <div className={styles.modal} onClick={handleBackdropClick}>
-      <div className={styles.modalContent} role="dialog" aria-modal="true">
+      <div className={styles.modalContent} role="dialog" aria-modal="true" aria-label="Crypto donation">
         <button
           type="button"
           className={styles.modalClose}

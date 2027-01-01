@@ -95,8 +95,14 @@ const config: Config = {
       copyright: `Copyright © ${new Date().getFullYear()} Cleanuparr. Built with Docusaurus.`,
     },
     prism: {
-      theme: prismThemes.vsLight,
-      darkTheme: prismThemes.vsDark,
+      theme: {
+        ...prismThemes.vsLight,
+        styles: [...prismThemes.vsLight.styles, { types: ['attr-name'], style: { color: '#0451a5' } }],
+      },
+      darkTheme: {
+        ...prismThemes.vsDark,
+        styles: [...prismThemes.vsDark.styles, { types: ['constant'], style: { color: '#9cdcfe' } }],
+      },
       additionalLanguages: ['bash', 'ini', 'json', 'nginx', 'powershell'],
     },
     /*
