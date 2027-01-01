@@ -1,7 +1,21 @@
 import { test, expect } from '../fixtures/base';
+import { CleanuparrApi } from '../helpers/api';
+import { loginAndGetToken } from '../helpers/app-api';
 import { loginAndGotoSettings, toggle } from '../helpers/ui';
 
 test.describe('Auth: logout with unsaved changes', () => {
+  let displaySupportBanner: unknown;
+
+  test.beforeEach(async () => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    ({ displaySupportBanner } = await api.general.getJsonConfig());
+  });
+
+  test.afterEach(async () => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    await api.general.patch({ displaySupportBanner });
+  });
+
   test('staying keeps the session so the changes can be saved, leaving logs out', async ({ page }) => {
     await loginAndGotoSettings(page, 'general');
     const banner = toggle(page, 'Display Support Banner');
