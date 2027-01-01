@@ -131,23 +131,29 @@ public class QueueCleanerConfigControllerTests : IDisposable
             CronExpression = cronExpression,
         };
 
+        string savedCron = (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression;
+
         CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
             () => _controller.UpdateQueueCleanerConfig(request));
 
         exception.Message.ShouldBe("Cron expression cannot be null or empty");
-        (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldNotBe(cronExpression);
+        QueueCleanerConfig saved = await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync();
+        saved.Enabled.ShouldBeFalse();
+        saved.CronExpression.ShouldBe(savedCron);
         await _jobManagementService.DidNotReceive().StartJob(Arg.Any<JobType>(), Arg.Any<JobSchedule?>(), Arg.Any<string?>());
     }
 
-    [Fact]
-    public async Task UpdateQueueCleanerConfig_DisabledWithoutCron_IsSavedAndStopsJob()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateQueueCleanerConfig_DisabledWithoutCron_IsSavedAndStopsJob(string cronExpression)
     {
-        UpdateQueueCleanerConfigRequest request = new() { Enabled = false, CronExpression = "" };
+        UpdateQueueCleanerConfigRequest request = new() { Enabled = false, CronExpression = cronExpression };
 
         IActionResult result = await _controller.UpdateQueueCleanerConfig(request);
 
         result.ShouldBeOfType<OkObjectResult>();
-        (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldBe("");
+        (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldBe(cronExpression);
         await _jobManagementService.Received(1).StopJob(JobType.QueueCleaner);
     }
 

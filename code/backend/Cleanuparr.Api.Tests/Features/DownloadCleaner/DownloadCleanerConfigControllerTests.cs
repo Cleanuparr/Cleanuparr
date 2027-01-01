@@ -189,23 +189,29 @@ public class DownloadCleanerConfigControllerTests : IDisposable
             CronExpression = cronExpression,
         };
 
+        string savedCron = (await _dataContext.DownloadCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression;
+
         CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
             () => _controller.UpdateDownloadCleanerConfig(request));
 
         exception.Message.ShouldBe("Cron expression cannot be null or empty");
-        (await _dataContext.DownloadCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldNotBe(cronExpression);
+        DownloadCleanerConfig saved = await _dataContext.DownloadCleanerConfigs.AsNoTracking().FirstAsync();
+        saved.Enabled.ShouldBeFalse();
+        saved.CronExpression.ShouldBe(savedCron);
         await _jobManagementService.DidNotReceive().StartJob(Arg.Any<JobType>(), Arg.Any<JobSchedule?>(), Arg.Any<string?>());
     }
 
-    [Fact]
-    public async Task UpdateDownloadCleanerConfig_DisabledWithoutCron_IsSavedAndStopsJob()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateDownloadCleanerConfig_DisabledWithoutCron_IsSavedAndStopsJob(string cronExpression)
     {
-        UpdateDownloadCleanerConfigRequest request = new() { Enabled = false, CronExpression = "" };
+        UpdateDownloadCleanerConfigRequest request = new() { Enabled = false, CronExpression = cronExpression };
 
         IActionResult result = await _controller.UpdateDownloadCleanerConfig(request);
 
         result.ShouldBeOfType<OkObjectResult>();
-        (await _dataContext.DownloadCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldBe("");
+        (await _dataContext.DownloadCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldBe(cronExpression);
         await _jobManagementService.Received(1).StopJob(JobType.DownloadCleaner);
     }
 
