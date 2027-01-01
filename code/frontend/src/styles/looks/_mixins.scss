@@ -1,0 +1,43 @@
+@use 'sass:map';
+
+@mixin look-palette($look, $dark, $light) {
+  :root[data-look='#{$look}'][data-theme='dark'] {
+    @each $name, $value in $dark {
+      --#{$name}: #{$value};
+    }
+  }
+
+  :root[data-look='#{$look}'][data-theme='light'] {
+    @each $name, $value in $light {
+      --#{$name}: #{$value};
+    }
+  }
+}
+
+@mixin look-default-accent($look, $base, $rgb, $dark-stops: ()) {
+  $white-stops: (50: '92%', 100: '84%', 200: '66%', 300: '48%', 400: '24%');
+  $black-stops: map.merge((600: '12%', 700: '12%', 800: '28%', 900: '42%', 950: '65%'), $dark-stops);
+
+  :root[data-look='#{$look}'][data-accent='default'] {
+    @each $shade, $mix in $white-stops {
+      --brand-#{$shade}: color-mix(in srgb, #{$base}, white #{$mix});
+    }
+    --brand-500: #{$base};
+    @each $shade, $mix in $black-stops {
+      --brand-#{$shade}: color-mix(in srgb, #{$base}, black #{$mix});
+    }
+    --accent-rgb: #{$rgb};
+  }
+}
+
+@mixin look-radius($look, $radius, $full: 9999px) {
+  :root[data-look='#{$look}'] {
+    --radius-sm: #{$radius};
+    --radius-md: #{$radius};
+    --radius-lg: #{$radius};
+    --radius-xl: #{$radius};
+    --radius-2xl: #{$radius};
+    --radius-3xl: #{$radius};
+    --radius-full: #{$full};
+  }
+}

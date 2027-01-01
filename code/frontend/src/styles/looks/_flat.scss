@@ -1,0 +1,215 @@
+@use 'sass:list';
+@use 'sass:string';
+
+// Shared flat rules for every look in $flat-looks.
+
+$flat-looks: 'classic', 'retro', 'christmas', 'terminal', 'paper', 'midnight', 'blueprint', 'halloween', 'high-contrast';
+
+@function look-scope($looks) {
+  $selectors: ();
+  @each $look in $looks {
+    $selectors: list.append($selectors, ":root[data-look='#{$look}']", comma);
+  }
+  @return string.unquote(':is(#{$selectors})');
+}
+
+$scope: look-scope($flat-looks);
+
+#{$scope} {
+  --toggle-radius: 9999px;
+  --toggle-thumb-radius: 9999px;
+  --glass-blur: 0px;
+  --glass-blur-sm: 0px;
+  --glass-blur-lg: 0px;
+  --font-label: var(--font-family);
+  --font-heading: var(--font-family);
+  --focus-ring: color-mix(in srgb, var(--color-primary), var(--text-primary) 60%);
+}
+
+#{$scope} .shell__main::before,
+#{$scope} .auth-layout::before,
+#{$scope} .auth-layout__logo {
+  display: none;
+  animation: none;
+}
+
+#{$scope} .card,
+#{$scope} .card--elevated,
+#{$scope} .auth-layout__card,
+#{$scope} .modal,
+#{$scope} .drawer,
+#{$scope} .toast,
+#{$scope} .confirm,
+#{$scope} .password-prompt {
+  background-image: none;
+  box-shadow: none;
+}
+
+#{$scope} .card,
+#{$scope} .auth-layout__card,
+#{$scope} .modal,
+#{$scope} .drawer,
+#{$scope} .toast,
+#{$scope} .confirm,
+#{$scope} .password-prompt,
+#{$scope} .sidebar,
+#{$scope} .toolbar,
+#{$scope} .modal-backdrop,
+#{$scope} .drawer-backdrop,
+#{$scope} .confirm-backdrop,
+#{$scope} .password-prompt-backdrop,
+#{$scope} .accordion {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#{$scope} .card--interactive:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+#{$scope} .card-header {
+  border-image: none;
+}
+
+#{$scope} .card-header::after,
+#{$scope} .toolbar::after {
+  display: none;
+}
+
+#{$scope} .toolbar {
+  border-image: none;
+}
+
+#{$scope} .page-content > .toolbar.is-stuck {
+  background: var(--surface-ground) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+#{$scope} .jobs-table__row {
+  border-image: none;
+}
+
+#{$scope} .sidebar__brand,
+#{$scope} .sidebar__footer {
+  border-image: none;
+}
+
+#{$scope} .sidebar__item--active,
+#{$scope} .sidebar__item--active:hover {
+  border-radius: var(--radius-lg);
+}
+
+#{$scope} .toolbar__menu-btn:hover,
+#{$scope} .toolbar__icon-btn:hover {
+  box-shadow: none;
+}
+
+#{$scope} .btn:active:not(:disabled),
+#{$scope} .plex-login-btn:active:not(:disabled),
+#{$scope} .oidc-login-btn:active:not(:disabled) {
+  transform: none;
+}
+
+#{$scope} .selection-card:hover,
+#{$scope} .stats__tile:hover:not(:disabled),
+#{$scope} .support-section__link:hover {
+  transform: none;
+}
+
+#{$scope} .support-section__link:hover {
+  box-shadow: none;
+}
+
+#{$scope} .item-row::before,
+#{$scope} .event-row::before,
+#{$scope} .log-entry::before,
+#{$scope} .strike-row::before,
+#{$scope} .score-row::before,
+#{$scope} .list-row::before,
+#{$scope} .upgrade-row::before {
+  background: none;
+}
+
+#{$scope} .input-field:focus:not(.input-field--error),
+#{$scope} .select-trigger:focus:not(.select-trigger--error) {
+  box-shadow: none;
+  animation: none;
+}
+
+#{$scope} .select-trigger--open {
+  box-shadow: none;
+}
+
+#{$scope} .number-wrapper:focus-within,
+#{$scope} .size-wrapper:focus-within,
+#{$scope} .chip-wrapper:focus-within {
+  box-shadow: none;
+}
+
+#{$scope} .select-dropdown {
+  box-shadow: var(--dropdown-shadow);
+}
+
+#{$scope} .toggle__track {
+  background-image: none;
+  background-size: 100% 100%;
+  transition: background-color var(--duration-fast) var(--ease-default), border-color var(--duration-fast) var(--ease-default);
+}
+
+#{$scope} .toggle__track--checked {
+  background-color: var(--color-primary-solid);
+  border-color: var(--color-primary-solid);
+}
+
+#{$scope} .toggle__thumb {
+  transition-timing-function: var(--ease-default);
+}
+
+#{$scope} .modal {
+  animation: fade-in var(--duration-normal) var(--ease-default);
+}
+
+#{$scope} .modal-backdrop {
+  animation: fade-in var(--duration-fast) var(--ease-default);
+}
+
+#{$scope} .modal::before {
+  background: none;
+}
+
+#{$scope} .confirm,
+#{$scope} .password-prompt {
+  animation: fade-in var(--duration-normal) var(--ease-default);
+}
+
+#{$scope} .confirm-backdrop,
+#{$scope} .password-prompt-backdrop {
+  animation: fade-in var(--duration-fast) var(--ease-default);
+}
+
+#{$scope} .toast {
+  animation: slide-in-right var(--duration-normal) var(--ease-default);
+}
+
+#{$scope} .toast--removing {
+  animation: slide-out-right var(--duration-slow) var(--ease-default) forwards;
+}
+
+#{$scope} :focus-visible {
+  animation: none !important;
+}
+
+#{$scope}[data-performance-mode="true"] .toggle__track,
+#{$scope}[data-performance-mode="true"] .toggle__thumb {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #{$scope}[data-theme] .toggle__track,
+  #{$scope}[data-theme] .toggle__thumb {
+    transition: none;
+  }
+}
