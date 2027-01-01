@@ -79,6 +79,17 @@ test.describe('Queue Cleaner UI', () => {
     await expect(modal).toBeHidden();
   });
 
+  test('stall modal: the size field takes no minus sign', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    const modal = await openStallModal(page);
+    await modal.getByRole('switch', { name: 'Reset Strikes on Progress' }).click();
+
+    const size = modal.locator('app-size-input').filter({ hasText: 'Minimum Progress' }).locator('input');
+    await size.pressSequentially('-5');
+
+    await expect(size).toHaveValue('5');
+  });
+
   test('stall modal: reset-on-progress reveals size field; public disables delete-private', async ({ page }) => {
     await loginAndGotoSettings(page, 'queue-cleaner');
     const modal = await openStallModal(page);

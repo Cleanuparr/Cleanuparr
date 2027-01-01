@@ -59,6 +59,23 @@ test.describe('QueueCleaner: rules CRUD', () => {
     }
   });
 
+  const NEGATIVE_SIZES: { kind: QueueRuleKind; field: string; message: string }[] = [
+    { kind: 'stall', field: 'minimumProgress', message: 'Invalid minimum progress value: -5KB' },
+    { kind: 'slow', field: 'minSpeed', message: 'Invalid minimum speed format' },
+    { kind: 'slow', field: 'ignoreAboveSize', message: 'invalid value for slow ignore above size: -5KB' },
+  ];
+
+  for (const { kind, field, message } of NEGATIVE_SIZES) {
+    test(`${kind}: a negative ${field} is refused with a clear message`, async ({ api }) => {
+      const res = await api.queueCleaner.createRule(kind, buildPayload(kind, `${kind}-negative`, { [field]: '-5KB' }));
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain(message);
+
+      const rules = await (await api.queueCleaner.listRules(kind)).json();
+      expect(rules).toEqual([]);
+    });
+  }
+
   for (const kind of KINDS) {
     test(`${kind}: create + list + update + delete`, async ({ api }) => {
       const create = await api.queueCleaner.createRule(kind, buildPayload(kind, `${kind}-e2e`));
