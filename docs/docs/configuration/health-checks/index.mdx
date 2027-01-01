@@ -2,15 +2,13 @@
 sidebar_position: 8
 ---
 
-import { ConfigSection, Important, Warning, styles } from '@site/src/components/documentation';
+import { ConfigSection, Important } from '@site/src/components/documentation';
 
 # Health Checks
 
 Cleanuparr provides health check endpoints that are compatible with Docker health checks and Kubernetes probes. This allows for better monitoring, automated failover, and container orchestration.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <SectionTitle>Health Check Endpoints</SectionTitle>
 
@@ -62,9 +60,7 @@ curl http://localhost:11011/health/detailed
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Health Check Components</SectionTitle>
 
@@ -113,9 +109,7 @@ File write tests are not performed during health checks to avoid creating tempor
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Service Monitoring</SectionTitle>
 
@@ -141,9 +135,7 @@ The response contains the result for every enabled download client and media man
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle icon="brand-docker">Environment Variables</SectionTitle>
 
@@ -163,9 +155,7 @@ If you set `BASE_PATH=/cleanuparr`, health checks will be available at:
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Troubleshooting</SectionTitle>
 
@@ -184,6 +174,4 @@ Review download client configurations and network connectivity
 
 </ConfigSection>
 
-</div>
 
-</div> 

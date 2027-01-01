@@ -2,11 +2,10 @@
 sidebar_position: 3
 ---
 
-import { Note, Important, styles } from '@site/src/components/documentation';
+import { Note, Important } from '@site/src/components/documentation';
 
 # Installation Guide
 
-<div className={styles.documentationPage}>
 
 This guide will walk you through the installation process for Cleanuparr. Cleanuparr can be installed in several ways depending on your preference and system configuration.
 
@@ -33,7 +32,6 @@ For most users, the Docker installation method is recommended, as it provides th
  
 ---
 
-<div className={styles.section}>
 
 <SectionTitle>Docker Installation (Recommended)</SectionTitle>
 
@@ -126,9 +124,7 @@ Replace `/path/to/config` with your desired configuration directory path on the 
 ### Database
 
 Cleanuparr uses SQLite by default, with the database files stored under `/config`. No configuration is needed for this. PostgreSQL is also supported. See the [Database](/docs/installation/database) page for configuration and data migration details.
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Unraid</SectionTitle>
 
@@ -143,9 +139,7 @@ Use the Unraid template available in the Community Applications plugin. If the t
 7. Set the repository to `ghcr.io/cleanuparr/cleanuparr:latest`
 8. Most other settings can be left at default, with the exception of the downloads folder which should be mapped to where your *arr stack / torrent client downloads its files to
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Windows Installation</SectionTitle>
 
@@ -197,9 +191,7 @@ For users who prefer a portable installation:
 The portable version requires manual startup and doesn't install as a Windows service. To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>macOS Installation</SectionTitle>
 
@@ -248,9 +240,7 @@ For users who prefer a portable installation:
 To change the port or base path, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Linux Installation</SectionTitle>
 
@@ -352,9 +342,7 @@ $ yay -Sy cleanuparr
 To change the port or base path for AUR installations, see [Port and Base Path (Non-Docker)](#port-and-base-path-non-docker).
 </Note>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Port and Base Path (Non-Docker)</SectionTitle>
 
@@ -417,9 +405,7 @@ Access via: `http://yourdomain.com/cleanuparr`
 ```
 Access via: `http://yourdomain.com:8080/apps/cleanup`
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Post Installation</SectionTitle>
 
@@ -431,6 +417,4 @@ Access via: `http://yourdomain.com:8080/apps/cleanup`
 #### Health Checks
 Cleanuparr provides health check endpoints for monitoring and container orchestration. For detailed information about available endpoints and configuration, see the [Health Checks documentation](/docs/configuration/health-checks/).
 
-</div>
 
-</div>

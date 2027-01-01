@@ -2,15 +2,13 @@
 sidebar_position: 6
 ---
 
-import { ConfigSection, styles } from '@site/src/components/documentation';
+import { ConfigSection } from '@site/src/components/documentation';
 
 # Download Client
 
 Configure download client connections for torrents and Usenet. See [Supported Apps](../../supported-apps#capabilities) for which Cleanuparr features each client supports.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <ConfigSection
   title="Enable Download Client"
@@ -44,9 +42,7 @@ Specifies which download client software this configuration connects to.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Connection Settings
@@ -134,9 +130,7 @@ Requires aMule 3.2.0 or newer with amuleapi. In the `ngosang/amule` Docker image
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Authentication
@@ -183,9 +177,7 @@ qBittorrent sends its API key in the `Authorization` header, which HTTP authenti
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>
   Path Mapping
@@ -240,6 +232,4 @@ Both clients report paths under the same `/downloads` prefix, but Cleanuparr mou
 
 </ConfigSection>
 
-</div>
 
-</div>

@@ -2,7 +2,7 @@
 sidebar_position: 9
 ---
 
-import { ConfigSection, Note, Important, Warning, styles } from '@site/src/components/documentation';
+import { ConfigSection, Note, Important, Warning } from '@site/src/components/documentation';
 
 # Stats API
 
@@ -12,9 +12,7 @@ Cleanuparr exposes a stats endpoint with aggregated application statistics, desi
 **`/api/stats` (v1) was removed.** Use **`/api/v2/stats`** instead.
 </Warning>
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <SectionTitle>Authentication</SectionTitle>
 
@@ -42,9 +40,7 @@ JWT Bearer tokens are also supported for browser-based access.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Endpoint</SectionTitle>
 
@@ -83,9 +79,7 @@ If `BASE_PATH` is set, include it in the URL: `http://localhost:11011/cleanuparr
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Response Reference</SectionTitle>
 
@@ -434,9 +428,7 @@ Current health of all configured download clients and arr instances.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Timeline</SectionTitle>
 
@@ -479,9 +471,7 @@ An unsupported `bucket` value returns `400 Bad Request`.
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Dashboard Integration</SectionTitle>
 
@@ -544,6 +534,4 @@ Key fields for dashboards:
 
 </ConfigSection>
 
-</div>
 
-</div>

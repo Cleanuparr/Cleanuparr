@@ -2,15 +2,13 @@
 sidebar_position: 1
 ---
 
-import { ConfigSection, Note, Warning, styles } from '@site/src/components/documentation';
+import { ConfigSection, Note, Warning } from '@site/src/components/documentation';
 
 # General
 
 General configuration settings that apply to the entire Cleanuparr application.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <SectionTitle>System Settings</SectionTitle>
 
@@ -43,9 +41,7 @@ When disabled, the version check and "update available" notification in the side
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Authentication</SectionTitle>
 
@@ -110,9 +106,7 @@ Add custom IP addresses or CIDR ranges that should bypass authentication, in add
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>HTTP Configuration</SectionTitle>
 
@@ -155,9 +149,7 @@ The header contains the name and the version of the app, for example `Cleanuparr
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Download Management</SectionTitle>
 
@@ -205,9 +197,7 @@ Skips the Queue Cleaner run when your internet connection is down, so genuine do
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>State Management</SectionTitle>
 
@@ -254,9 +244,7 @@ This action cannot be undone. All downloads will start with zero strikes after a
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle>Logging Settings</SectionTitle>
 
@@ -320,6 +308,4 @@ Maximum age for archived logs before deletion.
 
 </ConfigSection>
 
-</div>
 
-</div>

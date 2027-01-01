@@ -2,15 +2,13 @@
 sidebar_position: 8
 ---
 
-import { ConfigSection, Note, Important, Warning, styles } from '@site/src/components/documentation';
+import { ConfigSection, Note, Important, Warning } from '@site/src/components/documentation';
 
 # Account Settings
 
 Manage your account security and external identity provider integrations.
 
-<div className={styles.documentationPage}>
 
-<div className={styles.section}>
 
 <SectionTitle>OIDC Settings</SectionTitle>
 
@@ -173,9 +171,7 @@ Only enable this if your identity provider is reliable and you have a recovery p
 
 </ConfigSection>
 
-</div>
 
-<div className={styles.section}>
 
 <SectionTitle id="api-key-settings">API Key</SectionTitle>
 
@@ -239,6 +235,4 @@ curl -X POST http://localhost:11011/api/auth/setup/complete
 
 </ConfigSection>
 
-</div>
 
-</div>
