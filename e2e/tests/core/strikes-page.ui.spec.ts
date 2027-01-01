@@ -165,7 +165,7 @@ test.describe('Core: strikes page', () => {
     });
 
     await authenticatedPage.goto('/strikes');
-    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: /^\s*Strike Item 1\s*$/ })).toBeVisible();
 
     await authenticatedPage.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toBeVisible();
@@ -224,7 +224,7 @@ test.describe('Core: strikes page', () => {
     });
 
     await authenticatedPage.goto('/strikes');
-    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: /^\s*Strike Item 1\s*$/ })).toBeVisible();
 
     await authenticatedPage.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toBeVisible();
@@ -244,7 +244,7 @@ test.describe('Core: strikes page', () => {
     expect((await emptied).status()).toBe(200);
     expect((await reloaded).status()).toBe(200);
 
-    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: /^\s*Strike Item 1\s*$/ })).toBeVisible();
     await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toHaveCount(0);
     expect(pagesAfterDelete.slice(0, 2)).toEqual([2, 1]);
   });
