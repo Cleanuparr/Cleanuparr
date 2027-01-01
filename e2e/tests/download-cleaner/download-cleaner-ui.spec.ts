@@ -361,12 +361,13 @@ test.describe.serial('Download Cleaner UI', () => {
       ignoredDownloads: string[];
     };
 
-    await updateDownloadCleanerConfig(token, {
+    const update = await updateDownloadCleanerConfig(token, {
       enabled: true,
       cronExpression: farFutureCron(),
       useAdvancedScheduling: true,
       ignoredDownloads: current.ignoredDownloads ?? [],
     });
+    expect(update.status, await update.text()).toBeLessThan(300);
 
     try {
       await enableAndSelect(page);
@@ -380,12 +381,13 @@ test.describe.serial('Download Cleaner UI', () => {
       await navLink(page, 'Dashboard').dispatchEvent('click');
       await expect(page.getByRole('alertdialog', { name: 'Unsaved Changes' })).toBeVisible({ timeout: 5_000 });
     } finally {
-      await updateDownloadCleanerConfig(token, {
+      const cleanup = await updateDownloadCleanerConfig(token, {
         enabled: current.enabled,
         cronExpression: current.cronExpression,
         useAdvancedScheduling: current.useAdvancedScheduling,
         ignoredDownloads: current.ignoredDownloads ?? [],
       });
+      expect.soft(cleanup.status, await cleanup.text()).toBeLessThan(300);
     }
   });
 });

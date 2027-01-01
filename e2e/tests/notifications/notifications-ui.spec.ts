@@ -246,7 +246,8 @@ test.describe('Notifications UI', () => {
       expect(body.providers.find((provider) => provider.id === providerId)?.configuration.topics)
         .toEqual(['alpha', 'beta']);
     } finally {
-      await deleteNotificationProvider(token, providerId).catch(() => undefined);
+      const cleanup = await deleteNotificationProvider(token, providerId);
+      expect.soft(cleanup.status, await cleanup.text()).toBeLessThan(300);
     }
   });
 
