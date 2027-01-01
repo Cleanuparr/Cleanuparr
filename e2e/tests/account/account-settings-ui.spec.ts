@@ -117,7 +117,17 @@ test.describe('Account Settings UI', () => {
 
     try {
       await textInput(card, 'Verification Code').fill(generateTotpCode(secret));
-      await card.getByRole('button', { name: 'Verify & Enable 2FA' }).click();
+      const reloads = ['/api/account', '/api/account/oidc'].map((path) =>
+        page.waitForResponse((r) => r.url().endsWith(path) && r.request().method() === 'GET'),
+      );
+      const [, ...responses] = await Promise.all([
+        card.getByRole('button', { name: 'Verify & Enable 2FA' }).click(),
+        ...reloads,
+      ]);
+      for (const response of responses) {
+        expect(response.ok()).toBe(true);
+        await response.finished();
+      }
       await expect(card.getByText('Active', { exact: true })).toBeVisible();
       expect(await card.locator('.recovery-code').allTextContents()).toEqual(codes);
       await expect(textInput(oidc, 'Provider Name')).toHaveValue('Unsaved provider');
