@@ -725,6 +725,34 @@ test.describe('General: looks', () => {
       }, { message: theme }).toBe(false);
       const { entry: hovered, text } = await colors();
       expect(contrastRatio(text, parseColor(hovered)), theme).toBeGreaterThanOrEqual(4.5);
+
+      const clear = authenticatedPage.locator('.export-menu__item--danger');
+      const textColor = await clear.evaluate((element) => getComputedStyle(element).color);
+      await clear.hover();
+      await expect(clear, theme).toHaveCSS('color', textColor);
+      await expect(clear, theme).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+  });
+
+  test('the label of a focused field stays readable on cards in Retro', async ({ authenticatedPage }) => {
+    await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['dark', 'light']) {
+      await setStored(authenticatedPage, 'cleanuparr-look', 'retro');
+      await setStored(authenticatedPage, 'cleanuparr-theme', theme);
+      await authenticatedPage.goto('/settings/general');
+      await expect(authenticatedPage.locator('.card app-select').first()).toBeVisible();
+      const card = parseColor((await readStyles(authenticatedPage, '.card')).backgroundColor);
+      for (const [field, control, label] of [
+        ['app-select', '.select-trigger', '.select-label'],
+        ['app-number-input', 'input', '.number-label'],
+      ]) {
+        const target = authenticatedPage.locator(`.card ${field}:has(${label})`).first();
+        await target.locator(control).focus();
+        const ratio = () => target.locator(label)
+          .evaluate((element) => getComputedStyle(element).color)
+          .then((color) => contrastRatio(color, card));
+        await expect.poll(ratio, { message: `${theme} ${field}` }).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -771,11 +799,11 @@ test.describe('General: looks', () => {
       const right = element.getBoundingClientRect().right;
       return { rows: new Set(buttons.map((box) => box.top)).size, gaps: buttons.map((box) => Math.round(right - box.right)) };
     });
+    // Some looks have narrow letters, so both buttons would fit on one row
+    await authenticatedPage.addStyleTag({ content: '.instance-card__actions { width: 150px; }' });
     for (const look of LOOKS) {
       await authenticatedPage.evaluate((selected) => { document.documentElement.dataset.look = selected; }, look);
-      await expect.poll(async () => (await gaps()).gaps.at(-1), { message: look }).toBe(0);
-      const { rows, gaps: right } = await gaps();
-      expect(rows === 1 || right[0] === 0, `${look}: ${JSON.stringify(right)}`).toBe(true);
+      await expect.poll(gaps, { message: look }).toEqual({ rows: 2, gaps: [0, 0] });
     }
   });
 
