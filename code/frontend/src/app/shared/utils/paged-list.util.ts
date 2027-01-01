@@ -35,11 +35,7 @@ export function createDebouncedSearch(
 
   const commit = (): void => {
     clearTimer();
-    const next = query();
-    if (next === untracked(applied)) {
-      return;
-    }
-    applied.set(next);
+    applied.set(query());
     onApply();
   };
 

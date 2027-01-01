@@ -90,13 +90,17 @@ describe('createDebouncedSearch', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 
-  it('does not reapply unchanged text', () => {
+  it('goes back to the first page on Enter with unchanged text', () => {
     const { search, onApply } = setup();
+    search.query.set('abc');
+    TestBed.tick();
+    search.applyNow();
 
     search.applyNow();
     vi.advanceTimersByTime(300);
 
-    expect(onApply).not.toHaveBeenCalled();
+    expect(search.applied()).toBe('abc');
+    expect(onApply).toHaveBeenCalledTimes(2);
   });
 
   it('cancels a pending wait when the injection context is destroyed', () => {

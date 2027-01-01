@@ -476,11 +476,12 @@ describe('SearchesTabComponent', () => {
       fixture.detectChanges();
       const beforeSearch = queries.length;
 
-      component.searchQuery.set('abc');
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.value = 'abc';
+      input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
       expect(queries.length).toBe(beforeSearch);
 
-      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
       expect(queries.length).toBe(beforeSearch + 1);
