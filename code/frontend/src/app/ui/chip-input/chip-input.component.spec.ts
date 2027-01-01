@@ -92,4 +92,18 @@ describe('ChipInputComponent', () => {
     expect(fixture.componentInstance.form.tags().touched()).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('.chip')).toHaveLength(1);
   });
+
+  it('marks its form field touched when Backspace removes the last chip', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(false);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.chip')).toHaveLength(1);
+    expect(fixture.componentInstance.form.tags().touched()).toBe(true);
+  });
 });
