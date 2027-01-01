@@ -42,14 +42,9 @@ public sealed record StallRule : QueueRule
 
         if (!string.IsNullOrWhiteSpace(MinimumProgress))
         {
-            if (!ByteSize.TryParse(MinimumProgress, out var parsed))
+            if (!ByteSize.TryParse(MinimumProgress, out _))
             {
                 throw new CustomValidationException($"Invalid minimum progress value: {MinimumProgress}");
-            }
-
-            if (parsed.HasValue && parsed.Value.Bytes < 0)
-            {
-                throw new CustomValidationException("Minimum progress must be zero or greater");
             }
         }
     }
