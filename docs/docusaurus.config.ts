@@ -82,7 +82,8 @@ const config: Config = {
       title: 'Cleanuparr',
       logo: {
         alt: 'Cleanuparr Logo',
-        src: 'img/cleanuparr.svg',
+        src: 'img/cleanuparr-light.svg',
+        srcDark: 'img/cleanuparr.svg',
       },
       items: [
         {
