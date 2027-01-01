@@ -22,9 +22,7 @@ export default function ElementNavigator() {
       const element = document.getElementById(elementId);
       if (element) {
         const target =
-          element.tagName === 'H3'
-            ? (element.closest(`.${styles.configSection}`) as HTMLElement | null) ?? element
-            : element;
+          (element.closest(`.${styles.configSection}`) as HTMLElement | null) ?? element;
 
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         target.classList.add(styles.highlighted);
