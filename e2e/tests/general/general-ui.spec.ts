@@ -6,10 +6,13 @@ import {
   addChip,
   isToggleOn,
   ensureToggle,
+  ensureAccordionExpanded,
   saveSettings,
   expectGuardOnLeave,
   expectNoGuardOnLeave,
 } from '../helpers/ui';
+import { loginAndGetToken } from '../helpers/app-api';
+import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the General settings form (Signal Forms migration).
 test.describe('General Settings UI', () => {
@@ -51,6 +54,32 @@ test.describe('General Settings UI', () => {
 
     await toggle(page, 'Dry Run Mode').click();
     await expectNoGuardOnLeave(page);
+  });
+
+  test('archive disabled saves the retained archive count instead of an empty hidden field', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.general.getJsonConfig();
+    try {
+      await loginAndGotoSettings(page, 'general');
+      await ensureAccordionExpanded(page, 'Logging', toggle(page, 'Archive Enabled'));
+      await ensureToggle(toggle(page, 'Archive Enabled'), true);
+      const count = numberInput(page, 'Archive Retained Count');
+      await expect(count).toBeVisible();
+      const retained = await count.inputValue();
+
+      await count.fill('');
+      await ensureToggle(toggle(page, 'Archive Enabled'), false);
+      await expect(count).toHaveCount(0);
+      await saveSettings(page, 'general');
+
+      await page.reload();
+      await ensureAccordionExpanded(page, 'Logging', toggle(page, 'Archive Enabled'));
+      await ensureToggle(toggle(page, 'Archive Enabled'), true);
+      await expect(numberInput(page, 'Archive Retained Count')).toHaveValue(retained);
+    } finally {
+      const restored = await api.general.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
   });
 
   test('saved general settings survive a reload', async ({ page }) => {
