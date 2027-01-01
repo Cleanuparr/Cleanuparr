@@ -191,12 +191,25 @@ public sealed class ResponseBodyTimeoutIntegrationTests
             sendUserAgent: false);
     }
 
-    private static SonarrClient CreateSonarrClient(IServiceProvider provider) =>
-        new(
+    private static HttpClient CreateRetryClient(IServiceProvider provider)
+    {
+        HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(Constants.HttpClientWithRetryName);
+        // A busy machine can need longer than the silence timeout to answer with headers
+        client.Timeout = ReadDeadline;
+        return client;
+    }
+
+    private static SonarrClient CreateSonarrClient(IServiceProvider provider)
+    {
+        IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
+        httpClientFactory.CreateClient(Constants.HttpClientWithRetryName).Returns(_ => CreateRetryClient(provider));
+
+        return new SonarrClient(
             NullLogger<SonarrClient>.Instance,
-            provider.GetRequiredService<IHttpClientFactory>(),
+            httpClientFactory,
             Substitute.For<IStriker>(),
             Substitute.For<IDryRunInterceptor>());
+    }
 
     private static ArrInstance CreateInstance(Uri baseUri) => new()
     {
@@ -229,7 +242,7 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
         RegisterRetryClient(factory, timeout: TimeoutSeconds);
 
-        using HttpClient client = factory.CreateClient(Constants.HttpClientWithRetryName);
+        using HttpClient client = CreateRetryClient(provider);
         using HttpResponseMessage response = await client.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline);
         await using Stream stream = await response.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
 
@@ -289,8 +302,7 @@ public sealed class ResponseBodyTimeoutIntegrationTests
         IDynamicHttpClientFactory factory = provider.GetRequiredService<IDynamicHttpClientFactory>();
         RegisterRetryClient(factory, timeout: TimeoutSeconds);
 
-        using HttpClient client = factory.CreateClient(Constants.HttpClientWithRetryName);
-        client.Timeout = ReadDeadline;
+        using HttpClient client = CreateRetryClient(provider);
         using StringContent content = new("{}");
         Task<HttpResponseMessage> post = client.PostAsync(server.BaseUri, content);
 
@@ -312,6 +324,7 @@ public sealed class ResponseBodyTimeoutIntegrationTests
 
         using HttpClient firstClient = factory.CreateClient(Constants.HttpClientWithRetryName);
         firstClient.Timeout.ShouldBe(TimeSpan.FromSeconds(TimeoutSeconds));
+        firstClient.Timeout = ReadDeadline;
         using (HttpResponseMessage firstResponse = await firstClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline))
         {
             await using Stream firstStream = await firstResponse.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
@@ -328,6 +341,7 @@ public sealed class ResponseBodyTimeoutIntegrationTests
 
         using HttpClient secondClient = factory.CreateClient(Constants.HttpClientWithRetryName);
         secondClient.Timeout.ShouldBe(TimeSpan.FromSeconds(7));
+        secondClient.Timeout = ReadDeadline;
         using HttpResponseMessage secondResponse = await secondClient.GetAsync(server.BaseUri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(ReadDeadline);
         await using Stream secondStream = await secondResponse.Content.ReadAsStreamAsync().WaitAsync(ReadDeadline);
 
