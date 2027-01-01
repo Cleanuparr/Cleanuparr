@@ -1,7 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import remarkSectionHeadings from './plugins/remark-section-headings.mjs';
+import remarkSectionHeadings, { remarkRestoreSectionIds } from './plugins/remark-section-headings.mjs';
 
 const config: Config = {
   title: 'Cleanuparr',
@@ -37,6 +37,7 @@ const config: Config = {
           sidebarCollapsible: false,
           breadcrumbs: false,
           beforeDefaultRemarkPlugins: [remarkSectionHeadings],
+          remarkPlugins: [remarkRestoreSectionIds],
         },
         theme: {
           customCss: './src/css/custom.css',

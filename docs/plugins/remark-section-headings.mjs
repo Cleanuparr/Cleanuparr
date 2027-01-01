@@ -59,7 +59,7 @@ function createHeading(depth, value, id, badge) {
   return {
     type: 'heading',
     depth,
-    data: { hProperties },
+    data: { hProperties, sectionId: id },
     children: [{ type: 'text', value }],
   };
 }
@@ -134,5 +134,68 @@ export default function remarkSectionHeadings() {
     };
 
     walkChildren(tree, undefined);
+  };
+}
+
+function walkEstree(node, visit) {
+  if (!node || typeof node !== 'object') {
+    return;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((child) => walkEstree(child, visit));
+    return;
+  }
+  visit(node);
+  for (const value of Object.values(node)) {
+    if (value && typeof value === 'object') {
+      walkEstree(value, visit);
+    }
+  }
+}
+
+export function remarkRestoreSectionIds() {
+  return (tree) => {
+    const idMap = new Map();
+
+    const walkHeadings = (node) => {
+      if (!node || typeof node !== 'object') {
+        return;
+      }
+      if (node.type === 'heading' && node.data?.sectionId) {
+        const currentId = node.data.hProperties?.id;
+        if (currentId) {
+          idMap.set(currentId, node.data.sectionId);
+        }
+        node.data.id = node.data.sectionId;
+        node.data.hProperties.id = node.data.sectionId;
+        return;
+      }
+      (node.children ?? []).forEach(walkHeadings);
+    };
+
+    walkHeadings(tree);
+    if (idMap.size === 0) {
+      return;
+    }
+
+    const walkToc = (node) => {
+      walkEstree(node, (value) => {
+        if (
+          value.type === 'Property' &&
+          (value.key?.name === 'id' || value.key?.value === 'id') &&
+          value.value?.type === 'Literal' &&
+          typeof value.value.value === 'string' &&
+          idMap.has(value.value.value)
+        ) {
+          value.value.value = idMap.get(value.value.value);
+        }
+      });
+    };
+
+    for (const child of tree.children ?? []) {
+      if (child.type === 'mdxjsEsm') {
+        walkToc(child);
+      }
+    }
   };
 }
