@@ -9,10 +9,6 @@ import Image from '@theme/IdealImage';
 
 # Frequently Asked Questions
 
-Common questions and answers about Cleanuparr.
-
-
-
 <ConfigSection
   id="why-cleanuparr-name"
   title="Why is it called Cleanuparr and not X or Y?"
@@ -22,7 +18,7 @@ Common questions and answers about Cleanuparr.
 The name `Cleanuparr` reflects its purpose: to clean up your *arr applications. The `arr` suffix is a nod to the [Servarr](https://wiki.servarr.com/) ecosystem that it supports.
 Other names were already taken or I just didn't like them.
 
-It's pronounced like "cleanuper", someone who does the cleanup, in the same way a driver is someone who drives. The correct spelling is `Cleanuparr`, not `CleanupArr` or `CleanUpArr`.
+It is pronounced "cleanuper", like "driver" for someone who drives. The correct spelling is `Cleanuparr`, not `CleanupArr` or `CleanUpArr`.
 
 </ConfigSection>
 
@@ -32,12 +28,9 @@ It's pronounced like "cleanuper", someone who does the cleanup, in the same way 
   badge="General"
 >
 
-Yes, Cleanuparr works with private torrents and trackers just like public ones. Depending on the availability, some private trackers can also have slow or stalled torrents.
+Yes, Cleanuparr works with private torrents and trackers just like public ones. Some private trackers can also have slow or stalled torrents.
 
 Configurations such as never removing private torrents are available, but a direct connection to your download client is required for that, otherwise it can't know which ones are private.
-
-However, you should still be cautious with aggressive strike rules and make sure your configuration is appropriate for your use case.
-
 <Important>
 Always test your configuration in dry run mode first, especially when setting up strike rules or malware blocking patterns.
 </Important>
@@ -65,24 +58,22 @@ No. Executables and Docker containers for every major platform are already provi
 </ConfigSection>
 
 <ConfigSection
-  id="linux-docker-flavors"
+  id="unraid-template"
   title="Does it have an Unraid template?"
   badge="General"
 >
 
-Read the [Installation Guide](/docs/installation/detailed?unraid)!
+See the [Installation Guide](/docs/installation/detailed?unraid).
 
 </ConfigSection>
 
 <ConfigSection
-  id="linux-docker-flavors"
+  id="different-from-other-tools"
   title="What does Cleanuparr do differently compared to X or Y similar tool?"
   badge="General"
 >
 
-You be the judge.
-
-There's a list of [features](/docs/features) that you can compare against other tools, [configuration docs](/docs/category/configuration) to explore the available customizations, or just install it and try it out.
+Compare the [features](/docs/features) with other tools, read the [configuration docs](/docs/category/configuration), or install Cleanuparr and try it out.
 
 </ConfigSection>
 
@@ -90,11 +81,11 @@ There's a list of [features](/docs/features) that you can compare against other 
 
 <ConfigSection
   id="not-blocking"
-  title="The same release keeps comming back even after Cleanuparr blocked it. Why?"
+  title="The same release keeps coming back even after Cleanuparr blocked it. Why?"
   badge="Features"
 >
 
-Read the [Prerequisites](/docs/installation)!
+See the [Prerequisites](/docs/installation).
 
 </ConfigSection>
 
@@ -106,14 +97,14 @@ Read the [Prerequisites](/docs/installation)!
 
 The strike system prevents false positives by requiring multiple violations before taking action:
 
-1. **Detection**: Cleanuparr detects a problem (stalled, slow, failed import)
-2. **Strike Issued**: The download receives a strike (logged and tracked)
-3. **Accumulation**: Each time the job runs and the problem persists, another strike is added
-4. **Action**: When strikes reach the configured maximum (default: 3), the download is removed and blocked
+1. **Detection**: Cleanuparr detects a problem (stalled, slow, failed import).
+2. **Strike Issued**: The download receives a strike (logged and tracked).
+3. **Accumulation**: Each time the job runs and the problem persists, another strike is added.
+4. **Action**: When strikes reach the configured maximum (default: 3), the download is removed and blocked.
 
-**Why it matters**: A temporarily slow download due to network issues won't be removed immediately. Only consistently problematic downloads are removed.
+Why it matters: A temporarily slow download due to network issues is not removed immediately. Only consistently problematic downloads are removed.
 
-**Configuration**: You can adjust the maximum strikes per rule type in the <Link to="/docs/configuration/queue-cleaner">Queue Cleaner settings</Link>.
+Configuration: Adjust the maximum strikes per rule type in the <Link to="/docs/configuration/queue-cleaner">Queue Cleaner settings</Link>.
 
 </ConfigSection>
 
@@ -123,21 +114,21 @@ The strike system prevents false positives by requiring multiple violations befo
   badge="Features"
 >
 
-Dry run mode simulates what Cleanuparr would do **without actually doing it**:
+Dry run mode logs what Cleanuparr would do without doing it:
 
-- Downloads are NOT removed
-- Strikes are NOT issued
-- Searches are NOT triggered
+- Downloads are not removed
+- Strikes are not issued
+- Searches are not triggered
 - Actions are logged as `[DRY RUN]`
 
-**When to use it**:
+When to use it:
 - Testing new configuration
 - Validating strike rules
 - Checking what would be affected by changes
 - Learning how Cleanuparr works
 - Before going live with aggressive rules
 
-**How to enable**: Go to Settings → General → Enable Dry Run
+How to enable: Go to Settings → General and turn on **Dry Run Mode**.
 
 <Note>
 Always test configuration changes in dry run mode first, especially for critical production systems.
