@@ -37,7 +37,7 @@ describe('StallRuleModalComponent', () => {
     return wrapper.querySelector('.number-field')!;
   }
 
-  function open(fixture: ComponentFixture<HostComponent>, id: string): void {
+  function open(fixture: ComponentFixture<HostComponent>, id: string, minimumProgress = ''): void {
     fixture.componentInstance.visible.set(false);
     fixture.detectChanges();
     fixture.componentInstance.rule.set({
@@ -45,7 +45,7 @@ describe('StallRuleModalComponent', () => {
       privacyType: TorrentPrivacyType.Both, contentType: QueueRuleContentType.All,
       minCompletionPercentage: 0, maxCompletionPercentage: 100,
       deletePrivateTorrentsFromClient: false, changeCategory: false,
-      resetStrikesOnProgress: true, minimumProgress: '',
+      resetStrikesOnProgress: true, minimumProgress,
     });
     fixture.componentInstance.visible.set(true);
     fixture.detectChanges();
@@ -95,6 +95,16 @@ describe('StallRuleModalComponent', () => {
     open(fixture, '1');
     sizeUnit(fixture, 'MB').click();
     fixture.detectChanges();
+    expect(activeUnit(fixture)).toBe('MB');
+
+    open(fixture, '2');
+
+    expect(activeUnit(fixture)).toBe('KB');
+  });
+
+  it('starts with the default unit when the rule opened before had a value', () => {
+    const { fixture } = setup();
+    open(fixture, '1', '5MB');
     expect(activeUnit(fixture)).toBe('MB');
 
     open(fixture, '2');

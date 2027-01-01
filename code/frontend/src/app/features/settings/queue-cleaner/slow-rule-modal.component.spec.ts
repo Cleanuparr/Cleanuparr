@@ -37,7 +37,7 @@ describe('SlowRuleModalComponent', () => {
     return wrapper.querySelector('.number-field')!;
   }
 
-  function open(fixture: ComponentFixture<HostComponent>, id: string): void {
+  function open(fixture: ComponentFixture<HostComponent>, id: string, minSpeed = ''): void {
     fixture.componentInstance.visible.set(false);
     fixture.detectChanges();
     fixture.componentInstance.rule.set({
@@ -45,7 +45,7 @@ describe('SlowRuleModalComponent', () => {
       privacyType: TorrentPrivacyType.Both, contentType: QueueRuleContentType.All,
       minCompletionPercentage: 0, maxCompletionPercentage: 100,
       deletePrivateTorrentsFromClient: false, changeCategory: false,
-      resetStrikesOnProgress: false, minSpeed: '', maxTimeHours: 0, ignoreWhileAltSpeedActive: false,
+      resetStrikesOnProgress: false, minSpeed, maxTimeHours: 0, ignoreWhileAltSpeedActive: false,
     });
     fixture.componentInstance.visible.set(true);
     fixture.detectChanges();
@@ -95,6 +95,16 @@ describe('SlowRuleModalComponent', () => {
     open(fixture, '1');
     sizeUnit(fixture, 'MB/s').click();
     fixture.detectChanges();
+    expect(activeUnit(fixture)).toBe('MB/s');
+
+    open(fixture, '2');
+
+    expect(activeUnit(fixture)).toBe('KB/s');
+  });
+
+  it('starts with the default unit when the rule opened before had a value', () => {
+    const { fixture } = setup();
+    open(fixture, '1', '5MB');
     expect(activeUnit(fixture)).toBe('MB/s');
 
     open(fixture, '2');
