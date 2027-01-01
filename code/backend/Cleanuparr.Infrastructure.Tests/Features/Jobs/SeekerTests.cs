@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
@@ -2389,7 +2390,7 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReplacementItem_EnabledInstanceWithDisabledSeekerConfig_StillSearches_Control()
+    public async Task ExecuteAsync_ReplacementItem_EnabledInstanceWithDisabledSeekerConfig_StillSearches()
     {
         SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
         config.SearchEnabled = true;
@@ -2515,11 +2516,16 @@ public class SeekerTests : IDisposable
                 Arg.Any<SeekerSearchReason>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<bool?>(),
-                Arg.Any<SeekerContentKind?>());
+                Arg.Any<SeekerContentKind?>(),
+                Arg.Any<bool>());
     }
 
-    [Fact]
-    public async Task ExecuteAsync_ReplacementServiceUnavailable_KeepsRow()
+    [Theory]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task ExecuteAsync_ReplacementTemporaryHttpError_KeepsRow(HttpStatusCode statusCode)
     {
         DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
         (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
@@ -2531,7 +2537,7 @@ public class SeekerTests : IDisposable
 
         mockArrClient
             .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
-            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+            .ThrowsAsync(new HttpRequestException("Temporary error", null, statusCode));
 
         await CreateSut().ExecuteAsync();
 
@@ -2566,7 +2572,7 @@ public class SeekerTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task ExecuteAsync_ReplacementClientError_DeletesRow_Control(HttpStatusCode statusCode)
+    public async Task ExecuteAsync_ReplacementClientError_DeletesRow(HttpStatusCode statusCode)
     {
         DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
         (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
@@ -2589,7 +2595,26 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReplacementPublishFailure_DeletesRow_Control()
+    public async Task ExecuteAsync_ReplacementUnreadableReply_DeletesRow()
+    {
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Unreadable Movie",
+            CreatedAt = _fixture.TimeProvider.GetUtcNow().AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new JsonException("not JSON"));
+
+        await CreateSut().ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementPublishFailure_DeletesRow()
     {
         DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
         (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
@@ -2754,7 +2779,7 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReplacementSuccess_DoesNotRunProactiveSearch_Control()
+    public async Task ExecuteAsync_ReplacementSuccess_DoesNotRunProactiveSearch()
     {
         IArrClient mockArrClient = await ArrangeRadarrProactiveSearchAsync(new TimeOnly(1, 0), new TimeOnly(2, 0));
         ArrInstance radarrInstance = await _fixture.DataContext.ArrInstances.FirstAsync();
@@ -2892,7 +2917,7 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReplacementCanceledByJob_StillDeletesRow_Control()
+    public async Task ExecuteAsync_ReplacementTimeoutDuringShutdown_KeepsRow()
     {
         DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
         (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
@@ -2908,12 +2933,12 @@ public class SeekerTests : IDisposable
             .Do(ci =>
             {
                 cts.Cancel();
-                throw new OperationCanceledException(cts.Token);
+                throw new TaskCanceledException("timed out", new TimeoutException());
             });
 
         await Should.ThrowAsync<OperationCanceledException>(() => CreateSut().ExecuteAsync(cts.Token));
 
-        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(1);
     }
 
     #endregion

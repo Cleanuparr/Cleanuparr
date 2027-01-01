@@ -191,7 +191,7 @@ public sealed class Seeker : IHandler
             {
                 commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
             }
-            catch (Exception ex) when (ShouldKeepQueued(ex, cancellationToken))
+            catch (Exception ex) when (ShouldKeepQueued(ex))
             {
                 keepQueued = true;
                 _logger.LogWarning(ex, "Replacement search for '{Title}' on {InstanceName} failed, stays queued",
@@ -248,16 +248,11 @@ public sealed class Seeker : IHandler
         return true;
     }
 
-    private static bool ShouldKeepQueued(Exception exception, CancellationToken cancellationToken)
+    private static bool ShouldKeepQueued(Exception exception)
     {
-        if (exception is OperationCanceledException)
-        {
-            return !cancellationToken.IsCancellationRequested;
-        }
-
         if (exception is not HttpRequestException httpException)
         {
-            return false;
+            return exception is OperationCanceledException;
         }
 
         if (httpException.StatusCode is null)
