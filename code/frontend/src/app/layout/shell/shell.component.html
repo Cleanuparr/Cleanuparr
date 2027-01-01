@@ -4,6 +4,7 @@
   class="shell"
   [class.shell--collapsed]="sidebarCollapsed() && !isMobile()"
   [class.shell--mobile]="isMobile()"
+  [class.shell--animated]="layoutAnimated()"
 >
   <!-- Mobile backdrop -->
   @if (isMobile() && mobileMenuOpen()) {

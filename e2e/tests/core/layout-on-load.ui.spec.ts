@@ -1,0 +1,63 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from '../fixtures/base';
+
+interface LayoutFrame {
+  contentLeft: number;
+  menuRight: number;
+}
+
+async function recordLayout(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const frames: LayoutFrame[] = [];
+    (window as unknown as { layoutFrames: LayoutFrame[] }).layoutFrames = frames;
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      const content = document.querySelector('.shell__main');
+      const menu = document.querySelector('.sidebar');
+      if (content && menu) {
+        frames.push({
+          contentLeft: Math.round(content.getBoundingClientRect().left),
+          menuRight: Math.round(menu.getBoundingClientRect().right),
+        });
+      }
+      requestAnimationFrame(tick);
+    };
+    // A message sent during a frame arrives after the browser painted it.
+    const tick = (): void => channel.port2.postMessage(null);
+    requestAnimationFrame(tick);
+  });
+}
+
+async function distinctFrames(page: Page, from = 0): Promise<LayoutFrame[]> {
+  return page.evaluate((start) => {
+    const frames = (window as unknown as { layoutFrames: LayoutFrame[] }).layoutFrames.slice(start);
+    return frames.filter((frame, i) => i === 0 || JSON.stringify(frame) !== JSON.stringify(frames[i - 1]));
+  }, from);
+}
+
+async function frameCount(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { layoutFrames: LayoutFrame[] }).layoutFrames.length);
+}
+
+test.describe('Core: layout on load', () => {
+  for (const { name, width } of [
+    { name: 'phone', width: 390 },
+    { name: 'tablet', width: 900 },
+    { name: 'desktop', width: 1400 },
+  ]) {
+    test(`${name}: the page opens in its final place and the menu still slides`, async ({ authenticatedPage: page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await recordLayout(page);
+      await page.goto('/events');
+      await expect.poll(() => frameCount(page)).toBeGreaterThan(60);
+
+      expect(await distinctFrames(page)).toHaveLength(1);
+
+      const before = await frameCount(page);
+      await page.locator('.toolbar__menu-btn').click();
+      await expect.poll(() => frameCount(page)).toBeGreaterThan(before + 60);
+
+      expect((await distinctFrames(page, before)).length).toBeGreaterThan(2);
+    });
+  }
+});

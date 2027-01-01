@@ -1,6 +1,8 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
+  afterNextRender,
   signal,
   inject,
   DestroyRef,
@@ -32,10 +34,12 @@ export class ShellComponent implements OnInit, OnDestroy {
   private featureBadge = inject(FeatureBadgeService);
   private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   sidebarCollapsed = signal(false);
   mobileMenuOpen = signal(false);
   isMobile = signal(false);
+  readonly layoutAnimated = signal(false);
 
   private readonly MOBILE_BREAKPOINT = 768;
   private readonly TABLET_BREAKPOINT = 1024;
@@ -44,6 +48,12 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   constructor() {
     this.isTopmostOverlay = registerOverlayEffect(this.mobileMenuOpen);
+
+    afterNextRender(() => {
+      // Applies the first layout before animations switch on, or the page slides into place on load.
+      this.host.nativeElement.getBoundingClientRect();
+      this.layoutAnimated.set(true);
+    });
   }
 
   ngOnInit(): void {

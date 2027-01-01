@@ -22,6 +22,8 @@
 }
 
 .shell {
+  --layout-duration: 0ms;
+
   display: flex;
   height: 100vh;
   height: 100dvh;
@@ -32,7 +34,11 @@
     display: flex;
     flex-direction: column;
     margin-left: var(--sidebar-width);
-    transition: margin-left var(--duration-normal) var(--ease-default);
+    transition: margin-left var(--layout-duration) var(--ease-default);
+  }
+
+  &--animated {
+    --layout-duration: var(--duration-normal);
   }
 
   &--collapsed &__main {
