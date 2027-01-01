@@ -136,4 +136,28 @@ describe('SizeInputComponent', () => {
     expect(error.textContent).toContain('Too big');
     expect(input.getAttribute('aria-describedby')).toBe(error.id);
   });
+
+  function typeText(fixture: ComponentFixture<SizeInputComponent>, data: string | null): InputEvent {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('.size-field');
+    const event = new InputEvent('beforeinput', { data, cancelable: true });
+    input.dispatchEvent(event);
+    return event;
+  }
+
+  it('refuses typed or pasted text with a minus sign', () => {
+    const fixture = setup('');
+
+    expect(typeText(fixture, '-').defaultPrevented).toBe(true);
+    expect(typeText(fixture, '-5').defaultPrevented).toBe(true);
+    expect(typeText(fixture, '5').defaultPrevented).toBe(false);
+    expect(typeText(fixture, null).defaultPrevented).toBe(false);
+  });
+
+  it('takes a minus sign when the minimum is below zero', () => {
+    const fixture = setup('');
+    fixture.componentRef.setInput('minValue', -10);
+    fixture.detectChanges();
+
+    expect(typeText(fixture, '-').defaultPrevented).toBe(false);
+  });
 });
