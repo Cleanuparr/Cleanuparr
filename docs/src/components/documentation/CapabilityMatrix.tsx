@@ -59,7 +59,7 @@ const STATUS_ICON: Record<CapabilityStatus, React.ReactNode> = {
   na: null,
 };
 
-function StatusLabel({ status }: { status: CapabilityStatus }) {
+function StatusLabel({ status }: Readonly<{ status: CapabilityStatus }>) {
   return (
     <span className={`${styles.capabilityStatus} ${STATUS_CLASS[status]}`}>
       {STATUS_ICON[status]}

@@ -6,7 +6,7 @@ interface ConfigSectionProps {
   children: React.ReactNode;
 }
 
-export default function ConfigSection({ className, children }: ConfigSectionProps) {
+export default function ConfigSection({ className, children }: Readonly<ConfigSectionProps>) {
   return (
     <section className={`${styles.configSection} ${className || ''}`}>
       {children}

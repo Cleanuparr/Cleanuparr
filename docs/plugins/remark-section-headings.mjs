@@ -25,7 +25,7 @@ function readStringAttribute(node, name, file) {
     return undefined;
   }
   if (typeof value !== 'string') {
-    throw new Error(`${file}: <${node.name}> attribute "${name}" must be a string literal`);
+    throw new TypeError(`${file}: <${node.name}> attribute "${name}" must be a string literal`);
   }
   return value;
 }

@@ -14,7 +14,7 @@ interface AppCardProps {
   apps: App[];
 }
 
-export default function AppCard({ apps }: AppCardProps) {
+export default function AppCard({ apps }: Readonly<AppCardProps>) {
   return (
     <div className={styles.appGrid}>
       {apps.map((app) => (

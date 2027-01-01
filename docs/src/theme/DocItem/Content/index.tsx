@@ -14,7 +14,7 @@ function GroupLabel() {
     (item) => item.type === 'category' && isActiveSidebarItem(item, pathname),
   );
 
-  if (!group || group.type !== 'category') {
+  if (group?.type !== 'category') {
     return null;
   }
 
