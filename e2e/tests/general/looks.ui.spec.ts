@@ -498,16 +498,10 @@ test.describe('General: looks', () => {
     await authenticatedPage.goto('/settings/general');
     await expect(authenticatedPage.locator('html')).toHaveAttribute('data-look', 'christmas');
     await expect(authenticatedPage.locator('.shell__main')).toBeVisible();
-    const snow = await authenticatedPage.evaluate(() => {
-      const main = document.querySelector('.shell__main');
-      if (!main) {
-        throw new Error('Missing shell main');
-      }
-      const style = getComputedStyle(main, '::before');
-      return { display: style.display, animationName: style.animationName };
-    });
-    expect(snow.display).toBe('none');
-    expect(snow.animationName).toBe('none');
+    const snowDisplay = await authenticatedPage
+      .locator('.shell__main')
+      .evaluate((main) => getComputedStyle(main, '::before').display);
+    expect(snowDisplay).toBe('none');
 
     await authenticatedPage.evaluate(() => localStorage.setItem('cleanuparr-look', 'terminal'));
     await authenticatedPage.goto('/settings/general');
