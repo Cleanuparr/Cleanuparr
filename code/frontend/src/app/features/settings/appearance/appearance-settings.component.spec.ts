@@ -10,6 +10,7 @@ import {
   ThemePreference,
   ThemeService,
 } from '@core/services/theme.service';
+import { LOOK_METADATA } from '@core/theme/looks';
 import { FeatureBadgeService } from '@core/feature-badges/feature-badge.service';
 import { AppearanceSettingsComponent } from './appearance-settings.component';
 
@@ -132,13 +133,25 @@ describe('AppearanceSettingsComponent', () => {
     expect(themeService.setAccent).toHaveBeenCalledWith('green');
   });
 
-  it('renders the four look options with labels', () => {
+  it('renders every look option with its label', () => {
     const { fixture } = setup();
 
     const labels = lookOptions(fixture).map((button) => button.textContent?.trim());
 
     expect(labels.length).toBe(LOOKS.length);
-    expect(labels).toEqual(['Clear glass', 'Accent light', 'Accent edges', 'Cool slate']);
+    expect(labels).toEqual(LOOK_METADATA.map((look) => look.label));
+  });
+
+  it('calls setLook with every clicked look', () => {
+    const { fixture, themeService } = setup();
+
+    const options = lookOptions(fixture);
+    LOOKS.forEach((look, index) => {
+      options[index].click();
+      fixture.detectChanges();
+      expect(themeService.setLook).toHaveBeenLastCalledWith(look);
+    });
+    expect(themeService.setLook).toHaveBeenCalledTimes(LOOKS.length);
   });
 
   it('exposes the active look through aria-pressed and the active class', () => {

@@ -2,6 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { ACCENT_PRESET_HEX, RootDataKey, ThemeService } from './theme.service';
 
 const BRAND_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
+const NEW_LOOKS = [
+  'classic',
+  'retro',
+  'christmas',
+  'terminal',
+  'paper',
+  'midnight',
+  'blueprint',
+  'halloween',
+  'high-contrast',
+] as const;
 
 describe('ThemeService', () => {
   const root = document.documentElement;
@@ -353,6 +364,26 @@ describe('ThemeService', () => {
     expect(service.look()).toBe('clear-glass');
     expect(localStorage.getItem('cleanuparr-look')).toBe('clear-glass');
     expect(root.dataset[RootDataKey.Look]).toBe('clear-glass');
+  });
+
+  it.each(NEW_LOOKS)('restores the %s look from storage and sets data-look', (look) => {
+    localStorage.setItem('cleanuparr-look', look);
+
+    const service = setup();
+
+    expect(service.look()).toBe(look);
+    expect(root.dataset[RootDataKey.Look]).toBe(look);
+  });
+
+  it.each(NEW_LOOKS)('stores the %s look and sets data-look', (look) => {
+    const service = setup();
+
+    service.setLook(look);
+    TestBed.tick();
+
+    expect(service.look()).toBe(look);
+    expect(localStorage.getItem('cleanuparr-look')).toBe(look);
+    expect(root.dataset[RootDataKey.Look]).toBe(look);
   });
 
   it('uses the new default purple for the preset swatch and custom accent fallback', () => {

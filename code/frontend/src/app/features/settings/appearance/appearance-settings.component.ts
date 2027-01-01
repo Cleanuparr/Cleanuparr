@@ -6,11 +6,11 @@ import {
   ACCENT_PRESETS,
   ACCENT_PRESET_HEX,
   Accent,
-  LOOKS,
   Look,
   ThemePreference,
   ThemeService,
 } from '@core/services/theme.service';
+import { LOOK_METADATA, lookMetadata } from '@core/theme/looks';
 
 interface AccentSwatch {
   readonly value: Accent;
@@ -22,37 +22,6 @@ interface LookOption {
   readonly value: Look;
   readonly label: string;
 }
-
-interface LookPreviewPalette {
-  readonly ground: string;
-  readonly surface: string;
-}
-
-const LOOK_LABELS: Record<Look, string> = {
-  'clear-glass': 'Clear glass',
-  'accent-light': 'Accent light',
-  'accent-edges': 'Accent edges',
-  'cool-slate': 'Cool slate',
-};
-
-const LOOK_PREVIEW: Record<Look, { dark: LookPreviewPalette; light: LookPreviewPalette }> = {
-  'clear-glass': {
-    dark: { ground: '#141415', surface: '#3b3b40' },
-    light: { ground: '#eeeef0', surface: '#ffffff' },
-  },
-  'accent-light': {
-    dark: { ground: '#121213', surface: '#2e2e32' },
-    light: { ground: '#f3f3f5', surface: '#ffffff' },
-  },
-  'accent-edges': {
-    dark: { ground: '#131314', surface: '#303035' },
-    light: { ground: '#f1f1f3', surface: '#ffffff' },
-  },
-  'cool-slate': {
-    dark: { ground: '#101318', surface: '#323944' },
-    light: { ground: '#e9edf2', surface: '#ffffff' },
-  },
-};
 
 @Component({
   selector: 'app-appearance-settings',
@@ -77,9 +46,9 @@ export class AppearanceSettingsComponent {
     color: ACCENT_PRESET_HEX[value],
   }));
 
-  readonly lookOptions: LookOption[] = LOOKS.map((value) => ({
-    value,
-    label: LOOK_LABELS[value],
+  readonly lookOptions: LookOption[] = LOOK_METADATA.map(({ id, label }) => ({
+    value: id,
+    label,
   }));
 
   selectTheme(theme: ThemePreference): void {
@@ -91,15 +60,18 @@ export class AppearanceSettingsComponent {
   }
 
   lookPreview(look: Look): string {
-    const palette = LOOK_PREVIEW[look][this.theme()];
+    const palette = lookMetadata(look).preview[this.theme()];
     if (look === 'clear-glass') {
       return `linear-gradient(135deg, ${palette.ground} 0 55%, ${palette.surface} 55% 100%)`;
     }
     if (look === 'accent-edges') {
       return `linear-gradient(135deg, ${palette.ground} 0 50%, var(--brand-500) 50% 58%, ${palette.surface} 58% 100%)`;
     }
-    const accentMix = look === 'cool-slate' ? 30 : 50;
-    return `linear-gradient(135deg, ${palette.ground} 0 55%, color-mix(in srgb, var(--brand-500) ${accentMix}%, ${palette.surface}) 55% 100%)`;
+    if (look === 'accent-light' || look === 'cool-slate') {
+      const accentMix = look === 'cool-slate' ? 30 : 50;
+      return `linear-gradient(135deg, ${palette.ground} 0 55%, color-mix(in srgb, var(--brand-500) ${accentMix}%, ${palette.surface}) 55% 100%)`;
+    }
+    return `linear-gradient(135deg, ${palette.ground} 0 44%, ${palette.edge} 44% 48%, ${palette.surface} 48% 78%, ${palette.accent} 78% 100%)`;
   }
 
   selectAccent(accent: Accent): void {

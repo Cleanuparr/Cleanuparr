@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal, computed, effect } from '@angular/core';
+import { LOOKS, type Look } from '@core/theme/looks';
 
 export type Theme = 'dark' | 'light';
 export type ThemePreference = Theme | 'system';
@@ -11,13 +12,8 @@ export enum RootDataKey {
   Look = 'look',
 }
 
-export const LOOKS = [
-  'clear-glass',
-  'accent-light',
-  'accent-edges',
-  'cool-slate',
-] as const;
-export type Look = (typeof LOOKS)[number];
+export { LOOKS };
+export type { Look };
 
 const THEME_PREFERENCE_ORDER: readonly ThemePreference[] = ['dark', 'light', 'system'];
 
@@ -34,7 +30,7 @@ export type Accent = AccentPreset | 'custom';
 
 // Preview swatch colors for each preset. These mirror the --brand-500 stop
 // declared in styles/_accents.scss (and styles/_tokens.scss for 'default').
-// Keep the two in sync — there is no SCSS-from-TS import path.
+// Keep the two in sync: there is no SCSS-from-TS import path.
 export const ACCENT_PRESET_HEX: Record<AccentPreset, string> = {
   default: '#8f45e6',
   blue:    '#3b82f6',
