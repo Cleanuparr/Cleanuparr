@@ -7,7 +7,7 @@ import { ConfigSection, Note, Important, Warning, ClickableImage, styles } from 
 
 # Queue Cleaner
 
-The Queue Cleaner monitors your *arr's queues and automatically removes downloads based on configurable criteria. This helps keep your queue clean and prevents problematic downloads from being stuck.
+The Queue Cleaner monitors the *arr queues and removes downloads based on configured criteria. It keeps the queue clean and prevents problematic downloads from getting stuck.
 
 <Note>
 To avoid striking genuine downloads during an internet outage, enable the [Internet Connectivity Check](/docs/configuration/general/#internet-connectivity-check) in General settings. When it fails, the Queue Cleaner skips its run so no strikes are accumulated.
@@ -19,7 +19,7 @@ To avoid striking genuine downloads during an internet outage, enable the [Inter
   title="Enable Queue Cleaner"
 >
 
-When enabled, the Queue Cleaner will run according to the configured schedule to automatically clean downloads from your download client queue.
+Runs the Queue Cleaner on its configured schedule to clean downloads from the download client queue.
 
 </ConfigSection>
 
@@ -28,8 +28,8 @@ When enabled, the Queue Cleaner will run according to the configured schedule to
 >
 
 Choose how to configure the Queue Cleaner schedule:
-- **Basic**: Simple interval-based scheduling (every X minutes/hours/seconds)
-- **Advanced**: Full cron expression control for complex schedules
+- **Basic**: Runs at an interval in minutes, hours or seconds.
+- **Advanced**: Uses a cron expression.
 
 </ConfigSection>
 
@@ -39,7 +39,7 @@ Choose how to configure the Queue Cleaner schedule:
 
 Enter a valid Quartz cron expression to control when the Queue Cleaner runs.
 
-**Common Cron Examples:**
+Cron examples:
 - `0 0/5 * ? * * *` - Every 5 minutes
 - `0 0 * ? * * *` - Every hour
 - `0 0 */6 ? * * *` - Every 6 hours
@@ -50,17 +50,17 @@ Enter a valid Quartz cron expression to control when the Queue Cleaner runs.
   title="Ignored Downloads"
 >
 
-Downloads matching these patterns will be ignored by Queue Cleaner. Patterns can match any of these:
+The Queue Cleaner ignores downloads matching these patterns. Patterns can match:
 - torrent hash
 - qBittorrent tag or category
 - Deluge label
 - Transmission category (last directory from the save location)
-- µTorrent label
-- rtorrent label
+- uTorrent label
+- rTorrent label
 - torrent tracker domain
 - download client name as configured in your *arrs
 
-**Examples:**
+Examples:
 ```
 fa800a7d7c443a2c3561d1f8f393c089036dade1
 tv-sonarr
@@ -75,10 +75,10 @@ myDownloadClient
   title="Process downloads with no content ID"
 >
 
-When enabled, downloads that are not linked to any content in the *arr app will be processed normally. If such a download is removed, Cleanuparr will **not** be able to trigger a search for a replacement, since the content ID is unknown.
+Processes downloads that are not linked to any content in the *arr app. If such a download is removed, Cleanuparr cannot trigger a search for a replacement because the content ID is unknown.
 
 <Note>
-This setting will enable the processing of items that appear in the logs with the following message:
+Enables processing for items that appear in the logs as:
 
 `skip | item is missing the content id`
 </Note>
@@ -94,11 +94,11 @@ This setting will enable the processing of items that appear in the logs with th
   title="Max Strikes"
 >
 
-Number of strikes before a download the client reports as errored is removed from the queue. Set to 0 to disable, minimum 3 to enable.
+Number of strikes before the Queue Cleaner removes a download the client reports as errored. Set to 0 to disable it. The minimum enabled value is 3.
 
 On each strike below the limit, Cleanuparr asks the download client to resume the download. Strikes reset once the download starts downloading again.
 
-This helps to handle cases such as an unavailable network path or a failed disk write.
+This covers cases such as an unavailable network path or a failed disk write.
 
 <Important>
 Supported for qBittorrent, Deluge, Transmission and uTorrent.
@@ -110,7 +110,7 @@ Supported for qBittorrent, Deluge, Transmission and uTorrent.
   title="Ignore Private"
 >
 
-When enabled, private torrents will be skipped during errored download cleaning. This is useful if you want to preserve private tracker content even when the client reports an error.
+Skips private torrents during errored download cleaning. Use it to preserve private tracker content even when the client reports an error.
 
 </ConfigSection>
 
@@ -118,7 +118,7 @@ When enabled, private torrents will be skipped during errored download cleaning.
   title="Change Category"
 >
 
-When enabled, instead of deleting the item from the download client, Cleanuparr asks the *arr to change the download's category to the post-import category.
+Asks the *arr to change the download's category to the post-import category instead of deleting it from the download client.
 
 <Important>
 The post-import category is configured per download client in your *arr application's settings, not in Cleanuparr. Cleanuparr only signals the *arr to perform the category change.
@@ -130,10 +130,10 @@ The post-import category is configured per download client in your *arr applicat
   title="Delete Private"
 >
 
-When enabled, private torrents that reach the maximum strikes will be deleted from the download client. Use with caution as this will permanently remove the download.
+Deletes private torrents from the download client once they reach the maximum strikes.
 
 <Warning>
-Setting this to true means private torrents will be permanently deleted, potentially affecting your private tracker account by receiving H&R if the seeding requirements are not met.
+Enabling this permanently deletes private torrents and can cause H&R on your private tracker if the seeding requirements are not met.
 </Warning>
 
 </ConfigSection>
@@ -148,7 +148,7 @@ Setting this to true means private torrents will be permanently deleted, potenti
   title="Max Strikes"
 >
 
-Number of strikes before a failed import download is removed from the queue. Set to 0 to disable failed import cleaning, minimum 3 to enable.
+Number of strikes before the Queue Cleaner removes a failed import. Set to 0 to disable failed import cleaning. The minimum enabled value is 3.
 
 </ConfigSection>
 
@@ -156,7 +156,7 @@ Number of strikes before a failed import download is removed from the queue. Set
   title="Ignore Private"
 >
 
-When enabled, private torrents will be skipped during failed import cleaning. This is useful if you want to preserve private tracker content even when imports fail.
+Skips private torrents during failed import cleaning. Use it to preserve private tracker content even when imports fail.
 
 <Important>
 This setting needs a download client of the matching protocol to be configured.
@@ -168,11 +168,7 @@ This setting needs a download client of the matching protocol to be configured.
   title="Change Category"
 >
 
-When enabled, instead of deleting the item from the download client, Cleanuparr asks the *arr to change the download's category to the post-import category.
-
-<Important>
-The post-import category is configured per download client in your *arr application's settings, not in Cleanuparr. Cleanuparr only signals the *arr to perform the category change.
-</Important>
+Asks the *arr to change the download's category to the post-import category instead of deleting it from the download client.
 
 </ConfigSection>
 
@@ -180,10 +176,10 @@ The post-import category is configured per download client in your *arr applicat
   title="Delete Private"
 >
 
-When enabled, private torrents that reach the maximum strikes will be deleted from the download client. Use with caution as this will permanently remove the download.
+Deletes private torrents from the download client once they reach the maximum strikes.
 
 <Warning>
-Setting this to true means private torrents will be permanently deleted, potentially affecting your private tracker account by receiving H&R if the seeding requirements are not met.
+Enabling this permanently deletes private torrents and can cause H&R on your private tracker if the seeding requirements are not met.
 </Warning>
 
 <Important>
@@ -196,7 +192,7 @@ This setting needs a download client of the matching protocol to be configured.
   title="Skip If Not Found In Client"
 >
 
-When enabled, a download that is not found in any enabled client of its protocol skips the failed import check. A torrent is looked up in your torrent clients, a usenet download in your usenet clients. This is useful when the connection between Cleanuparr and your download client is temporarily broken or when the download client is down, preventing accidental removal of private torrents when their privacy status cannot be determined.
+Skips the failed import check for a download not found in any enabled client of its protocol. Cleanuparr looks up a torrent in your torrent clients and a usenet download in your usenet clients. Use it when the connection to the download client is broken or the client is down, so private torrents are not removed when their privacy status cannot be determined.
 
 <Important>
 This setting needs a download client of the matching protocol to be configured.
@@ -208,9 +204,9 @@ This setting needs a download client of the matching protocol to be configured.
   title="Pattern Mode"
 >
 
-Choose how to handle failed imports based on their patterns:
-- **Exclude**: Remove all failed imports except those containing specified patterns.
-- **Include**: Remove only failed imports containing specified patterns.
+Sets how to handle failed imports based on their patterns:
+- **Exclude**: Removes all failed imports except those containing the specified patterns.
+- **Include**: Removes only failed imports containing the specified patterns.
 
 </ConfigSection>
 
@@ -218,23 +214,20 @@ Choose how to handle failed imports based on their patterns:
   title="Patterns"
 >
 
-**Examples:**
+Examples:
 - `title mismatch`
 - `manual import required`
 - `recently aired`
 
-When pattern mode is set to `Exclude`, failed imports containing these patterns will be skipped. Everything else will be removed.
-When pattern mode is set to `Include`, only failed imports containing these patterns will be removed. Everything else will be skipped.
+With `Exclude` mode, failed imports containing these patterns are skipped and everything else is removed. With `Include` mode, only failed imports containing these patterns are removed and everything else is skipped.
 
-These patterns can be any substring of the failed import messages. These messsages can be viewed in the queue of your *arr application.
+Patterns match any substring of the failed import messages and ignore case. Regex and wildcards do not apply. The messages appear in your *arr queue.
 
 <ClickableImage
   src={useBaseUrl('/img/failed_import_patterns.png')}
   alt="Failed Import Messages Example"
   style={{ maxWidth: '100%' }}
 />
-
-Patterns are matched as plain, case-insensitive substrings. No regex, no wildcards.
 
 <Important>
 Some messages contain values that are filled in at runtime: file paths, quality names, episode numbers, dates. In the lists below these are shown as placeholders such as `{0}` or `{1}`. Never include a placeholder in a pattern, because the actual message contains the real value instead and the pattern will never match. Use only the fixed part of the message, for example `was not found in the grabbed release` instead of `Episode {0} was not found in the grabbed release: {1}`.
@@ -245,7 +238,7 @@ Sonarr and Radarr do not publish a list of these messages, so the lists below we
 <details>
 <summary>Known Sonarr messages</summary>
 
-**Whole download** (from [CompletedDownloadService.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
+Whole download (from [CompletedDownloadService.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
 
 - `Series title mismatch; automatic import is not possible. Check the download troubleshooting entry on the wiki for common causes.`
 - `Found matching series via grab history, but release was matched to series by ID. Automatic import is not possible. See the FAQ for details.`
@@ -256,7 +249,7 @@ Sonarr and Radarr do not publish a list of these messages, so the lists below we
 - `Download doesn't contain intermediate path, Skipping.`
 - `[{0}] is not a valid local path. You may need a Remote Path Mapping. Check the download troubleshooting entry on the wiki for details.`
 
-**Individual files** (from [ImportDecisionMaker.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Sonarr/Sonarr/tree/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/Specifications)):
+Individual files (from [ImportDecisionMaker.cs](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Sonarr/Sonarr/tree/develop/src/NzbDrone.Core/MediaFiles/EpisodeImport/Specifications)):
 
 - `Invalid season or episode`
 - `Partial season packs are not supported`
@@ -289,7 +282,7 @@ Sonarr and Radarr do not publish a list of these messages, so the lists below we
 <details>
 <summary>Known Radarr messages</summary>
 
-**Whole download** (from [CompletedDownloadService.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
+Whole download (from [CompletedDownloadService.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Download/CompletedDownloadService.cs)):
 
 - `Movie title mismatch, automatic import is not possible. Manual Import required.`
 - `Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.`
@@ -300,7 +293,7 @@ Sonarr and Radarr do not publish a list of these messages, so the lists below we
 - `Download doesn't contain intermediate path, Skipping.`
 - `[{0}] is not a valid local path. You may need a Remote Path Mapping.`
 
-**Individual files** (from [ImportDecisionMaker.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/MediaFiles/MovieImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Radarr/Radarr/tree/develop/src/NzbDrone.Core/MediaFiles/MovieImport/Specifications)):
+Individual files (from [ImportDecisionMaker.cs](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/MediaFiles/MovieImport/ImportDecisionMaker.cs) and the [import specifications](https://github.com/Radarr/Radarr/tree/develop/src/NzbDrone.Core/MediaFiles/MovieImport/Specifications)):
 
 - `Invalid movie`
 - `Unable to parse file`
@@ -354,19 +347,19 @@ Failures that a new release will not fix, because they are temporary or caused b
   title="Force Import"
 >
 
-An *arr sometimes refuses a completed download over a minor issue, and they could be imported just fine by hand.
+An *arr sometimes refuses a completed download over a minor issue that a manual import would pass.
 Cleanuparr recognises three such reasons:
 
 - `matched to series by ID`
 - `matched to movie by ID`
 - `Unable to determine if file is a sample`
 
-A reason counts when it contains one of those, whatever the casing.
+A reason matches when it contains one of those strings in any casing.
 
 A file the *arr rejects as `Sample` is left out, and the rest of the download is imported.
 A download whose files are all samples goes back to the strike path.
 
-Turn this on if you want Cleanuparr to try importing a download blocked for those reasons instead of striking it.
+Turn this on to let Cleanuparr try importing a download blocked for those reasons instead of striking it.
 For a download to be imported it has to meet the following conditions:
 
 - every reason the *arr gave is one of the three above or `Sample`
@@ -385,9 +378,9 @@ A block the *arr may still clear on its own has to survive two runs first.
 
 Cleanuparr asks the *arr to import, then waits for the answer.
 Each run spends at most one try, up to [Force Import Max Tries](#failed-import-force-import-max-tries).
-Waiting on a busy *arr costs you nothing, and so does an *arr Cleanuparr could not reach.
+A busy *arr uses no try, and neither does an *arr Cleanuparr cannot reach.
 An *arr that answers with an error spends the try, so a download can never sit outside the strike path forever.
-You get the notification after the download leaves the *arr queue and the *arr's own history records the import.
+Cleanuparr sends the notification after the download leaves the *arr queue and the *arr's history records the import.
 Only an import recorded after Cleanuparr asked counts, so an earlier import of the same download proves nothing.
 Cleanuparr stays quiet about the removals it asked for itself.
 A download you delete in the *arr, or one the *arr drops without importing it, reports nothing.
@@ -411,8 +404,7 @@ It collects strikes if you have striking on, and sits there if you do not.
   title="Force Import Max Tries"
 >
 
-The number of times Cleanuparr asks the *arr to import one download before giving up.
-Default 3, up to 5000.
+The number of times Cleanuparr asks the *arr to import one download before giving up. The default is 3 and the maximum is 5000.
 
 Each try costs one Queue Cleaner run, so a short run interval spends them faster. Cleanuparr gives the download another set of tries 6 hours later.
 
@@ -425,7 +417,7 @@ Each try costs one Queue Cleaner run, so a short run interval spends them faster
 <SectionTitle>Stalled Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Stalled downloads are those that have stopped downloading and show no progress. You can create multiple rules to handle different scenarios based on completion percentage and torrent privacy.
+  Stalled downloads have stopped downloading and show no progress. Create multiple rules to handle different scenarios based on completion percentage and torrent privacy.
 </p>
 
 <Important>
@@ -436,7 +428,7 @@ These settings need a download client to be configured.
   title="Rule Name"
 >
 
-A descriptive name for this stall rule. This helps you identify the purpose of each rule when managing multiple rules.
+A name to tell this rule apart from others.
 
 </ConfigSection>
 
@@ -444,7 +436,7 @@ A descriptive name for this stall rule. This helps you identify the purpose of e
   title="Enabled"
 >
 
-Toggle to enable or disable this rule. Disabled rules won't be applied during queue cleaning.
+Enables this rule during queue cleaning. Disabled rules are skipped.
 
 </ConfigSection>
 
@@ -452,7 +444,7 @@ Toggle to enable or disable this rule. Disabled rules won't be applied during qu
   title="Max Strikes"
 >
 
-Number of consecutive times a download must be stalled before action is taken. Minimum value is 3.
+Number of consecutive runs a download must be stalled before the Queue Cleaner acts on it. The minimum is 3.
 
 </ConfigSection>
 
@@ -460,10 +452,10 @@ Number of consecutive times a download must be stalled before action is taken. M
   title="Privacy Type"
 >
 
-Determines which torrents this rule applies to:
-- **Public Torrents Only**: Rule only applies to public torrents
-- **Private Torrents Only**: Rule only applies to private torrents
-- **Public and Private Torrents**: Rule applies to all torrents
+Which torrents this rule applies to:
+- **Public Torrents Only**: Applies only to public torrents.
+- **Private Torrents Only**: Applies only to private torrents.
+- **Public and Private Torrents**: Applies to all torrents.
 
 </ConfigSection>
 
@@ -471,10 +463,10 @@ Determines which torrents this rule applies to:
   title="Applies To"
 >
 
-Determines which downloads this rule applies to:
+Which downloads this rule applies to:
 - **New**: The item has no file in the *arr.
 - **Upgrade**: Every episode or movie in the download has a file in the *arr.
-- **All**: Rule applies to both new downloads and upgrades.
+- **All**: Applies to both new downloads and upgrades.
 
 A download where only some episodes have files matches only **All** rules.
 
@@ -490,11 +482,11 @@ Their items match **All** rules and nothing else.
   title="Completion Percentage Range"
 >
 
-Define the completion percentage range where this rule applies:
+Which completion percentage range this rule applies to:
 - **Min Completion Percentage**: Rule applies once completion exceeds this value. A value of 0 includes torrents at exactly 0% and above.
 - **Max Completion Percentage**: Rule applies up to and including this completion percentage.
 
-This allows you to create different rules for different stages of a download. For example, you might be more aggressive with stalled downloads that are only 10% complete versus those that are 90% complete.
+Create different rules for different stages of a download. For example, you might be more aggressive with stalled downloads that are only 10% complete than with downloads at 90%.
 
 </ConfigSection>
 
@@ -502,7 +494,7 @@ This allows you to create different rules for different stages of a download. Fo
   title="Reset Strikes on Progress"
 >
 
-When enabled, the strike count resets to zero if the download shows progress again. This prevents removal of downloads that temporarily stall but resume downloading.
+Resets the strike count to zero when the download shows progress again. This prevents removal of downloads that stall temporarily and resume downloading.
 
 </ConfigSection>
 
@@ -510,7 +502,7 @@ When enabled, the strike count resets to zero if the download shows progress aga
   title="Minimum Progress to Reset"
 >
 
-Only reset strikes after the torrent downloads at least this amount of data. Leave blank to reset on any progress. This prevents strikes from being reset by minimal progress that doesn't actually indicate the download is healthy.
+Resets strikes only after the torrent downloads at least this amount of data. Leave blank to reset on any progress. This prevents tiny amounts of progress from resetting strikes when the download is not healthy.
 
 </ConfigSection>
 
@@ -518,11 +510,7 @@ Only reset strikes after the torrent downloads at least this amount of data. Lea
   title="Change Category"
 >
 
-When enabled, instead of deleting the item from the download client, Cleanuparr asks the *arr to change the torrent's category to the post-import category.
-
-<Important>
-The post-import category is configured per download client in your *arr application's settings, not in Cleanuparr. Cleanuparr only signals the *arr to perform the category change.
-</Important>
+Asks the *arr to change the torrent's category to the post-import category instead of deleting it from the download client.
 
 </ConfigSection>
 
@@ -530,10 +518,10 @@ The post-import category is configured per download client in your *arr applicat
   title="Delete Private from Client"
 >
 
-When enabled, private torrents that reach the maximum strikes will be deleted from the download client. When disabled, they'll only be removed from the *arr queue but remain in your download client.
+Deletes private torrents that reach the maximum strikes from the download client. When off, they are only removed from the *arr queue and stay in the download client.
 
 <Warning>
-Setting this to true means private torrents will be permanently deleted, potentially affecting your private tracker account by receiving H&R if the seeding requirements are not met.
+Enabling this permanently deletes private torrents and can cause H&R on your private tracker if the seeding requirements are not met.
 </Warning>
 
 </ConfigSection>
@@ -553,7 +541,7 @@ Number of strikes before a download stuck in "Downloading Metadata" state is rem
 <SectionTitle>Slow Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Slow downloads are those downloading below a specified speed threshold. You can create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage, and torrent privacy.
+  Slow downloads download below a specified speed threshold. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
 </p>
 
 <Important>
@@ -564,7 +552,7 @@ These settings need a download client to be configured.
   title="Rule Name"
 >
 
-A descriptive name for this slow rule. This helps you identify the purpose of each rule when managing multiple rules.
+A name to tell this rule apart from others.
 
 </ConfigSection>
 
@@ -572,7 +560,7 @@ A descriptive name for this slow rule. This helps you identify the purpose of ea
   title="Enabled"
 >
 
-Toggle to enable or disable this rule. Disabled rules won't be applied during queue cleaning.
+Enables this rule during queue cleaning. Disabled rules are skipped.
 
 </ConfigSection>
 
@@ -580,7 +568,7 @@ Toggle to enable or disable this rule. Disabled rules won't be applied during qu
   title="Max Strikes"
 >
 
-Number of consecutive times a download must be slow before action is taken. Minimum value is 3.
+Number of consecutive runs a download must be slow before the Queue Cleaner acts on it. The minimum is 3.
 
 </ConfigSection>
 
@@ -588,7 +576,7 @@ Number of consecutive times a download must be slow before action is taken. Mini
   title="Min Speed"
 >
 
-Minimum download speed threshold (e.g., 100KB/s). Downloads consistently below this speed will accumulate strikes. Either minimum speed or maximum time must be specified.
+Downloads that stay below this speed accumulate strikes (for example, `100KB/s`). Either minimum speed or maximum time must be specified.
 
 </ConfigSection>
 
@@ -596,7 +584,7 @@ Minimum download speed threshold (e.g., 100KB/s). Downloads consistently below t
   title="Maximum Time (Hours)"
 >
 
-Maximum time allowed for downloads in hours. Set to 0 to disable time-based checking. When enabled, downloads that exceed this time limit will accumulate strikes regardless of speed. Either minimum speed or maximum time must be specified.
+Hours a download may take before it accumulates strikes, regardless of speed. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
 
 </ConfigSection>
 
@@ -604,10 +592,10 @@ Maximum time allowed for downloads in hours. Set to 0 to disable time-based chec
   title="Privacy Type"
 >
 
-Determines which torrents this rule applies to:
-- **Public Torrents Only**: Rule only applies to public torrents
-- **Private Torrents Only**: Rule only applies to private torrents
-- **Public and Private Torrents**: Rule applies to all torrents
+Which torrents this rule applies to:
+- **Public Torrents Only**: Applies only to public torrents.
+- **Private Torrents Only**: Applies only to private torrents.
+- **Public and Private Torrents**: Applies to all torrents.
 
 </ConfigSection>
 
@@ -615,10 +603,10 @@ Determines which torrents this rule applies to:
   title="Applies To"
 >
 
-Determines which downloads this rule applies to:
+Which downloads this rule applies to:
 - **New**: The item has no file in the *arr.
 - **Upgrade**: Every episode or movie in the download has a file in the *arr.
-- **All**: Rule applies to both new downloads and upgrades.
+- **All**: Applies to both new downloads and upgrades.
 
 A download where only some episodes have files matches only **All** rules.
 
@@ -634,11 +622,11 @@ Their items match **All** rules and nothing else.
   title="Completion Percentage Range"
 >
 
-Define the completion percentage range where this rule applies:
+Which completion percentage range this rule applies to:
 - **Min Completion %**: Rule applies once completion exceeds this value. A value of 0 includes torrents at exactly 0% and above.
 - **Max Completion %**: Rule applies up to and including this completion percentage.
 
-This allows you to create different rules for different stages of a download. For example, you might tolerate slower speeds early in a download but expect faster speeds once it's mostly complete.
+Create different rules for different stages of a download. For example, you might tolerate slower speeds early in a download but expect faster speeds once it is mostly complete.
 
 </ConfigSection>
 
@@ -646,7 +634,7 @@ This allows you to create different rules for different stages of a download. Fo
   title="Ignore Above Size"
 >
 
-Downloads larger than this size will be ignored by this rule (e.g., 25 GB). Large files often download slower and may need more time to complete, so you might want to exclude them from aggressive slow download rules.
+Ignores downloads larger than this size (for example, `25 GB`). Large files often download slower and need more time, so you might exclude them from aggressive slow rules.
 
 </ConfigSection>
 
@@ -654,7 +642,7 @@ Downloads larger than this size will be ignored by this rule (e.g., 25 GB). Larg
   title="Reset Strikes on Progress"
 >
 
-When enabled, the strike count resets to zero if the download speed improves above the minimum threshold. This prevents removal of downloads that temporarily slow down but recover.
+Resets the strike count to zero when the download speed rises above the minimum threshold. This prevents removal of downloads that slow down temporarily and recover.
 
 </ConfigSection>
 
@@ -662,7 +650,7 @@ When enabled, the strike count resets to zero if the download speed improves abo
   title="Ignore While Alternate Speed Active"
 >
 
-When enabled, this rule is skipped while the download client's alternate speed limits are active, so intentional bandwidth throttling does not accumulate slow strikes. Both the minimum speed and maximum time checks are suppressed while alternate speed limits are on. This option is enabled by default.
+Skips this rule while the download client's alternate speed limits are active, so intentional bandwidth throttling does not accumulate slow strikes. Both the minimum speed and maximum time checks are suppressed while alternate speed limits are on. This option is enabled by default.
 
 <Important>
 Only supported for qBittorrent and Transmission. It has no effect for Deluge, rTorrent, and uTorrent, which do not expose an alternate speed mode.
@@ -674,11 +662,7 @@ Only supported for qBittorrent and Transmission. It has no effect for Deluge, rT
   title="Change Category"
 >
 
-When enabled, instead of deleting the item from the download client, Cleanuparr asks the *arr to change the torrent's category to the post-import category.
-
-<Important>
-The post-import category is configured per download client in your *arr application's settings, not in Cleanuparr. Cleanuparr only signals the *arr to perform the category change.
-</Important>
+Asks the *arr to change the torrent's category to the post-import category instead of deleting it from the download client.
 
 </ConfigSection>
 
@@ -686,10 +670,10 @@ The post-import category is configured per download client in your *arr applicat
   title="Delete Private from Client"
 >
 
-When enabled, private torrents that reach the maximum strikes will be deleted from the download client. When disabled, they'll only be removed from the *arr queue but remain in your download client.
+Deletes private torrents that reach the maximum strikes from the download client. When off, they are only removed from the *arr queue and stay in the download client.
 
 <Warning>
-Setting this to true means private torrents will be permanently deleted, potentially affecting your private tracker account by receiving H&R if the seeding requirements are not met.
+Enabling this permanently deletes private torrents and can cause H&R on your private tracker if the seeding requirements are not met.
 </Warning>
 
 </ConfigSection>
