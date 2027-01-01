@@ -93,6 +93,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
+  private readonly unlinkedChipInputs = viewChildren<ChipInputComponent>('unlinkedChipInput');
+  private readonly deadTorrentChipInputs = viewChildren<ChipInputComponent>('deadTorrentChipInput');
+  private readonly orphanedFilesChipInputs = viewChildren<ChipInputComponent>('orphanedFilesChipInput');
   private readonly seedingRuleModal = viewChild(SeedingRuleModalComponent);
 
   private hasCapability(typeName: DownloadClientTypeName | undefined, capability: DownloadClientCapability): boolean {
@@ -423,8 +426,24 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     tracker.markSaved(saved);
   }
 
+  readonly hasUncommittedInputs = computed(() =>
+    this.chipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasUnlinkedUncommittedInputs = computed(() =>
+    this.unlinkedChipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasDeadTorrentUncommittedInputs = computed(() =>
+    this.deadTorrentChipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasOrphanedFilesUncommittedInputs = computed(() =>
+    this.orphanedFilesChipInputs().some(c => c.hasUncommittedInput())
+  );
+
   readonly hasGlobalErrors = computed(() =>
-    this.dcForm().invalid() || this.chipInputs().some(c => c.hasUncommittedInput())
+    this.dcForm().invalid() || this.hasUncommittedInputs()
   );
 
   private config: DownloadCleanerConfig | null = null;
@@ -663,6 +682,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
 
   hasPendingChanges(): boolean {
     return this.dirty() || this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty()
+      || this.hasUncommittedInputs()
       || !!this.seedingRuleModal()?.hasPendingChanges();
   }
 }

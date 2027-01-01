@@ -1,10 +1,15 @@
 import { test, expect } from '@playwright/test';
+import { createArrInstance, deleteArrInstance, loginAndGetToken } from '../helpers/app-api';
+import { TEST_CONFIG } from '../helpers/test-config';
 import {
   loginAndGotoSettings,
   toggle,
   ensureToggle,
+  isToggleOn,
   expectGuardOnLeave,
   expectNoGuardOnLeave,
+  chipInput,
+  numberInput,
 } from '../helpers/ui';
 
 // Behavior-parity spec for the Seeker settings form.
@@ -62,5 +67,55 @@ test.describe('Seeker UI', () => {
     await expectGuardOnLeave(page);
     await searchEnabled.click();
     await expectNoGuardOnLeave(page);
+  });
+
+  test('waiting Skip Tags text disables Save and asks before leaving', async ({ page }) => {
+    const token = await loginAndGetToken();
+    const create = await createArrInstance(token, 'sonarr', {
+      name: `E2E Seeker Sonarr ${Date.now()}`,
+      url: TEST_CONFIG.mocks.arrUrl,
+      apiKey: 'e2e-test-key',
+      version: 4,
+    });
+    const created = await create.text();
+    expect(create.status, created).toBeLessThan(300);
+    const instanceId = (JSON.parse(created) as { id: string }).id;
+
+    try {
+      await loginAndGotoSettings(page, 'seeker');
+      const searchEnabled = toggle(page, 'Search Enabled');
+      const proactive = toggle(page, 'Proactive Search');
+      const searchEnabledWasOn = await isToggleOn(searchEnabled);
+      const proactiveWasOn = await isToggleOn(proactive);
+      await ensureToggle(searchEnabled, true);
+      await ensureToggle(proactive, true);
+
+      const skipTags = chipInput(page, 'Skip Tags');
+      await expect(skipTags).toBeVisible();
+
+      const grace = numberInput(page, 'Post-Release Grace Period');
+      const originalGrace = await grace.inputValue();
+      await grace.fill(originalGrace === '7' ? '8' : '7');
+
+      const save = page.getByRole('button', { name: /Save Settings|Saved!/ });
+      await expect(save).toBeEnabled();
+
+      await skipTags.fill('pending-tag');
+      await expect(save).toBeDisabled();
+
+      await grace.fill(originalGrace);
+      await expect(save).toBeDisabled();
+
+      await expectGuardOnLeave(page);
+      await expect(skipTags).toHaveValue('pending-tag');
+
+      await skipTags.fill('');
+      await ensureToggle(proactive, proactiveWasOn);
+      await ensureToggle(searchEnabled, searchEnabledWasOn);
+      await expectNoGuardOnLeave(page);
+    } finally {
+      const cleanup = await deleteArrInstance(token, 'sonarr', instanceId);
+      expect.soft(cleanup.status, await cleanup.text()).toBeLessThan(300);
+    }
   });
 });

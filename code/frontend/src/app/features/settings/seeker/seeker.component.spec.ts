@@ -679,6 +679,49 @@ describe('SeekerComponent', () => {
     expect(component.instances()[0].skipTags).toEqual(['beta', 'gamma']);
   });
 
+  it('treats waiting chip text as a pending change until the text is removed', () => {
+    const { fixture, component } = setup();
+    const input = chipField(fixture, 'Skip Tags').querySelector('.chip-input') as HTMLInputElement;
+
+    expect(component.hasPendingChanges()).toBe(false);
+
+    input.value = 'pending-tag';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('disables Save while a chip input holds waiting text and saves the tag after Enter', () => {
+    const { fixture, component, updateConfig } = setup();
+    component.patchInstance(0, { ignoreStruckDownloads: true });
+    fixture.detectChanges();
+
+    const field = chipField(fixture, 'Skip Tags');
+    const input = field.querySelector('.chip-input') as HTMLInputElement;
+    input.value = 'gamma';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    saveButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(updateConfig.mock.calls[0][0].instances[0].skipTags).toEqual(['alpha', 'beta', 'gamma']);
+  });
+
   it('patches the include tags edited in the chip input', () => {
     const { fixture, component } = setup();
     const field = chipField(fixture, 'Include Tags');
