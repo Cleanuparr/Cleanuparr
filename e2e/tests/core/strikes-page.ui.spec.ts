@@ -64,6 +64,7 @@ test.describe('Core: strikes page', () => {
     const content = authenticatedPage.locator('.shell__content');
     await expect.poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
+    await authenticatedPage.addStyleTag({ content: '.shell__content { scroll-behavior: auto !important; }' });
     const row = authenticatedPage.locator('.strike-row__main').first();
     await row.focus();
     const scrollBefore = await authenticatedPage.evaluate(() => ({
@@ -74,6 +75,9 @@ test.describe('Core: strikes page', () => {
     await authenticatedPage.keyboard.press('Space');
 
     await expect(authenticatedPage.locator('.strike-row--expanded')).toHaveCount(1);
+    await authenticatedPage.evaluate(() => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
     expect(await authenticatedPage.evaluate(() => ({
       windowY: window.scrollY,
       contentTop: document.querySelector('.shell__content')?.scrollTop ?? 0,

@@ -66,7 +66,7 @@ function entry(partial: Partial<CfScoreEntry> = {}): CfScoreEntry {
 }
 
 const SCORES: CfScoreEntriesResponse = {
-  items: [entry(), entry({ id: 'entry-2', title: 'The Movie', itemType: 'Radarr', isBelowCutoff: false })],
+  items: [entry(), entry({ id: 'entry-2', externalItemId: 43, episodeId: 0, title: 'The Movie', itemType: 'Radarr', isBelowCutoff: false })],
   page: 1,
   pageSize: 50,
   totalCount: 2,
@@ -693,11 +693,13 @@ describe('QualityTabComponent', () => {
     const secondHistory: CfScoreHistoryResponse = {
       entries: [{ score: 20, cutoffScore: 200, recordedAt: '2026-07-03T10:00:00Z' }],
     };
-    const { fixture, component } = setup({ getHistoryResponse: (call) => (call === 1 ? first : second) });
+    const { fixture, component, historyCalls } = setup({ getHistoryResponse: (call) => (call === 1 ? first : second) });
 
-    component.toggleExpand(SCORES.items[0]);
-    component.toggleExpand(SCORES.items[1]);
+    const rows = fixture.nativeElement.querySelectorAll('.score-row__main') as NodeListOf<HTMLElement>;
+    rows[0].click();
+    rows[1].click();
     fixture.detectChanges();
+    expect(historyCalls).toEqual([['sonarr-1', 42, 7], ['sonarr-1', 43, 0]]);
 
     second.next(secondHistory);
     fixture.detectChanges();
