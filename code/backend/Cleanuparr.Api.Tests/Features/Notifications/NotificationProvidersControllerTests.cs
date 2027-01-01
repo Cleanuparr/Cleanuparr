@@ -470,6 +470,81 @@ public class NotificationProvidersControllerTests : IDisposable
         stored.ServiceUrls.ShouldBe("discord://webhook_id/webhook_token");
     }
 
+    [Theory]
+    [InlineData("discord://••••••••#1\ndiscord://••••••••#2\nslack://••••••••#3", "discord://a/1\ndiscord://b/2\nslack://c/3")]
+    [InlineData("discord://••••••••#2\nslack://••••••••#3", "discord://b/2\nslack://c/3")]
+    [InlineData("discord://••••••••#1\nslack://••••••••#3\ngotify://new/4", "discord://a/1\nslack://c/3\ngotify://new/4")]
+    [InlineData("slack://••••••••#3\ndiscord://••••••••#1", "slack://c/3\ndiscord://a/1")]
+    public async Task UpdateAppriseProvider_WithSomeMaskedServiceUrls_SavesTheEditedList(string requested, string expected)
+    {
+        Guid id = await CreateAppriseCli();
+
+        await _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            ServiceUrls = requested,
+        }));
+
+        (await StoredServiceUrls(id)).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("discord://••••••••#4")]
+    [InlineData("discord://••••••••#0")]
+    [InlineData("discord://••••••••#99999999999")]
+    [InlineData("slack://••••••••#1")]
+    [InlineData("discord://••••••••")]
+    [InlineData("discord://••••••••#1x")]
+    [InlineData("discord://••••••••#1\ndiscord://id/••••••••")]
+    public async Task UpdateAppriseProvider_WithUnknownMaskedServiceUrl_ThrowsWithoutSaving(string requested)
+    {
+        Guid id = await CreateAppriseCli();
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(() =>
+            _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+            {
+                Name = "Apprise",
+                Mode = AppriseMode.Cli,
+                ServiceUrls = requested,
+            })));
+
+        exception.Message.ShouldBe("A hidden service URL does not match the saved list. Reload the page and try again.");
+        (await StoredServiceUrls(id)).ShouldBe("discord://a/1\ndiscord://b/2\nslack://c/3");
+    }
+
+    [Fact]
+    public async Task TestAppriseProvider_WithSomeMaskedServiceUrls_SendsToTheEditedList()
+    {
+        Guid id = await CreateAppriseCli();
+
+        NotificationProviderDto? captured = null;
+        _providerFactory.CreateProvider(Arg.Do<NotificationProviderDto>(dto => captured = dto)).Returns(_provider);
+
+        await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
+        {
+            Mode = AppriseMode.Cli,
+            ServiceUrls = "discord://••••••••#2\ngotify://new/4",
+            ProviderId = id,
+        }));
+
+        captured.ShouldNotBeNull().Configuration.ShouldBeOfType<AppriseConfig>().ServiceUrls.ShouldBe("discord://b/2\ngotify://new/4");
+    }
+
+    private async Task<Guid> CreateAppriseCli() =>
+        Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            ServiceUrls = "discord://a/1\ndiscord://b/2\nslack://c/3",
+        }))).Id;
+
+    private async Task<string?> StoredServiceUrls(Guid id) =>
+        (await _dataContext.NotificationConfigs
+            .AsNoTracking()
+            .Include(p => p.AppriseConfiguration)
+            .FirstAsync(p => p.Id == id)).AppriseConfiguration!.ServiceUrls;
+
     [Fact]
     public async Task TestAppriseProvider_WithRealValues_SendsSuccessfully()
     {

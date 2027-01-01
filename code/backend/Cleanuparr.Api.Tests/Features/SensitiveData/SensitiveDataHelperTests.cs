@@ -36,10 +36,10 @@ public class SensitiveDataHelperTests
     }
 
     [Theory]
-    [InlineData("discord://webhook_id/webhook_token", "discord://••••••••")]
-    [InlineData("slack://tokenA/tokenB/tokenC", "slack://••••••••")]
-    [InlineData("mailto://user:pass@gmail.com", "mailto://••••••••")]
-    [InlineData("json+http://user:pass@host/path", "json+http://••••••••")]
+    [InlineData("discord://webhook_id/webhook_token", "discord://••••••••#1")]
+    [InlineData("slack://tokenA/tokenB/tokenC", "slack://••••••••#1")]
+    [InlineData("mailto://user:pass@gmail.com", "mailto://••••••••#1")]
+    [InlineData("json+http://user:pass@host/path", "json+http://••••••••#1")]
     public void MaskAppriseUrls_SingleUrl_MasksCorrectly(string input, string expected)
     {
         SensitiveDataHelper.MaskAppriseUrls(input).ShouldBe(expected);
@@ -51,20 +51,16 @@ public class SensitiveDataHelperTests
         var input = "discord://token1 slack://tokenA/tokenB";
         var result = SensitiveDataHelper.MaskAppriseUrls(input);
 
-        result.ShouldContain("discord://••••••••");
-        result.ShouldContain("slack://••••••••");
-        result.ShouldNotContain("token1");
-        result.ShouldNotContain("tokenA");
+        result.ShouldBe("discord://••••••••#1 slack://••••••••#2");
     }
 
     [Fact]
     public void MaskAppriseUrls_MultilineUrls_MasksAll()
     {
-        var input = "discord://token1\nslack://tokenA/tokenB";
+        var input = "discord://token1\ndiscord://token2";
         var result = SensitiveDataHelper.MaskAppriseUrls(input);
 
-        result.ShouldContain("discord://••••••••");
-        result.ShouldContain("slack://••••••••");
+        result.ShouldBe("discord://••••••••#1\ndiscord://••••••••#2");
     }
 
     [Theory]

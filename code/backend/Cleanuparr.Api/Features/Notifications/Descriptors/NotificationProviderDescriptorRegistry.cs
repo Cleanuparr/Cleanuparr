@@ -112,7 +112,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
                 Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
-                ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
+                ServiceUrls = ResolveAppriseServiceUrls(typedRequest.ServiceUrls, existingConfig)
             };
             if (existingConfig != null)
             {
@@ -130,7 +130,7 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
                 Url = ResolveAppriseUrl(typedRequest.Url, existingConfig),
                 Key = typedRequest.Key.IsPlaceholder() ? existingConfig!.Key : typedRequest.Key,
                 Tags = typedRequest.Tags,
-                ServiceUrls = typedRequest.ServiceUrls.IsPlaceholder() ? existingConfig!.ServiceUrls : typedRequest.ServiceUrls
+                ServiceUrls = ResolveAppriseServiceUrls(typedRequest.ServiceUrls, existingConfig)
             };
         },
         GetConfig = provider => provider.AppriseConfiguration,
@@ -686,6 +686,21 @@ public sealed class NotificationProviderDescriptorRegistry : INotificationProvid
 
     private static string ResolveAppriseUrl(string requestedUrl, AppriseConfig? existing)
         => existing is null ? requestedUrl : SensitiveDataHelper.RestoreUrlPassword(requestedUrl, existing.Url);
+
+    private static string? ResolveAppriseServiceUrls(string? requestedUrls, AppriseConfig? existing)
+    {
+        if (!requestedUrls.IsPlaceholder())
+        {
+            return requestedUrls;
+        }
+
+        if (!SensitiveDataHelper.TryRestoreAppriseUrls(requestedUrls!, existing?.ServiceUrls, out string? restoredUrls))
+        {
+            throw new CustomValidationException("A hidden service URL does not match the saved list. Reload the page and try again.");
+        }
+
+        return restoredUrls;
+    }
 
     private static void ValidateNtfyServerChange(
         NtfyConfig? existing,

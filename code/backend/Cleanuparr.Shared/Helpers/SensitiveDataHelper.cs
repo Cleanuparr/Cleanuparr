@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Cleanuparr.Shared.Helpers;
@@ -22,9 +23,9 @@ public static partial class SensitiveDataHelper
         => value is not null && value.Contains(Placeholder, StringComparison.Ordinal);
 
     /// <summary>
-    /// Masks Apprise service URLs by preserving only the scheme.
+    /// Masks Apprise service URLs, keeping the scheme and adding each URL's position in the list.
     /// Input:  "discord://token slack://tokenA/tokenB"
-    /// Output: "discord://•••••••• slack://••••••••"
+    /// Output: "discord://••••••••#1 slack://••••••••#2"
     /// </summary>
     public static string? MaskAppriseUrls(string? serviceUrls)
     {
@@ -33,11 +34,46 @@ public static partial class SensitiveDataHelper
             return serviceUrls;
         }
 
+        int position = 0;
+
         return AppriseUrlPattern().Replace(serviceUrls, match =>
         {
-            var scheme = match.Groups[1].Value;
-            return $"{scheme}://{Placeholder}";
+            position++;
+            return $"{match.Groups[1].Value}://{Placeholder}#{position}";
         });
+    }
+
+    /// <summary>
+    /// Replaces each URL masked by <see cref="MaskAppriseUrls"/> with the saved URL at its position.
+    /// Returns false when a masked URL has no saved URL with the same scheme.
+    /// </summary>
+    public static bool TryRestoreAppriseUrls(string requestedUrls, string? savedUrls, out string? restoredUrls)
+    {
+        if (requestedUrls == Placeholder)
+        {
+            restoredUrls = savedUrls;
+            return true;
+        }
+
+        MatchCollection saved = AppriseUrlPattern().Matches(savedUrls ?? string.Empty);
+
+        restoredUrls = AppriseUrlPattern().Replace(requestedUrls, match =>
+        {
+            string maskPrefix = $"{match.Groups[1].Value}://{Placeholder}#";
+
+            if (!match.Value.StartsWith(maskPrefix, StringComparison.Ordinal)
+                || !int.TryParse(match.Value.AsSpan(maskPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int position)
+                || position < 1
+                || position > saved.Count
+                || saved[position - 1].Groups[1].Value != match.Groups[1].Value)
+            {
+                return match.Value;
+            }
+
+            return saved[position - 1].Value;
+        });
+
+        return !restoredUrls.IsPlaceholder();
     }
 
     /// <summary>
