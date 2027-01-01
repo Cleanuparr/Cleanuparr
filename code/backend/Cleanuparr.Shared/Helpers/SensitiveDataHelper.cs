@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Cleanuparr.Shared.Helpers;
@@ -14,17 +17,20 @@ public static partial class SensitiveDataHelper
     /// </summary>
     public const string Placeholder = "••••••••";
 
+    // New at every start, so a fingerprint cannot be used to guess a saved URL
+    private static readonly byte[] AppriseFingerprintKey = RandomNumberGenerator.GetBytes(32);
+
     /// <summary>
     /// Returns true if the given value contains the sensitive data placeholder.
-    /// Uses Contains (not Equals) to handle Apprise URLs like "discord://••••••••".
+    /// Uses Contains (not Equals) to handle Apprise URLs like "discord://••••••••#3f9a01c7".
     /// </summary>
     public static bool IsPlaceholder(this string? value)
         => value is not null && value.Contains(Placeholder, StringComparison.Ordinal);
 
     /// <summary>
-    /// Masks Apprise service URLs by preserving only the scheme.
+    /// Masks Apprise service URLs, keeping the scheme and adding a fingerprint that tells the URLs apart.
     /// Input:  "discord://token slack://tokenA/tokenB"
-    /// Output: "discord://•••••••• slack://••••••••"
+    /// Output: "discord://••••••••#3f9a01c7 slack://••••••••#b52e8d10"
     /// </summary>
     public static string? MaskAppriseUrls(string? serviceUrls)
     {
@@ -33,11 +39,37 @@ public static partial class SensitiveDataHelper
             return serviceUrls;
         }
 
-        return AppriseUrlPattern().Replace(serviceUrls, match =>
+        return AppriseUrlPattern().Replace(serviceUrls, MaskAppriseUrl);
+    }
+
+    /// <summary>
+    /// Replaces each URL masked by <see cref="MaskAppriseUrls"/> with the saved URL it stands for.
+    /// Returns false when a masked URL is not in the saved list.
+    /// </summary>
+    public static bool TryRestoreAppriseUrls(string requestedUrls, string? savedUrls, out string? restoredUrls)
+    {
+        if (requestedUrls == Placeholder)
         {
-            var scheme = match.Groups[1].Value;
-            return $"{scheme}://{Placeholder}";
-        });
+            restoredUrls = savedUrls;
+            return true;
+        }
+
+        Dictionary<string, string> savedByMask = [];
+
+        foreach (Match saved in AppriseUrlPattern().Matches(savedUrls ?? string.Empty))
+        {
+            savedByMask[MaskAppriseUrl(saved)] = saved.Value;
+        }
+
+        restoredUrls = AppriseUrlPattern().Replace(requestedUrls, match => savedByMask.GetValueOrDefault(match.Value, match.Value));
+
+        return !restoredUrls.IsPlaceholder();
+    }
+
+    private static string MaskAppriseUrl(Match url)
+    {
+        byte[] hash = HMACSHA256.HashData(AppriseFingerprintKey, Encoding.UTF8.GetBytes(url.Value));
+        return $"{url.Groups[1].Value}://{Placeholder}#{Convert.ToHexStringLower(hash.AsSpan(0, 4))}";
     }
 
     /// <summary>

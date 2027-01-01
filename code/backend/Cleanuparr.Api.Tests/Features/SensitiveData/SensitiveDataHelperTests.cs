@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Cleanuparr.Shared.Helpers;
 using Shouldly;
 
@@ -36,13 +37,14 @@ public class SensitiveDataHelperTests
     }
 
     [Theory]
-    [InlineData("discord://webhook_id/webhook_token", "discord://••••••••")]
-    [InlineData("slack://tokenA/tokenB/tokenC", "slack://••••••••")]
-    [InlineData("mailto://user:pass@gmail.com", "mailto://••••••••")]
-    [InlineData("json+http://user:pass@host/path", "json+http://••••••••")]
-    public void MaskAppriseUrls_SingleUrl_MasksCorrectly(string input, string expected)
+    [InlineData("discord://webhook_id/webhook_token", "discord")]
+    [InlineData("slack://tokenA/tokenB/tokenC", "slack")]
+    [InlineData("mailto://user:pass@gmail.com", "mailto")]
+    [InlineData("json+http://user:pass@host/path", "json+http")]
+    public void MaskAppriseUrls_SingleUrl_MasksCorrectly(string input, string scheme)
     {
-        SensitiveDataHelper.MaskAppriseUrls(input).ShouldBe(expected);
+        SensitiveDataHelper.MaskAppriseUrls(input).ShouldNotBeNull()
+            .ShouldMatch($"^{Regex.Escape(scheme)}://••••••••#[0-9a-f]{{8}}$");
     }
 
     [Fact]
@@ -51,20 +53,25 @@ public class SensitiveDataHelperTests
         var input = "discord://token1 slack://tokenA/tokenB";
         var result = SensitiveDataHelper.MaskAppriseUrls(input);
 
-        result.ShouldContain("discord://••••••••");
-        result.ShouldContain("slack://••••••••");
-        result.ShouldNotContain("token1");
-        result.ShouldNotContain("tokenA");
+        result.ShouldNotBeNull().ShouldMatch("^discord://••••••••#[0-9a-f]{8} slack://••••••••#[0-9a-f]{8}$");
     }
 
     [Fact]
     public void MaskAppriseUrls_MultilineUrls_MasksAll()
     {
-        var input = "discord://token1\nslack://tokenA/tokenB";
+        var input = "discord://token1\ndiscord://token2";
         var result = SensitiveDataHelper.MaskAppriseUrls(input);
 
-        result.ShouldContain("discord://••••••••");
-        result.ShouldContain("slack://••••••••");
+        result.ShouldNotBeNull().ShouldMatch("^discord://••••••••#[0-9a-f]{8}\ndiscord://••••••••#[0-9a-f]{8}$");
+    }
+
+    [Fact]
+    public void MaskAppriseUrls_SameSchemeWithDifferentTokens_GivesEachUrlItsOwnMask()
+    {
+        string[] masks = SensitiveDataHelper.MaskAppriseUrls("discord://token1\ndiscord://token2")!.Split('\n');
+
+        masks[0].ShouldNotBe(masks[1]);
+        SensitiveDataHelper.MaskAppriseUrls("discord://token2").ShouldBe(masks[1]);
     }
 
     [Theory]
