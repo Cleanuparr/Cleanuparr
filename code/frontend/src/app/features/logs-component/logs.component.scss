@@ -59,15 +59,33 @@
 
   &__row {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
+    align-items: flex-start;
+    gap: var(--space-3);
     padding: var(--space-1) var(--space-4);
-    min-height: 36px;
 
     &--expandable {
       cursor: pointer;
     }
+  }
+
+  // Text lines as tall as a badge keep the first line level with the buttons
+  &__body {
+    display: flex;
+    align-items: flex-start;
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: var(--space-1) var(--space-3);
+    padding-block: var(--space-1);
+    line-height: 20px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 28px;
+    gap: var(--space-2);
   }
 
   &__time {
@@ -84,6 +102,9 @@
   }
 
   &__copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: none;
     border: none;
     color: var(--text-tertiary);
@@ -91,8 +112,6 @@
     padding: var(--space-1);
     border-radius: var(--radius-sm);
     font-size: var(--icon-md);
-    flex-shrink: 0;
-    margin-left: auto;
     transition: color var(--duration-fast) var(--ease-default);
 
     // The tap area grows without growing the row
@@ -107,16 +126,9 @@
     }
   }
 
-  // The chevron already pushes right, so the copy button follows it
-  &__chevron + &__copy {
-    margin-left: var(--space-2);
-  }
-
   &__chevron {
     font-size: var(--icon-sm);
     color: var(--text-tertiary);
-    flex-shrink: 0;
-    margin-left: auto;
     transition: color var(--duration-fast) var(--ease-default);
   }
 
@@ -253,19 +265,6 @@
   }
 }
 
-// Tablet responsiveness
-@include tablet {
-  .toolbar__filters {
-    app-input {
-      min-width: 0;
-    }
-  }
-
-  .log-entry__row {
-    flex-wrap: wrap;
-  }
-}
-
 // Mobile responsiveness
 @include mobile {
   .toolbar .filter-toggle {
@@ -319,15 +318,11 @@
   }
 
   .log-entry__row {
-    flex-wrap: wrap;
     padding: var(--space-2) var(--space-3);
   }
 
-  // Timestamp, badges and copy share the first line; the message gets its own
-  .log-entry__chevron { order: 1; }
-  .log-entry__copy { order: 2; }
+  // The message gets its own line below the timestamp and badges
   .log-entry__message {
-    order: 3;
     flex-basis: 100%;
   }
 }
