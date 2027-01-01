@@ -67,7 +67,12 @@ export default function ElementNavigator() {
       const url = new URL(window.location.href);
       url.search = `?${link.hash.slice(1)}`;
       url.hash = '';
-      await navigator.clipboard.writeText(url.toString());
+      try {
+        await navigator.clipboard.writeText(url.toString());
+      } catch {
+        window.location.hash = link.hash;
+        return;
+      }
 
       link.classList.add('hash-link--copied');
       setTimeout(() => link.classList.remove('hash-link--copied'), 2000);

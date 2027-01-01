@@ -564,7 +564,7 @@ div.theme-doc-toc-mobile {
 }
 
 @media (hover: none) {
-  .markdown .hash-link {
+  .markdown .hash-link:not(.hash-link--copied) {
     opacity: 0.6;
   }
 }
