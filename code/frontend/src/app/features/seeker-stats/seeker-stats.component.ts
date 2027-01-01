@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import { TabsComponent } from '@ui';
@@ -21,7 +22,7 @@ import { UpgradesTabComponent } from './upgrades-tab/upgrades-tab.component';
   styleUrl: './seeker-stats.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SeekerStatsComponent implements OnInit {
+export class SeekerStatsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -33,11 +34,11 @@ export class SeekerStatsComponent implements OnInit {
     { id: 'upgrades', label: 'Upgrades' },
   ];
 
-  ngOnInit(): void {
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab && ['searches', 'quality', 'upgrades'].includes(tab)) {
-      this.activeTab.set(tab);
-    }
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const tab = this.tabs.find((t) => t.id === params.get('tab'));
+      this.activeTab.set(tab ? tab.id : 'searches');
+    });
   }
 
   onTabChange(tabId: string): void {

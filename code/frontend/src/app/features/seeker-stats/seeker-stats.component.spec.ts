@@ -1,20 +1,35 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CfScoreApi } from '@core/api/cf-score.api';
 import { SearchStatsApi } from '@core/api/search-stats.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { SeekerStatsComponent } from './seeker-stats.component';
+import { QualityTabComponent } from './quality-tab/quality-tab.component';
 import { IntersectionObserverStub } from '../../../testing/intersection-observer.stub';
 
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 };
+
+let qualityTabCreations = 0;
+
+@Component({
+  selector: 'app-quality-tab',
+  standalone: true,
+  template: '',
+})
+class QualityTabStubComponent {
+  constructor() {
+    qualityTabCreations++;
+  }
+}
 
 interface Harness {
   fixture: ComponentFixture<SeekerStatsComponent>;
   component: SeekerStatsComponent;
   navigate: ReturnType<typeof vi.fn>;
   route: ActivatedRoute;
+  setParams: (params: Record<string, string>) => void;
 }
 
 describe('SeekerStatsComponent', () => {
@@ -22,10 +37,17 @@ describe('SeekerStatsComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(queryParams: Record<string, string> = {}): Harness {
+  function setup(
+    queryParams: Record<string, string> = {},
+    options: { stubQualityTab?: boolean } = {},
+  ): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const navigate = vi.fn();
-    const route = { snapshot: { queryParamMap: convertToParamMap(queryParams) } } as ActivatedRoute;
+    const paramMap = new BehaviorSubject(convertToParamMap(queryParams));
+    const route = {
+      snapshot: { queryParamMap: paramMap.value },
+      queryParamMap: paramMap.asObservable(),
+    } as ActivatedRoute;
 
     TestBed.configureTestingModule({
       providers: [
@@ -54,10 +76,26 @@ describe('SeekerStatsComponent', () => {
       ],
     });
 
+    if (options.stubQualityTab) {
+      qualityTabCreations = 0;
+      TestBed.overrideComponent(SeekerStatsComponent, {
+        remove: { imports: [QualityTabComponent] },
+        add: { imports: [QualityTabStubComponent] },
+      });
+    }
+
     const fixture = TestBed.createComponent(SeekerStatsComponent);
     fixture.detectChanges();
 
-    return { fixture, component: fixture.componentInstance, navigate, route };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      navigate,
+      route,
+      setParams: (params) => {
+        paramMap.next(convertToParamMap(params));
+      },
+    };
   }
 
   function renderedTabs(fixture: ComponentFixture<SeekerStatsComponent>): string[] {
@@ -99,5 +137,58 @@ describe('SeekerStatsComponent', () => {
       queryParams: { tab: 'quality' },
       queryParamsHandling: 'merge',
     });
+  });
+
+  it('follows the tab query parameter when it changes', () => {
+    const { fixture, component, setParams } = setup();
+
+    setParams({ tab: 'quality' });
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('quality');
+    expect(renderedTabs(fixture)).toEqual(['app-quality-tab']);
+
+    setParams({ tab: 'upgrades' });
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('upgrades');
+    expect(renderedTabs(fixture)).toEqual(['app-upgrades-tab']);
+  });
+
+  it('falls back to searches when the tab query parameter becomes unknown', () => {
+    const { fixture, component, setParams } = setup({ tab: 'quality' });
+
+    setParams({ tab: 'nonsense' });
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('searches');
+    expect(renderedTabs(fixture)).toEqual(['app-searches-tab']);
+  });
+
+  it('falls back to searches when the tab query parameter is removed', () => {
+    const { fixture, component, setParams } = setup({ tab: 'upgrades' });
+
+    setParams({});
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('searches');
+    expect(renderedTabs(fixture)).toEqual(['app-searches-tab']);
+  });
+
+  it('control: clicks one tab with one navigation and one tab component', () => {
+    const { fixture, component, navigate, setParams } = setup({}, { stubQualityTab: true });
+    const tabs: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]'));
+    const qualityTab = tabs.find((tab) => tab.textContent!.trim() === 'Quality Scores')!;
+
+    qualityTab.click();
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('quality');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(qualityTabCreations).toBe(1);
+
+    setParams({ tab: 'quality' });
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(qualityTabCreations).toBe(1);
   });
 });
