@@ -1,7 +1,7 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { CfScoreApi, CfUpgradesSortBy, SortDirection } from '@core/api/cf-score.api';
 import type { CfScoreInstance, CfScoreUpgradesQuery, CfScoreUpgradesResponse } from '@core/api/cf-score.api';
 import { AppHubService } from '@core/realtime/app-hub.service';
@@ -68,11 +68,13 @@ describe('UpgradesTabComponent', () => {
     instancesLoadFails?: boolean;
     failLoad?: () => boolean;
     failInstances?: () => boolean;
+    getUpgradesResponse?: (call: number) => Observable<CfScoreUpgradesResponse>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoreUpgradesQuery[] = [];
     const toastErrorSpy = vi.fn();
     let instancesCalls = 0;
+    let upgradesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -88,6 +90,10 @@ describe('UpgradesTabComponent', () => {
             },
             getRecentUpgrades: (query: CfScoreUpgradesQuery) => {
               queries.push(query);
+              upgradesCalls++;
+              if (options.getUpgradesResponse) {
+                return options.getUpgradesResponse(upgradesCalls);
+              }
               if (options.upgradesLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('upgrades unavailable'));
               }
@@ -335,6 +341,23 @@ describe('UpgradesTabComponent', () => {
       days: 30,
       sortBy: CfUpgradesSortBy.Title,
     });
+  });
+
+  it('shows the empty state when no upgrades exist', () => {
+    const { fixture } = setup({
+      getUpgradesResponse: () => of({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 }),
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('No upgrades found');
+    expect(fixture.nativeElement.textContent).toContain('Score upgrades will appear here when items improve their custom format scores.');
+  });
+
+  it('shows no empty state while the upgrade list is still loading', () => {
+    const pending = new Subject<CfScoreUpgradesResponse>();
+    const { fixture } = setup({ getUpgradesResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No upgrades found');
   });
 
   it('shows a load error state with Retry instead of the empty state and hides the total and paginator', () => {
