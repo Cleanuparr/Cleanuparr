@@ -192,4 +192,34 @@ test.describe('Core: dashboard manual events', () => {
     await expect(banner.locator('.manual-event__message')).toContainText('Fresh event');
     await expect(banner.locator('.manual-event__message')).not.toContainText('Old event');
   });
+
+  test('shows a chart error and retries only the timeline', async ({ authenticatedPage: page }) => {
+    let failTimeline = true;
+    let timelineRequests = 0;
+    let statsRequests = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/v2/stats') {
+        statsRequests += 1;
+      }
+    });
+    await mockShell(page, () => {
+      timelineRequests += 1;
+      return failTimeline
+        ? { status: 500, body: { message: 'boom' } }
+        : { body: [{ date: '2026-12-30T10:00:00Z', count: 3 }] };
+    });
+    await mockHub(page);
+    await page.goto('/dashboard');
+
+    const error = page.locator('.stats__spark .stats__error');
+    await expect(page.locator('.stats__tile')).toHaveCount(5);
+    await expect(error).toContainText("Couldn't load the activity chart.");
+    await expect(page.locator('.stats__spark-empty')).toHaveCount(0);
+
+    failTimeline = false;
+    await error.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect.poll(() => timelineRequests).toBe(2);
+    await expect(error).toHaveCount(0);
+    expect(statsRequests).toBe(1);
+  });
 });

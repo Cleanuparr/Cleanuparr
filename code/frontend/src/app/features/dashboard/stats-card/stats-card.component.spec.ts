@@ -1,9 +1,9 @@
 vi.mock('@unovis/angular', async () => (await import('../../../../testing/unovis.stub')).createUnovisStub());
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { StatsApi } from '@core/api/stats.api';
-import { StatsV2Response } from '@core/models/stats.models';
+import { StatsV2Response, TimelineBucket } from '@core/models/stats.models';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { StatsCardComponent } from './stats-card.component';
 
@@ -28,7 +28,12 @@ describe('StatsCardComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(options: { statsError?: boolean; timelineError?: boolean } = {}): ComponentFixture<StatsCardComponent> {
+  function setup(options: {
+    statsError?: boolean;
+    timelineError?: boolean;
+    stats?: () => Observable<StatsV2Response>;
+    timeline?: () => Observable<TimelineBucket[]>;
+  } = {}): ComponentFixture<StatsCardComponent> {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
     TestBed.configureTestingModule({
@@ -36,8 +41,8 @@ describe('StatsCardComponent', () => {
         {
           provide: StatsApi,
           useValue: {
-            getStats: () => (options.statsError ? throwError(() => new ApiError('stats error')) : of(STATS)),
-            getTimeline: () => (options.timelineError ? throwError(() => new ApiError('timeline error')) : of(TIMELINE)),
+            getStats: options.stats ?? (() => (options.statsError ? throwError(() => new ApiError('stats error')) : of(STATS))),
+            getTimeline: options.timeline ?? (() => (options.timelineError ? throwError(() => new ApiError('timeline error')) : of(TIMELINE))),
           },
         },
       ],
@@ -71,5 +76,46 @@ describe('StatsCardComponent', () => {
 
     expect(fixture.componentInstance.timeline()).toEqual([]);
     expect(fixture.nativeElement).toBeDefined();
+  });
+
+  it('shows the empty message when the timeline loads with no activity (control)', () => {
+    const fixture = setup({ timeline: () => of([]) });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.stats__spark-empty')?.textContent).toContain('No activity in this window.');
+    expect(element.querySelector('.stats__error')).toBeNull();
+  });
+
+  it('shows the chart error with a timeline-only retry while keeping the tiles', () => {
+    const timeline = vi.fn()
+      .mockReturnValueOnce(throwError(() => new ApiError('timeline error')))
+      .mockReturnValueOnce(of(TIMELINE));
+    const stats = vi.fn(() => of(STATS));
+    const fixture = setup({ stats, timeline });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelectorAll('.stats__tile')).toHaveLength(5);
+    expect(element.querySelector('.stats__spark .stats__spark-empty')).toBeNull();
+    const error = element.querySelector('.stats__spark .stats__error') as HTMLElement | null;
+    expect(error?.textContent).toContain("Couldn't load the activity chart.");
+
+    const retry = error?.querySelector('.stats__retry') as HTMLButtonElement | null;
+    expect(retry?.textContent).toContain('Retry');
+    retry?.click();
+    fixture.detectChanges();
+
+    expect(timeline).toHaveBeenCalledTimes(2);
+    expect(stats).toHaveBeenCalledTimes(1);
+    expect(element.querySelector('.stats__error')).toBeNull();
+  });
+
+  it('shows only the statistics error when both requests fail (control)', () => {
+    const fixture = setup({ statsError: true, timelineError: true });
+    const element: HTMLElement = fixture.nativeElement;
+    const error = element.querySelector('.stats__error') as HTMLElement;
+
+    expect(error.textContent).toContain("Couldn't load statistics.");
+    expect(error.textContent).not.toContain("Couldn't load the activity chart.");
+    expect(element.querySelectorAll('.stats__tile')).toHaveLength(0);
   });
 });
