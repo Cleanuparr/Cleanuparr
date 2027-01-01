@@ -119,7 +119,7 @@ export default function CapabilityMatrix({ id, clients, groups, notes, legend = 
                       alt=""
                       className={`${styles.capabilityClientIcon} ${styles.appIconDark}`}
                     />
-                    <span className={styles.capabilityClientName}>{client.name}</span>
+                    <span>{client.name}</span>
                   </span>
                 </th>
               ))}

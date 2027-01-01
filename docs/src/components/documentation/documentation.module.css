@@ -47,19 +47,19 @@
   line-height: 20px;
 }
 
-.note {
+.admonition.note {
   border-color: var(--note-border);
   background: var(--note-bg);
   color: var(--note-text);
 }
 
-.important {
+.admonition.important {
   border-color: var(--important-border);
   background: var(--important-bg);
   color: var(--important-text);
 }
 
-.warning {
+.admonition.warning {
   border-color: var(--warning-border);
   background: var(--warning-bg);
   color: var(--warning-text);
@@ -101,7 +101,7 @@
   color: inherit;
 }
 
-.admonitionBody a {
+.admonition .admonitionBody a {
   color: inherit;
   text-decoration-color: currentColor;
 }
@@ -113,20 +113,6 @@
 }
 
 /* App cards */
-.appCardSection {
-  margin: 32px 0;
-}
-
-.appCardSection .appCardTitle {
-  margin: 36px 0 18px;
-  color: var(--heading);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.6px;
-  line-height: 32px;
-  text-align: left;
-}
-
 .appGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -134,20 +120,25 @@
   margin: 0 0 24px;
 }
 
-.appCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 100%;
+.appGrid .appCard {
+  position: relative;
   padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--bg);
-  text-align: left;
+  text-decoration: none;
 }
 
-.appCard:hover {
+.appGrid .appCard:hover {
+  text-decoration: none;
   border-color: var(--accent);
+}
+
+.appArrow {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: var(--dot);
 }
 
 .appIcon {
@@ -174,35 +165,17 @@
 }
 
 .appName {
-  margin: 0 0 8px;
+  display: block;
   color: var(--text-strong);
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
 }
 
-.appCard .appDescription {
-  margin: 0 0 8px;
+.appDescription {
   color: var(--text);
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.appCard .appLink {
-  margin-top: auto;
-  padding-top: 8px;
-  color: var(--link);
   font-size: 14px;
-  font-weight: 600;
-  line-height: 24px;
-  text-decoration-line: underline;
-  text-decoration-color: var(--link-underline);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-.appCard .appLink:hover {
-  color: var(--text-strong);
+  line-height: 20px;
 }
 
 /* Capability matrix */
@@ -261,11 +234,10 @@
 }
 
 .capabilityTable {
-  width: 100%;
-  min-width: 650px;
+  width: max-content;
+  min-width: 100%;
   margin: 0;
   border-collapse: collapse;
-  table-layout: fixed;
 }
 
 .capabilityTableWrapper .capabilityTable th,
@@ -284,12 +256,11 @@
 }
 
 .capabilityTableWrapper .capabilityTable .capabilityClientHeader {
-  width: calc((100% - 200px) / 6);
+  padding: 8px 4px;
   color: var(--heading);
   text-align: center;
-  vertical-align: bottom;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .capabilityClientHeaderInner {
@@ -305,16 +276,12 @@
   object-fit: contain;
 }
 
-.capabilityClientName {
-  white-space: nowrap;
-}
-
 .capabilityTableWrapper .capabilityTable .capabilityCornerCell {
   position: sticky;
   left: 0;
   z-index: 12;
-  width: 200px;
-  padding: 8px 12px;
+  width: 150px;
+  padding: 8px 12px 8px 0;
   background: var(--bg);
   color: var(--heading);
 }
@@ -324,7 +291,6 @@
   position: sticky;
   left: 0;
   z-index: 11;
-  padding: 0 12px;
 }
 
 .capabilityTableWrapper .capabilityTable .capabilityGroupHeader {
@@ -337,8 +303,12 @@
   position: sticky;
   left: 0;
   z-index: 11;
-  min-width: 200px;
-  padding: 8px 12px;
+  width: 150px;
+  min-width: 130px;
+  max-width: 150px;
+  padding: 8px 12px 8px 0;
+  font-size: 14px;
+  line-height: 20px;
   background: var(--bg);
   color: var(--text);
   font-weight: 500;
@@ -346,6 +316,7 @@
 }
 
 .capabilityTableWrapper .capabilityTable .capabilityCell {
+  padding: 8px 4px;
   text-align: center;
 }
 
@@ -593,20 +564,6 @@
 
   .capabilityTableWrapper .capabilityTable .capabilityCornerCell {
     width: 130px;
-    padding: 8px 8px;
-  }
-
-  .capabilityTableWrapper .capabilityTable .capabilityFeatureCell {
-    min-width: 130px;
-    padding: 8px 8px;
-  }
-
-  .capabilityGroupHeaderLabel {
-    padding: 0 8px;
-  }
-
-  .capabilityTableWrapper .capabilityTable .capabilityClientHeader {
-    width: calc((100% - 130px) / 6);
   }
 
   .screenshotGallery {
