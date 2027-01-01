@@ -12,6 +12,7 @@ using Cleanuparr.Infrastructure.Features.Notifications.Apprise;
 using Cleanuparr.Infrastructure.Features.Notifications.Models;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.Notification;
+using Cleanuparr.Shared.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -471,11 +472,11 @@ public class NotificationProvidersControllerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("discord://••••••••#1\ndiscord://••••••••#2\nslack://••••••••#3", "discord://a/1\ndiscord://b/2\nslack://c/3")]
-    [InlineData("discord://••••••••#2\nslack://••••••••#3", "discord://b/2\nslack://c/3")]
-    [InlineData("discord://••••••••#1\nslack://••••••••#3\ngotify://new/4", "discord://a/1\nslack://c/3\ngotify://new/4")]
-    [InlineData("slack://••••••••#3\ndiscord://••••••••#1", "slack://c/3\ndiscord://a/1")]
-    public async Task UpdateAppriseProvider_WithSomeMaskedServiceUrls_SavesTheEditedList(string requested, string expected)
+    [InlineData("discord://a/1\ndiscord://b/2\nslack://c/3", "")]
+    [InlineData("discord://b/2\nslack://c/3", "")]
+    [InlineData("discord://a/1\nslack://c/3\n", "gotify://new/4")]
+    [InlineData("slack://c/3\ndiscord://a/1", "")]
+    public async Task UpdateAppriseProvider_WithSomeMaskedServiceUrls_SavesTheEditedList(string kept, string added)
     {
         Guid id = await CreateAppriseCli();
 
@@ -483,20 +484,42 @@ public class NotificationProvidersControllerTests : IDisposable
         {
             Name = "Apprise",
             Mode = AppriseMode.Cli,
-            ServiceUrls = requested,
+            ServiceUrls = SensitiveDataHelper.MaskAppriseUrls(kept) + added,
         }));
 
-        (await StoredServiceUrls(id)).ShouldBe(expected);
+        (await StoredServiceUrls(id)).ShouldBe(kept + added);
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_WithMasksFromBeforeAnotherEdit_KeepsTheSameUrls()
+    {
+        Guid id = await CreateAppriseCli("discord://a/1\ndiscord://b/2\ndiscord://c/3");
+        string[] shownInTheOlderTab = SensitiveDataHelper.MaskAppriseUrls("discord://a/1\ndiscord://b/2\ndiscord://c/3")!.Split('\n');
+        await UpdateServiceUrls(id, $"{shownInTheOlderTab[1]}\n{shownInTheOlderTab[2]}");
+
+        await UpdateServiceUrls(id, shownInTheOlderTab[1]);
+
+        (await StoredServiceUrls(id)).ShouldBe("discord://b/2");
+    }
+
+    [Fact]
+    public async Task UpdateAppriseProvider_WithMaskOfAUrlRemovedMeanwhile_ThrowsWithoutSaving()
+    {
+        Guid id = await CreateAppriseCli("discord://a/1\ndiscord://b/2");
+        string shownInTheOlderTab = SensitiveDataHelper.MaskAppriseUrls("discord://a/1")!;
+        await UpdateServiceUrls(id, "discord://b/2");
+
+        await Should.ThrowAsync<CustomValidationException>(() => UpdateServiceUrls(id, shownInTheOlderTab));
+
+        (await StoredServiceUrls(id)).ShouldBe("discord://b/2");
     }
 
     [Theory]
-    [InlineData("discord://••••••••#4")]
-    [InlineData("discord://••••••••#0")]
-    [InlineData("discord://••••••••#99999999999")]
-    [InlineData("slack://••••••••#1")]
+    [InlineData("discord://••••••••#1")]
     [InlineData("discord://••••••••")]
-    [InlineData("discord://••••••••#1x")]
-    [InlineData("discord://••••••••#1\ndiscord://id/••••••••")]
+    [InlineData("discord://••••••••#")]
+    [InlineData("discord://id/••••••••")]
+    [InlineData("discord://kept/1\ndiscord://••••••••#00000000")]
     public async Task UpdateAppriseProvider_WithUnknownMaskedServiceUrl_ThrowsWithoutSaving(string requested)
     {
         Guid id = await CreateAppriseCli();
@@ -524,19 +547,27 @@ public class NotificationProvidersControllerTests : IDisposable
         await _controller.TestProvider(NotificationProviderType.Apprise, ToJson(new TestAppriseProviderRequest
         {
             Mode = AppriseMode.Cli,
-            ServiceUrls = "discord://••••••••#2\ngotify://new/4",
+            ServiceUrls = $"{SensitiveDataHelper.MaskAppriseUrls("discord://b/2")}\ngotify://new/4",
             ProviderId = id,
         }));
 
         captured.ShouldNotBeNull().Configuration.ShouldBeOfType<AppriseConfig>().ServiceUrls.ShouldBe("discord://b/2\ngotify://new/4");
     }
 
-    private async Task<Guid> CreateAppriseCli() =>
+    private Task UpdateServiceUrls(Guid id, string serviceUrls) =>
+        _controller.UpdateProvider(NotificationProviderType.Apprise, id, ToJson(new UpdateAppriseProviderRequest
+        {
+            Name = "Apprise",
+            Mode = AppriseMode.Cli,
+            ServiceUrls = serviceUrls,
+        }));
+
+    private async Task<Guid> CreateAppriseCli(string serviceUrls = "discord://a/1\ndiscord://b/2\nslack://c/3") =>
         Created(await _controller.CreateProvider(NotificationProviderType.Apprise, ToJson(new CreateAppriseProviderRequest
         {
             Name = "Apprise",
             Mode = AppriseMode.Cli,
-            ServiceUrls = "discord://a/1\ndiscord://b/2\nslack://c/3",
+            ServiceUrls = serviceUrls,
         }))).Id;
 
     private async Task<string?> StoredServiceUrls(Guid id) =>
