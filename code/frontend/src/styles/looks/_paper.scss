@@ -137,6 +137,7 @@ $light: (
 :root[data-look='paper'] .sidebar__item--active .sidebar__item-label { text-decoration: underline; text-underline-offset: 5px; }
 :root[data-look='paper'] .input-field, :root[data-look='paper'] .select-trigger, :root[data-look='paper'] .number-wrapper, :root[data-look='paper'] .size-wrapper, :root[data-look='paper'] .chip-wrapper { border-width: 0 0 1px; border-color: var(--text-tertiary); padding-inline-start: 2px; }
 :root[data-look='paper'] .btn--primary { background: var(--text-primary) !important; color: var(--surface-ground); }
+:root[data-look='paper'] .btn--primary:disabled { opacity: 1; background: color-mix(in srgb, var(--text-primary) 40%, var(--surface-ground)) !important; color: var(--text-primary); }
 :root[data-look='paper'] .btn--secondary { background: none !important; border-color: var(--text-primary) !important; }
 :root[data-look='paper'] .modal, :root[data-look='paper'] .drawer, :root[data-look='paper'] .select-dropdown { border: 1px solid var(--text-primary); }
 :root[data-look='paper'] .stats__tile, :root[data-look='paper'] .cf-scores__stat { background: none !important; border: 0; border-bottom: 1px solid var(--divider); }

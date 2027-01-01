@@ -149,6 +149,7 @@ $light: (
 :root[data-look='retro'] .page-header__title { font-size: 24px; }
 :root[data-look='retro'] .btn--primary, :root[data-look='retro'] .btn--secondary, :root[data-look='retro'] .btn--ghost, :root[data-look='retro'] .btn--destructive { background: var(--surface-card) !important; color: var(--text-primary) !important; border: 0 !important; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2) !important; font-weight: 400; }
 :root[data-look='retro'] .btn--primary { font-weight: 700; outline: 1px solid #000; }
+:root[data-look='retro'] .btn--primary:disabled { opacity: 1; color: color-mix(in srgb, var(--text-primary) 50%, var(--surface-card)) !important; outline-color: color-mix(in srgb, #000 50%, var(--surface-card)); }
 :root[data-look='retro'] .btn--destructive { color: var(--color-error-text) !important; }
 :root[data-look='retro'] .btn:active:not(:disabled) { box-shadow: inset -1px -1px 0 var(--b1), inset 1px 1px 0 var(--b3), inset -2px -2px 0 var(--b2), inset 2px 2px 0 var(--b4) !important; }
 :root[data-look='retro'] .input-field, :root[data-look='retro'] .select-trigger, :root[data-look='retro'] .number-wrapper, :root[data-look='retro'] .size-wrapper, :root[data-look='retro'] .chip-wrapper { border: 0 !important; background: var(--input-bg) !important; box-shadow: inset -1px -1px 0 var(--b1), inset 1px 1px 0 var(--b3), inset -2px -2px 0 var(--b2), inset 2px 2px 0 var(--b4) !important; }
