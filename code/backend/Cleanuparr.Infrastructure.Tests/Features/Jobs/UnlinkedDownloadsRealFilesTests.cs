@@ -151,6 +151,22 @@ public sealed class UnlinkedDownloadsRealFilesTests : IDisposable
         (await IsTreatedAsUnlinkedAsync([file], [_torrents, _torrents.ToUpperInvariant()])).ShouldBeTrue();
     }
 
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LinkedInsideIgnoredFolderInTwoCasings_KeepsCategoryOnlyWithLibraryLink(bool linkToLibrary)
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
+        string file = CreateDownload("movie.mkv");
+        Link(file, Path.Combine(_torrents, "cross-seed", "movie.mkv"));
+        if (linkToLibrary)
+        {
+            Link(file, Path.Combine(_library, "movie.mkv"));
+        }
+
+        (await IsTreatedAsUnlinkedAsync([file], [_torrents, _torrents.ToUpperInvariant()])).ShouldBe(!linkToLibrary);
+    }
+
     private async Task<bool> IsTreatedAsUnlinkedAsync(string[] files, List<string> ignoredRootDirs)
     {
         _dataContext.UnlinkedConfigs.Add(new UnlinkedConfig
