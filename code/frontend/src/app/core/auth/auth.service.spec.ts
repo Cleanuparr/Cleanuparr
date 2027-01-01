@@ -945,6 +945,58 @@ describe('AuthService', () => {
     });
   });
 
+  describe('logout in another tab', () => {
+    function removeTokensInOtherTab(): void {
+      for (const key of [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY]) {
+        const oldValue = localStorage.getItem(key);
+        localStorage.removeItem(key);
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue: null }));
+      }
+    }
+
+    function signIn(options: SetupOptions = {}) {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(900));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'stored-refresh');
+      const context = setup(options);
+      context.service.checkStatus().subscribe();
+      return context;
+    }
+
+    it('ends the session and opens the login page', () => {
+      const { service, navigations, postsTo } = signIn();
+
+      removeTokensInOtherTab();
+
+      expect(service.isAuthenticated()).toBe(false);
+      expect(navigations).toEqual([[ROUTES.login]]);
+      expect(postsTo('/api/auth/logout')).toHaveLength(0);
+
+      vi.advanceTimersByTime(900_000);
+      expect(postsTo('/api/auth/refresh')).toHaveLength(0);
+    });
+
+    it('keeps the session when the other tab has signed in again', () => {
+      const { service, navigations } = signIn();
+
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: REFRESH_TOKEN_KEY, oldValue: 'older-refresh', newValue: null }),
+      );
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(navigations).toHaveLength(0);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('stored-refresh');
+    });
+
+    it('keeps the page open when the trusted network bypass is active', () => {
+      const { service, navigations } = signIn({ status: of(status({ authBypassActive: true })) });
+
+      removeTokensInOtherTab();
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(navigations).toHaveLength(0);
+    });
+  });
+
   describe('visibility recovery', () => {
     function becomeVisible(): void {
       document.dispatchEvent(new Event('visibilitychange'));

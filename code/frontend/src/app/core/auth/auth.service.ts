@@ -84,6 +84,13 @@ export class AuthService {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight$: Observable<TokenResponse | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
+  private readonly storageHandler = (event: StorageEvent): void => {
+    // The refresh token is present again when another tab has already signed in anew
+    if (event.key === REFRESH_TOKEN_KEY && !this.hasRefreshToken()) {
+      this.clearAuth();
+      this.navigateToLogin();
+    }
+  };
 
   checkStatus(): Observable<AuthStatus> {
     return this.http.get<AuthStatus>('/api/auth/status').pipe(
@@ -109,7 +116,7 @@ export class AuthService {
             this.refreshToken().subscribe((result) => {
               if (result) {
                 this._isAuthenticated.set(true);
-                this.setupVisibilityListener();
+                this.setupSessionListeners();
               } else if (!this._isAuthenticated()) {
                 this.navigateToLogin();
               }
@@ -120,7 +127,7 @@ export class AuthService {
 
           this._isAuthenticated.set(true);
           this.scheduleRefresh();
-          this.setupVisibilityListener();
+          this.setupSessionListeners();
         }
 
         this._isLoading.set(false);
@@ -326,7 +333,7 @@ export class AuthService {
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     this._isAuthenticated.set(true);
     this.scheduleRefresh();
-    this.setupVisibilityListener();
+    this.setupSessionListeners();
   }
 
   private scheduleRefresh(): void {
@@ -367,7 +374,7 @@ export class AuthService {
       this.refreshTimer = null;
     }
 
-    this.teardownVisibilityListener();
+    this.teardownSessionListeners();
   }
 
   /** Extracts the exp claim (seconds since epoch) from a JWT. */
@@ -383,7 +390,7 @@ export class AuthService {
     }
   }
 
-  private setupVisibilityListener(): void {
+  private setupSessionListeners(): void {
     if (this.visibilityHandler) return;
 
     this.visibilityHandler = () => {
@@ -405,12 +412,14 @@ export class AuthService {
     };
 
     document.addEventListener('visibilitychange', this.visibilityHandler);
+    window.addEventListener('storage', this.storageHandler);
   }
 
-  private teardownVisibilityListener(): void {
+  private teardownSessionListeners(): void {
     if (this.visibilityHandler) {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
     }
+    window.removeEventListener('storage', this.storageHandler);
   }
 }
