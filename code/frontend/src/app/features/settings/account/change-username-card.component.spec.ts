@@ -24,7 +24,7 @@ const REJECTED_USERNAMES = [
 ];
 
 describe('ChangeUsernameCardComponent', () => {
-  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
+  function setup(options: { fails?: boolean; rateLimitedSeconds?: number; wrongPasswordSeconds?: number; pending?: boolean; oidcExclusiveMode?: boolean } = {}) {
     const toasts: string[] = [];
     const requests: ChangeUsernameRequest[] = [];
     const pending = new Subject<void>();
@@ -37,9 +37,17 @@ describe('ChangeUsernameCardComponent', () => {
           useValue: {
             changeUsername: (request: ChangeUsernameRequest) => {
               requests.push(request);
+              if (options.wrongPasswordSeconds) {
+                return throwError(() => ({
+                  message: 'Current password is incorrect',
+                  statusCode: 400,
+                  retryAfterSeconds: options.wrongPasswordSeconds,
+                }));
+              }
               if (options.rateLimitedSeconds) {
                 return throwError(() => ({
                   message: 'Account is locked',
+                  statusCode: 429,
                   retryAfterSeconds: options.rateLimitedSeconds,
                 }));
               }
@@ -177,6 +185,30 @@ describe('ChangeUsernameCardComponent', () => {
     expect(fixture.componentInstance.usernameForm.newUsername().value()).toBe('renamed');
     expect(fixture.componentInstance.changingUsername()).toBe(false);
     expect(logoutCount()).toBe(0);
+  });
+
+  it('reports a wrong current password and blocks the form until the wait ends', () => {
+    vi.useFakeTimers();
+
+    try {
+      const { fixture, toasts } = setup({ wrongPasswordSeconds: 2 });
+
+      fill(fixture, { username: 'renamed', password: 'wrong' });
+      submitButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(toasts).toEqual(['error:Current password is incorrect']);
+      expect(countdown(fixture)).toBe('Try again in 2s');
+      expect(submitButton(fixture).disabled).toBe(true);
+
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+
+      expect(countdown(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports the lockout and blocks the form until it expires', () => {

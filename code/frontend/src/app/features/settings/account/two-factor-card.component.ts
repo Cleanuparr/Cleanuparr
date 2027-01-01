@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, output, signal } from '@angular/core';
-import { createRetryCountdown } from '@shared/utils/retry-countdown';
+import { createRetryCountdown, reportFailedAttempt } from '@shared/utils/retry-countdown';
 import { CardComponent, InputComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { AccountApi } from '@core/api/account.api';
@@ -71,7 +71,7 @@ export class TwoFactorCardComponent {
         this.regenerating2fa.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(this.rateLimitMessage(err) ?? err.message);
+        this.toast.error(reportFailedAttempt(this.countdown, err));
         this.regenerating2fa.set(false);
       },
     });
@@ -102,7 +102,7 @@ export class TwoFactorCardComponent {
         this.enabling2fa.set(false);
       },
       error: (err: ApiError) => {
-        this.toast.error(this.rateLimitMessage(err) ?? err.message);
+        this.toast.error(reportFailedAttempt(this.countdown, err));
         this.enabling2fa.set(false);
       },
     });
@@ -137,16 +137,6 @@ export class TwoFactorCardComponent {
     this.newTotpSecret.set('');
   }
 
-  private rateLimitMessage(err: unknown): string | null {
-    const retryAfter = (err as ApiError)?.retryAfterSeconds;
-    if (!retryAfter || retryAfter <= 0) {
-      return null;
-    }
-
-    this.countdown.start(retryAfter);
-    return `Too many failed attempts. Try again in ${retryAfter}s.`;
-  }
-
   async confirmDisable2fa(): Promise<void> {
     const confirmed = await this.confirmService.confirm({
       title: 'Disable 2FA',
@@ -166,7 +156,7 @@ export class TwoFactorCardComponent {
         this.changed.emit();
       },
       error: (err: ApiError) => {
-        this.toast.error(this.rateLimitMessage(err) ?? err.message);
+        this.toast.error(reportFailedAttempt(this.countdown, err));
         this.disabling2fa.set(false);
       },
     });
