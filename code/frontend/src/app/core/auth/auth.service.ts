@@ -1,12 +1,15 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, map, of, catchError, finalize, shareReplay } from 'rxjs';
+import { Observable, tap, map, of, catchError, finalize, shareReplay, timer } from 'rxjs';
 import { Router } from '@angular/router';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ROUTES } from '@shared/routes';
 export const ACCESS_TOKEN_KEY = 'access_token';
 export const REFRESH_TOKEN_KEY = 'refresh_token';
+
+// Another tab can receive its refresh reply after this tab is refused
+const OTHER_TAB_REFRESH_WAIT_MS = 1000;
 
 export interface AuthStatus {
   setupCompleted: boolean;
@@ -28,6 +31,8 @@ export interface TokenResponse {
   refreshToken: string;
   expiresIn: number;
 }
+
+export type RefreshedLogin = Pick<TokenResponse, 'accessToken'>;
 
 export interface TotpSetupResponse {
   secret: string;
@@ -82,7 +87,7 @@ export class AuthService {
   private sessionGeneration = 0;
   private redirectingToLogin = false;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
-  private refreshInFlight$: Observable<TokenResponse | null> | null = null;
+  private refreshInFlight$: Observable<RefreshedLogin | null> | null = null;
   private visibilityHandler: (() => void) | null = null;
   private readonly storageHandler = (event: StorageEvent): void => {
     // The refresh token is present again when another tab has already signed in anew
@@ -233,7 +238,7 @@ export class AuthService {
   }
 
   // Token management
-  refreshToken(): Observable<TokenResponse | null> {
+  refreshToken(): Observable<RefreshedLogin | null> {
     // Deduplicate: if a refresh is already in-flight, share the same observable
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
@@ -245,29 +250,39 @@ export class AuthService {
     }
 
     const sessionGeneration = this.sessionGeneration;
-    let request$: Observable<TokenResponse | null> | null = null;
+    let request$: Observable<RefreshedLogin | null> | null = null;
     request$ = this.http
       .post<TokenResponse>('/api/auth/refresh', { refreshToken: storedRefreshToken })
       .pipe(
         map((tokens) => {
-          const loggedOutInOtherTab = localStorage.getItem(REFRESH_TOKEN_KEY) !== storedRefreshToken;
-          if (this.sessionGeneration !== sessionGeneration || loggedOutInOtherTab) {
+          if (this.sessionGeneration !== sessionGeneration) {
             this.revokeRefreshToken(tokens.refreshToken);
             return null;
           }
+          if (localStorage.getItem(REFRESH_TOKEN_KEY) !== storedRefreshToken) {
+            this.revokeRefreshToken(tokens.refreshToken);
+            return this.useLoginOfOtherTab(storedRefreshToken);
+          }
+          this.handleTokens(tokens);
           return tokens;
         }),
-        tap((tokens) => {
-          if (tokens) {
-            this.handleTokens(tokens);
-          }
-        }),
         catchError((err) => {
-          if ((err as ApiError).statusCode === 401 && this.sessionGeneration === sessionGeneration) {
-            this.clearAuth();
-            this.navigateToLogin();
+          if ((err as ApiError).statusCode !== 401) {
+            return of(null);
           }
-          return of(null);
+          return timer(OTHER_TAB_REFRESH_WAIT_MS).pipe(
+            map(() => {
+              if (this.sessionGeneration !== sessionGeneration) {
+                return null;
+              }
+              const login = this.useLoginOfOtherTab(storedRefreshToken);
+              if (!login) {
+                this.clearAuth();
+                this.navigateToLogin();
+              }
+              return login;
+            }),
+          );
         }),
         finalize(() => {
           if (this.refreshInFlight$ === request$) {
@@ -279,6 +294,15 @@ export class AuthService {
 
     this.refreshInFlight$ = request$;
     return request$;
+  }
+
+  private useLoginOfOtherTab(ownRefreshToken: string): RefreshedLogin | null {
+    const accessToken = this.getAccessToken();
+    if (!accessToken || !this.hasRefreshToken() || localStorage.getItem(REFRESH_TOKEN_KEY) === ownRefreshToken) {
+      return null;
+    }
+    this.startSession();
+    return { accessToken };
   }
 
   logout(): void {
@@ -332,6 +356,10 @@ export class AuthService {
     this.sessionGeneration++;
     localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+    this.startSession();
+  }
+
+  private startSession(): void {
     this._isAuthenticated.set(true);
     this.scheduleRefresh();
     this.setupSessionListeners();
