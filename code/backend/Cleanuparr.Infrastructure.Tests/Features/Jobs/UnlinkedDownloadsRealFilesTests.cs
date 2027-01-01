@@ -207,6 +207,7 @@ public sealed class UnlinkedDownloadsRealFilesTests : IDisposable
         DownloadCleanerClientSettingsSnapshot settings = await _dataContext.LoadSettingsAsync(client);
         await service.ProcessAsync(client, [torrent], settings);
 
+        await client.Received(1).GetHardLinkScanItemsAsync(torrent);
         ShouldHaveNoProblems(unixLogger);
         ShouldHaveNoProblems(windowsLogger);
         ShouldHaveNoProblems(scannerLogger);
