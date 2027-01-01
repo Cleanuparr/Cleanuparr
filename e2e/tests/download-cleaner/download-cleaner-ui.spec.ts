@@ -238,6 +238,11 @@ test.describe.serial('Download Cleaner UI', () => {
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(select(page, 'Download Client')).toHaveText(CLIENT_A);
+
+    await selectOption(page, 'Download Client', CLIENT_B);
+    await dialog.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(select(page, 'Download Client')).toHaveText(CLIENT_B);
   });
 
   test('SABnzbd hides seeding rules, unlinked downloads and dead torrents, but keeps orphaned files', async ({ page }) => {
