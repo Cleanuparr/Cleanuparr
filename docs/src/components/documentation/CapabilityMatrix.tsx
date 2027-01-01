@@ -1,5 +1,6 @@
 import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import useBrokenLinks from '@docusaurus/useBrokenLinks';
 import styles from './documentation.module.css';
 
 export type CapabilityStatus = 'yes' | 'partial' | 'no' | 'na';
@@ -55,11 +56,16 @@ function normalizeCell(cell: CapabilityCellInput): CapabilityCell {
 
 export default function CapabilityMatrix({ id, clients, groups, notes, legend = true }: Readonly<CapabilityMatrixProps>) {
   const iconBase = useBaseUrl('/img/icons/');
+  const brokenLinks = useBrokenLinks();
+  brokenLinks.collectAnchor(id);
   const noteIds = notes
     ? Object.keys(notes)
         .map(Number)
         .sort((a, b) => a - b)
     : [];
+  noteIds.forEach((noteId) => {
+    brokenLinks.collectAnchor(`${id}-note-${noteId}`);
+  });
 
   return (
     <div className={styles.capabilityMatrixSection} id={id}>

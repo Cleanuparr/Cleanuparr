@@ -15,6 +15,7 @@ const config: Config = {
   projectName: 'Cleanuparr.github.io',
 
   onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
 
   markdown: {
     hooks: {
@@ -33,6 +34,8 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
+          sidebarCollapsible: false,
+          breadcrumbs: false,
           beforeDefaultRemarkPlugins: [remarkSectionHeadings],
         },
         theme: {
@@ -69,16 +72,9 @@ const config: Config = {
       },
       items: [
         {
-          type: 'docSidebar',
-          sidebarId: 'configurationSidebar',
-          position: 'left',
-          label: 'Docs',
-          activeBasePath: '/docs',
-        },
-        {
           to: '/support',
           label: 'Support',
-          position: 'left',
+          position: 'right',
         },
         {
           href: 'https://github.com/Cleanuparr/Cleanuparr',
