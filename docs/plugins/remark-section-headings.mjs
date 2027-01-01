@@ -1,0 +1,138 @@
+const CONFIG_SECTION_ATTRIBUTES = new Set(['id', 'title', 'description', 'icon', 'badge', 'className']);
+const SECTION_TITLE_ATTRIBUTES = new Set(['id', 'icon', 'className']);
+const PREFIXED_SECTION_ATTRIBUTES = new Set(['prefix']);
+
+function generateIdFromTitle(title, prefix) {
+  const baseId = title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
+
+  return prefix ? `${prefix}-${baseId}` : baseId;
+}
+
+function getAttribute(node, name) {
+  return node.attributes?.find(
+    (attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === name,
+  )?.value;
+}
+
+function readStringAttribute(node, name, file) {
+  const value = getAttribute(node, name);
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw new Error(`${file}: <${node.name}> attribute "${name}" must be a string literal`);
+  }
+  return value;
+}
+
+function assertKnownAttributes(node, known, file) {
+  for (const attribute of node.attributes ?? []) {
+    if (attribute.type !== 'mdxJsxAttribute') {
+      throw new Error(`${file}: <${node.name}> has an unknown attribute`);
+    }
+    if (!known.has(attribute.name)) {
+      throw new Error(`${file}: <${node.name}> has an unknown attribute "${attribute.name}"`);
+    }
+  }
+}
+
+function collectText(node) {
+  if (node.type === 'text' || node.type === 'inlineCode') {
+    return node.value;
+  }
+  if (node.type === 'break') {
+    return '';
+  }
+  return (node.children ?? []).map(collectText).join('');
+}
+
+function createHeading(depth, value, id, badge) {
+  const hProperties = { id };
+  if (badge) {
+    hProperties['data-badge'] = badge;
+  }
+  return {
+    type: 'heading',
+    depth,
+    data: { hProperties },
+    children: [{ type: 'text', value }],
+  };
+}
+
+export default function remarkSectionHeadings() {
+  return (tree, file) => {
+    const fileName = file?.path ?? 'unknown file';
+
+    const walkChildren = (node, prefix) => {
+      if (!node.children) {
+        return;
+      }
+      node.children = node.children.flatMap((child) => walkNode(child, prefix));
+    };
+
+    const walkNode = (node, prefix) => {
+      if (node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') {
+        walkChildren(node, prefix);
+        return [node];
+      }
+
+      if (node.name === 'PrefixedSection') {
+        assertKnownAttributes(node, PREFIXED_SECTION_ATTRIBUTES, fileName);
+        const sectionPrefix = readStringAttribute(node, 'prefix', fileName);
+        const holder = { children: node.children ?? [] };
+        walkChildren(holder, sectionPrefix ?? prefix);
+        return holder.children;
+      }
+
+      if (node.name === 'SectionTitle') {
+        assertKnownAttributes(node, SECTION_TITLE_ATTRIBUTES, fileName);
+        const title = (node.children ?? []).map(collectText).join('').trim();
+        if (!title) {
+          throw new Error(`${fileName}: <SectionTitle> needs text`);
+        }
+        const id = readStringAttribute(node, 'id', fileName) || generateIdFromTitle(title);
+        return [createHeading(2, title, id)];
+      }
+
+      if (node.name === 'ConfigSection') {
+        assertKnownAttributes(node, CONFIG_SECTION_ATTRIBUTES, fileName);
+        const title = readStringAttribute(node, 'title', fileName);
+        if (typeof title !== 'string' || !title.trim()) {
+          throw new Error(`${fileName}: <ConfigSection> needs a string title`);
+        }
+        const id = readStringAttribute(node, 'id', fileName) || generateIdFromTitle(title, prefix);
+        const description = readStringAttribute(node, 'description', fileName);
+        const badge = readStringAttribute(node, 'badge', fileName);
+        readStringAttribute(node, 'icon', fileName);
+
+        node.attributes = (node.attributes ?? []).filter(
+          (attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === 'className',
+        );
+
+        const holder = { children: node.children ?? [] };
+        walkChildren(holder, prefix);
+
+        const children = [createHeading(3, title, id, badge)];
+        if (description) {
+          children.push({
+            type: 'paragraph',
+            children: [{ type: 'text', value: description }],
+          });
+        }
+        children.push(...holder.children);
+        node.children = children;
+        return [node];
+      }
+
+      walkChildren(node, prefix);
+      return [node];
+    };
+
+    walkChildren(tree, undefined);
+  };
+}
