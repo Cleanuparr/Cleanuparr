@@ -118,6 +118,21 @@ test.describe('Queue Cleaner UI', () => {
     return modal;
   }
 
+  test('slow modal: a new rule starts with the default speed unit', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    const modal = await openSlowModal(page);
+    const minSpeed = modal.locator('app-size-input').filter({ hasText: 'Min Speed' });
+    const activeUnit = minSpeed.locator('.size-unit-btn--active');
+    await minSpeed.getByRole('button', { name: 'MB/s' }).click();
+    await expect(activeUnit).toHaveText('MB/s');
+    await modal.getByRole('button', { name: 'Cancel' }).click();
+    await expect(modal).toBeHidden();
+
+    await openSlowModal(page);
+
+    await expect(activeUnit).toHaveText('KB/s');
+  });
+
   test('slow modal validates name + completion range and disables delete-private for public', async ({ page }) => {
     await loginAndGotoSettings(page, 'queue-cleaner');
     const modal = await openSlowModal(page);
