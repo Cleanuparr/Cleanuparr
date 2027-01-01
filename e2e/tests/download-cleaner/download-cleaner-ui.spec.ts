@@ -3,7 +3,9 @@ import {
   loginAndGetToken,
   createDownloadClient,
   deleteDownloadClient,
+  getDownloadCleanerConfig,
   listDownloadClients,
+  updateOrphanedFilesConfig,
 } from '../helpers/app-api';
 import { loginAndGotoSettings,
   toggle,
@@ -252,6 +254,70 @@ test.describe.serial('Download Cleaner UI', () => {
     await expect(page.locator('app-accordion').filter({ hasText: 'Unlinked Downloads' })).toHaveCount(0);
     await expect(page.locator('app-accordion').filter({ hasText: 'Dead Torrents' })).toHaveCount(0);
     await expect(page.locator('app-accordion').filter({ hasText: 'Orphaned Files' })).toBeVisible();
+  });
+
+  test('empty Min File Age is saved as 24 and shown while Purge Orphaned After stays empty', async ({ page }) => {
+    const token = await loginAndGetToken();
+    const clients = await listDownloadClients(token);
+    const clientId = clients.find((client) => client.name === CLIENT_A)!.id;
+    const configRes = await getDownloadCleanerConfig(token);
+    expect(configRes.ok).toBe(true);
+    const config = (await configRes.json()) as {
+      clients: Array<{
+        downloadClientId: string;
+        orphanedFilesConfig: {
+          enabled: boolean;
+          scanDirectories: string[];
+          orphanedDirectory: string;
+          excludePatterns: string[];
+          minFileAgeHours: number;
+          purgeAfterHours?: number | null;
+        } | null;
+      }>;
+    };
+    const original = config.clients.find((client) => client.downloadClientId === clientId)?.orphanedFilesConfig ?? {
+      enabled: false,
+      scanDirectories: [],
+      orphanedDirectory: '',
+      excludePatterns: [],
+      minFileAgeHours: 24,
+      purgeAfterHours: null,
+    };
+
+    try {
+      await enableAndSelect(page, CLIENT_A);
+      const accordion = page.locator('app-accordion').filter({ hasText: 'Orphaned Files' });
+      await ensureAccordionExpanded(page, 'Orphaned Files', accordion.getByRole('switch', { name: 'Enabled' }));
+      await ensureToggle(accordion.getByRole('switch', { name: 'Enabled' }), true);
+
+      const scanDir = `/e2e-orphan-scan-${Date.now()}`;
+      const orphanedDir = `/e2e-orphan-dest-${Date.now()}`;
+      await addChip(accordion, 'Scan Directories', scanDir);
+      await textInput(accordion, 'Orphaned Directory').fill(orphanedDir);
+      await numberInput(accordion, 'Min File Age').fill('');
+      await numberInput(accordion, 'Purge Orphaned After').fill('');
+
+      const saveButton = accordion.getByRole('button', { name: 'Save', exact: true });
+      await expect(saveButton).toBeEnabled();
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().endsWith(`/api/orphaned-files-config/${clientId}`),
+      );
+      await saveButton.click();
+      const savedResponse = await saved;
+      expect(savedResponse.status()).toBe(200);
+      const savedBody = (await savedResponse.json()) as { minFileAgeHours: number; purgeAfterHours: number | null };
+      expect(savedBody.minFileAgeHours).toBe(24);
+      expect(savedBody.purgeAfterHours).toBeNull();
+
+      await expect(numberInput(accordion, 'Min File Age')).toHaveValue('24');
+      await expect(numberInput(accordion, 'Purge Orphaned After')).toHaveValue('');
+      await expect(saveButton).toBeDisabled();
+    } finally {
+      const restored = await updateOrphanedFilesConfig(token, clientId, original);
+      expect(restored.ok).toBe(true);
+    }
   });
 
   test('the aMule seeding-rule modal offers only Delete and hides the privacy, tracker and source-file fields', async ({ page }) => {

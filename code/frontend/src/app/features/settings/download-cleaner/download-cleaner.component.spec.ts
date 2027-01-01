@@ -640,9 +640,16 @@ describe('DownloadCleanerComponent', () => {
     expect(component.unlinkedSaved()).toBe(true);
   });
 
-  it('coerces the empty numeric fields when saving the dead torrent and orphaned files sections', async () => {
-    const { fixture, component, api } = await setup();
+  function numberField(fixture: ComponentFixture<DownloadCleanerComponent>, label: string): HTMLInputElement {
+    const wrapper = Array.from(fixture.nativeElement.querySelectorAll('app-number-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes(label))!;
+    return wrapper.querySelector('.number-field') as HTMLInputElement;
+  }
 
+  it('shows the saved default for empty numeric fields and stays clean', async () => {
+    const { fixture, component, api } = await setup();
+    component.deadTorrentExpanded.set(true);
+    component.orphanedFilesExpanded.set(true);
     component.deadTorrentModel.update((m) => ({ ...m, maxStrikes: null }));
     component.orphanedFilesModel.update((m) => ({
       ...m,
@@ -671,8 +678,82 @@ describe('DownloadCleanerComponent', () => {
       minFileAgeHours: 24,
       purgeAfterHours: undefined,
     });
+    expect(numberField(fixture, 'Strikes').value).toBe('0');
+    expect(numberField(fixture, 'Min File Age').value).toBe('24');
+    expect(numberField(fixture, 'Purge Orphaned After').value).toBe('');
     expect(component.deadTorrentDirty()).toBe(false);
     expect(component.orphanedFilesDirty()).toBe(false);
+  });
+
+  it('keeps the typed empty orphaned files fields when the save fails (control)', async () => {
+    const { fixture, component, api } = await setup();
+    api.updateOrphanedFilesConfig.mockReturnValue(throwError(() => ({ message: 'boom' })));
+
+    component.orphanedFilesModel.update((m) => ({ ...m, minFileAgeHours: null, purgeAfterHours: null }));
+    fixture.detectChanges();
+
+    component.saveOrphanedFilesConfig();
+    fixture.detectChanges();
+
+    expect(component.orphanedFilesModel().minFileAgeHours).toBeNull();
+    expect(component.orphanedFilesModel().purgeAfterHours).toBeNull();
+    expect(component.orphanedFilesDirty()).toBe(true);
+  });
+
+  it('keeps a Min File Age edited while the orphaned files save is in flight (control)', async () => {
+    const { fixture, component, api } = await setup();
+    const save$ = new Subject<OrphanedFilesConfig>();
+    api.updateOrphanedFilesConfig.mockReturnValue(save$);
+
+    component.orphanedFilesModel.update((m) => ({ ...m, minFileAgeHours: null }));
+    fixture.detectChanges();
+    component.saveOrphanedFilesConfig();
+    fixture.detectChanges();
+
+    component.orphanedFilesModel.update((m) => ({ ...m, minFileAgeHours: 48 }));
+    fixture.detectChanges();
+
+    save$.next({} as OrphanedFilesConfig);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.orphanedFilesModel().minFileAgeHours).toBe(48);
+    expect(component.orphanedFilesDirty()).toBe(true);
+  });
+
+  it('keeps the typed empty Dead Torrent Strikes when the save fails (control)', async () => {
+    const { fixture, component, api } = await setup();
+    api.updateDeadTorrentConfig.mockReturnValue(throwError(() => ({ message: 'boom' })));
+
+    component.deadTorrentModel.update((m) => ({ ...m, maxStrikes: null }));
+    fixture.detectChanges();
+
+    component.saveDeadTorrentConfig();
+    fixture.detectChanges();
+
+    expect(component.deadTorrentModel().maxStrikes).toBeNull();
+    expect(component.deadTorrentDirty()).toBe(true);
+  });
+
+  it('keeps Dead Torrent Strikes edited while the save is in flight (control)', async () => {
+    const { fixture, component, api } = await setup();
+    const save$ = new Subject<undefined>();
+    api.updateDeadTorrentConfig.mockReturnValue(save$);
+
+    component.deadTorrentModel.update((m) => ({ ...m, maxStrikes: null }));
+    fixture.detectChanges();
+    component.saveDeadTorrentConfig();
+    fixture.detectChanges();
+
+    component.deadTorrentModel.update((m) => ({ ...m, maxStrikes: 8 }));
+    fixture.detectChanges();
+
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.deadTorrentModel().maxStrikes).toBe(8);
+    expect(component.deadTorrentDirty()).toBe(true);
   });
 
   it('reorders the seeding rules locally and posts the new order', async () => {

@@ -415,12 +415,14 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     model: WritableSignal<T>,
     tracker: DirtyTracker<T>,
     switchCountAtSave: number,
-    value: T,
+    typed: T,
+    saved: T,
   ): void {
-    if (this.clientSwitchCount !== switchCountAtSave && !tracker.dirty()) {
-      model.set(value);
+    const switched = this.clientSwitchCount !== switchCountAtSave && !tracker.dirty();
+    if (switched || JSON.stringify(model()) === JSON.stringify(typed)) {
+      model.set(saved);
     }
-    tracker.markSaved(value);
+    tracker.markSaved(saved);
   }
 
   readonly hasGlobalErrors = computed(() =>
@@ -555,7 +557,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       onSaved: () => {
         this.unlinkedSnapshots.update(s => ({ ...s, [clientId]: JSON.stringify(m) }));
         if (this.selectedClientId() === clientId) {
-          this.applySavedClientModel(this.unlinkedModel, this.unlinkedDirtyTracker, switchCountAtSave, m);
+          this.applySavedClientModel(this.unlinkedModel, this.unlinkedDirtyTracker, switchCountAtSave, m, m);
         }
       },
     });
@@ -569,13 +571,15 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       return;
     }
     const m = this.deadTorrentModel();
+    const maxStrikes = m.maxStrikes ?? 0;
+    const savedModel: DeadTorrentFormModel = { ...m, maxStrikes };
     const dto: DeadTorrentConfigModel = {
-      enabled: m.enabled,
-      targetCategory: m.targetCategory,
-      useTag: m.useTag,
-      ignoreSeeders: m.ignoreSeeders,
-      maxStrikes: m.maxStrikes ?? 0,
-      categories: m.categories,
+      enabled: savedModel.enabled,
+      targetCategory: savedModel.targetCategory,
+      useTag: savedModel.useTag,
+      ignoreSeeders: savedModel.ignoreSeeders,
+      maxStrikes,
+      categories: savedModel.categories,
     };
     const switchCountAtSave = this.clientSwitchCount;
 
@@ -586,9 +590,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       saved: this.deadTorrentSaved,
       successMessage: 'Dead torrent config saved',
       onSaved: () => {
-        this.deadTorrentSnapshots.update(s => ({ ...s, [clientId]: JSON.stringify(m) }));
+        this.deadTorrentSnapshots.update(s => ({ ...s, [clientId]: JSON.stringify(savedModel) }));
         if (this.selectedClientId() === clientId) {
-          this.applySavedClientModel(this.deadTorrentModel, this.deadTorrentDirtyTracker, switchCountAtSave, m);
+          this.applySavedClientModel(this.deadTorrentModel, this.deadTorrentDirtyTracker, switchCountAtSave, m, savedModel);
         }
       },
     });
@@ -602,13 +606,15 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       return;
     }
     const m = this.orphanedFilesModel();
+    const minFileAgeHours = m.minFileAgeHours ?? 24;
+    const savedModel: OrphanedFilesFormModel = { ...m, minFileAgeHours };
     const dto: OrphanedFilesConfig = {
-      enabled: m.enabled,
-      scanDirectories: m.scanDirectories,
-      orphanedDirectory: m.orphanedDirectory,
-      excludePatterns: m.excludePatterns,
-      minFileAgeHours: m.minFileAgeHours ?? 24,
-      purgeAfterHours: m.purgeAfterHours ?? undefined,
+      enabled: savedModel.enabled,
+      scanDirectories: savedModel.scanDirectories,
+      orphanedDirectory: savedModel.orphanedDirectory,
+      excludePatterns: savedModel.excludePatterns,
+      minFileAgeHours,
+      purgeAfterHours: savedModel.purgeAfterHours ?? undefined,
     };
     const switchCountAtSave = this.clientSwitchCount;
 
@@ -619,9 +625,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       saved: this.orphanedFilesSaved,
       successMessage: 'Orphaned files settings saved',
       onSaved: () => {
-        this.orphanedFilesSnapshots.update(s => ({ ...s, [clientId]: JSON.stringify(m) }));
+        this.orphanedFilesSnapshots.update(s => ({ ...s, [clientId]: JSON.stringify(savedModel) }));
         if (this.selectedClientId() === clientId) {
-          this.applySavedClientModel(this.orphanedFilesModel, this.orphanedFilesDirtyTracker, switchCountAtSave, m);
+          this.applySavedClientModel(this.orphanedFilesModel, this.orphanedFilesDirtyTracker, switchCountAtSave, m, savedModel);
         }
       },
     });
