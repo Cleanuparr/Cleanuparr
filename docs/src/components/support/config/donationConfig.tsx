@@ -19,8 +19,6 @@ export interface DonationMethod {
   icon: React.ReactNode;
   buttonText: string;
   url?: string;
-  featured?: boolean;
-  accentColor: string;
   type: 'link' | 'modal';
 }
 
@@ -30,7 +28,6 @@ export interface CryptoCurrency {
   symbol: string;
   icon: React.ReactNode;
   address: string;
-  color: string;
 }
 
 export interface AlternativeSupport {
@@ -45,31 +42,27 @@ export const donationMethods: DonationMethod[] = [
   {
     id: 'github',
     title: 'GitHub Sponsors',
-    description: 'Support Cleanuparr through GitHub Sponsors with monthly or one-time contributions. This helps maintain and improve it.',
+    description: 'Monthly or one-time contributions through GitHub Sponsors.',
     icon: <IconHeart size={24} stroke={1.5} />,
     buttonText: 'Sponsor on GitHub',
     url: 'https://github.com/sponsors/Cleanuparr',
-    featured: true,
-    accentColor: 'var(--support-github)',
     type: 'link'
   },
   {
     id: 'buymeacoffee',
     title: 'Buy Me A Coffee',
-    description: 'Buy a coffee! Quick and easy one-time donations to fuel the development.',
+    description: 'One-time donations through Buy Me A Coffee.',
     icon: <IconCoffee size={24} stroke={1.5} />,
-    buttonText: 'Buy Me A Coffee',
+    buttonText: 'Buy me a coffee',
     url: 'https://buymeacoffee.com/flaminel',
-    accentColor: 'var(--support-buymeacoffee)',
     type: 'link'
   },
   {
     id: 'crypto',
     title: 'Cryptocurrency',
-    description: 'Support Cleanuparr with Bitcoin, Ethereum, or other cryptocurrencies. Decentralized donations welcome!',
+    description: 'Bitcoin and Ethereum addresses. Select a currency to view its address or scan the QR code.',
     icon: <IconCurrencyBitcoin size={24} stroke={1.5} />,
-    buttonText: 'View Crypto Options',
-    accentColor: 'var(--support-crypto)',
+    buttonText: 'View crypto options',
     type: 'modal'
   }
 ];
@@ -79,57 +72,57 @@ export const cryptoCurrencies: CryptoCurrency[] = [
     id: 'bitcoin',
     name: 'Bitcoin',
     symbol: 'BTC',
-    icon: <IconCurrencyBitcoin size={20} stroke={1.5} />,
-    address: '36dmTE24ovkLMR2SAevf6jsVS3XHZSgRTk',
-    color: '#f7931a'
+    icon: <IconCurrencyBitcoin size={24} stroke={1.5} />,
+    address: '36dmTE24ovkLMR2SAevf6jsVS3XHZSgRTk'
   },
   {
     id: 'ethereum',
     name: 'Ethereum',
     symbol: 'ETH',
-    icon: <IconCurrencyEthereum size={20} stroke={1.5} />,
-    address: '0xB71b3B1Cc801DcAF76DB7855927dd68A4D310357',
-    color: '#627eea'
+    icon: <IconCurrencyEthereum size={24} stroke={1.5} />,
+    address: '0xB71b3B1Cc801DcAF76DB7855927dd68A4D310357'
   }
 ];
 
 export const alternativeSupport: AlternativeSupport[] = [
   {
     title: 'Star on GitHub',
-    description: 'Give Cleanuparr a star on GitHub to help increase visibility and show your support.',
+    description: 'Star the repository to help others find it.',
     icon: <IconStar size={20} stroke={1.5} />,
     link: 'https://github.com/Cleanuparr/Cleanuparr',
-    linkText: 'Star the Repository'
+    linkText: 'Star the repository'
   },
   {
-    title: 'Report Bugs',
-    description: 'Help improve Cleanuparr by reporting bugs and issues you encounter.',
+    title: 'Report bugs',
+    description: 'Report bugs and unexpected behavior in GitHub Issues.',
     icon: <IconBug size={20} stroke={1.5} />,
     link: 'https://github.com/Cleanuparr/Cleanuparr/issues',
-    linkText: 'Report an Issue'
+    linkText: 'Report an issue'
   },
   {
     title: 'Join Discord',
-    description: 'Join the Discord community to help other users and participate in discussions.',
+    description: 'Discuss Cleanuparr and get help from other users.',
     icon: <IconMessageCircle size={20} stroke={1.5} />,
     link: 'https://discord.gg/SCtMCgtsc4',
     linkText: 'Join Discord'
   },
   {
-    title: 'Share the Project',
-    description: 'Help spread the word about Cleanuparr by sharing it with friends and communities.',
-    icon: <IconSpeakerphone size={20} stroke={1.5} />
-  },
-  {
-    title: 'Contribute Code',
-    description: 'Submit pull requests to help improve the codebase and add new features.',
+    title: 'Contribute code',
+    description: 'Submit pull requests for fixes and features.',
     icon: <IconCode size={20} stroke={1.5} />,
     link: 'https://github.com/Cleanuparr/Cleanuparr/pulls',
-    linkText: 'View Pull Requests'
+    linkText: 'View pull requests'
   },
   {
-    title: 'Write Documentation',
-    description: 'Help improve the documentation to make Cleanuparr easier to use for everyone.',
-    icon: <IconBook size={20} stroke={1.5} />
+    title: 'Write documentation',
+    description: 'Improve the documentation by opening a pull request in the repository.',
+    icon: <IconBook size={20} stroke={1.5} />,
+    link: 'https://github.com/Cleanuparr/Cleanuparr/pulls',
+    linkText: 'Open pull requests'
+  },
+  {
+    title: 'Share the project',
+    description: 'Tell others about Cleanuparr.',
+    icon: <IconSpeakerphone size={20} stroke={1.5} />
   }
 ];

@@ -6,12 +6,12 @@ import AlternativeSupport from './AlternativeSupport';
 
 export default function SupportPage() {
   return (
-    <div className={styles.supportPage}>
-      <SupportHero />
-      <div className={styles.contentContainer}>
+    <main className={styles.supportPage}>
+      <div className={styles.content}>
+        <SupportHero />
         <DonationMethods />
         <AlternativeSupport />
       </div>
-    </div>
+    </main>
   );
-} 
+}
