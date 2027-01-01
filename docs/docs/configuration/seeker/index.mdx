@@ -49,6 +49,8 @@ Using a very low interval will trigger searches more frequently, which significa
 
 Replacement search is always enabled when Search is on and cannot be disabled. Whenever a download is removed from an *arr queue (by Queue Cleaner or any other mechanism), Seeker immediately queues a replacement search for that item. Replacement searches always take priority over proactive searches, which means the proactive cycle is paused until all queued replacement searches have been processed.
 
+If the *arr cannot be reached or answers with a temporary error, the replacement search stays queued and moves behind the others. Seeker tries it again on a later run, and the proactive cycle continues in the meantime.
+
 </ConfigSection>
 
 </div>
