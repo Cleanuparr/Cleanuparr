@@ -196,6 +196,38 @@ body {
   gap: 4px;
 }
 
+/* Search */
+html[data-theme] {
+  --ifm-navbar-search-input-background-color: var(--bg);
+  --ifm-navbar-search-input-color: var(--text-strong);
+  --ifm-navbar-search-input-placeholder-color: var(--text);
+  --search-local-modal-background: var(--bg);
+  --search-local-modal-shadow: 0 0 0 1px var(--border), 0 16px 32px rgb(0 0 0 / 24%);
+  --search-local-hit-background: transparent;
+  --search-local-hit-shadow: none;
+  --search-local-hit-color: var(--text-strong);
+  --search-local-muted-color: var(--text);
+  --search-local-highlight-color: var(--accent);
+  --search-local-hit-active-color: var(--button-primary-text);
+  --search-local-spacing: 8px;
+}
+
+.navbar__search-input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.navbar__search kbd {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+mark {
+  background: transparent;
+  color: var(--accent);
+}
+
 /* Footer */
 .siteFooter {
   border-top: 1px solid var(--border-soft);

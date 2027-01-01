@@ -18,6 +18,7 @@
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/plugin-ideal-image": "^3.10.2",
     "@docusaurus/preset-classic": "^3.10.2",
+    "@easyops-cn/docusaurus-search-local": "^0.55.3",
     "@mdx-js/react": "^3.1.1",
     "@tabler/icons-react": "^3.50.0",
     "prism-react-renderer": "^2.4.1",
