@@ -106,6 +106,7 @@ describe('auth guards', () => {
 
   describe('logging out from a page with unsaved changes', () => {
     async function openPage(mayLeave: boolean) {
+      const askToLeave = vi.fn(() => mayLeave);
       const posts: string[] = [];
       const http = {
         get: () => of({ setupCompleted: true, plexLinked: false }),
@@ -117,7 +118,7 @@ describe('auth guards', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([
-            { path: 'settings', component: EmptyComponent, canDeactivate: [() => mayLeave] },
+            { path: 'settings', component: EmptyComponent, canDeactivate: [askToLeave] },
             { path: 'auth/login', component: EmptyComponent, canActivate: [loginGuard] },
             { path: 'dashboard', component: EmptyComponent },
           ]),
@@ -135,7 +136,7 @@ describe('auth guards', () => {
       const settled = async (): Promise<void> => {
         await vi.waitFor(() => expect(router.currentNavigation()).toBeNull());
       };
-      return { auth, router, posts, settled };
+      return { auth, router, posts, settled, askToLeave };
     }
 
     afterEach(() => {
@@ -144,11 +145,12 @@ describe('auth guards', () => {
     });
 
     it('keeps the session when the user stays', async () => {
-      const { auth, router, posts, settled } = await openPage(false);
+      const { auth, router, posts, settled, askToLeave } = await openPage(false);
 
       auth.requestLogout();
       await settled();
 
+      expect(askToLeave).toHaveBeenCalledOnce();
       expect(router.url).toBe('/settings');
       expect(auth.isAuthenticated()).toBe(true);
       expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('stored-refresh');
