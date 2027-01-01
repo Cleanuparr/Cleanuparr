@@ -654,6 +654,7 @@ test.describe('General: looks', () => {
       }
       if (targets.includes('.tabs__tab')) {
         await authenticatedPage.locator('.tabs__tab').last().hover();
+        await authenticatedPage.locator('.toolbar__filters .select-trigger').first().focus();
       }
       for (const target of targets) {
         await expect(authenticatedPage.locator(target).first()).toBeVisible();
@@ -704,7 +705,30 @@ test.describe('General: looks', () => {
     }
   });
 
-  test('wrapped instance card buttons stay on the right in Terminal', async ({ authenticatedPage }) => {
+  test('a hovered export menu entry stands out in Retro', async ({ authenticatedPage }) => {
+    await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['dark', 'light']) {
+      await setStored(authenticatedPage, 'cleanuparr-look', 'retro');
+      await setStored(authenticatedPage, 'cleanuparr-theme', theme);
+      await authenticatedPage.goto('/logs');
+      await authenticatedPage.getByRole('button', { name: 'Actions', exact: true }).click();
+      const entry = authenticatedPage.locator('.export-menu__item').first();
+      await entry.hover();
+      const colors = () => entry.evaluate((element) => ({
+        entry: getComputedStyle(element).backgroundColor,
+        menu: getComputedStyle(element.closest('.export-menu')!).backgroundColor,
+        text: getComputedStyle(element).color,
+      }));
+      await expect.poll(async () => {
+        const { entry: hovered, menu } = await colors();
+        return hovered === menu;
+      }, { message: theme }).toBe(false);
+      const { entry: hovered, text } = await colors();
+      expect(contrastRatio(text, parseColor(hovered)), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('wrapped instance card buttons stay on the right', async ({ authenticatedPage }) => {
     await authenticatedPage.route(/\/api\/seeker\/search-stats\/summary/, (route) => route.fulfill({
       json: {
         totalSearchesAllTime: 5,
@@ -734,21 +758,25 @@ test.describe('General: looks', () => {
         }],
       },
     }));
-    await authenticatedPage.setViewportSize({ width: 360, height: 800 });
-    await setStored(authenticatedPage, 'cleanuparr-look', 'terminal');
+    await authenticatedPage.setViewportSize({ width: 320, height: 800 });
     await authenticatedPage.goto('/seeker-stats');
     const actions = authenticatedPage.locator('.instance-card__actions');
     await expect(actions).toBeVisible();
     // The closing menu squeezes the page right after loading
     await expect.poll(async () => (await authenticatedPage.locator('.instance-card__footer').boundingBox())?.width)
-      .toBeGreaterThan(250);
+      .toBeGreaterThan(220);
 
     const gaps = () => actions.evaluate((element) => {
       const buttons = Array.from(element.querySelectorAll('button'), (button) => button.getBoundingClientRect());
       const right = element.getBoundingClientRect().right;
       return { rows: new Set(buttons.map((box) => box.top)).size, gaps: buttons.map((box) => Math.round(right - box.right)) };
     });
-    await expect.poll(gaps).toEqual({ rows: 2, gaps: [0, 0] });
+    for (const look of LOOKS) {
+      await authenticatedPage.evaluate((selected) => { document.documentElement.dataset.look = selected; }, look);
+      await expect.poll(async () => (await gaps()).gaps.at(-1), { message: look }).toBe(0);
+      const { rows, gaps: right } = await gaps();
+      expect(rows === 1 || right[0] === 0, `${look}: ${JSON.stringify(right)}`).toBe(true);
+    }
   });
 
   test('the login page shows the logo in every look', async ({ browser }) => {
