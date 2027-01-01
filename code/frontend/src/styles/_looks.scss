@@ -1,0 +1,199 @@
+// =============================================================================
+// Look Overrides
+// Values that differ from the default accent-light look in _themes.scss.
+// =============================================================================
+
+[data-theme='dark'][data-look='clear-glass'] {
+  --surface-ground: #141415;
+  --surface-card: color-mix(in srgb, #3b3b40 42%, transparent);
+  --surface-overlay: color-mix(in srgb, #36363a 80%, transparent);
+  --surface-elevated: color-mix(in srgb, #36363a 56%, transparent);
+  --dropdown-bg: color-mix(in srgb, #36363a 97%, transparent);
+  --sidebar-solid: color-mix(in srgb, #1c1c1e 60%, #141415);
+  --toolbar-solid: #141415;
+  --elevated-solid: color-mix(in srgb, #36363a 56%, #141415);
+  --dropdown-solid: color-mix(in srgb, #36363a 97%, #141415);
+  --overlay-solid: color-mix(in srgb, #36363a 80%, #141415);
+  --glass-bg: color-mix(in srgb, #3b3b40 42%, transparent);
+  --sidebar-bg: linear-gradient(180deg, color-mix(in srgb, #1c1c1e 60%, transparent), color-mix(in srgb, #1c1c1e 60%, transparent));
+  --toolbar-bg: color-mix(in srgb, #141415 50%, transparent);
+  --orb-opacity: 0.18;
+  --orb-1: #ffffff;
+  --orb-2: #e6e6ee;
+  --orb-3: #d8d8e0;
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, #ffffff 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, #e6e6ee 9.1%, transparent), transparent 70%);
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-bg: linear-gradient(90deg, #3a3a3f, #3a3a3f);
+  --sidebar-item-active-shadow: inset 0 0 0 1px #3a3a3f, 0 0 20px rgba(var(--accent-rgb), 0);
+}
+
+[data-theme='light'][data-look='clear-glass'] {
+  --surface-ground: #eeeef0;
+  --surface-card: color-mix(in srgb, #ffffff 60%, transparent);
+  --surface-elevated: color-mix(in srgb, #ffffff 78%, transparent);
+  --glass-bg: color-mix(in srgb, #ffffff 60%, transparent);
+  --sidebar-solid: color-mix(in srgb, #fafafa 60%, #eeeef0);
+  --toolbar-solid: #eeeef0;
+  --elevated-solid: color-mix(in srgb, #ffffff 78%, #eeeef0);
+  --dropdown-solid: color-mix(in srgb, #ffffff 97%, #eeeef0);
+  --overlay-solid: color-mix(in srgb, #ffffff 80%, #eeeef0);
+  --sidebar-bg: linear-gradient(180deg, color-mix(in srgb, #fafafa 60%, transparent), color-mix(in srgb, #fafafa 60%, transparent));
+  --toolbar-bg: color-mix(in srgb, #eeeef0 50%, transparent);
+  --orb-opacity: 0.55;
+  --orb-1: #b9b9c4;
+  --orb-2: #c6c6d0;
+  --orb-3: #bdbdc8;
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, #b9b9c4 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, #c6c6d0 9.1%, transparent), transparent 70%);
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-bg: linear-gradient(90deg, #dfdfe4, #dfdfe4);
+  --sidebar-item-active-shadow: inset 0 0 0 1px #dfdfe4, 0 0 20px rgba(var(--accent-rgb), 0);
+}
+
+[data-theme='dark'][data-look='accent-edges'] {
+  --surface-ground: #131314;
+  --surface-card: color-mix(in srgb, #303035 50%, transparent);
+  --surface-overlay: color-mix(in srgb, #2f2f34 80%, transparent);
+  --surface-elevated: color-mix(in srgb, #2f2f34 64%, transparent);
+  --dropdown-bg: color-mix(in srgb, #2f2f34 97%, transparent);
+  --sidebar-solid: color-mix(in srgb, #18181a 60%, #131314);
+  --toolbar-solid: #131314;
+  --elevated-solid: color-mix(in srgb, #2f2f34 64%, #131314);
+  --dropdown-solid: color-mix(in srgb, #2f2f34 97%, #131314);
+  --overlay-solid: color-mix(in srgb, #2f2f34 80%, #131314);
+  --glass-bg: color-mix(in srgb, #303035 50%, transparent);
+  --glass-border: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 26%, transparent);
+  --glass-border-hover: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 49.4%, transparent);
+  --sidebar-border: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 23.4%, transparent);
+  --toolbar-bg: color-mix(in srgb, #131314 50%, transparent);
+  --toolbar-border: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 23.4%, transparent);
+  --input-border: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 39%, transparent);
+  --input-border-hover: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 62.4%, transparent);
+  --divider: color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 26%, transparent);
+  --orb-opacity: 0.18;
+  --orb-1: color-mix(in srgb, var(--brand-500) 45%, #ffffff);
+  --orb-2: color-mix(in srgb, var(--brand-500) 45%, #ffffff);
+  --orb-3: color-mix(in srgb, var(--brand-500) 45%, #ffffff);
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, color-mix(in srgb, var(--brand-500) 45%, #ffffff) 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, color-mix(in srgb, var(--brand-500) 45%, #ffffff) 9.1%, transparent), transparent 70%);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 57.2%, transparent), transparent 50%, color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 36.4%, transparent));
+  --toolbar-line: linear-gradient(90deg, transparent, color-mix(in srgb, color-mix(in srgb, var(--brand-400) 75%, #ffffff) 41.6%, transparent), transparent);
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.18), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-bg: linear-gradient(90deg, color-mix(in srgb, var(--brand-500) 26%, #1e1e21), color-mix(in srgb, var(--brand-500) 26%, #1e1e21));
+  --sidebar-item-active-shadow: inset 0 0 0 1px var(--brand-500), 0 0 20px rgba(var(--accent-rgb), 0.09);
+}
+
+[data-theme='light'][data-look='accent-edges'] {
+  --surface-ground: #f1f1f3;
+  --surface-card: color-mix(in srgb, #ffffff 64%, transparent);
+  --glass-bg: color-mix(in srgb, #ffffff 64%, transparent);
+  --glass-border: color-mix(in srgb, var(--brand-700) 20%, transparent);
+  --glass-border-hover: color-mix(in srgb, var(--brand-700) 38%, transparent);
+  --sidebar-solid: color-mix(in srgb, #fafafb 60%, #f1f1f3);
+  --toolbar-solid: #f1f1f3;
+  --elevated-solid: color-mix(in srgb, #ffffff 80%, #f1f1f3);
+  --dropdown-solid: color-mix(in srgb, #ffffff 97%, #f1f1f3);
+  --overlay-solid: color-mix(in srgb, #ffffff 80%, #f1f1f3);
+  --sidebar-bg: linear-gradient(180deg, color-mix(in srgb, #fafafb 60%, transparent), color-mix(in srgb, #fafafb 60%, transparent));
+  --sidebar-border: color-mix(in srgb, var(--brand-700) 18%, transparent);
+  --toolbar-bg: color-mix(in srgb, #f1f1f3 50%, transparent);
+  --toolbar-border: color-mix(in srgb, var(--brand-700) 18%, transparent);
+  --input-border: color-mix(in srgb, var(--brand-700) 30%, transparent);
+  --input-border-hover: color-mix(in srgb, var(--brand-700) 48%, transparent);
+  --divider: color-mix(in srgb, var(--brand-700) 20%, transparent);
+  --orb-opacity: 0.45;
+  --orb-1: color-mix(in srgb, var(--brand-500) 30%, #c9c9d2);
+  --orb-2: color-mix(in srgb, var(--brand-500) 30%, #c9c9d2);
+  --orb-3: color-mix(in srgb, var(--brand-500) 30%, #c9c9d2);
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, color-mix(in srgb, var(--brand-500) 30%, #c9c9d2) 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, color-mix(in srgb, var(--brand-500) 30%, #c9c9d2) 9.1%, transparent), transparent 70%);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, var(--brand-700) 44%, transparent), transparent 50%, color-mix(in srgb, var(--brand-700) 28%, transparent));
+  --toolbar-line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand-700) 32%, transparent), transparent);
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.12), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-bg: linear-gradient(90deg, color-mix(in srgb, var(--brand-500) 14%, #ffffff), color-mix(in srgb, var(--brand-500) 14%, #ffffff));
+  --sidebar-item-active-shadow: inset 0 0 0 1px var(--brand-600), 0 0 20px rgba(var(--accent-rgb), 0.06);
+}
+
+[data-theme='dark'][data-look='cool-slate'] {
+  --surface-ground: #101318;
+  --surface-card: color-mix(in srgb, #323944 48%, transparent);
+  --surface-overlay: color-mix(in srgb, #2f3641 80%, transparent);
+  --surface-elevated: color-mix(in srgb, #2f3641 58%, transparent);
+  --dropdown-bg: color-mix(in srgb, #2f3641 97%, transparent);
+  --sidebar-solid: color-mix(in srgb, #171b21 60%, #101318);
+  --toolbar-solid: #101318;
+  --elevated-solid: color-mix(in srgb, #2f3641 58%, #101318);
+  --dropdown-solid: color-mix(in srgb, #2f3641 97%, #101318);
+  --overlay-solid: color-mix(in srgb, #2f3641 80%, #101318);
+  --glass-bg: color-mix(in srgb, #323944 48%, transparent);
+  --glass-bg-hover: color-mix(in srgb, #f1f4f8 7%, transparent);
+  --glass-bg-active: color-mix(in srgb, #f1f4f8 10%, transparent);
+  --glass-border: color-mix(in srgb, #dfe8f5 13%, transparent);
+  --glass-border-hover: color-mix(in srgb, #dfe8f5 24.7%, transparent);
+  --text-primary: #f1f4f8;
+  --text-secondary: #c3cad4;
+  --text-tertiary: #a9b1bd;
+  --sidebar-bg: linear-gradient(180deg, color-mix(in srgb, #171b21 60%, transparent), color-mix(in srgb, #171b21 60%, transparent));
+  --sidebar-border: color-mix(in srgb, #dfe8f5 11.7%, transparent);
+  --sidebar-item-text: #c9d0da;
+  --sidebar-item-hover: color-mix(in srgb, #c9d0da 10%, transparent);
+  --sidebar-section-label: #a4adba;
+  --sidebar-section-label-hover: #c9d0da;
+  --toolbar-bg: color-mix(in srgb, #101318 50%, transparent);
+  --toolbar-border: color-mix(in srgb, #dfe8f5 11.7%, transparent);
+  --input-border: color-mix(in srgb, #dfe8f5 19.5%, transparent);
+  --input-border-hover: color-mix(in srgb, #dfe8f5 31.2%, transparent);
+  --input-placeholder: #a9b1bd;
+  --scrollbar-thumb: color-mix(in srgb, #a9b1bd 45%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, #a9b1bd 70%, transparent);
+  --divider: color-mix(in srgb, #dfe8f5 13%, transparent);
+  --orb-opacity: 0.24;
+  --orb-1: #a9c0e0;
+  --orb-2: #8fa8cc;
+  --orb-3: #a9c0e0;
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, #a9c0e0 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, #8fa8cc 9.1%, transparent), transparent 70%);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, #dfe8f5 28.6%, transparent), transparent 50%, color-mix(in srgb, #dfe8f5 18.2%, transparent));
+  --toolbar-line: linear-gradient(90deg, transparent, color-mix(in srgb, #dfe8f5 20.8%, transparent), transparent);
+  --primary-button-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sidebar-item-active-text: var(--color-primary-text);
+  --sidebar-item-active-bg: linear-gradient(90deg, var(--brand-700), var(--brand-700));
+  --sidebar-item-active-shadow: inset 0 0 0 1px var(--brand-600), 0 0 20px rgba(var(--accent-rgb), 0.1);
+  --sidebar-item-active-icon: currentColor;
+}
+
+[data-theme='light'][data-look='cool-slate'] {
+  --surface-ground: #e9edf2;
+  --glass-border: color-mix(in srgb, #1d2a3a 11%, transparent);
+  --glass-border-hover: color-mix(in srgb, #1d2a3a 20.9%, transparent);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 32px color-mix(in srgb, #141a22 9%, transparent);
+  --text-primary: #141a22;
+  --text-secondary: #38424f;
+  --text-tertiary: #485260;
+  --sidebar-solid: color-mix(in srgb, #f8fafc 60%, #e9edf2);
+  --toolbar-solid: #e9edf2;
+  --elevated-solid: color-mix(in srgb, #ffffff 80%, #e9edf2);
+  --dropdown-solid: color-mix(in srgb, #ffffff 97%, #e9edf2);
+  --overlay-solid: color-mix(in srgb, #ffffff 80%, #e9edf2);
+  --sidebar-bg: linear-gradient(180deg, color-mix(in srgb, #f8fafc 60%, transparent), color-mix(in srgb, #f8fafc 60%, transparent));
+  --sidebar-border: color-mix(in srgb, #1d2a3a 9.9%, transparent);
+  --sidebar-item-text: #38424f;
+  --sidebar-item-hover: color-mix(in srgb, #38424f 10%, transparent);
+  --sidebar-item-active-text: var(--color-primary-text);
+  --sidebar-section-label: #515c6a;
+  --sidebar-section-label-hover: #38424f;
+  --toolbar-bg: color-mix(in srgb, #e9edf2 50%, transparent);
+  --toolbar-border: color-mix(in srgb, #1d2a3a 9.9%, transparent);
+  --input-border: color-mix(in srgb, #1d2a3a 16.5%, transparent);
+  --input-border-hover: color-mix(in srgb, #1d2a3a 26.4%, transparent);
+  --input-placeholder: #485260;
+  --scrollbar-thumb: color-mix(in srgb, #485260 45%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, #485260 70%, transparent);
+  --divider: color-mix(in srgb, #1d2a3a 11%, transparent);
+  --orb-opacity: 0.5;
+  --orb-1: #93abc9;
+  --orb-2: #a5b9d3;
+  --orb-3: #9db2ce;
+  --overlay-sheen: radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, #93abc9 13%, transparent), transparent 70%), radial-gradient(110% 60% at 0% 100%, color-mix(in srgb, #a5b9d3 9.1%, transparent), transparent 70%);
+  --modal-edge: linear-gradient(135deg, color-mix(in srgb, #1d2a3a 24.2%, transparent), transparent 50%, color-mix(in srgb, #1d2a3a 15.4%, transparent));
+  --toolbar-line: linear-gradient(90deg, transparent, color-mix(in srgb, #1d2a3a 17.6%, transparent), transparent);
+  --sidebar-item-active-bg: linear-gradient(90deg, var(--brand-700), var(--brand-700));
+  --sidebar-item-active-shadow: inset 0 0 0 1px var(--brand-700), 0 0 20px rgba(var(--accent-rgb), 0.1);
+  --sidebar-item-active-icon: currentColor;
+}

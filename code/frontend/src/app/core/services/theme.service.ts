@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal, computed, effect } from '@angular/core';
+import { LOOKS, type Look } from '@core/theme/looks';
 
 export type Theme = 'dark' | 'light';
 export type ThemePreference = Theme | 'system';
@@ -8,7 +9,11 @@ export enum RootDataKey {
   PerformanceMode = 'performanceMode',
   FullWidth = 'fullWidth',
   Accent = 'accent',
+  Look = 'look',
 }
+
+export { LOOKS };
+export type { Look };
 
 const THEME_PREFERENCE_ORDER: readonly ThemePreference[] = ['dark', 'light', 'system'];
 
@@ -25,9 +30,9 @@ export type Accent = AccentPreset | 'custom';
 
 // Preview swatch colors for each preset. These mirror the --brand-500 stop
 // declared in styles/_accents.scss (and styles/_tokens.scss for 'default').
-// Keep the two in sync — there is no SCSS-from-TS import path.
+// Keep the two in sync: there is no SCSS-from-TS import path.
 export const ACCENT_PRESET_HEX: Record<AccentPreset, string> = {
-  default: '#8b5cf6',
+  default: '#8f45e6',
   blue:    '#3b82f6',
   green:   '#10b981',
   rose:    '#f43f5e',
@@ -35,14 +40,19 @@ export const ACCENT_PRESET_HEX: Record<AccentPreset, string> = {
   teal:    '#14b8a6',
 };
 
-// index.html reads this key before Angular boots.
+// index.html reads the theme and look keys before Angular boots.
 const THEME_KEY = 'cleanuparr-theme';
 const PERFORMANCE_MODE_KEY = 'cleanuparr-performance-mode';
 const FULL_WIDTH_KEY = 'cleanuparr-full-width';
 const ACCENT_KEY = 'cleanuparr-accent';
 const CUSTOM_ACCENT_KEY = 'cleanuparr-custom-accent';
+const LOOK_KEY = 'cleanuparr-look';
 
-const DEFAULT_CUSTOM_ACCENT = '#8b5cf6';
+// White text on a brighter fill drops below 4.5:1
+const WHITE_TEXT_MAX_LUMINANCE = 1.05 / 4.5 - 0.05;
+
+const DEFAULT_CUSTOM_ACCENT = '#8f45e6';
+const DEFAULT_LOOK: Look = 'accent-light';
 const HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/i;
 const BRAND_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
@@ -71,6 +81,7 @@ export class ThemeService {
   private readonly _fullWidth = signal(false);
   private readonly _accent = signal<Accent>('default');
   private readonly _customAccent = signal<string>(DEFAULT_CUSTOM_ACCENT);
+  private readonly _look = signal<Look>(DEFAULT_LOOK);
 
   readonly theme = computed<Theme>(() => {
     const preference = this._preference();
@@ -85,6 +96,7 @@ export class ThemeService {
   readonly fullWidth = this._fullWidth.asReadonly();
   readonly accent = this._accent.asReadonly();
   readonly customAccent = this._customAccent.asReadonly();
+  readonly look = this._look.asReadonly();
 
   constructor() {
     this.restoreFromStorage();
@@ -119,6 +131,11 @@ export class ThemeService {
   setAccent(accent: Accent): void {
     this._accent.set(accent);
     localStorage.setItem(ACCENT_KEY, accent);
+  }
+
+  setLook(look: Look): void {
+    this._look.set(look);
+    localStorage.setItem(LOOK_KEY, look);
   }
 
   /**
@@ -175,6 +192,11 @@ export class ThemeService {
     {
       this._customAccent.set(savedCustom);
     }
+
+    const savedLook = localStorage.getItem(LOOK_KEY);
+    if (savedLook && this.isLook(savedLook)) {
+      this._look.set(savedLook);
+    }
   }
 
   private detectSystemPreferences(): void {
@@ -208,6 +230,10 @@ export class ThemeService {
     });
 
     effect(() => {
+      this.root.dataset[RootDataKey.Look] = this._look();
+    });
+
+    effect(() => {
       const accent = this._accent();
       this.root.dataset[RootDataKey.Accent] = accent;
 
@@ -224,6 +250,10 @@ export class ThemeService {
 
   private isAccent(value: string): value is Accent {
     return value === 'custom' || (ACCENT_PRESETS as readonly string[]).includes(value);
+  }
+
+  private isLook(value: string): value is Look {
+    return (LOOKS as readonly string[]).includes(value);
   }
 
   private applyCustomAccent(hex: string): void {
@@ -246,6 +276,15 @@ export class ThemeService {
     }
 
     this.root.style.setProperty('--accent-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+
+    this.clearInlinePrimaryText();
+    const solid = hslToRgb(hsl.h, s, anchorLightness(700, hsl.l));
+    if (relativeLuminance(Math.round(solid.r), Math.round(solid.g), Math.round(solid.b)) > WHITE_TEXT_MAX_LUMINANCE)
+    {
+      this.root.style.setProperty('--color-primary-text', '#000000');
+      this.root.style.setProperty('--color-primary-solid-hover', 'var(--brand-600)');
+      this.root.style.setProperty('--color-primary-solid-active', 'var(--brand-600)');
+    }
   }
 
   private clearInlineAccent(): void {
@@ -254,6 +293,13 @@ export class ThemeService {
       this.root.style.removeProperty(`--brand-${shade}`);
     }
     this.root.style.removeProperty('--accent-rgb');
+    this.clearInlinePrimaryText();
+  }
+
+  private clearInlinePrimaryText(): void {
+    this.root.style.removeProperty('--color-primary-text');
+    this.root.style.removeProperty('--color-primary-solid-hover');
+    this.root.style.removeProperty('--color-primary-solid-active');
   }
 }
 
@@ -271,6 +317,14 @@ function anchorLightness(shade: (typeof BRAND_SHADES)[number], anchor: number): 
     return clamped + ((stop - middle) / (lightest - middle)) * (lightest - clamped);
   }
   return clamped - ((middle - stop) / (middle - darkest)) * (clamped - darkest);
+}
+
+function relativeLuminance(r: number, g: number, b: number): number {
+  const channel = (value: number): number => {
+    const normalized = value / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {

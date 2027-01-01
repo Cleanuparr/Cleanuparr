@@ -32,12 +32,26 @@
       document.documentElement.dataset.theme = theme;
     })();
   </script>
+  <script>
+    (function() {
+      let look = null;
+      try {
+        look = localStorage.getItem('cleanuparr-look');
+      } catch (e) {}
+
+      if (!['clear-glass', 'accent-light', 'accent-edges', 'cool-slate', 'classic', 'retro', 'christmas', 'terminal', 'paper', 'midnight', 'blueprint', 'halloween', 'high-contrast'].includes(look)) {
+        look = 'accent-light';
+      }
+
+      document.documentElement.dataset.look = look;
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="icon" type="image/png" sizes="128x128" href="icons/128.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1a1135">
+  <meta name="theme-color" content="#121213">
 
   <!-- iOS support -->
   <meta name="apple-mobile-web-app-capable" content="yes">

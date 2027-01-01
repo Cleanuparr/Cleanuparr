@@ -2,6 +2,7 @@
   display: inline-flex;
   color: var(--logo-fg);
   line-height: 0;
+  filter: var(--logo-filter);
 }
 
 svg {

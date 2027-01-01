@@ -11,15 +11,11 @@
 // the two in sync when changing a preset's mid-tone.
 // =============================================================================
 
-// Default: UI stays on brand-purple defaults; logo uses the original darker
-// purple for accent parts, and the body flips with the theme (black on dark,
-// white on light) so it blends into the sidebar.
+// Default: UI stays on brand-purple defaults; logo uses the SVG purple for
+// accent parts in both themes, and the body flips with the theme (black on
+// dark, white on light) so it blends into the sidebar.
 [data-accent='default'] {
   --logo-accent: #420077;
-}
-
-[data-theme='dark'][data-accent='default'] {
-  --logo-accent: #8b5cf6;
 }
 
 [data-accent='blue'] {

@@ -1,0 +1,139 @@
+@use 'mixins' as *;
+
+$look: 'halloween';
+
+@include look-radius($look, 8px, 9999px);
+
+@include look-default-accent($look, '#e26812', '226, 104, 18', (
+  700: 26%,
+  800: 38%,
+  900: 52%,
+));
+
+$dark: (
+  'surface-ground': '#100d14',
+  'surface-card': '#1c1722',
+  'surface-overlay': '#231c2b',
+  'surface-elevated': '#231c2b',
+  'sidebar-solid': '#0c0a0f',
+  'toolbar-solid': '#0c0a0f',
+  'elevated-solid': '#231c2b',
+  'dropdown-solid': '#231c2b',
+  'overlay-solid': '#231c2b',
+  'glass-bg': '#1c1722',
+  'glass-bg-hover': '#30263b',
+  'glass-bg-active': '#30263b',
+  'glass-border': '#42364f',
+  'glass-border-hover': '#7c6c8c',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#faf3ea',
+  'text-secondary': '#dccfdc',
+  'text-tertiary': '#b5a5ba',
+  'sidebar-bg': '#0c0a0f',
+  'sidebar-border': '#33293d',
+  'sidebar-item-text': '#e8dccb',
+  'sidebar-item-hover': 'color-mix(in srgb, #e8dccb 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': 'var(--color-primary-text)',
+  'sidebar-item-active-icon': 'var(--color-primary-text)',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#b5a5ba',
+  'sidebar-section-label-hover': '#e8dccb',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#0c0a0f',
+  'toolbar-border': '#33293d',
+  'toolbar-line': 'none',
+  'surface-inset': '#0d0a11',
+  'surface-inset-hover': '#0d0a11',
+  'input-bg': '#0d0a11',
+  'input-bg-hover': '#0d0a11',
+  'input-border': '#7c6c8c',
+  'input-border-hover': '#b5a5ba',
+  'input-placeholder': '#b5a5ba',
+  'input-text': '#faf3ea',
+  'dropdown-bg': '#231c2b',
+  'divider': '#42364f',
+  'scrollbar-thumb': '#7c6c8c',
+  'scrollbar-thumb-hover': '#b5a5ba',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#7c6c8c',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+$light: (
+  'surface-ground': '#f6ead9',
+  'surface-card': '#fffaf2',
+  'surface-overlay': '#fffaf2',
+  'surface-elevated': '#fffaf2',
+  'sidebar-solid': '#241a2b',
+  'toolbar-solid': '#fffaf2',
+  'elevated-solid': '#fffaf2',
+  'dropdown-solid': '#fffaf2',
+  'overlay-solid': '#fffaf2',
+  'glass-bg': '#fffaf2',
+  'glass-bg-hover': '#f8e6cf',
+  'glass-bg-active': '#f8e6cf',
+  'glass-border': '#e0c5a3',
+  'glass-border-hover': '#99784f',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#26170f',
+  'text-secondary': '#4b372b',
+  'text-tertiary': '#674f40',
+  'sidebar-bg': '#241a2b',
+  'sidebar-border': '#3d2e47',
+  'sidebar-item-text': '#f3e4d3',
+  'sidebar-item-hover': 'color-mix(in srgb, #f3e4d3 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': 'var(--color-primary-text)',
+  'sidebar-item-active-icon': 'var(--color-primary-text)',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#bfa9c6',
+  'sidebar-section-label-hover': '#f3e4d3',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#fffaf2',
+  'toolbar-border': '#3d2e47',
+  'toolbar-line': 'none',
+  'surface-inset': '#fffdf9',
+  'surface-inset-hover': '#fffdf9',
+  'input-bg': '#fffdf9',
+  'input-bg-hover': '#fffdf9',
+  'input-border': '#99784f',
+  'input-border-hover': '#674f40',
+  'input-placeholder': '#674f40',
+  'input-text': '#26170f',
+  'dropdown-bg': '#fffaf2',
+  'divider': '#e0c5a3',
+  'scrollbar-thumb': '#99784f',
+  'scrollbar-thumb-hover': '#674f40',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#99784f',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+@include look-palette($look, $dark, $light);
+
+:root[data-look='halloween'] .sidebar__logo-text { color: #fff; }
+:root[data-look='halloween'] .card, :root[data-look='halloween'] .accordion, :root[data-look='halloween'] .manual-event, :root[data-look='halloween'] .modal { position: relative; }
+:root[data-look='halloween'] .status-line { background: color-mix(in srgb, var(--status-color) 16%, var(--surface-ground)); }
+:root[data-look='halloween'] .card::before, :root[data-look='halloween'] .manual-event::before, :root[data-look='halloween'] .modal::before { content: ''; display: block; position: absolute; inset: -1px -1px auto -1px; height: 30px; padding: 0; border-radius: 8px 8px 0 0; opacity: 1; -webkit-mask: none; mask: none; pointer-events: none; z-index: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='30'%3E%3Cpath d='M0 0H200V6C195 6 194 9 190 9C186 9 186 6 181 6C175 6 176 20 171 20C166 20 167 7 160 7C152 7 152 12 147 12C142 12 142 6 134 6C126 6 128 28 122 28C116 28 118 8 110 7C101 6 101 15 95 15C89 15 90 6 82 6C73 6 75 23 69 23C63 23 64 7 56 7C48 7 48 11 43 11C38 11 38 6 30 6C22 6 23 17 17 17C11 17 12 6 0 6Z' fill='%23e26812'/%3E%3C/svg%3E") repeat-x 0 0 / 200px 30px; }
+:root[data-look='halloween'] .dashboard-row:nth-child(even) .card::before { background-position: 90px 0; }
+:root[data-look='halloween'] .card, :root[data-look='halloween'] .manual-event { padding-top: 40px; } :root[data-look='halloween'] .card--no-padding { padding-top: 26px; } :root[data-look='halloween'] .modal { padding-top: 22px; }
+:root[data-look='halloween'] .shell__main::before { display: block !important; inset: 0; opacity: 1; animation: none; }
+:root[data-look='halloween'][data-theme='dark'] .shell__main::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' fill='none' stroke='%235a4a68' stroke-width='1'%3E%3Cpath d='M150 0L0 20M150 0L20 75M150 0L75 130M150 0L130 150M150 0L45 45'/%3E%3Cpath d='M110 5Q108 14 114 18Q112 26 122 28Q122 36 134 32Q138 40 145 40M75 10Q74 25 84 33Q82 48 99 51Q100 66 115 61Q125 74 140 76M35 15Q35 38 54 47Q52 70 76 74Q78 94 97 92Q112 108 135 112'/%3E%3C/svg%3E") no-repeat right 0 top 64px, radial-gradient(circle 46px at 82% 130px, #f4e3b5 96%, transparent), radial-gradient(circle 120px at 82% 130px, rgba(244,227,181,.22), transparent); }
+:root[data-look='halloween'][data-theme='light'] .shell__main::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' fill='none' stroke='%23c9a67c' stroke-width='1'%3E%3Cpath d='M150 0L0 20M150 0L20 75M150 0L75 130M150 0L130 150M150 0L45 45'/%3E%3Cpath d='M110 5Q108 14 114 18Q112 26 122 28Q122 36 134 32Q138 40 145 40M75 10Q74 25 84 33Q82 48 99 51Q100 66 115 61Q125 74 140 76M35 15Q35 38 54 47Q52 70 76 74Q78 94 97 92Q112 108 135 112'/%3E%3C/svg%3E") no-repeat right 0 top 64px; }
+
+:root[data-look='halloween'] .sidebar__item:not(.sidebar__item--active):hover,
+:root[data-look='halloween'] .sidebar__logout:hover { color: #fff; }
+:root[data-look='halloween'][data-theme='light'] .sidebar { --focus-ring: var(--sidebar-item-text); }

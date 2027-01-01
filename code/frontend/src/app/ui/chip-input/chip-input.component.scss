@@ -103,7 +103,7 @@
 
   &:hover {
     background: var(--color-primary-solid);
-    color: white;
+    color: var(--color-primary-text);
   }
 
   @include mobile {

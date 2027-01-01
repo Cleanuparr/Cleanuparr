@@ -43,6 +43,27 @@
     </div>
   </app-card>
 
+  <app-card header="Look" featureId="look-options">
+    <p class="section-hint">Choose how surfaces and the accent color are used.</p>
+    <div class="theme-options theme-options--looks">
+      @for (option of lookOptions; track option.value) {
+        <button
+          type="button"
+          class="theme-option look-option"
+          [class.theme-option--active]="look() === option.value"
+          [attr.aria-pressed]="look() === option.value"
+          (click)="selectLook(option.value)"
+        >
+          <span
+            class="theme-option__preview look-option__preview"
+            [style.background]="lookPreview(option.value)"
+          ></span>
+          <span class="theme-option__label">{{ option.label }}</span>
+        </button>
+      }
+    </div>
+  </app-card>
+
   <app-card header="Accent color">
     <p class="section-hint">Pick a preset or choose a custom color. Changes apply instantly and persist across sessions.</p>
     <div class="swatch-grid">

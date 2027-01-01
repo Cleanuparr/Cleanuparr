@@ -95,7 +95,7 @@
 
   &--active {
     background: var(--color-primary-solid);
-    color: #fff;
+    color: var(--color-primary-text);
   }
 
   &:disabled {

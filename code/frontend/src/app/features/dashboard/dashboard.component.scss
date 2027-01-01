@@ -329,10 +329,9 @@ app-stats-card {
   }
 
   &--important {
-    background: rgba(var(--accent-rgb), 0.08);
-    border-color: rgba(var(--accent-rgb), 0.25);
-    animation: slide-up var(--duration-normal) var(--ease-default), glow-pulse-important 3s ease-in-out infinite;
-    animation-delay: 0s, var(--duration-normal);
+    background: var(--surface-card);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
   }
 
   &--info {
@@ -472,6 +471,7 @@ app-stats-card {
 
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }

@@ -70,6 +70,8 @@ test.describe.serial('General: BASE_PATH deployment', () => {
     expect(res.headers.get('content-type')).toContain('application/manifest+json');
     const manifest = await res.json();
     expect(manifest.start_url).toBe(BASE_PATH);
+    expect(manifest.theme_color).toBe('#121213');
+    expect(manifest.background_color).toBe('#121213');
     expect(Array.isArray(manifest.icons)).toBe(true);
   });
 

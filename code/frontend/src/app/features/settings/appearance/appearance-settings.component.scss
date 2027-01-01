@@ -18,6 +18,10 @@
   gap: var(--space-3);
   margin-top: var(--space-2);
 
+  &--looks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   @include mobile {
     grid-template-columns: 1fr;
   }
@@ -56,11 +60,11 @@
     flex-shrink: 0;
 
     &--dark {
-      background: linear-gradient(135deg, var(--brand-950) 0%, #0c0614 100%);
+      background: linear-gradient(135deg, #3b3b40 0%, #121213 100%);
     }
 
     &--light {
-      background: linear-gradient(135deg, #ffffff 0%, var(--brand-100) 100%);
+      background: linear-gradient(135deg, #ffffff 0%, #d9d9de 100%);
     }
 
     &--system {
@@ -75,12 +79,12 @@
       }
 
       &::before {
-        background: linear-gradient(135deg, var(--brand-950) 0%, #0c0614 100%);
+        background: linear-gradient(135deg, #3b3b40 0%, #121213 100%);
         clip-path: polygon(0 0, 100% 0, 0 100%);
       }
 
       &::after {
-        background: linear-gradient(135deg, #ffffff 0%, var(--brand-100) 100%);
+        background: linear-gradient(135deg, #ffffff 0%, #d9d9de 100%);
         clip-path: polygon(100% 0, 100% 100%, 0 100%);
       }
     }

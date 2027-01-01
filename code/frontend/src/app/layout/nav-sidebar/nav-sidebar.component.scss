@@ -7,6 +7,8 @@
   bottom: 0;
   width: var(--sidebar-width);
   background: var(--sidebar-bg);
+  backdrop-filter: var(--sidebar-blur);
+  -webkit-backdrop-filter: var(--sidebar-blur);
   border-right: 1px solid var(--sidebar-border);
   display: flex;
   flex-direction: column;
@@ -33,18 +35,12 @@
     width: 40px;
     height: 40px;
     flex-shrink: 0;
-    filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.4));
-    transition: filter var(--duration-fast) var(--ease-default);
-
-    .sidebar__brand:hover & {
-      filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.6));
-    }
   }
 
   &__logo-text {
     font-size: var(--font-size-xl);
     font-weight: 700;
-    color: var(--sidebar-item-active-text);
+    color: var(--text-primary);
     letter-spacing: -0.02em;
     white-space: nowrap;
     overflow: hidden;
@@ -86,15 +82,20 @@
 
     &:hover {
       background: var(--sidebar-item-hover);
-      color: var(--sidebar-item-active-text);
+      color: var(--text-primary);
     }
 
-    &--active {
-      background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.08));
+    &--active,
+    &--active:hover {
+      background: var(--sidebar-item-active-bg);
       color: var(--sidebar-item-active-text);
       font-weight: 500;
-      box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 0 20px rgba(var(--accent-rgb), 0.15);
+      box-shadow: var(--sidebar-item-active-shadow);
       position: relative;
+
+      .sidebar__item-icon {
+        color: var(--sidebar-item-active-icon);
+      }
     }
 
     &--nested {
@@ -166,7 +167,7 @@
 
     &:hover {
       background: var(--sidebar-item-hover);
-      color: var(--sidebar-item-active-text);
+      color: var(--text-primary);
     }
   }
 
@@ -231,7 +232,7 @@
     padding: 0 var(--space-2);
     border-radius: var(--radius-full);
     background: var(--sidebar-item-active);
-    color: var(--sidebar-item-active-text);
+    color: var(--text-primary);
     font-size: var(--font-size-xs);
     font-weight: 600;
     text-decoration: none;
@@ -287,6 +288,10 @@
 
 // Mobile: sidebar becomes an overlay drawer
 .sidebar--mobile {
+  // The dimmed page behind the open menu would tint a translucent sidebar grey
+  background: var(--overlay-sheen), var(--sidebar-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transform: translateX(-100%);
   transition: transform var(--duration-normal) var(--ease-default);
   z-index: var(--z-fixed);
