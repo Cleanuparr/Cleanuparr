@@ -342,6 +342,15 @@ describe('StrikesComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No strikes');
   });
 
+  it('shows the empty state after an empty strike list loads', () => {
+    const { fixture } = setup({
+      getStrikesResponse: () => of({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 1 }),
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('No strikes');
+    expect(fixture.nativeElement.textContent).toContain('No download items have active strikes.');
+  });
+
   it('shows a load error state instead of the empty state and hides the count and paginator', () => {
     const { fixture } = setup({ strikesLoadFails: true });
     const element: HTMLElement = fixture.nativeElement;
