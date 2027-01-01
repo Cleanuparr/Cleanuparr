@@ -64,6 +64,8 @@ $dark: (
   'primary-button-shadow': 'none',
   'toggle-border': '#7a7a82',
   'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+  'color-error-text': '#fda4a4',
+  'color-info-text': '#93c5fd',
   'b1': '#77777f',
   'b2': '#55555c',
   'b3': '#222226',
@@ -124,6 +126,10 @@ $light: (
   'primary-button-shadow': 'none',
   'toggle-border': '#6a6a6a',
   'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+  'color-success-text': '#0f4a26',
+  'color-warning-text': '#6b2c0a',
+  'color-error-text': '#8b0000',
+  'color-info-text': '#1a2f9c',
   'b1': '#fff',
   'b2': '#dfdfdf',
   'b3': '#808080',
@@ -134,7 +140,7 @@ $light: (
 
 :root[data-look='retro'] { --font-family: 'MS Sans Serif', Tahoma, Geneva, Verdana, sans-serif; --font-heading: var(--font-family); --font-label: var(--font-family); --cap: linear-gradient(90deg, var(--brand-800), var(--brand-500)); }
 :root[data-look='retro'] body { font-family: var(--font-family); }
-:root[data-look='retro'] .card, :root[data-look='retro'] .manual-event, :root[data-look='retro'] .accordion, :root[data-look='retro'] .modal, :root[data-look='retro'] .drawer, :root[data-look='retro'] .toast, :root[data-look='retro'] .confirm, :root[data-look='retro'] .sidebar, :root[data-look='retro'] .toolbar, :root[data-look='retro'] .select-dropdown, :root[data-look='retro'] .stats__tile, :root[data-look='retro'] .support-section__link { border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
+:root[data-look='retro'] .card, :root[data-look='retro'] .manual-event, :root[data-look='retro'] .accordion, :root[data-look='retro'] .modal, :root[data-look='retro'] .drawer, :root[data-look='retro'] .toast, :root[data-look='retro'] .confirm, :root[data-look='retro'] .sidebar, :root[data-look='retro'] app-toolbar .toolbar, :root[data-look='retro'] .select-dropdown, :root[data-look='retro'] .stats__tile, :root[data-look='retro'] .support-section__link { border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
 :root[data-look='retro'] .sidebar { padding: 2px; }
 :root[data-look='retro'] .sidebar.sidebar--mobile-open { box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
 :root[data-look='retro'] .card__header, :root[data-look='retro'] .card-header, :root[data-look='retro'] .modal__header, :root[data-look='retro'] .drawer__header { background: var(--cap); border: 0; }
@@ -147,6 +153,10 @@ $light: (
 :root[data-look='retro'] .status-line { background: var(--surface-card); border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
 :root[data-look='retro'] .card-header button:not([aria-pressed='true']):not([aria-selected='true']):not([aria-checked='true']), :root[data-look='retro'] .card__header button:not([aria-pressed='true']):not([aria-selected='true']):not([aria-checked='true']):not(.btn) { color: #fff; }
 :root[data-look='retro'] .page-header__title { font-size: 24px; }
+// These sit on the teal page, not on a grey window
+:root[data-look='retro'] .event-count, :root[data-look='retro'] .log-count, :root[data-look='retro'] .strike-count, :root[data-look='retro'] .stats-bar__label, :root[data-look='retro'] .stats-bar__value, :root[data-look='retro'] .tabs__tab.tabs__tab, :root[data-look='retro'] .toolbar__filters .select-label, :root[data-look='retro'] .paginator__info:not(.drawer *), :root[data-look='retro'] .paginator__page:not(.drawer *), :root[data-look='retro'] .paginator__page-size-label:not(.drawer *) { color: #fff; }
+:root[data-look='retro'] .tabs__tab--active { border-bottom-color: #fff; font-weight: 700; }
+:root[data-look='retro'] .badge { background: var(--input-bg); }
 :root[data-look='retro'] .btn--primary, :root[data-look='retro'] .btn--secondary, :root[data-look='retro'] .btn--ghost, :root[data-look='retro'] .btn--destructive { background: var(--surface-card) !important; color: var(--text-primary) !important; border: 0 !important; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2) !important; font-weight: 400; }
 :root[data-look='retro'] .btn--primary { font-weight: 700; outline: 1px solid #000; }
 :root[data-look='retro'] .btn--primary:disabled { opacity: 1; color: color-mix(in srgb, var(--text-primary) 50%, var(--surface-card)) !important; outline-color: color-mix(in srgb, #000 50%, var(--surface-card)); }
