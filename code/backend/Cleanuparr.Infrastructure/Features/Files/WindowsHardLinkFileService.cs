@@ -9,7 +9,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
 {
     private readonly ILogger<WindowsHardLinkFileService> _logger;
     private readonly ConcurrentDictionary<ulong, (int Count, ConcurrentBag<string> Files)> _fileIndexCounts = new();
-    private readonly ConcurrentDictionary<string, byte> _processedPaths = new();
+    private readonly ConcurrentDictionary<string, byte> _processedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public WindowsHardLinkFileService(ILogger<WindowsHardLinkFileService> logger)
     {
@@ -21,7 +21,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
     {
         try
         {
-            using SafeFileHandle fileStream = File.OpenHandle(filePath);
+            using SafeFileHandle fileStream = OpenForStat(filePath);
 
             if (!GetFileInformationByHandle(fileStream, out var file))
             {
@@ -88,7 +88,7 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
                 return;
             }
 
-            using SafeFileHandle fileStream = File.OpenHandle(path);
+            using SafeFileHandle fileStream = OpenForStat(path);
             if (GetFileInformationByHandle(fileStream, out var file))
             {
                 ulong fileIndex = ((ulong)file.FileIndexHigh << 32) | file.FileIndexLow;
@@ -107,6 +107,10 @@ public class WindowsHardLinkFileService : IWindowsHardLinkFileService, IDisposab
             _logger.LogWarning(ex, "Couldn't stat {path} during file index counting", path);
         }
     }
+
+    // Torrent clients keep files open for writing while seeding
+    private static SafeFileHandle OpenForStat(string path) =>
+        File.OpenHandle(path, share: FileShare.ReadWrite | FileShare.Delete);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetFileInformationByHandle(

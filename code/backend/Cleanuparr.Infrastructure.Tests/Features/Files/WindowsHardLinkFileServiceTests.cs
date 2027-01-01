@@ -194,6 +194,36 @@ public sealed class WindowsHardLinkFileServiceTests : IDisposable
 
     [SkippableFact]
     [Trait("Category", "Windows")]
+    public void FileOpenForWritingElsewhere_IsStillCounted()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
+        string file = CreateFile("original.mkv");
+        CreateLink("copy.mkv", file);
+
+        using FileStream writer = new(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+
+        _service.GetHardLinkCount(file, false).ShouldBe(1);
+        _service.PopulateFileCounts(_root);
+        _service.GetHardLinkCount(file, true).ShouldBe(0);
+    }
+
+    [SkippableFact]
+    [Trait("Category", "Windows")]
+    public void PopulateFileCounts_SameFolderInDifferentCasing_DoesNotChangeCounts()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
+        string file = CreateFile("ignored/original.mkv");
+        CreateLink("ignored/copy.mkv", file);
+        string ignored = Path.Combine(_root, "ignored");
+
+        _service.PopulateFileCounts(ignored);
+        _service.PopulateFileCounts(ignored.ToUpperInvariant());
+
+        _service.GetHardLinkCount(file, true).ShouldBe(0);
+    }
+
+    [SkippableFact]
+    [Trait("Category", "Windows")]
     public void Dispose_ClearsCounts()
     {
         Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
