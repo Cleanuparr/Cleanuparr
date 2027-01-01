@@ -13,7 +13,7 @@ Telegram can deliver notifications to users, groups, or supergroups via bots.
 <SectionTitle icon="brand-telegram">Configuration</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Configure a Telegram bot to send notifications to a chat (user, group, or supergroup). Chat IDs can be negative for groups/supergroups; topic IDs are for threads in supergroups.
+  Configure a Telegram bot to send notifications to a chat, group or supergroup. Chat IDs can be negative for groups and supergroups. Topic IDs target threads in supergroups.
 </p>
 
 <ConfigSection
@@ -23,7 +23,7 @@ Telegram can deliver notifications to users, groups, or supergroups via bots.
 
 Create a bot with [@BotFather](https://t.me/BotFather) and paste the generated token. Tokens look like `123456789:ABC-DEF1234ghIkl-zyx57W2v1u123ew11`.
 <br/>
-Reference: https://core.telegram.org/bots#how-do-i-create-a-bot
+Reference: [How to create a bot](https://core.telegram.org/bots#how-do-i-create-a-bot)
 
 </ConfigSection>
 
@@ -32,11 +32,11 @@ Reference: https://core.telegram.org/bots#how-do-i-create-a-bot
   id="chat-id"
 >
 
-The destination chat. Examples:
-- Direct chat with your bot: positive integer (e.g., `123456789`)
-- Group/supergroup: negative integer starting with `-100` (e.g., `-100123456789`)
+Destination chat. Examples:
+- Direct chat with your bot: positive integer (for example, `123456789`).
+- Group or supergroup: negative integer starting with `-100` (for example, `-100123456789`).
 
-One way to find the chat id: https://stackoverflow.com/a/75954034
+Find the chat ID: [Stack Overflow](https://stackoverflow.com/a/75954034).
 
 </ConfigSection>
 
@@ -45,9 +45,9 @@ One way to find the chat id: https://stackoverflow.com/a/75954034
   id="topic-id"
 >
 
-For supergroups with topics enabled, specify the thread/topic ID to target a specific thread. Leave empty to post to the main chat.
+Targets one thread in a supergroup with topics enabled. Leave empty to post to the main chat.
 <br/>
-One way to get the topic id: https://stackoverflow.com/a/75178418
+Find the topic ID: [Stack Overflow](https://stackoverflow.com/a/75178418).
 
 </ConfigSection>
 
@@ -56,7 +56,7 @@ One way to get the topic id: https://stackoverflow.com/a/75178418
   id="send-silently"
 >
 
-When enabled, Telegram delivers the message without sound.
+Telegram delivers the message without sound.
 
 </ConfigSection>
 

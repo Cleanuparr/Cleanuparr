@@ -6,15 +6,11 @@ import { ConfigSection, styles } from '@site/src/components/documentation';
 
 # Pushover
 
-Pushover is a service for sending real-time notifications to your Android, iPhone, iPad, and Desktop devices.
+Pushover sends notifications to Android, iOS and desktop devices.
 
 
 
 <SectionTitle>Configuration</SectionTitle>
-
-<p className={styles.sectionDescription}>
-  Configure Pushover to send push notifications to your devices.
-</p>
 
 <ConfigSection
   title="API Token"
@@ -23,7 +19,7 @@ Pushover is a service for sending real-time notifications to your Android, iPhon
 
 <span id="api-token"></span>
 
-Your Pushover application API token. Create one at [pushover.net/apps/build](https://pushover.net/apps/build).
+Use your Pushover application API token. Create one at [pushover.net/apps/build](https://pushover.net/apps/build).
 
 Each application you create on Pushover gets a unique API token that identifies it when sending notifications.
 
@@ -36,10 +32,10 @@ Each application you create on Pushover gets a unique API token that identifies 
 
 <span id="user-key"></span>
 
-Your Pushover user or group key. Find this on your [Pushover dashboard](https://pushover.net/).
+Use your Pushover user or group key. Find it on your [Pushover dashboard](https://pushover.net/).
 
-- **User Key**: Sends notifications to all your registered devices
-- **Group Key**: Sends notifications to a group of users (useful for team notifications)
+- **User Key**: Sends notifications to all your registered devices.
+- **Group Key**: Sends notifications to a group of users (useful for team notifications).
 
 </ConfigSection>
 
@@ -50,9 +46,7 @@ Your Pushover user or group key. Find this on your [Pushover dashboard](https://
 
 <span id="devices"></span>
 
-Optionally specify device names to send notifications to specific devices only. Leave empty to send to all devices registered with your Pushover account.
-
-Device names can be found in your Pushover app settings on each device.
+Enter device names to send notifications to specific devices only. Leave empty to send to all devices registered with your Pushover account. Find device names in the Pushover app settings on each device.
 
 </ConfigSection>
 
@@ -63,13 +57,13 @@ Device names can be found in your Pushover app settings on each device.
 
 <span id="priority"></span>
 
-The priority level for notifications:
+Sets the priority level for notifications:
 
-- **Lowest (-2)**: No notification/alert will be generated
-- **Low (-1)**: Quiet notification, no sound or vibration but shown in notification list
-- **Normal (0)**: Default priority with standard sound and vibration
-- **High (1)**: Bypasses user's quiet hours settings
-- **Emergency (2)**: Requires acknowledgment, will repeat notification until acknowledged
+- **Lowest (-2)**: Generates no notification or alert.
+- **Low (-1)**: Quiet notification with no sound or vibration, shown in the notification list.
+- **Normal (0)**: Default priority with standard sound and vibration.
+- **High (1)**: Bypasses the user's quiet hours settings.
+- **Emergency (2)**: Requires acknowledgment and repeats the notification until acknowledged.
 
 Reference: [Pushover Message Priority](https://pushover.net/api#priority)
 
@@ -82,11 +76,11 @@ Reference: [Pushover Message Priority](https://pushover.net/api#priority)
 
 <span id="retry"></span>
 
-**Only applicable for Emergency priority notifications.**
+Applies only to Emergency priority notifications.
 
-How often (in seconds) the notification will be retried until acknowledged. The minimum value is 30 seconds.
+How often, in seconds, Pushover retries the notification until you acknowledge it. The minimum is 30 seconds.
 
-For example, setting this to 60 means the notification will be resent every 60 seconds until the user acknowledges it.
+For example, `60` resends the notification every 60 seconds until acknowledged.
 
 </ConfigSection>
 
@@ -97,11 +91,11 @@ For example, setting this to 60 means the notification will be resent every 60 s
 
 <span id="expire"></span>
 
-**Only applicable for Emergency priority notifications.**
+Applies only to Emergency priority notifications.
 
-How long (in seconds) the notification will continue to be retried. The maximum value is 10800 seconds (3 hours).
+How long, in seconds, Pushover keeps retrying the notification. The maximum is 10800 seconds (3 hours).
 
-After this time, if the notification hasn't been acknowledged, Pushover will stop retrying.
+After this time, Pushover stops retrying if the notification has not been acknowledged.
 
 </ConfigSection>
 
@@ -112,7 +106,7 @@ After this time, if the notification hasn't been acknowledged, Pushover will sto
 
 <span id="sound"></span>
 
-The notification sound to play. Choose from built-in sounds or select "Custom" to use a custom sound you've uploaded to Pushover.
+The notification sound to play. Choose a built-in sound or **Custom** for a sound you uploaded to Pushover.
 
 Built-in sounds include: pushover, bike, bugle, cashregister, classical, cosmic, falling, gamelan, incoming, intermission, magic, mechanical, pianobar, siren, spacealarm, tugboat, alien, climb, persistent, echo, updown, vibrate, none.
 
@@ -127,9 +121,7 @@ Reference: [Pushover Sounds](https://pushover.net/api#sounds)
 
 <span id="tags"></span>
 
-Tags for receipt tracking and batch cancellation of emergency notifications.
-
-Tags are useful when you want to cancel pending emergency notifications programmatically.
+Tags identify receipts and let you cancel emergency notifications by tag.
 
 </ConfigSection>
 
