@@ -59,7 +59,7 @@ const LOOKS = [
   'halloween',
   'high-contrast',
 ];
-const LIGHT_LOOK_SHOTS = ['accent-light', 'classic', 'retro', 'paper', 'high-contrast'];
+const LIGHT_LOOK_SHOTS = new Set(['accent-light', 'classic', 'retro', 'paper', 'high-contrast']);
 
 const SHOTS: Shot[] = [
   { file: 'dashboard.png', route: '/dashboard', theme: 'dark', accent: 'default' },
@@ -86,7 +86,7 @@ const SHOTS: Shot[] = [
   ...LOOKS.map((look): Shot => ({
     file: `look_${look}.png`,
     route: '/dashboard',
-    theme: LIGHT_LOOK_SHOTS.includes(look) ? 'light' : 'dark',
+    theme: LIGHT_LOOK_SHOTS.has(look) ? 'light' : 'dark',
     accent: 'default',
     look,
   })),
