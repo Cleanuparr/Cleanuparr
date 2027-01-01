@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { PasswordPromptService } from '@core/services/password-prompt.service';
-import { ACCESS_TOKEN_KEY, AuthService, AuthStatus, REFRESH_TOKEN_KEY, TokenResponse } from './auth.service';
+import { ACCESS_TOKEN_KEY, AuthService, AuthStatus, REFRESH_TOKEN_KEY, RefreshedLogin, TokenResponse } from './auth.service';
 import { ROUTES } from '@shared/routes';
 
 const NOW_MS = Date.UTC(2026, 6, 31, 12, 0, 0);
@@ -543,7 +543,7 @@ describe('AuthService', () => {
     it('resolves to null without calling the server when no refresh token is stored', () => {
       const { service, posts } = setup();
 
-      let result: TokenResponse | null | undefined;
+      let result: RefreshedLogin | null | undefined;
       service.refreshToken().subscribe((value) => {
         result = value;
       });
@@ -580,7 +580,7 @@ describe('AuthService', () => {
 
       expect(second).toBe(first);
 
-      const results: (TokenResponse | null)[] = [];
+      const results: (RefreshedLogin | null)[] = [];
       first.subscribe((value) => results.push(value));
       second.subscribe((value) => results.push(value));
 
@@ -608,10 +608,11 @@ describe('AuthService', () => {
         responses: { '/api/auth/refresh': throwError(() => apiError(401)) },
       });
 
-      let result: TokenResponse | null | undefined;
+      let result: RefreshedLogin | null | undefined;
       service.refreshToken().subscribe((value) => {
         result = value;
       });
+      vi.advanceTimersByTime(1000);
 
       expect(result).toBeNull();
       expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
@@ -629,6 +630,7 @@ describe('AuthService', () => {
       const pending = prompt.prompt();
 
       service.refreshToken().subscribe();
+      vi.advanceTimersByTime(1000);
 
       await expect(pending).resolves.toBeNull();
       expect(prompt.state()).toBeNull();
@@ -644,7 +646,7 @@ describe('AuthService', () => {
       const prompt = TestBed.inject(PasswordPromptService);
       const pending = prompt.prompt();
 
-      let result: TokenResponse | null | undefined;
+      let result: RefreshedLogin | null | undefined;
       service.refreshToken().subscribe((value) => {
         result = value;
       });
@@ -666,7 +668,7 @@ describe('AuthService', () => {
       service.checkStatus().subscribe();
       expect(service.isAuthenticated()).toBe(true);
 
-      let result: TokenResponse | null | undefined;
+      let result: RefreshedLogin | null | undefined;
       service.refreshToken().subscribe((value) => {
         result = value;
       });
@@ -706,6 +708,7 @@ describe('AuthService', () => {
       service.login('user', 'pass').subscribe();
 
       reply.error(apiError(401));
+      vi.advanceTimersByTime(1000);
 
       expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(jwt(3000));
       expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-refresh');
@@ -815,7 +818,7 @@ describe('AuthService', () => {
       });
 
       service.login('user', 'pass').subscribe();
-      vi.advanceTimersByTime(800_000);
+      vi.advanceTimersByTime(801_000);
 
       expect(service.isAuthenticated()).toBe(false);
       expect(navigations).toEqual([[ROUTES.login]]);
@@ -861,6 +864,7 @@ describe('AuthService', () => {
       vi.advanceTimersByTime(800_000);
       service.logout();
       reply.error(apiError(401));
+      vi.advanceTimersByTime(1000);
 
       expect(navigations).toEqual([[ROUTES.login]]);
     });
@@ -945,6 +949,152 @@ describe('AuthService', () => {
     });
   });
 
+  describe('logout in another tab', () => {
+    function removeTokensInOtherTab(): void {
+      for (const key of [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY]) {
+        const oldValue = localStorage.getItem(key);
+        localStorage.removeItem(key);
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue: null }));
+      }
+    }
+
+    function signIn(options: SetupOptions = {}) {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(900));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'stored-refresh');
+      const context = setup(options);
+      context.service.checkStatus().subscribe();
+      return context;
+    }
+
+    it('ends the session and opens the login page', () => {
+      const { service, navigations, postsTo } = signIn();
+
+      removeTokensInOtherTab();
+
+      expect(service.isAuthenticated()).toBe(false);
+      expect(navigations).toEqual([[ROUTES.login]]);
+      expect(postsTo('/api/auth/logout')).toHaveLength(0);
+
+      vi.advanceTimersByTime(900_000);
+      expect(postsTo('/api/auth/refresh')).toHaveLength(0);
+    });
+
+    it('drops and revokes a refresh reply that arrives before the logout is announced', () => {
+      const refresh = new Subject<unknown>();
+      const { service, postsTo } = signIn({ responses: { '/api/auth/refresh': refresh } });
+      const results: unknown[] = [];
+      service.refreshToken().subscribe((result) => results.push(result));
+
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      refresh.next(tokens(jwt(900), 'late-refresh'));
+      refresh.complete();
+
+      expect(results).toEqual([null]);
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+      expect(postsTo('/api/auth/logout').map((post) => post.body)).toEqual([{ refreshToken: 'late-refresh' }]);
+    });
+
+    it('uses the new login when a refresh reply arrives after the other tab signed in again', () => {
+      const refresh = new Subject<unknown>();
+      const { service, postsTo } = signIn({ responses: { '/api/auth/refresh': refresh } });
+      const results: (string | undefined)[] = [];
+      service.refreshToken().subscribe((result) => results.push(result?.accessToken));
+
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(3000));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'new-login');
+      refresh.next(tokens(jwt(900), 'late-refresh'));
+      refresh.complete();
+
+      expect(results).toEqual([jwt(3000)]);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('new-login');
+      expect(postsTo('/api/auth/logout').map((post) => post.body)).toEqual([{ refreshToken: 'late-refresh' }]);
+    });
+
+    it('keeps the session when the other tab has signed in again', () => {
+      const { service, navigations } = signIn();
+
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: REFRESH_TOKEN_KEY, oldValue: 'older-refresh', newValue: null }),
+      );
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(navigations).toHaveLength(0);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('stored-refresh');
+    });
+
+    it('keeps the page open when the trusted network bypass is active', () => {
+      const { service, navigations } = signIn({ status: of(status({ authBypassActive: true })) });
+
+      removeTokensInOtherTab();
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(navigations).toHaveLength(0);
+    });
+  });
+
+  describe('refresh in two tabs at the same moment', () => {
+    function startRefusedRefresh(accessToken: string) {
+      localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'shared-refresh');
+      const refresh = new Subject<unknown>();
+      const context = setup({ responses: { '/api/auth/refresh': refresh } });
+      context.service.checkStatus().subscribe();
+      const results: (string | undefined)[] = [];
+      context.service.refreshToken().subscribe((result) => results.push(result?.accessToken));
+      return { ...context, results, refuse: () => refresh.error(apiError(401)) };
+    }
+
+    function saveLoginOfOtherTab(): void {
+      localStorage.setItem(ACCESS_TOKEN_KEY, jwt(1000));
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'rotated-refresh');
+    }
+
+    it.each([
+      ['before', jwt(600)],
+      ['after', jwt(600)],
+      ['before', jwt(-10)],
+    ])('uses the login that the other tab saved %s the refusal', (moment, accessToken) => {
+      const { service, navigations, results, refuse, postsTo } = startRefusedRefresh(accessToken);
+
+      if (moment === 'before') {
+        saveLoginOfOtherTab();
+      }
+      refuse();
+      if (moment === 'after') {
+        vi.advanceTimersByTime(500);
+        saveLoginOfOtherTab();
+      }
+      vi.advanceTimersByTime(1000);
+
+      expect(results).toEqual([jwt(1000)]);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('rotated-refresh');
+      expect(service.isAuthenticated()).toBe(true);
+      expect(service.isLoading()).toBe(false);
+      expect(navigations).toHaveLength(0);
+
+      vi.advanceTimersByTime(800_000);
+      expect(postsTo('/api/auth/refresh').map((post) => post.body)).toEqual([
+        { refreshToken: 'shared-refresh' },
+        { refreshToken: 'rotated-refresh' },
+      ]);
+    });
+
+    it('leaves a login made in this tab alone while it waits for the other tab', () => {
+      const { service, navigations, refuse } = startRefusedRefresh(jwt(600));
+      refuse();
+      service.logout();
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'login-after-logout');
+
+      vi.advanceTimersByTime(1000);
+
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('login-after-logout');
+      expect(service.isAuthenticated()).toBe(false);
+      expect(navigations).toEqual([[ROUTES.login]]);
+    });
+  });
+
   describe('visibility recovery', () => {
     function becomeVisible(): void {
       document.dispatchEvent(new Event('visibilitychange'));
@@ -977,6 +1127,7 @@ describe('AuthService', () => {
 
       vi.setSystemTime(NOW_MS + 990_000);
       becomeVisible();
+      vi.advanceTimersByTime(1000);
 
       expect(navigations).toEqual([[ROUTES.login]]);
       expect(service.isAuthenticated()).toBe(false);
