@@ -53,15 +53,30 @@ test.describe('Notifications: editing saved Apprise service URLs', () => {
   });
 
   test('removing one URL and adding another is used by the test and by the saved provider', async ({ mocks }) => {
-    const edited = `json://${MASK}#2\n${SINK}${THREE}`;
+    const [, second] = (await shownUrls()).split('\n');
+    const edited = `${second}\n${SINK}${THREE}`;
     await expectTestReaches(mocks, edited, [TWO, THREE]);
 
     const update = await api.notifications.update('apprise', providerId, request(edited));
     expect(update.status, await update.text()).toBe(200);
 
     const shown = await shownUrls();
-    expect(shown).toBe(`json://${MASK}#1\njson://${MASK}#2`);
+    expect(shown).toMatch(new RegExp(`^json://${MASK}#[0-9a-f]{8}\njson://${MASK}#[0-9a-f]{8}$`));
     await expectTestReaches(mocks, shown, [TWO, THREE]);
+  });
+
+  test('a tab opened before another edit keeps the right URL', async ({ mocks }) => {
+    await api.notifications.update('apprise', providerId, request([ONE, TWO, THREE].map((path) => `${SINK}${path}`).join('\n')));
+    const olderTab = (await shownUrls()).split('\n');
+
+    const first = await api.notifications.update('apprise', providerId, request(`${olderTab[1]}\n${olderTab[2]}`));
+    expect(first.status, await first.text()).toBe(200);
+    const removed = await api.notifications.update('apprise', providerId, request(olderTab[0]));
+    expect(removed.status, await removed.text()).toBe(400);
+    const second = await api.notifications.update('apprise', providerId, request(olderTab[1]));
+    expect(second.status, await second.text()).toBe(200);
+
+    await expectTestReaches(mocks, await shownUrls(), [TWO]);
   });
 
   test('a hidden URL that is not in the saved list is refused and nothing changes', async ({ mocks }) => {
