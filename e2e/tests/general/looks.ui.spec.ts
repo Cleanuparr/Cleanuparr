@@ -602,6 +602,79 @@ test.describe('General: looks', () => {
     }
   });
 
+  test('text and filters outside the cards stay readable in every look and theme', async ({ authenticatedPage }) => {
+    const pages = [
+      { route: '/events', targets: ['.page-header__title', '.event-count'] },
+      { route: '/logs', targets: ['.page-header__title', '.log-count'] },
+      { route: '/strikes', targets: ['.page-header__title', '.strike-count'] },
+      {
+        route: '/seeker-stats',
+        targets: ['.tabs__tab', '.stats-bar__label', '.stats-bar__value', '.toolbar__filters .select-label'],
+      },
+    ];
+
+    await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
+    for (const { route, targets } of pages) {
+      await authenticatedPage.goto(route);
+      for (const target of targets) {
+        await expect(authenticatedPage.locator(target).first()).toBeVisible();
+      }
+
+      for (const look of LOOKS) {
+        for (const theme of ['dark', 'light'] as const) {
+          const poor = () => authenticatedPage.evaluate(({ selectedLook, selectedTheme, selectors }) => {
+            document.documentElement.dataset.look = selectedLook;
+            document.documentElement.dataset.theme = selectedTheme;
+            const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })
+              .getContext('2d', { willReadFrequently: true })!;
+            const luminance = (colors: string[]): number => {
+              context.clearRect(0, 0, 1, 1);
+              for (const color of colors) {
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+              }
+              const [red, green, blue] = Array.from(context.getImageData(0, 0, 1, 1).data, (value) => {
+                const part = value / 255;
+                return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+              });
+              return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+            };
+            return Array.from(document.querySelectorAll(selectors.join(','))).flatMap((element) => {
+              const layers: string[] = [];
+              for (let node: Element | null = element; node; node = node.parentElement) {
+                layers.unshift(getComputedStyle(node).backgroundColor);
+              }
+              const background = luminance(layers);
+              const text = luminance([...layers, getComputedStyle(element).color]);
+              const ratio = (Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05);
+              return ratio < 4.5 ? [`${element.className} ${ratio.toFixed(2)}`] : [];
+            });
+          }, { selectedLook: look, selectedTheme: theme, selectors: targets });
+          await expect.poll(poor, { message: `${look} ${theme} ${route}` }).toEqual([]);
+
+          const filters = await readStyles(authenticatedPage, '.toolbar:has(.toolbar__filters)');
+          expect.soft(parseColor(filters.backgroundColor).a, `${look} ${theme} ${route}: filter bar`).toBe(0);
+        }
+      }
+    }
+  });
+
+  test('the login page shows the logo in every look', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const page = await context.newPage();
+      await page.goto('/auth/login');
+      for (const look of LOOKS) {
+        await page.evaluate((selectedLook) => {
+          document.documentElement.dataset.look = selectedLook;
+        }, look);
+        await expect(page.locator('.auth-layout__logo'), look).toBeVisible();
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
   test('falling snow stops with reduced motion', async ({ authenticatedPage }) => {
     await authenticatedPage.evaluate(() => {
       localStorage.setItem('cleanuparr-look', 'christmas');
