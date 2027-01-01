@@ -15,6 +15,7 @@ export default function ElementNavigator() {
     }
 
     let attemptCount = 0;
+    let highlighted: HTMLElement | undefined;
     let highlightTimer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -26,6 +27,7 @@ export default function ElementNavigator() {
 
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         target.classList.add(styles.highlighted);
+        highlighted = target;
         highlightTimer = setTimeout(() => {
           target.classList.remove(styles.highlighted);
         }, 2000);
@@ -41,6 +43,7 @@ export default function ElementNavigator() {
     tryScroll();
 
     return () => {
+      highlighted?.classList.remove(styles.highlighted);
       if (highlightTimer) {
         clearTimeout(highlightTimer);
       }
@@ -49,6 +52,31 @@ export default function ElementNavigator() {
       }
     };
   }, [location.search, location.pathname]);
+
+  useEffect(() => {
+    const copySectionLink = async (event: MouseEvent) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a.hash-link');
+      const opensNewTab = event.ctrlKey || event.metaKey || event.shiftKey;
+      if (!link || opensNewTab || !navigator.clipboard) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const url = new URL(window.location.href);
+      url.search = `?${link.hash.slice(1)}`;
+      url.hash = '';
+      await navigator.clipboard.writeText(url.toString());
+
+      link.classList.add('hash-link--copied');
+      setTimeout(() => link.classList.remove('hash-link--copied'), 2000);
+    };
+
+    // Capture runs before the router handles the click.
+    document.addEventListener('click', copySectionLink, true);
+    return () => document.removeEventListener('click', copySectionLink, true);
+  }, []);
 
   return null;
 }

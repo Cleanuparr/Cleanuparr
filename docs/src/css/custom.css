@@ -555,8 +555,19 @@ div.theme-doc-toc-mobile {
 
 .markdown :is(h1, h2, h3, h4, h5, h6):hover .hash-link,
 .markdown :is(h1, h2, h3, h4, h5, h6):focus-within .hash-link,
-.markdown .hash-link:focus-visible {
+.markdown .hash-link:focus-visible,
+.markdown .hash-link--copied {
   opacity: 1;
+}
+
+.markdown .hash-link--copied::before {
+  content: '✓';
+}
+
+@media (hover: none) {
+  .markdown .hash-link {
+    opacity: 0.6;
+  }
 }
 
 .markdown code {
