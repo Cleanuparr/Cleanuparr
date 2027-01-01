@@ -160,4 +160,36 @@ test.describe('Core: dashboard manual events', () => {
     await banner.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect.poll(() => resolvedId).toBe('shown');
   });
+
+  test('reloads pending actions after the connection returns', async ({ authenticatedPage: page }) => {
+    test.setTimeout(60_000);
+    let events = [manualEvent('old', '2026-12-30T10:00:00Z', 'Old event')];
+    let listRequests = 0;
+    await mockShell(page);
+    await page.route(
+      (url) => url.pathname === '/api/manualevents',
+      (route) => {
+        listRequests += 1;
+        return json(route, {
+          items: events,
+          page: 1,
+          pageSize: 500,
+          totalCount: events.length,
+          totalPages: 1,
+        });
+      },
+    );
+    const hub = await mockHub(page);
+    await page.goto('/dashboard');
+
+    const banner = page.locator('.manual-event');
+    await expect(banner.locator('.manual-event__message')).toContainText('Old event');
+    await expect.poll(() => listRequests).toBe(1);
+
+    hub.close();
+    events = [manualEvent('fresh', '2026-12-30T11:00:00Z', 'Fresh event')];
+    await expect.poll(() => listRequests, { timeout: 25_000 }).toBe(2);
+    await expect(banner.locator('.manual-event__message')).toContainText('Fresh event');
+    await expect(banner.locator('.manual-event__message')).not.toContainText('Old event');
+  });
 });

@@ -13,6 +13,7 @@ import { StatsApi } from '@core/api/stats.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { AppEvent, ManualEvent, ManualEventFilter } from '@core/models/event.models';
+import { PaginatedResult } from '@core/models/pagination.model';
 import { StatsV2Response } from '@core/models/stats.models';
 import { LogEntry } from '@core/models/signalr.models';
 import { GeneralConfig } from '@shared/models/general-config.model';
@@ -69,6 +70,7 @@ interface Harness {
   hubManualEvents: WritableSignal<ManualEvent[]>;
   hubLogs: WritableSignal<LogEntry[]>;
   hubEvents: WritableSignal<AppEvent[]>;
+  hubConnected: WritableSignal<boolean>;
   requests: ManualEventFilter[];
   resolved: string[];
   resolveAllCalls: () => number;
@@ -103,6 +105,7 @@ describe('DashboardComponent', () => {
     displaySupportBanner?: boolean;
     connected?: boolean;
     manualEventsPending?: Subject<unknown>;
+    manualEventsResponses?: (StubPage | Error | Subject<PaginatedResult<ManualEvent>>)[];
   } = {}): Harness {
     localStorage.clear();
     if (options.storedOrder !== undefined) {
@@ -113,6 +116,7 @@ describe('DashboardComponent', () => {
     const hubManualEvents = signal<ManualEvent[]>(options.hubEvents ?? []);
     const hubLogs = signal<LogEntry[]>([]);
     const hubEvents = signal<AppEvent[]>([]);
+    const hubConnected = signal(options.connected ?? true);
     const requests: ManualEventFilter[] = [];
     const resolved: string[] = [];
     const pages = [...(options.pages ?? [{ items: [], totalCount: 0 }])];
@@ -127,7 +131,7 @@ describe('DashboardComponent', () => {
         {
           provide: AppHubService,
           useValue: {
-            isConnected: signal(options.connected ?? true),
+            isConnected: hubConnected,
             jobs: signal(options.jobs ?? [{ jobType: 'QueueCleaner', status: 'Scheduled' }]),
             health: signal(options.health ?? { clients: {}, arrs: {} }),
             logs: hubLogs,
@@ -146,6 +150,23 @@ describe('DashboardComponent', () => {
             getManualEvents: (filter: ManualEventFilter) => {
               requests.push(filter);
               getManualEventsCallCount += 1;
+              if (options.manualEventsResponses) {
+                const response = options.manualEventsResponses.shift();
+                if (response instanceof Error) {
+                  return throwError(() => response);
+                }
+                if (response instanceof Subject) {
+                  return response.asObservable();
+                }
+                const page = response ?? { items: [], totalCount: 0 };
+                return of({
+                  items: page.items,
+                  page: 1,
+                  pageSize: 20,
+                  totalCount: page.totalCount,
+                  totalPages: 1,
+                });
+              }
               const shouldFail = options.manualEventsError && (!options.manualEventsErrorFromCall || getManualEventsCallCount >= options.manualEventsErrorFromCall);
               if (options.manualEventsPending) {
                 return options.manualEventsPending;
@@ -230,11 +251,24 @@ describe('DashboardComponent', () => {
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
-    return { fixture, hubManualEvents, hubLogs, hubEvents, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
+    return { fixture, hubManualEvents, hubLogs, hubEvents, hubConnected, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
   }
 
   function eventIds(fixture: ComponentFixture<DashboardComponent>): string[] {
     return fixture.componentInstance.unresolvedManualEvents().map((e) => e.id);
+  }
+
+  function reconnect(
+    fixture: ComponentFixture<DashboardComponent>,
+    hubConnected: WritableSignal<boolean>,
+  ): void {
+    TestBed.tick();
+    hubConnected.set(false);
+    TestBed.tick();
+    fixture.detectChanges();
+    hubConnected.set(true);
+    TestBed.tick();
+    fixture.detectChanges();
   }
 
   it('counts the larger of the server total and the merged list, and shows the position in the banner', () => {
@@ -844,5 +878,195 @@ describe('DashboardComponent', () => {
     expect(fresh).toHaveLength(2);
     expect(fresh[0].textContent).toContain('streamed');
     expect(fresh[1].textContent).toContain('event e3');
+  });
+
+  it('reloads the backlog from the start when the connection returns after an outage', () => {
+    const { fixture, hubManualEvents, hubConnected, requests } = setup({
+      hubEvents: [manualEvent('hub-stale', 5), manualEvent('hub-kept', 20)],
+      manualEventsResponses: [
+        { items: manualEventPage('old', 3, 10), totalCount: 6 },
+        {
+          items: [
+            manualEvent('new-0', 0),
+            manualEvent('old-0', 10),
+            manualEvent('old-2', 12),
+            manualEvent('hub-kept', 20),
+          ],
+          totalCount: 4,
+        },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    expect(eventIds(fixture)).toEqual(['hub-stale', 'old-0', 'old-1', 'old-2', 'hub-kept']);
+    expect(component.manualEventCount()).toBe(6);
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toEqual({ pageSize: 500, isResolved: false, toDate: undefined });
+    expect(eventIds(fixture)).toEqual(['new-0', 'old-0', 'old-2', 'hub-kept']);
+    expect(hubManualEvents().map((event) => event.id)).toEqual(['hub-kept']);
+    expect(component.manualEventCount()).toBe(4);
+    expect(component.hasMoreBacklog()).toBe(false);
+  });
+
+  it('keeps the shown event when the reload returns it from a later slice', () => {
+    const firstPage = manualEventPage('p1', 20, 0);
+    const secondPage = manualEventPage('p2', 5, 20);
+    const all = [...firstPage, ...secondPage];
+    const { fixture, hubConnected, requests } = setup({
+      manualEventsResponses: [
+        { items: firstPage, totalCount: 25 },
+        { items: secondPage, totalCount: 25 },
+        { items: all, totalCount: 25 },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    for (let index = 0; index < 22; index++) {
+      component.nextManualEvent();
+    }
+    fixture.detectChanges();
+    expect(component.currentManualEvent()!.id).toBe('p2-2');
+    expect(requests).toHaveLength(2);
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(3);
+    expect(requests[2]).toEqual({ pageSize: 500, isResolved: false, toDate: undefined });
+    expect(component.currentManualEvent()!.id).toBe('p2-2');
+    expect(component.manualEventIndex()).toBe(22);
+    expect(component.hasMoreBacklog()).toBe(false);
+  });
+
+  it('keeps an event pushed by the hub between the reload request and its answer', () => {
+    const reloadPending = new Subject<PaginatedResult<ManualEvent>>();
+    const { fixture, hubManualEvents, hubConnected, requests } = setup({
+      manualEventsResponses: [
+        { items: [manualEvent('old', 10)], totalCount: 1 },
+        reloadPending,
+      ],
+    });
+
+    reconnect(fixture, hubConnected);
+    expect(requests).toHaveLength(2);
+
+    hubManualEvents.set([manualEvent('pushed', 0)]);
+    fixture.detectChanges();
+
+    reloadPending.next({
+      items: [manualEvent('server-new', 5), manualEvent('old', 10)],
+      page: 1,
+      pageSize: 500,
+      totalCount: 2,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['pushed', 'server-new', 'old']);
+    expect(hubManualEvents().map((event) => event.id)).toEqual(['pushed']);
+    expect(fixture.componentInstance.manualEventCount()).toBe(3);
+  });
+
+  it('ignores a paging slice that finishes after the reconnect reload', () => {
+    const page2Pending = new Subject<PaginatedResult<ManualEvent>>();
+    const { fixture, hubConnected, requests } = setup({
+      manualEventsResponses: [
+        { items: manualEventPage('p1', 20, 0), totalCount: 30 },
+        page2Pending,
+        { items: [manualEvent('reload-only', 0)], totalCount: 1 },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    for (let index = 0; index < 19; index++) {
+      component.nextManualEvent();
+    }
+    component.nextManualEvent();
+    fixture.detectChanges();
+    expect(requests).toHaveLength(2);
+    expect(component.hasMoreBacklog()).toBe(true);
+    expect(component.loadingMoreManualEvents()).toBe(true);
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(3);
+    expect(requests[2]).toEqual({ pageSize: 500, isResolved: false, toDate: undefined });
+    expect(eventIds(fixture)).toEqual(['reload-only']);
+    expect(component.hasMoreBacklog()).toBe(false);
+    expect(component.loadingMoreManualEvents()).toBe(false);
+
+    page2Pending.next({
+      items: manualEventPage('p2', 5, 20),
+      page: 1,
+      pageSize: 20,
+      totalCount: 30,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['reload-only']);
+    expect(component.hasMoreBacklog()).toBe(false);
+    expect(component.loadingMoreManualEvents()).toBe(false);
+  });
+
+  it('reloads once when the first connection arrives after the first load failed', () => {
+    const { fixture, hubConnected, requests } = setup({
+      connected: false,
+      manualEventsResponses: [
+        new ApiError('down'),
+        { items: [manualEvent('loaded', 0)], totalCount: 1 },
+      ],
+    });
+
+    expect(requests).toHaveLength(1);
+
+    hubConnected.set(true);
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toEqual({ pageSize: 500, isResolved: false, toDate: undefined });
+    expect(fixture.componentInstance.currentManualEvent()!.id).toBe('loaded');
+    expect(
+      (fixture.nativeElement.querySelector('.status-line') as HTMLElement).textContent,
+    ).toContain('1 action needs you');
+  });
+
+  it('sends no second request on a normal page open (control)', () => {
+    const { fixture, requests } = setup({
+      pages: [{ items: [manualEvent('a', 0)], totalCount: 1 }],
+    });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(requests).toHaveLength(1);
+  });
+
+  it('keeps the shown events after a failed reload and retries on the next reconnect', () => {
+    const { fixture, hubConnected, requests, toastError } = setup({
+      manualEventsResponses: [
+        { items: [manualEvent('old-0', 10), manualEvent('old-1', 11)], totalCount: 5 },
+        new ApiError('down'),
+        { items: [manualEvent('fresh', 0)], totalCount: 1 },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(2);
+    expect(eventIds(fixture)).toEqual(['old-0', 'old-1']);
+    expect(component.manualEventCount()).toBe(5);
+    expect(component.currentManualEvent()!.id).toBe('old-0');
+    expect(toastError).toHaveBeenCalledWith('Failed to load more events: down');
+
+    reconnect(fixture, hubConnected);
+
+    expect(requests).toHaveLength(3);
+    expect(eventIds(fixture)).toEqual(['fresh']);
+    expect(component.manualEventCount()).toBe(1);
+    expect(component.currentManualEvent()!.id).toBe('fresh');
   });
 });

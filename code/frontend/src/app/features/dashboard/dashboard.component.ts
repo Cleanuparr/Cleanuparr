@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, linkedSignal, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, computed, effect, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
@@ -75,9 +75,29 @@ export class DashboardComponent {
 
   private static readonly MANUAL_PAGE_SIZE = 20;
   private static readonly MANUAL_REFILL_THRESHOLD = 3;
+  // Endpoint maximum, so a reload includes events loaded from later slices.
+  private static readonly MANUAL_RELOAD_PAGE_SIZE = 500;
 
   constructor() {
     this.loadManualEvents(true);
+    let connectedBefore = false;
+    let connectionLost = false;
+    effect(() => {
+      if (!this.hub.isConnected()) {
+        if (connectedBefore) {
+          connectionLost = true;
+        }
+        return;
+      }
+      untracked(() => {
+        const shouldReload = connectionLost || (!connectedBefore && this.backlogUnavailable());
+        connectionLost = false;
+        connectedBefore = true;
+        if (shouldReload) {
+          this.reloadManualEvents();
+        }
+      });
+    });
   }
 
   readonly connected = this.hub.isConnected;
@@ -120,6 +140,7 @@ export class DashboardComponent {
   readonly loadingMoreManualEvents = signal(false);
   private readonly backlogUnavailable = signal(false);
   private readonly backlogLoaded = signal(false);
+  private backlogGeneration = 0;
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
@@ -257,6 +278,7 @@ export class DashboardComponent {
     if (this.loadingMoreManualEvents()) {
       return;
     }
+    const generation = this.backlogGeneration;
     this.loadingMoreManualEvents.set(true);
     const cursor = initial ? undefined : this.loadedManualEvents().at(-1)?.timestamp;
     this.eventsApi
@@ -267,6 +289,9 @@ export class DashboardComponent {
       })
       .subscribe({
         next: (res) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
           const seen = new Set(this.loadedManualEvents().map((e) => e.id));
           const newItems = res.items.filter((e) => !seen.has(e.id));
           this.loadedManualEvents.update((cur) => [...cur, ...newItems]);
@@ -280,11 +305,54 @@ export class DashboardComponent {
           after?.();
         },
         error: (err: ApiError) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
           this.loadingMoreManualEvents.set(false);
           if (initial) {
             this.backlogUnavailable.set(true);
             this.backlogLoaded.set(true);
           }
+          this.toast.error(`Failed to load more events: ${err.message}`);
+        },
+      });
+  }
+
+  private reloadManualEvents(): void {
+    this.backlogGeneration += 1;
+    const generation = this.backlogGeneration;
+    this.loadingMoreManualEvents.set(true);
+    const hubIdsBefore = new Set(this.hub.manualEvents().map((event) => event.id));
+    const pageSize = DashboardComponent.MANUAL_RELOAD_PAGE_SIZE;
+    this.eventsApi
+      .getManualEvents({
+        pageSize,
+        isResolved: false,
+        toDate: undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
+          const responseIds = new Set(res.items.map((event) => event.id));
+          for (const id of hubIdsBefore) {
+            if (!responseIds.has(id)) {
+              this.hub.removeManualEvent(id);
+            }
+          }
+          this.loadedManualEvents.set(res.items);
+          this.totalUnresolvedManualEvents.set(res.totalCount);
+          this.hasMoreBacklog.set(res.items.length === pageSize);
+          this.backlogUnavailable.set(false);
+          this.backlogLoaded.set(true);
+          this.loadingMoreManualEvents.set(false);
+        },
+        error: (err: ApiError) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
+          this.loadingMoreManualEvents.set(false);
           this.toast.error(`Failed to load more events: ${err.message}`);
         },
       });
