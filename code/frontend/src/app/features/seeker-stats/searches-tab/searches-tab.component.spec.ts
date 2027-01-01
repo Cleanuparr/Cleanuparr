@@ -608,6 +608,69 @@ describe('SearchesTabComponent', () => {
     }
   });
 
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => of({
+        items: query.page === 3 ? EVENTS.items : [],
+        page: query.page ?? 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      }),
+    });
+
+    component.onEventsPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(3);
+    expect(queries.map((q) => q.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => of({
+        items: [],
+        page: query.page ?? 1,
+        pageSize: 50,
+        totalCount: 0,
+        totalPages: 0,
+      }),
+    });
+
+    component.onEventsPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(1);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 120, totalPages: 3 };
+    const { fixture, component, queries } = setup({ events });
+
+    component.onEventsPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(2);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => query.page === 1
+        ? of({ ...EVENTS, totalCount: 120, totalPages: 3 })
+        : throwError(() => new ApiError('events unavailable')),
+    });
+
+    component.onEventsPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(4);
+    expect(queries.map((q) => q.page)).toEqual([1, 4]);
+  });
+
   it('renders a row per event with a fallback title and the truncated cycle id', () => {
     const { fixture, component } = setup();
 

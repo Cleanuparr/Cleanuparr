@@ -10,6 +10,23 @@ interface StrikeItem {
   title: string;
 }
 
+function mockStrike(index: number, title = `Strike Item ${index}`): Record<string, unknown> {
+  return {
+    downloadItemId: `pw-item-${index}`,
+    downloadId: `hash-pw-${index}`,
+    title,
+    isMarkedForRemoval: false,
+    isRemoved: false,
+    isReturning: false,
+    hasDryRunStrikes: false,
+    totalStrikes: 1,
+    strikesByType: { Stalled: 1 },
+    latestStrikeAt: '2026-07-30T12:00:00Z',
+    firstStrikeAt: '2026-07-30T12:00:00Z',
+    strikes: [],
+  };
+}
+
 test.describe('Core: strikes page', () => {
   test('shows a strike row, filters it out and renders the empty state', async ({ api, mocks, authenticatedPage }, testInfo) => {
     test.setTimeout(90_000);
@@ -121,22 +138,8 @@ test.describe('Core: strikes page', () => {
   });
 
   test('resets to page one when searching from page two', async ({ authenticatedPage }) => {
-    const strike = (index: number, title = `Strike Item ${index}`): StrikeItem & Record<string, unknown> => ({
-      downloadItemId: `pw-item-${index}`,
-      downloadId: `hash-pw-${index}`,
-      title,
-      isMarkedForRemoval: false,
-      isRemoved: false,
-      isReturning: false,
-      hasDryRunStrikes: false,
-      totalStrikes: 1,
-      strikesByType: { Stalled: 1 },
-      latestStrikeAt: '2026-07-30T12:00:00Z',
-      firstStrikeAt: '2026-07-30T12:00:00Z',
-      strikes: [],
-    });
-    const items = Array.from({ length: 51 }, (_, index) => strike(index + 1));
-    const target = strike(99, 'Target Strike');
+    const items = Array.from({ length: 51 }, (_, index) => mockStrike(index + 1));
+    const target = mockStrike(99, 'Target Strike');
     const requests: URL[] = [];
 
     await authenticatedPage.route('**/api/strikes/types', (route) =>
@@ -181,5 +184,68 @@ test.describe('Core: strikes page', () => {
     const targetRequests = requests.filter((url) => url.searchParams.get('search') === 'Target');
     expect(targetRequests).toHaveLength(1);
     expect(targetRequests[0].searchParams.get('page')).toBe('1');
+  });
+
+  test('deleting the only row of the last page shows the page before it', async ({ authenticatedPage }) => {
+    const items = Array.from({ length: 51 }, (_, index) => mockStrike(index + 1));
+    let deleted = false;
+    const pagesAfterDelete: number[] = [];
+
+    await authenticatedPage.route('**/api/strikes/types', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    );
+    await authenticatedPage.route(/\/api\/strikes\/[^/?]+$/, (route) => {
+      if (route.request().method() !== 'DELETE') {
+        return route.fallback();
+      }
+      deleted = true;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+    });
+    await authenticatedPage.route(/\/api\/strikes\?/, (route) => {
+      const url = new URL(route.request().url());
+      const page = Number(url.searchParams.get('page') ?? '1');
+      if (deleted) {
+        pagesAfterDelete.push(page);
+      }
+      const serverItems = deleted ? items.slice(0, 50) : items;
+      const totalCount = serverItems.length;
+      const pageItems = serverItems.slice((page - 1) * 50, page * 50);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: pageItems,
+          page,
+          pageSize: 50,
+          totalCount,
+          totalPages: Math.ceil(totalCount / 50),
+        }),
+      });
+    });
+
+    await authenticatedPage.goto('/strikes');
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toBeVisible();
+
+    const emptied = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return deleted && response.request().method() === 'GET'
+        && url.pathname === '/api/strikes' && url.searchParams.get('page') === '2';
+    });
+    const reloaded = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return deleted && response.request().method() === 'GET'
+        && url.pathname === '/api/strikes' && url.searchParams.get('page') === '1';
+    });
+    await authenticatedPage.locator('.strike-row__delete').click();
+    await authenticatedPage.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    expect((await emptied).status()).toBe(200);
+    expect((await reloaded).status()).toBe(200);
+
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 1' })).toBeVisible();
+    await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toHaveCount(0);
+    expect(pagesAfterDelete.slice(0, 2)).toEqual([2, 1]);
   });
 });

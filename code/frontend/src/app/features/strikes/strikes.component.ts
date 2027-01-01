@@ -17,7 +17,7 @@ import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
 import { PaginatedResult } from '@core/models/pagination.model';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
-import { createDebouncedSearch } from '@shared/utils/paged-list.util';
+import { createDebouncedSearch, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -101,6 +101,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
   ]);
 
   constructor() {
+    keepPageInRange(this.strikesResource, this.currentPage);
     effect(() => {
       const err = this.strikesResource.error();
       if (err) {

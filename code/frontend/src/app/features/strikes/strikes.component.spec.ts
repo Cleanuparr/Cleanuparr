@@ -411,6 +411,72 @@ describe('StrikesComponent', () => {
     }
   });
 
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => of({
+        items: call === 3 ? ITEMS : [],
+        page: call === 2 ? 4 : call === 3 ? 3 : 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      } as PaginatedResult<DownloadItemStrikes>),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(3);
+    expect(filters.map((f) => f.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => of({
+        items: [],
+        page: call === 2 ? 2 : 1,
+        pageSize: 50,
+        totalCount: call === 1 ? 120 : 0,
+        totalPages: call === 1 ? 3 : 0,
+      } as PaginatedResult<DownloadItemStrikes>),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(1);
+    expect(filters.map((f) => f.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const { fixture, filters } = setup({ totalCount: 120 });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(2);
+    expect(filters.map((f) => f.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => call === 1
+        ? of({ items: [], page: 1, pageSize: 50, totalCount: 120, totalPages: 3 } as PaginatedResult<DownloadItemStrikes>)
+        : throwError(() => new ApiError('failed to fetch strikes')),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(4);
+    expect(filters.map((f) => f.page)).toEqual([1, 4]);
+  });
+
   it('persists a valid page size and ignores an invalid one', () => {
     const { fixture, filters } = setup({ totalCount: 120 });
     const component = fixture.componentInstance;

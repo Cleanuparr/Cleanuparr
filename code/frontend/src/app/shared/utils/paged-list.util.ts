@@ -1,4 +1,5 @@
-import { DestroyRef, effect, inject, Signal, signal, untracked, WritableSignal } from '@angular/core';
+import { DestroyRef, effect, inject, ResourceStatus, Signal, signal, untracked, WritableSignal } from '@angular/core';
+import { PaginatedResult } from '@core/models/pagination.model';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -58,4 +59,42 @@ export function createDebouncedSearch(
     applied: applied.asReadonly(),
     applyNow: commit,
   };
+}
+
+/**
+ * Moves the page back into the loaded range after a successful load: the last page
+ * when the response is shorter than the current page, or page 1 when it has no rows.
+ * Must be called from an injection context.
+ */
+export function keepPageInRange<T>(
+  resource: {
+    readonly status: Signal<ResourceStatus>;
+    readonly value: Signal<PaginatedResult<T>>;
+  },
+  currentPage: WritableSignal<number>,
+): void {
+  effect(() => {
+    if (resource.status() !== 'resolved') {
+      return;
+    }
+    const { totalCount, pageSize } = resource.value();
+    if (pageSize <= 0) {
+      return;
+    }
+    const page = untracked(currentPage);
+    let target: number | null = null;
+    if (totalCount <= 0) {
+      if (page !== 1) {
+        target = 1;
+      }
+    } else {
+      const lastPage = Math.ceil(totalCount / pageSize);
+      if (page > lastPage) {
+        target = lastPage;
+      }
+    }
+    if (target !== null) {
+      currentPage.set(target);
+    }
+  });
 }

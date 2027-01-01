@@ -448,6 +448,70 @@ describe('UpgradesTabComponent', () => {
     }
   });
 
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, component, queries } = setup({
+      getUpgradesResponse: (call) => of({
+        items: call === 3 ? UPGRADES.items : [],
+        page: call === 2 ? 4 : call === 3 ? 3 : 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      } as CfScoreUpgradesResponse),
+    });
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(3);
+    expect(queries.map((q) => q.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, component, queries } = setup({
+      getUpgradesResponse: () => of({
+        items: [],
+        page: 1,
+        pageSize: 50,
+        totalCount: 0,
+        totalPages: 0,
+      } as CfScoreUpgradesResponse),
+    });
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(1);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const { fixture, component, queries } = setup({
+      getUpgradesResponse: () => of({ ...UPGRADES, totalCount: 120, totalPages: 3 }),
+    });
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(2);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, component, queries } = setup({
+      getUpgradesResponse: (call) => call === 1
+        ? of({ ...UPGRADES, totalCount: 120, totalPages: 3 })
+        : throwError(() => new ApiError('upgrades unavailable')),
+    });
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(4);
+    expect(queries.map((q) => q.page)).toEqual([1, 4]);
+  });
+
   it('renders a row per upgrade and reports the total from the response', () => {
     const { fixture, component } = setup();
 

@@ -21,7 +21,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
-import { createDebouncedSearch } from '@shared/utils/paged-list.util';
+import { createDebouncedSearch, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const DEFAULT_SORT_BY = CfScoresSortBy.Title;
 const DEFAULT_SORT_DIRECTION = SortDirection.Asc;
@@ -218,6 +218,7 @@ export class QualityTabComponent {
   });
 
   constructor() {
+    keepPageInRange(this.scoresResource, this.currentPage);
     effect(() => {
       this.hub.cfScoresVersion();
       if (this.initialLoad) {

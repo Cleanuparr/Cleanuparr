@@ -24,7 +24,7 @@ import {
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
-import { createDebouncedSearch } from '@shared/utils/paged-list.util';
+import { createDebouncedSearch, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -164,6 +164,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   ]);
 
   constructor() {
+    keepPageInRange(this.eventsResource, this.currentPage);
     effect(() => {
       const err = this.eventsResource.error();
       if (err) {

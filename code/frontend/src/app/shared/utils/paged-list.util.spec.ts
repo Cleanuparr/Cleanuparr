@@ -1,5 +1,7 @@
+import { ResourceStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { createDebouncedSearch, DebouncedSearch } from './paged-list.util';
+import { PaginatedResult } from '@core/models/pagination.model';
+import { createDebouncedSearch, DebouncedSearch, keepPageInRange } from './paged-list.util';
 
 describe('createDebouncedSearch', () => {
   afterEach(() => {
@@ -101,5 +103,73 @@ describe('createDebouncedSearch', () => {
 
     expect(search.applied()).toBe('');
     expect(onApply).not.toHaveBeenCalled();
+  });
+});
+
+describe('keepPageInRange', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function setup(totalCount: number, pageSize: number, page: number, status: ResourceStatus = 'resolved') {
+    const statusSignal = signal<ResourceStatus>(status);
+    const value = signal<PaginatedResult<unknown>>({ items: [], page, pageSize, totalCount, totalPages: 0 });
+    const currentPage = signal(page);
+    TestBed.runInInjectionContext(() => {
+      keepPageInRange({ status: statusSignal, value }, currentPage);
+    });
+    TestBed.tick();
+    return { statusSignal, value, currentPage };
+  }
+
+  it('moves a page past the end to the last page', () => {
+    const { currentPage } = setup(120, 50, 4);
+
+    expect(currentPage()).toBe(3);
+  });
+
+  it('rounds the last page up', () => {
+    const { currentPage } = setup(101, 50, 4);
+
+    expect(currentPage()).toBe(3);
+  });
+
+  it('moves an empty list to page one', () => {
+    const { currentPage } = setup(0, 50, 3);
+
+    expect(currentPage()).toBe(1);
+  });
+
+  it('leaves a page inside the range alone', () => {
+    const { currentPage } = setup(120, 50, 2);
+
+    expect(currentPage()).toBe(2);
+  });
+
+  it('leaves page one of an empty list alone', () => {
+    const { currentPage } = setup(0, 50, 1);
+
+    expect(currentPage()).toBe(1);
+  });
+
+  it('does nothing while loading or after a failed load', () => {
+    const loading = setup(120, 50, 4, 'loading');
+    expect(loading.currentPage()).toBe(4);
+
+    const failed = setup(120, 50, 4, 'error');
+    expect(failed.currentPage()).toBe(4);
+  });
+
+  it('applies the clamp once the clamped page loads', () => {
+    const { value, statusSignal, currentPage } = setup(120, 50, 4);
+    expect(currentPage()).toBe(3);
+
+    statusSignal.set('reloading');
+    TestBed.tick();
+    value.set({ items: [], page: 3, pageSize: 50, totalCount: 120, totalPages: 3 });
+    statusSignal.set('resolved');
+    TestBed.tick();
+
+    expect(currentPage()).toBe(3);
   });
 });
