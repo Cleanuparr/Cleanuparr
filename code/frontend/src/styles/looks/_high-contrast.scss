@@ -1,0 +1,131 @@
+@use 'mixins' as *;
+
+$look: 'high-contrast';
+
+@include look-radius($look, 0px, 9999px);
+
+$dark: (
+  'surface-ground': '#000000',
+  'surface-card': '#000000',
+  'surface-overlay': '#000000',
+  'surface-elevated': '#000000',
+  'sidebar-solid': '#000000',
+  'toolbar-solid': '#000000',
+  'elevated-solid': '#000000',
+  'dropdown-solid': '#000000',
+  'overlay-solid': '#000000',
+  'glass-bg': '#000000',
+  'glass-bg-hover': '#1f1f1f',
+  'glass-bg-active': '#1f1f1f',
+  'glass-border': '#ffffff',
+  'glass-border-hover': '#ffffff',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#ffffff',
+  'text-secondary': '#f0f0f0',
+  'text-tertiary': '#dcdcdc',
+  'sidebar-bg': '#000000',
+  'sidebar-border': '#ffffff',
+  'sidebar-item-text': '#ffffff',
+  'sidebar-item-hover': 'color-mix(in srgb, #ffffff 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': '#fff',
+  'sidebar-item-active-icon': 'currentColor',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#ffffff',
+  'sidebar-section-label-hover': '#ffffff',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#000000',
+  'toolbar-border': '#ffffff',
+  'toolbar-line': 'none',
+  'surface-inset': '#000000',
+  'surface-inset-hover': '#000000',
+  'input-bg': '#000000',
+  'input-bg-hover': '#000000',
+  'input-border': '#ffffff',
+  'input-border-hover': '#dcdcdc',
+  'input-placeholder': '#dcdcdc',
+  'input-text': '#ffffff',
+  'dropdown-bg': '#000000',
+  'divider': '#ffffff',
+  'scrollbar-thumb': '#ffffff',
+  'scrollbar-thumb-hover': '#dcdcdc',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#ffffff',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+$light: (
+  'surface-ground': '#ffffff',
+  'surface-card': '#ffffff',
+  'surface-overlay': '#ffffff',
+  'surface-elevated': '#ffffff',
+  'sidebar-solid': '#ffffff',
+  'toolbar-solid': '#ffffff',
+  'elevated-solid': '#ffffff',
+  'dropdown-solid': '#ffffff',
+  'overlay-solid': '#ffffff',
+  'glass-bg': '#ffffff',
+  'glass-bg-hover': '#e6e6e6',
+  'glass-bg-active': '#e6e6e6',
+  'glass-border': '#000000',
+  'glass-border-hover': '#000000',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#000000',
+  'text-secondary': '#141414',
+  'text-tertiary': '#2b2b2b',
+  'sidebar-bg': '#ffffff',
+  'sidebar-border': '#000000',
+  'sidebar-item-text': '#000000',
+  'sidebar-item-hover': 'color-mix(in srgb, #000000 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': '#fff',
+  'sidebar-item-active-icon': 'currentColor',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#000000',
+  'sidebar-section-label-hover': '#000000',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#ffffff',
+  'toolbar-border': '#000000',
+  'toolbar-line': 'none',
+  'surface-inset': '#ffffff',
+  'surface-inset-hover': '#ffffff',
+  'input-bg': '#ffffff',
+  'input-bg-hover': '#ffffff',
+  'input-border': '#000000',
+  'input-border-hover': '#2b2b2b',
+  'input-placeholder': '#2b2b2b',
+  'input-text': '#000000',
+  'dropdown-bg': '#ffffff',
+  'divider': '#000000',
+  'scrollbar-thumb': '#000000',
+  'scrollbar-thumb-hover': '#2b2b2b',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#000000',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+);
+
+@include look-palette($look, $dark, $light);
+
+:root[data-look='high-contrast'] { --focus-ring: var(--text-primary); }
+:root[data-look='high-contrast'] body { font-weight: 500; }
+:root[data-look='high-contrast'] .card, :root[data-look='high-contrast'] .accordion, :root[data-look='high-contrast'] .manual-event, :root[data-look='high-contrast'] .modal, :root[data-look='high-contrast'] .drawer, :root[data-look='high-contrast'] .select-dropdown, :root[data-look='high-contrast'] .status-line, :root[data-look='high-contrast'] .input-field, :root[data-look='high-contrast'] .select-trigger, :root[data-look='high-contrast'] .number-wrapper, :root[data-look='high-contrast'] .size-wrapper, :root[data-look='high-contrast'] .chip-wrapper, :root[data-look='high-contrast'] .btn, :root[data-look='high-contrast'] .badge, :root[data-look='high-contrast'] .stats__tile, :root[data-look='high-contrast'] .cf-scores__stat { border: 2px solid var(--text-primary) !important; }
+:root[data-look='high-contrast'] .number-wrapper .input-field, :root[data-look='high-contrast'] .size-wrapper .input-field, :root[data-look='high-contrast'] .size-wrapper .select-trigger { border: 0 !important; }
+:root[data-look='high-contrast'] .page-header__title, :root[data-look='high-contrast'] .card__title, :root[data-look='high-contrast'] .card-header__title, :root[data-look='high-contrast'] .accordion__title, :root[data-look='high-contrast'] .modal__title, :root[data-look='high-contrast'] .drawer__title { font-weight: 800; }
+:root[data-look='high-contrast'] .sidebar { border-right: 2px solid var(--text-primary); } :root[data-look='high-contrast'] .toolbar { border-bottom: 2px solid var(--text-primary); }
+:root[data-look='high-contrast'] .sidebar__item { font-weight: 600; }
+:root[data-look='high-contrast'] .sidebar__item--active, :root[data-look='high-contrast'] .sidebar__item--active:hover { background: var(--text-primary); color: var(--surface-ground); }
+:root[data-look='high-contrast'] .btn--secondary, :root[data-look='high-contrast'] .btn--ghost { background: transparent !important; color: var(--text-primary); }
+:root[data-look='high-contrast'] .toggle__track { border: 2px solid var(--text-primary) !important; } :root[data-look='high-contrast'] .toggle__thumb { top: 1px; }
+:root[data-look='high-contrast'] a:not(.sidebar__item):not(.btn):not(.sidebar__brand) { text-decoration: underline; }
