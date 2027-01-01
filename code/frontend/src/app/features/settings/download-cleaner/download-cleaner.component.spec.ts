@@ -585,6 +585,31 @@ describe('DownloadCleanerComponent', () => {
     expect(component.unlinkedDirty()).toBe(false);
   });
 
+  it('restores the selected client in the dropdown when the discard prompt is cancelled', async () => {
+    const { fixture, component, confirm } = await setup();
+
+    component.unlinkedModel.update((m) => ({ ...m, categories: ['tv', 'movies'] }));
+    fixture.detectChanges();
+    expect(component.unlinkedDirty()).toBe(true);
+
+    const trigger = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.select-trigger')).find(
+      (candidate) => candidate.textContent!.trim() === 'qBit box',
+    )!;
+    trigger.click();
+    fixture.detectChanges();
+    const options = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.select-option'));
+    options.find((candidate) => candidate.textContent!.trim() === 'rTorrent box')!.click();
+    fixture.detectChanges();
+
+    expect(confirm.state()?.title).toBe('Unsaved Changes');
+    confirm.cancel();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedClientId()).toBe('client-qb');
+    expect(trigger.textContent!.trim()).toBe('qBit box');
+  });
+
   it('saves the unlinked section with the edited payload and clears its dirty flag', async () => {
     const { fixture, component, api } = await setup();
 

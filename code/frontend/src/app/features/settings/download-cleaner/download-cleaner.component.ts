@@ -157,6 +157,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   // Per-client settings
   readonly clientConfigs = signal<ClientCleanerConfig[]>([]);
   readonly selectedClientId = signal<string | null>(null);
+  readonly clientSelectValue = linkedSignal<unknown>(() => this.selectedClientId());
 
   readonly selectedClient = computed(() =>
     this.clientConfigs().find(c => c.downloadClientId === this.selectedClientId()) ?? null
@@ -509,6 +510,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   }
 
   async onClientChange(newClientId: unknown): Promise<void> {
+    this.clientSelectValue.set(newClientId);
     if (this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty()) {
       const confirmed = await this.confirm.confirm({
         title: 'Unsaved Changes',
@@ -517,6 +519,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
         destructive: true,
       });
       if (!confirmed) {
+        this.clientSelectValue.set(this.selectedClientId());
         return;
       }
     }
