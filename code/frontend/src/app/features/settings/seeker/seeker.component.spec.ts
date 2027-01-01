@@ -831,7 +831,6 @@ describe('SeekerComponent', () => {
 
     component.seekerForm.quietHoursStart().value.set('');
     component.seekerForm.quietHoursEnd().value.set('');
-    component.seekerForm.quietHoursEnabled().value.set(false);
     fixture.detectChanges();
 
     component.save();
@@ -1106,5 +1105,242 @@ describe('SeekerComponent', () => {
     const icons = fixture.nativeElement.querySelectorAll('.instance-row__icon');
     expect((icons[0] as HTMLImageElement).getAttribute('src')).toBe('icons/ext/sonarr-light.svg');
     expect((icons[1] as HTMLImageElement).getAttribute('src')).toBe('icons/ext/radarr-light.svg');
+  });
+
+  const QUIET_CONFIG: SeekerConfig = {
+    ...CONFIG,
+    quietHoursStart: '22:15:00',
+    quietHoursEnd: '06:45:00',
+  };
+
+  it('control: keeps the grace period invalid while proactive search is on', () => {
+    const { fixture, component } = setup();
+
+    component.seekerForm.postReleaseGraceHours().value.set(100);
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().errors().length).toBeGreaterThan(0);
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved grace period when proactive search is off', () => {
+    const { fixture, component, updateConfig } = setup();
+
+    component.seekerForm.postReleaseGraceHours().value.set(100);
+    component.seekerForm.proactiveSearchEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ postReleaseGraceHours: 6 }),
+    );
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('saves the last saved grace period when search is off', () => {
+    const { fixture, component, updateConfig } = setup();
+
+    component.seekerForm.postReleaseGraceHours().value.set(100);
+    component.seekerForm.searchEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ postReleaseGraceHours: 6 }),
+    );
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+  });
+
+  it('control: keeps a visible quiet hours start invalid', () => {
+    const { fixture, component } = setup();
+
+    component.seekerForm.quietHoursStart().value.set('');
+    fixture.detectChanges();
+
+    expect(component.seekerForm.quietHoursStart().errors()[0]?.message).toBe('Start time is required');
+    expect(text(fixture)).toContain('Start time is required');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved quiet hours start when quiet hours are off', () => {
+    const { fixture, component, updateConfig } = setup({ config: QUIET_CONFIG });
+
+    component.seekerForm.quietHoursStart().value.set('');
+    component.seekerForm.quietHoursEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ quietHoursStart: '22:15' }),
+    );
+    expect(component.seekerForm.quietHoursStart().value()).toBe('22:15');
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps a visible quiet hours end invalid', () => {
+    const { fixture, component } = setup();
+
+    component.seekerForm.quietHoursEnd().value.set('');
+    fixture.detectChanges();
+
+    expect(component.seekerForm.quietHoursEnd().errors()[0]?.message).toBe('End time is required');
+    expect(text(fixture)).toContain('End time is required');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved quiet hours end when quiet hours are off', () => {
+    const { fixture, component, updateConfig } = setup({ config: QUIET_CONFIG });
+
+    component.seekerForm.quietHoursEnd().value.set('');
+    component.seekerForm.quietHoursEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ quietHoursEnd: '06:45' }),
+    );
+    expect(component.seekerForm.quietHoursEnd().value()).toBe('06:45');
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps matching quiet hours times invalid', () => {
+    const { fixture, component } = setup();
+
+    component.seekerForm.quietHoursEnd().value.set('23:00');
+    fixture.detectChanges();
+
+    expect(component.seekerForm.quietHoursEnd().errors()[0]?.message).toBe('Start and end must differ');
+    expect(text(fixture)).toContain('Start and end must differ');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved quiet hours end when the times match while quiet hours are off', () => {
+    const { fixture, component, updateConfig } = setup({ config: QUIET_CONFIG });
+
+    component.seekerForm.quietHoursEnd().value.set('22:15');
+    component.seekerForm.quietHoursEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ quietHoursEnd: '06:45' }),
+    );
+    expect(component.seekerForm.quietHoursEnd().value()).toBe('06:45');
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps the instance error while search and proactive search are on', () => {
+    const { fixture, component } = setup();
+
+    component.toggleInstance(0);
+    fixture.detectChanges();
+
+    expect(component.instanceError()).toBe('At least one instance must be enabled when proactive search is enabled');
+    expect(text(fixture)).toContain('At least one instance must be enabled when proactive search is enabled');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved instance enabled state when search is off', () => {
+    const { fixture, component, updateConfig } = setup();
+
+    component.toggleInstance(0);
+    component.seekerForm.searchEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.instanceError()).toBeUndefined();
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
+    expect(sent.instances[0].enabled).toBe(true);
+    expect(sent.instances[1].enabled).toBe(false);
+    expect(component.instances()[0].enabled).toBe(true);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: saves a valid edited hidden instance field as edited', () => {
+    const { fixture, component, updateConfig } = setup();
+
+    component.patchInstance(0, { skipTags: ['new-tag'] });
+    component.seekerForm.searchEnabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
+    expect(sent.instances[0].skipTags).toEqual(['new-tag']);
+    expect(sent.instances[0].enabled).toBe(true);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps other edits after a failed save that restored hidden fields', () => {
+    const saveError = Object.assign(new ApiError('boom'), { statusCode: 400 });
+    const { fixture, component } = setup({ saveError });
+
+    component.seekerForm.postReleaseGraceHours().value.set(100);
+    component.patchInstance(0, { skipTags: ['keep-me'] });
+    component.seekerForm.searchEnabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(component.instances()[0].skipTags).toEqual(['keep-me']);
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('control: sends the current grace period when the saved hidden value is invalid too', () => {
+    const config: SeekerConfig = { ...CONFIG, searchEnabled: false, postReleaseGraceHours: 100 };
+    const { fixture, component, updateConfig } = setup({ config });
+
+    component.seekerForm.postReleaseGraceHours().value.set(90);
+    component.patchInstance(0, { skipTags: ['keep-me'] });
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
+    expect(sent.postReleaseGraceHours).toBe(90);
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(90);
   });
 });

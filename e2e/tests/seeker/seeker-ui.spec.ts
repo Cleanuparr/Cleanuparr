@@ -4,13 +4,16 @@ import { TEST_CONFIG } from '../helpers/test-config';
 import {
   loginAndGotoSettings,
   toggle,
+  numberInput,
   ensureToggle,
   isToggleOn,
+  saveSettings,
   expectGuardOnLeave,
   expectNoGuardOnLeave,
   chipInput,
-  numberInput,
 } from '../helpers/ui';
+import { loginAndGetToken } from '../helpers/app-api';
+import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the Seeker settings form.
 test.describe('Seeker UI', () => {
@@ -44,6 +47,41 @@ test.describe('Seeker UI', () => {
 
     await ensureToggle(proactive, true);
     await expect(strategy(page)).toBeVisible();
+  });
+
+  test('proactive search disabled saves the grace period instead of an empty hidden field', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const configResponse = await api.seeker.getConfig();
+    expect(configResponse.ok).toBe(true);
+    const original = await configResponse.json() as Record<string, unknown>;
+    const baseline = {
+      ...original,
+      searchEnabled: true,
+      proactiveSearchEnabled: false,
+      postReleaseGraceHours: 12,
+    };
+    const seeded = await api.seeker.updateConfig(baseline);
+    expect(seeded.ok).toBe(true);
+    try {
+      await loginAndGotoSettings(page, 'seeker');
+      await ensureToggle(toggle(page, 'Search Enabled'), true);
+      await ensureToggle(toggle(page, 'Proactive Search'), true);
+      const grace = numberInput(page, 'Post-Release Grace Period');
+      await expect(grace).toHaveValue('12');
+
+      await grace.fill('');
+      await ensureToggle(toggle(page, 'Proactive Search'), false);
+      await expect(grace).toHaveCount(0);
+      await saveSettings(page, 'seeker');
+
+      await page.reload();
+      await ensureToggle(toggle(page, 'Search Enabled'), true);
+      await ensureToggle(toggle(page, 'Proactive Search'), true);
+      await expect(numberInput(page, 'Post-Release Grace Period')).toHaveValue('12');
+    } finally {
+      const restored = await api.seeker.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
   });
 
   test('Round Robin toggle asks for confirmation', async ({ page }) => {

@@ -17,6 +17,7 @@ import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { createSettingsResource } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
+import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
 import { RadarrReleaseGate, SelectionStrategy, SonarrSearchMode } from '@shared/models/enums';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
 
@@ -106,6 +107,11 @@ interface InstanceState {
   radarrReleaseGate: RadarrReleaseGate;
 }
 
+interface SeekerSnapshot {
+  settings: SeekerFormModel;
+  instances: InstanceState[];
+}
+
 @Component({
   selector: 'app-seeker',
   standalone: true,
@@ -153,34 +159,35 @@ export class SeekerComponent implements HasPendingChanges {
     quietHoursEnd: '07:00',
   });
 
+  readonly searchVisible = computed(() => this.model().searchEnabled);
+  readonly proactiveSearchVisible = computed(() => this.searchVisible() && this.model().proactiveSearchEnabled);
+  readonly quietHoursVisible = computed(() => this.proactiveSearchVisible() && this.model().quietHoursEnabled);
+
   readonly seekerForm = form(this.model, (p) => {
     applyWhen(p.postReleaseGraceHours, () => this.proactiveSearchVisible(), (grace) => {
       min(grace, 0);
       max(grace, 72);
     });
-    required(p.quietHoursStart, { when: () => this.quietHoursVisible(), message: 'Start time is required' });
-    required(p.quietHoursEnd, { when: () => this.quietHoursVisible(), message: 'End time is required' });
-    validate(p.quietHoursEnd, ({ valueOf }) =>
-      this.quietHoursVisible() && valueOf(p.quietHoursStart) === valueOf(p.quietHoursEnd)
-        ? { kind: 'sameTime', message: 'Start and end must differ' }
-        : undefined);
+    applyWhen(p.quietHoursStart, () => this.quietHoursVisible(), (start) => {
+      required(start, { message: 'Start time is required' });
+    });
+    applyWhen(p.quietHoursEnd, () => this.quietHoursVisible(), (end) => {
+      required(end, { message: 'End time is required' });
+      validate(end, ({ valueOf }) =>
+        valueOf(p.quietHoursStart) === valueOf(p.quietHoursEnd)
+          ? { kind: 'sameTime', message: 'Start and end must differ' }
+          : undefined);
+    });
   });
 
-  private proactiveSearchVisible(): boolean {
-    const m: SeekerFormModel = this.model();
-    return m.searchEnabled && m.proactiveSearchEnabled;
-  }
-
-  private quietHoursVisible(): boolean {
-    return this.proactiveSearchVisible() && this.model().quietHoursEnabled;
-  }
-
   readonly instances = signal<InstanceState[]>([]);
+
+  readonly instancesVisible = computed(() => this.proactiveSearchVisible() && this.instances().length > 0);
 
   readonly strategyDescription = computed(() => STRATEGY_DESCRIPTIONS[this.model().selectionStrategy] ?? '');
 
   readonly instanceError = computed(() => {
-    if (this.model().proactiveSearchEnabled && this.instances().length > 0 && !this.instances().some(i => i.enabled)) {
+    if (this.instancesVisible() && !this.instances().some(i => i.enabled)) {
       return 'At least one instance must be enabled when proactive search is enabled';
     }
     return undefined;
@@ -194,12 +201,56 @@ export class SeekerComponent implements HasPendingChanges {
     this.seekerForm().invalid() || !!this.instanceError() || this.hasUncommittedInputs()
   );
 
-  private readonly snapshotSource = computed(() => ({ settings: this.model(), instances: this.instances() }));
+  private readonly snapshotSource = computed<SeekerSnapshot>(() => ({ settings: this.model(), instances: this.instances() }));
   private readonly dirtyTracker = createDirtyTracker(this.snapshotSource, ({ settings, instances }) => ({
     ...settings,
     instances: [...instances].sort((a, b) => a.arrInstanceId.localeCompare(b.arrInstanceId)),
   }));
   readonly dirty = this.dirtyTracker.dirty;
+
+  private readonly hiddenFieldRules: HiddenFieldRule<SeekerSnapshot>[] = [
+    {
+      isVisible: () => this.proactiveSearchVisible(),
+      isValid: (snapshot) => isNumberInRange(snapshot.settings.postReleaseGraceHours, 0, 72),
+      restore: (snapshot, saved) => ({
+        ...snapshot,
+        settings: { ...snapshot.settings, postReleaseGraceHours: saved.settings.postReleaseGraceHours },
+      }),
+    },
+    {
+      isVisible: () => this.quietHoursVisible(),
+      isValid: (snapshot) => snapshot.settings.quietHoursStart !== '',
+      restore: (snapshot, saved) => ({
+        ...snapshot,
+        settings: { ...snapshot.settings, quietHoursStart: saved.settings.quietHoursStart },
+      }),
+    },
+    {
+      isVisible: () => this.quietHoursVisible(),
+      isValid: (snapshot) => snapshot.settings.quietHoursEnd !== ''
+        && snapshot.settings.quietHoursEnd !== snapshot.settings.quietHoursStart,
+      restore: (snapshot, saved) => ({
+        ...snapshot,
+        settings: { ...snapshot.settings, quietHoursEnd: saved.settings.quietHoursEnd },
+      }),
+    },
+    {
+      isVisible: () => this.instancesVisible(),
+      isValid: (snapshot) => !snapshot.settings.proactiveSearchEnabled
+        || snapshot.instances.length === 0
+        || snapshot.instances.some((instance) => instance.enabled),
+      restore: (snapshot, saved) => {
+        const savedEnabled = new Map(saved.instances.map((instance) => [instance.arrInstanceId, instance.enabled]));
+        return {
+          ...snapshot,
+          instances: snapshot.instances.map((instance) => ({
+            ...instance,
+            enabled: savedEnabled.get(instance.arrInstanceId) ?? instance.enabled,
+          })),
+        };
+      },
+    },
+  ];
 
   constructor() {
     effect(() => {
@@ -323,7 +374,13 @@ export class SeekerComponent implements HasPendingChanges {
   readonly getInstanceTypeSeverity = instanceTypeSeverity;
 
   save(): void {
-    const m = this.model();
+    const current = this.snapshotSource();
+    const restored = restoreHiddenFields(current, this.dirtyTracker.lastSaved(), this.hiddenFieldRules);
+    if (restored !== current) {
+      this.model.set(restored.settings);
+      this.instances.set(restored.instances);
+    }
+    const m = restored.settings;
     const searchInterval = m.searchInterval ?? 2;
     const postReleaseGraceHours = m.postReleaseGraceHours ?? 6;
     const savedModel: SeekerFormModel = { ...m, searchInterval, postReleaseGraceHours };
@@ -337,7 +394,7 @@ export class SeekerComponent implements HasPendingChanges {
       quietHoursEnabled: m.quietHoursEnabled,
       quietHoursStart: m.quietHoursStart || '23:00',
       quietHoursEnd: m.quietHoursEnd || '07:00',
-      instances: this.instances().map(i => ({
+      instances: restored.instances.map(i => ({
         arrInstanceId: i.arrInstanceId,
         enabled: i.enabled,
         skipTags: i.skipTags,
@@ -356,8 +413,7 @@ export class SeekerComponent implements HasPendingChanges {
       })),
     };
 
-    const snapshot = this.snapshotSource();
-    const savedSnapshot = { settings: savedModel, instances: snapshot.instances };
+    const savedSnapshot = { settings: savedModel, instances: restored.instances };
     this.saving.set(true);
     this.api.updateConfig(config).subscribe({
       next: () => {
