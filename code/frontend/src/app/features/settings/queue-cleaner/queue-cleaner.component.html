@@ -257,7 +257,9 @@
           </div>
           <div class="rule-card__details">
             <span>Max Strikes: {{ rule.maxStrikes }}</span>
-            <span>Min Speed: {{ rule.minSpeed }}</span>
+            @if (rule.minSpeed) {
+              <span>Min Speed: {{ rule.minSpeed }}</span>
+            }
             @if (rule.maxTimeHours > 0) {
               <span>Max Time: {{ rule.maxTimeHours }}h</span>
             }

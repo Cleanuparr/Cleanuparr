@@ -128,7 +128,13 @@ describe('SearchesTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { summary?: SearchStatsSummary; summaryLoadFails?: boolean; eventsLoadFails?: boolean } = {}): Harness {
+  function setup(options: {
+    summary?: SearchStatsSummary;
+    summaryLoadFails?: boolean;
+    eventsLoadFails?: boolean;
+    failLoad?: () => boolean;
+    failSummary?: () => boolean;
+  } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: SearchEventsQuery[] = [];
     const toastErrorSpy = vi.fn();
@@ -144,14 +150,14 @@ describe('SearchesTabComponent', () => {
           useValue: {
             getSummary: () => {
               summaryCalls++;
-              if (options.summaryLoadFails) {
+              if (options.summaryLoadFails || options.failSummary?.()) {
                 return throwError(() => new ApiError('summary unavailable'));
               }
               return of(options.summary ?? SUMMARY);
             },
             getEvents: (query: SearchEventsQuery) => {
               queries.push(query);
-              if (options.eventsLoadFails) {
+              if (options.eventsLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('events unavailable'));
               }
               return of(EVENTS);
@@ -539,6 +545,82 @@ describe('SearchesTabComponent', () => {
     expect(fixture.nativeElement).toBeDefined();
   });
 
+  it('keeps the summary bar hidden when loading search stats fails', () => {
+    const { fixture } = setup({ summaryLoadFails: true });
+
+    expect(fixture.nativeElement.querySelector('.stats-bar')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Total Searches');
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the paginator', () => {
+    const { fixture } = setup({ eventsLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load searches');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No search events');
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the search events and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, queries } = setup({ failLoad: () => fail });
+    const before = queries.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(queries.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('reloads the failed summary when Retry recovers the search page', () => {
+    let fail = true;
+    const { fixture, component, summaryCalls } = setup({
+      failLoad: () => fail,
+      failSummary: () => fail,
+    });
+
+    expect(summaryCalls()).toBe(1);
+    expect(component.summary()).toBeNull();
+    expect(component.instanceOptions()).toEqual([{ label: 'All Instances', value: '' }]);
+    expect(fixture.nativeElement.textContent).toContain('Could not load searches');
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(2);
+    expect(component.summary()).toEqual(SUMMARY);
+    expect(fixture.nativeElement.querySelector('.stats-bar')).not.toBeNull();
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Beta', value: 'sonarr-beta' },
+      { label: 'Zulu', value: 'radarr-zulu' },
+      { label: 'Alpha', value: 'radarr-alpha' },
+    ]);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('keeps the loaded summary without refetching it when Retry reloads the events', () => {
+    let fail = true;
+    const { fixture, summaryCalls } = setup({ failLoad: () => fail });
+    const summaryBefore = summaryCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(summaryBefore);
+  });
+
   it('toasts the error message when loading search events fails', () => {
     const { fixture, toastError } = setup({ eventsLoadFails: true });
 
@@ -570,6 +652,23 @@ describe('SearchesTabComponent', () => {
     fixture.detectChanges();
 
     expect(queries.length).toBe(initialQueryCount);
+  });
+
+  it('shows the empty state with a no active cycle description when the instance has no current cycle', () => {
+    const { fixture, component } = setup();
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-alpha');
+    component.updateDraft('cycleFilter', 'current');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    const emptyState: HTMLElement = fixture.nativeElement.querySelector('app-empty-state');
+    expect(emptyState).not.toBeNull();
+    expect(emptyState.querySelector('.empty-state__heading')?.textContent?.trim()).toBe('No search events');
+    expect(emptyState.querySelector('.empty-state__description')?.textContent?.trim()).toBe(
+      'This instance has no active cycle.',
+    );
   });
 
   it('does not request events when current cycle filter is applied but summary load fails', () => {
@@ -731,6 +830,37 @@ describe('SearchesTabComponent', () => {
     fixture.detectChanges();
 
     expect(renderedChips(fixture)).toEqual([{ name: 'Status', value: 'Completed' }]);
+  });
+
+  it('shows the load error with Retry when the summary fails and the current cycle filter needs it', () => {
+    let fail = true;
+    const { fixture, component, queries, summaryCalls } = setup({ failSummary: () => fail });
+
+    component.openFilters();
+    component.updateDraft('instanceId', 'sonarr-beta');
+    component.updateDraft('cycleFilter', 'current');
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load searches');
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    expect(retry.textContent?.trim()).toBe('Retry');
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(summaryCalls()).toBe(2);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(queries[queries.length - 1].cycleId).toBe('cycle-aaaaaaaa-1111');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
+  });
+
+  it('keeps the events list visible when the summary fails and no current cycle filter needs it', () => {
+    const { fixture } = setup({ summaryLoadFails: true });
+
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load searches');
+    expect(fixture.nativeElement.textContent).toContain('The Show S01E01');
   });
 
   describe('reset cycle', () => {

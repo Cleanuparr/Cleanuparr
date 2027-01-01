@@ -78,6 +78,17 @@
     </div>
   }
 
+  @if (loadError()) {
+    <app-empty-state
+      icon="tablerPlugConnectedX"
+      heading="Could not load events"
+      description="The server returned an error. Check the connection and try again."
+    >
+      <app-button variant="primary" size="sm" (clicked)="retry()">
+        Retry
+      </app-button>
+    </app-empty-state>
+  } @else {
   <!-- Events Count -->
   <div class="event-count">
     <app-animated-counter [value]="totalRecords()" [duration]="400" /> events
@@ -187,11 +198,21 @@
           }
         </div>
       } @empty {
-        <app-empty-state
-          icon="tablerBell"
-          heading="No events"
-          description="No events match your current filters."
-        />
+        @if (loaded()) {
+          @if (hasFilters() || totalRecords() > 0) {
+            <app-empty-state
+              icon="tablerBell"
+              heading="No events"
+              description="No events match your current filters."
+            />
+          } @else {
+            <app-empty-state
+              icon="tablerBell"
+              heading="No events yet"
+              description="Events show up here once a job does something."
+            />
+          }
+        }
       }
     </div>
   </app-card>
@@ -205,5 +226,6 @@
       (pageChange)="onPageChange($event)"
       (pageSizeChange)="onPageSizeChange($event)"
     />
+  }
   }
 </div>

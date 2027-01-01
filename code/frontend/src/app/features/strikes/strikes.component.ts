@@ -87,6 +87,11 @@ export class StrikesComponent implements OnInit, OnDestroy {
 
   readonly items = computed(() => this.strikesResource.hasValue() ? this.strikesResource.value().items : []);
   readonly totalRecords = computed(() => this.strikesResource.hasValue() ? this.strikesResource.value().totalCount : 0);
+  readonly loadError = computed(() => !!this.strikesResource.error());
+  readonly loaded = computed(() => {
+    const status = this.strikesResource.status();
+    return status === 'resolved' || status === 'reloading';
+  });
   readonly typeOptions = computed<SelectOption[]>(() => [
     { label: 'All Types', value: '' },
     ...(this.strikeTypesResource.hasValue() ? this.strikeTypesResource.value() : []).map((t) => ({ label: this.formatStrikeType(t), value: t })),
@@ -150,6 +155,15 @@ export class StrikesComponent implements OnInit, OnDestroy {
 
   refresh(): void {
     this.strikesResource.reload();
+  }
+
+  retry(): void {
+    if (this.strikesResource.error()) {
+      this.strikesResource.reload();
+    }
+    if (this.strikeTypesResource.error()) {
+      this.strikeTypesResource.reload();
+    }
   }
 
   // Helpers

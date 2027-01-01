@@ -196,6 +196,17 @@
 />
 
 <!-- Events List -->
+@if (loadError()) {
+  <app-empty-state
+    icon="tablerPlugConnectedX"
+    heading="Could not load searches"
+    description="The server returned an error. Check the connection and try again."
+  >
+    <app-button variant="primary" size="sm" (clicked)="retry()">
+      Retry
+    </app-button>
+  </app-empty-state>
+} @else {
 <app-card [noPadding]="true">
   <div class="list">
     @for (event of events(); track event.id) {
@@ -242,11 +253,13 @@
         }
       </div>
     } @empty {
-      <app-empty-state
-        icon="tablerSearch"
-        heading="No search events"
-        description="Search events will appear here once the Seeker runs."
-      />
+      @if (loaded() || noActiveCycle()) {
+        <app-empty-state
+          icon="tablerSearch"
+          heading="No search events"
+          [description]="noActiveCycle() ? 'This instance has no active cycle.' : 'Search events will appear here once the Seeker runs.'"
+        />
+      }
     }
   </div>
 </app-card>
@@ -259,6 +272,7 @@
     (pageChange)="onEventsPageChange($event)"
     (pageSizeChange)="onPageSizeChange($event)"
   />
+}
 }
 
 <!-- Filter drawer -->

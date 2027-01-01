@@ -136,6 +136,11 @@ export class QualityTabComponent {
 
   readonly items = computed(() => this.scoresResource.hasValue() ? this.scoresResource.value().items : []);
   readonly totalRecords = computed(() => this.scoresResource.hasValue() ? this.scoresResource.value().totalCount : 0);
+  readonly loadError = computed(() => !!this.scoresResource.error());
+  readonly loaded = computed(() => {
+    const status = this.scoresResource.status();
+    return status === 'resolved' || status === 'reloading';
+  });
   readonly stats = computed(() => this.statsResource.hasValue() ? this.statsResource.value() : null);
   readonly instances = computed(() => this.instancesResource.hasValue() ? this.instancesResource.value().instances : []);
   readonly instanceOptions = computed<SelectOption[]>(() => [
@@ -320,6 +325,18 @@ export class QualityTabComponent {
   refresh(): void {
     this.scoresResource.reload();
     this.statsResource.reload();
+  }
+
+  retry(): void {
+    if (this.scoresResource.error()) {
+      this.scoresResource.reload();
+    }
+    if (this.statsResource.error()) {
+      this.statsResource.reload();
+    }
+    if (this.instancesResource.error()) {
+      this.instancesResource.reload();
+    }
   }
 
   toggleExpand(item: CfScoreEntry): void {

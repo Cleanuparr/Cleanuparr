@@ -22,7 +22,7 @@ class HostComponent {
   template: `<app-chip-input [formField]="form.tags" />`,
 })
 class FormHostComponent {
-  readonly model = signal({ tags: [] as string[] });
+  readonly model = signal({ tags: ['alpha', 'beta'] as string[] });
   readonly form = form(this.model);
 }
 
@@ -76,6 +76,34 @@ describe('ChipInputComponent', () => {
     input.dispatchEvent(new FocusEvent('blur'));
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.form.tags().touched()).toBe(true);
+  });
+
+  it('marks its form field touched when a chip is removed', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const remove = fixture.nativeElement.querySelector('.chip__remove') as HTMLButtonElement;
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(false);
+
+    remove.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.chip')).toHaveLength(1);
+  });
+
+  it('marks its form field touched when Backspace removes the last chip', () => {
+    const fixture = TestBed.createComponent(FormHostComponent);
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+
+    expect(fixture.componentInstance.form.tags().touched()).toBe(false);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.chip')).toHaveLength(1);
     expect(fixture.componentInstance.form.tags().touched()).toBe(true);
   });
 });

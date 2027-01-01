@@ -1,7 +1,7 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import {
   CfScoreApi, CutoffFilter, MonitoredFilter, CfScoresSortBy, SortDirection,
 } from '@core/api/cf-score.api';
@@ -87,6 +87,8 @@ interface Harness {
   lastQuery: () => CfScoresQuery;
   historyCalls: [string, number, number][];
   toastError: ReturnType<typeof vi.fn>;
+  statsCalls: () => number;
+  instancesCalls: () => number;
 }
 
 describe('QualityTabComponent', () => {
@@ -95,11 +97,23 @@ describe('QualityTabComponent', () => {
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
-  function setup(options: { historyFails?: boolean; scoresLoadFails?: boolean; statsLoadFails?: boolean; instancesLoadFails?: boolean } = {}): Harness {
+  function setup(options: {
+    historyFails?: boolean;
+    scoresLoadFails?: boolean;
+    statsLoadFails?: boolean;
+    instancesLoadFails?: boolean;
+    failLoad?: () => boolean;
+    failStats?: () => boolean;
+    failInstances?: () => boolean;
+    getScoresResponse?: (call: number) => Observable<CfScoreEntriesResponse>;
+  } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
     const historyCalls: [string, number, number][] = [];
     const toastErrorSpy = vi.fn();
+    let statsCalls = 0;
+    let instancesCalls = 0;
+    let scoresCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -107,20 +121,26 @@ describe('QualityTabComponent', () => {
           provide: CfScoreApi,
           useValue: {
             getStats: () => {
-              if (options.statsLoadFails) {
+              statsCalls++;
+              if (options.statsLoadFails || options.failStats?.()) {
                 return throwError(() => new ApiError('stats unavailable'));
               }
               return of(STATS);
             },
             getInstances: () => {
-              if (options.instancesLoadFails) {
+              instancesCalls++;
+              if (options.instancesLoadFails || options.failInstances?.()) {
                 return throwError(() => new ApiError('instances unavailable'));
               }
               return of({ instances: INSTANCES });
             },
             getScores: (query: CfScoresQuery) => {
               queries.push(query);
-              if (options.scoresLoadFails) {
+              scoresCalls++;
+              if (options.getScoresResponse) {
+                return options.getScoresResponse(scoresCalls);
+              }
+              if (options.scoresLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('scores unavailable'));
               }
               return of(SCORES);
@@ -155,6 +175,8 @@ describe('QualityTabComponent', () => {
       lastQuery: () => queries[queries.length - 1],
       historyCalls,
       toastError: toastErrorSpy,
+      statsCalls: () => statsCalls,
+      instancesCalls: () => instancesCalls,
     };
   }
 
@@ -377,6 +399,101 @@ describe('QualityTabComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith('Failed to load score history');
+  });
+
+  it('keeps the stats bar hidden when loading CF score stats fails', () => {
+    const { fixture } = setup({ statsLoadFails: true });
+
+    expect(fixture.nativeElement.querySelector('.stats-bar')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Tracked');
+  });
+
+  it('shows the empty state when no scores have been tracked', () => {
+    const { fixture } = setup({
+      getScoresResponse: () => of({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 }),
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('No scores tracked');
+    expect(fixture.nativeElement.textContent).toContain("Enable 'Use Custom Format Score' in Seeker settings to start tracking.");
+  });
+
+  it('shows no empty state while the score list is still loading', () => {
+    const pending = new Subject<CfScoreEntriesResponse>();
+    const { fixture } = setup({ getScoresResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No scores tracked');
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the paginator', () => {
+    const { fixture } = setup({ scoresLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load quality scores');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No scores tracked');
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the quality scores and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, queries } = setup({ failLoad: () => fail });
+    const before = queries.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(queries.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load quality scores');
+    expect(fixture.nativeElement.textContent).toContain('The Show');
+  });
+
+  it('reloads the failed stats and instances when Retry recovers the page', () => {
+    let fail = true;
+    const { fixture, component, statsCalls, instancesCalls } = setup({
+      failLoad: () => fail,
+      failStats: () => fail,
+      failInstances: () => fail,
+    });
+
+    expect(statsCalls()).toBe(1);
+    expect(instancesCalls()).toBe(1);
+    expect(component.stats()).toBeNull();
+    expect(component.instanceOptions()).toEqual([{ label: 'All Instances', value: '' }]);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(statsCalls()).toBe(2);
+    expect(instancesCalls()).toBe(2);
+    expect(component.stats()).toEqual(STATS);
+    expect(fixture.nativeElement.querySelector('.stats-bar')).not.toBeNull();
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Sonarr Main (Sonarr)', value: 'sonarr-1' },
+      { label: 'Radarr Main (Radarr)', value: 'radarr-1' },
+      { label: 'Readarr Main (Readarr)', value: 'readarr-1' },
+    ]);
+  });
+
+  it('keeps loaded stats and instances without refetching them when Retry reloads the scores', () => {
+    let fail = true;
+    const { fixture, statsCalls, instancesCalls } = setup({ failLoad: () => fail });
+    const statsBefore = statsCalls();
+    const instancesBefore = instancesCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(statsCalls()).toBe(statsBefore);
+    expect(instancesCalls()).toBe(instancesBefore);
   });
 
   it('toasts the error message when loading CF scores fails', () => {

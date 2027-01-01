@@ -2,7 +2,7 @@ vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.st
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { EventsApi } from '@core/api/events.api';
 import { ToastService } from '@core/services/toast.service';
 import { AppEvent, EventFilter, EventTypeTimelineResponse } from '@core/models/event.models';
@@ -48,6 +48,8 @@ interface Harness {
   filters: EventFilter[];
   toastError: ReturnType<typeof vi.fn>;
   toastSuccess: ReturnType<typeof vi.fn>;
+  severitiesCalls: () => number;
+  typeCalls: () => number;
 }
 
 describe('EventsComponent', () => {
@@ -66,7 +68,18 @@ describe('EventsComponent', () => {
     });
   }
 
-  function setup(options: { storedPageSize?: string; totalCount?: number; eventsLoadFails?: boolean; severitiesLoadFails?: boolean; typesLoadFails?: boolean; events?: AppEvent[] } = {}): Harness {
+  function setup(options: {
+    storedPageSize?: string;
+    totalCount?: number;
+    eventsLoadFails?: boolean;
+    failLoad?: () => boolean;
+    severitiesLoadFails?: boolean;
+    typesLoadFails?: boolean;
+    failSeverities?: () => boolean;
+    failTypes?: () => boolean;
+    events?: AppEvent[];
+    getEventsResponse?: (call: number) => Observable<PaginatedResult<AppEvent>>;
+  } = {}): Harness {
     localStorage.clear();
     if (options.storedPageSize !== undefined) {
       localStorage.setItem(PAGE_SIZE_KEY, options.storedPageSize);
@@ -77,6 +90,9 @@ describe('EventsComponent', () => {
     const filters: EventFilter[] = [];
     const toastErrorSpy = vi.fn();
     const toastSuccessSpy = vi.fn();
+    let severitiesCalls = 0;
+    let typeCalls = 0;
+    let eventsCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -86,7 +102,11 @@ describe('EventsComponent', () => {
           useValue: {
             getEvents: (filter: EventFilter) => {
               filters.push(filter);
-              if (options.eventsLoadFails) {
+              eventsCalls++;
+              if (options.getEventsResponse) {
+                return options.getEventsResponse(eventsCalls);
+              }
+              if (options.eventsLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('failed to fetch events'));
               }
               return of({
@@ -97,8 +117,20 @@ describe('EventsComponent', () => {
                 totalPages: 1,
               } as PaginatedResult<AppEvent>);
             },
-            getSeverities: () => (options.severitiesLoadFails ? throwError(() => new ApiError('severities error')) : of(['Information', 'Warning', 'Error'])),
-            getEventTypes: () => (options.typesLoadFails ? throwError(() => new ApiError('types error')) : of(['StalledStrike', 'QueueItemDeleted'])),
+            getSeverities: () => {
+              severitiesCalls++;
+              if (options.severitiesLoadFails || options.failSeverities?.()) {
+                return throwError(() => new ApiError('severities error'));
+              }
+              return of(['Information', 'Warning', 'Error']);
+            },
+            getEventTypes: () => {
+              typeCalls++;
+              if (options.typesLoadFails || options.failTypes?.()) {
+                return throwError(() => new ApiError('types error'));
+              }
+              return of(['StalledStrike', 'QueueItemDeleted']);
+            },
             getEventTypeTimeline: () => of(EMPTY_TIMELINE),
           },
         },
@@ -111,7 +143,14 @@ describe('EventsComponent', () => {
 
     const fixture = TestBed.createComponent(EventsComponent);
     fixture.detectChanges();
-    return { fixture, filters, toastError: toastErrorSpy, toastSuccess: toastSuccessSpy };
+    return {
+      fixture,
+      filters,
+      toastError: toastErrorSpy,
+      toastSuccess: toastSuccessSpy,
+      severitiesCalls: () => severitiesCalls,
+      typeCalls: () => typeCalls,
+    };
   }
 
   function lastFilter(filters: EventFilter[]): EventFilter {
@@ -523,5 +562,179 @@ describe('EventsComponent', () => {
     expect(component.fromDate()).toBe('');
     expect(component.currentPage()).toBe(1);
     expect(lastFilter(filters).fromDate).toBeDefined();
+  });
+
+  it('shows a load error state with Retry instead of the empty state and hides the count and paginator', () => {
+    const { fixture } = setup({ eventsLoadFails: true });
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.textContent).toContain('Could not load events');
+    expect(element.textContent).toContain('The server returned an error. Check the connection and try again.');
+    expect(element.querySelector('app-empty-state button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No events match your current filters.');
+    expect(element.textContent).not.toContain('No events yet');
+    expect(element.querySelector('.event-count')).toBeNull();
+    expect(element.querySelector('app-paginator')).toBeNull();
+  });
+
+  it('reloads the events and clears the error when Retry is clicked', () => {
+    let fail = true;
+    const { fixture, filters } = setup({ failLoad: () => fail });
+    const before = filters.length;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(filters.length).toBe(before + 1);
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load events');
+    expect(fixture.nativeElement.textContent).toContain('Download stalled');
+    expect(fixture.nativeElement.querySelector('.event-count')).not.toBeNull();
+  });
+
+  it('reloads the failed severity and event type options when Retry recovers the page', () => {
+    let fail = true;
+    const { fixture, severitiesCalls, typeCalls } = setup({
+      failLoad: () => fail,
+      failSeverities: () => fail,
+      failTypes: () => fail,
+    });
+
+    expect(severitiesCalls()).toBe(1);
+    expect(typeCalls()).toBe(1);
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(severitiesCalls()).toBe(2);
+    expect(typeCalls()).toBe(2);
+    expect(fixture.componentInstance.severityOptions()).toEqual([
+      { label: 'All Severities', value: '' },
+      { label: 'Information', value: 'Information' },
+      { label: 'Warning', value: 'Warning' },
+      { label: 'Error', value: 'Error' },
+    ]);
+    expect(fixture.componentInstance.typeOptions()).toEqual([
+      { label: 'All Types', value: '' },
+      { label: 'Stalled Strike', value: 'StalledStrike' },
+      { label: 'Queue Item Deleted', value: 'QueueItemDeleted' },
+    ]);
+  });
+
+  it('keeps loaded severity and event type options without refetching them when Retry reloads the events', () => {
+    let fail = true;
+    const { fixture, severitiesCalls, typeCalls } = setup({ failLoad: () => fail });
+    const severitiesBefore = severitiesCalls();
+    const typesBefore = typeCalls();
+
+    fail = false;
+    const retry = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(severitiesCalls()).toBe(severitiesBefore);
+    expect(typeCalls()).toBe(typesBefore);
+  });
+
+  it('shows the error state instead of the empty state when a poll fails after a successful load', () => {
+    vi.useFakeTimers();
+    let fail = false;
+    const { fixture } = setup({ failLoad: () => fail });
+
+    expect(fixture.nativeElement.textContent).toContain('Download stalled');
+
+    fail = true;
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load events');
+    expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
+    expect(fixture.nativeElement.querySelector('.event-count')).toBeNull();
+  });
+
+  it('shows no empty state while the first load is still pending', () => {
+    const pending = new Subject<PaginatedResult<AppEvent>>();
+    const { fixture } = setup({ getEventsResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
+  });
+
+  it('shows the unfiltered empty state when no filters are set', () => {
+    const { fixture } = setup({ events: [] });
+
+    expect(fixture.nativeElement.textContent).toContain('No events yet');
+    expect(fixture.nativeElement.textContent).toContain('Events show up here once a job does something.');
+    expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
+  });
+
+  const FILTER_CASES: { name: string; apply: (component: EventsComponent) => void }[] = [
+    { name: 'severity', apply: (c) => c.selectedSeverity.set('Error') },
+    { name: 'type', apply: (c) => c.selectedType.set('QueueItemDeleted') },
+    { name: 'time range', apply: (c) => c.timeRange.set('24') },
+    { name: 'from date', apply: (c) => c.fromDate.set('2026-07-01T00:00') },
+    { name: 'to date', apply: (c) => c.toDate.set('2026-07-31T00:00') },
+    { name: 'search', apply: (c) => c.searchQuery.set('stalled') },
+    { name: 'job run', apply: (c) => c.filterByJobRunId('run-a') },
+  ];
+
+  it.each(FILTER_CASES)('keeps the filtered empty state when the $name filter is set', ({ apply }) => {
+    const { fixture } = setup({ events: [] });
+    const component: EventsComponent = fixture.componentInstance;
+    expect(fixture.nativeElement.textContent).toContain('No events yet');
+
+    apply(component);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
+  });
+
+  it('returns to the unfiltered empty state once the filter is cleared', () => {
+    const { fixture } = setup({ events: [] });
+    const component: EventsComponent = fixture.componentInstance;
+
+    component.selectedSeverity.set('Error');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+
+    component.selectedSeverity.set('');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No events yet');
+  });
+
+  it('does not count a custom range without dates as an active filter', () => {
+    const { fixture } = setup({ events: [] });
+    const component: EventsComponent = fixture.componentInstance;
+
+    component.timeRange.set('custom');
+    fixture.detectChanges();
+
+    expect(component.hasFilters()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('No events yet');
+    expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
+
+    component.fromDate.set('2026-07-01T00:00');
+    fixture.detectChanges();
+
+    expect(component.hasFilters()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+  });
+
+  it('shows the filtered empty state when the current page no longer exists', () => {
+    const { fixture } = setup({ events: [], totalCount: 50 });
+    const component: EventsComponent = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.empty-state__heading').textContent.trim()).toBe('No events');
+    expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
   });
 });

@@ -170,7 +170,7 @@
             }
 
             @if (isUnlinkedCapableClient()) {
-            <app-accordion header="Unlinked Downloads" subtitle="Clean up orphaned downloads" [(expanded)]="unlinkedExpanded">
+            <app-accordion header="Unlinked Downloads" subtitle="Handle downloads with no hardlinks" [(expanded)]="unlinkedExpanded">
               <div class="form-stack">
                 <app-toggle label="Enabled" [formField]="unlinkedForm.enabled"
                   hint="Enable management of downloads that have no hardlinks"
