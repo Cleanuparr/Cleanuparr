@@ -128,6 +128,8 @@ test.describe('Account Settings UI', () => {
         expect(response.ok()).toBe(true);
         await response.finished();
       }
+      // Two frames give Angular time to render the reloaded data.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       await expect(card.getByText('Active', { exact: true })).toBeVisible();
       expect(await card.locator('.recovery-code').allTextContents()).toEqual(codes);
       await expect(textInput(oidc, 'Provider Name')).toHaveValue('Unsaved provider');
