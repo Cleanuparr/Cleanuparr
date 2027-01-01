@@ -1,14 +1,17 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
+import { QueueRuleContentType, TorrentPrivacyType } from '@shared/models/enums';
+import { StallRule } from '@shared/models/queue-rule.model';
 import { StallRuleModalComponent } from './stall-rule-modal.component';
 
 @Component({
   imports: [StallRuleModalComponent],
-  template: `<app-stall-rule-modal [rule]="null" [(visible)]="visible" (saved)="savedCount = savedCount + 1" />`,
+  template: `<app-stall-rule-modal [rule]="rule()" [(visible)]="visible" (saved)="savedCount = savedCount + 1" />`,
 })
 class HostComponent {
   readonly visible = signal(true);
+  readonly rule = signal<StallRule | null>(null);
   savedCount = 0;
 }
 
@@ -34,6 +37,34 @@ describe('StallRuleModalComponent', () => {
     return wrapper.querySelector('.number-field')!;
   }
 
+  function open(fixture: ComponentFixture<HostComponent>, id: string, minimumProgress = ''): void {
+    fixture.componentInstance.visible.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.rule.set({
+      id, name: `Rule ${id}`, enabled: true, maxStrikes: 3,
+      privacyType: TorrentPrivacyType.Both, contentType: QueueRuleContentType.All,
+      minCompletionPercentage: 0, maxCompletionPercentage: 100,
+      deletePrivateTorrentsFromClient: false, changeCategory: false,
+      resetStrikesOnProgress: true, minimumProgress,
+    });
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+  }
+
+  function sizeField(fixture: ComponentFixture<HostComponent>): HTMLElement {
+    return Array.from(fixture.nativeElement.querySelectorAll('app-size-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Minimum Progress'))!;
+  }
+
+  function sizeUnit(fixture: ComponentFixture<HostComponent>, label: string): HTMLButtonElement {
+    return Array.from(sizeField(fixture).querySelectorAll('button'))
+      .find((el) => el.textContent!.trim() === label)!;
+  }
+
+  function activeUnit(fixture: ComponentFixture<HostComponent>): string {
+    return sizeField(fixture).querySelector('.size-unit-btn--active')!.textContent!.trim();
+  }
+
   it('does not save an invalid rule', () => {
     const { fixture, host, modal } = setup();
 
@@ -57,5 +88,27 @@ describe('StallRuleModalComponent', () => {
 
     expect(modal.completionError()).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.number-error')).not.toBeNull();
+  });
+
+  it('starts with the default unit when another rule is opened', () => {
+    const { fixture } = setup();
+    open(fixture, '1');
+    sizeUnit(fixture, 'MB').click();
+    fixture.detectChanges();
+    expect(activeUnit(fixture)).toBe('MB');
+
+    open(fixture, '2');
+
+    expect(activeUnit(fixture)).toBe('KB');
+  });
+
+  it('starts with the default unit when the rule opened before had a value', () => {
+    const { fixture } = setup();
+    open(fixture, '1', '5MB');
+    expect(activeUnit(fixture)).toBe('MB');
+
+    open(fixture, '2');
+
+    expect(activeUnit(fixture)).toBe('KB');
   });
 });
