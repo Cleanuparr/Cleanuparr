@@ -1,10 +1,14 @@
-import { signal, WritableSignal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, CanActivateFn, provideRouter, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { firstValueFrom, isObservable, Observable } from 'rxjs';
-import { AuthService } from './auth.service';
+import { ActivatedRouteSnapshot, CanActivateFn, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { firstValueFrom, isObservable, Observable, of } from 'rxjs';
+import { ACCESS_TOKEN_KEY, AuthService, REFRESH_TOKEN_KEY } from './auth.service';
 import { ROUTES } from '@shared/routes';
 import { authGuard, loginGuard, setupIncompleteGuard } from './auth.guard';
+
+@Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+class EmptyComponent {}
 
 describe('auth guards', () => {
   interface AuthStub {
@@ -97,6 +101,82 @@ describe('auth guards', () => {
       setup({ authenticated: false });
 
       expect(invoke(loginGuard)).toBe(true);
+    });
+  });
+
+  describe('logging out from a page with unsaved changes', () => {
+    async function openPage(mayLeave: boolean) {
+      const askToLeave = vi.fn(() => mayLeave);
+      const posts: string[] = [];
+      const http = {
+        get: () => of({ setupCompleted: true, plexLinked: false }),
+        post: (url: string) => {
+          posts.push(url);
+          return of({});
+        },
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'settings', component: EmptyComponent, canDeactivate: [askToLeave] },
+            { path: 'auth/login', component: EmptyComponent, canActivate: [loginGuard] },
+            { path: 'dashboard', component: EmptyComponent },
+          ]),
+          { provide: HttpClient, useValue: http },
+        ],
+      });
+      const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
+      localStorage.setItem(ACCESS_TOKEN_KEY, `header.${payload}.signature`);
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'stored-refresh');
+
+      const auth = TestBed.inject(AuthService);
+      auth.checkStatus().subscribe();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/settings');
+      const settled = async (): Promise<void> => {
+        await vi.waitFor(() => expect(router.currentNavigation()).toBeNull());
+      };
+      return { auth, router, posts, settled, askToLeave };
+    }
+
+    afterEach(() => {
+      TestBed.inject(AuthService).endSession();
+      localStorage.clear();
+    });
+
+    it('keeps the session when the user stays', async () => {
+      const { auth, router, posts, settled, askToLeave } = await openPage(false);
+
+      auth.requestLogout();
+      await settled();
+
+      expect(askToLeave).toHaveBeenCalledOnce();
+      expect(router.url).toBe('/settings');
+      expect(auth.isAuthenticated()).toBe(true);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('stored-refresh');
+      expect(posts).not.toContain('/api/auth/logout');
+    });
+
+    it('ends the session when the user leaves', async () => {
+      const { auth, router, posts, settled, askToLeave } = await openPage(true);
+
+      auth.requestLogout();
+      await settled();
+
+      expect(askToLeave).toHaveBeenCalledOnce();
+      expect(router.url).toBe(ROUTES.login);
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+      expect(posts).toContain('/api/auth/logout');
+    });
+
+    it('sends a signed in user who opens the login page back to the dashboard', async () => {
+      const { auth, router } = await openPage(true);
+
+      await router.navigateByUrl(ROUTES.login);
+
+      expect(router.url).toBe(ROUTES.dashboard);
+      expect(auth.isAuthenticated()).toBe(true);
     });
   });
 
