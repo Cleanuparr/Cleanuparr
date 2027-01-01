@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { addChip, loginAndGotoSettings, selectOption } from '../helpers/ui';
+import { loginAndGetToken } from '../helpers/app-api';
+import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the Notifications provider modal (discriminated union over provider type).
 test.describe('Notifications UI', () => {
@@ -26,6 +28,54 @@ test.describe('Notifications UI', () => {
     await modal.locator('app-input').first().locator('input').fill('My Discord'); // Name
     await webhook.locator('input').fill('https://discord.com/api/webhooks/123/abc');
     await expect(save).toBeEnabled();
+  });
+
+  test('Notifiarr rejects an empty or non-numeric channel ID before Save and Test', async ({ page }) => {
+    const name = `E2E Notifiarr ${Date.now()}`;
+    try {
+      await loginAndGotoSettings(page, 'notifications');
+      const modal = await openProvider(page, 'Notifiarr');
+
+      await modal.locator('app-input').first().locator('input').fill(name);
+      await modal.locator('app-input').filter({ hasText: 'API Key' }).locator('input').fill('notifiarr-key-12345');
+
+      const channel = modal.locator('app-input').filter({ hasText: 'Channel ID' });
+      const channelInput = channel.locator('input');
+      const save = modal.getByRole('button', { name: 'Save' });
+      const testButton = modal.getByRole('button', { name: 'Test' });
+
+      await expect(save).toBeDisabled();
+      await expect(testButton).toBeDisabled();
+
+      await channelInput.fill('channel1');
+      await page.keyboard.press('Tab');
+      await expect(channel.locator('.input-error')).toHaveText('Channel ID must be a valid numeric ID');
+      await expect(save).toBeDisabled();
+      await expect(testButton).toBeDisabled();
+
+      await channelInput.fill('');
+      await channelInput.focus();
+      await page.keyboard.press('Tab');
+      await expect(channel.locator('.input-error')).toHaveText('Channel ID is required');
+
+      await channelInput.fill(' 123456789012345678 ');
+      await expect(channel.locator('.input-error')).toHaveCount(0);
+      await expect(save).toBeEnabled();
+      await expect(testButton).toBeEnabled();
+
+      await save.click();
+      await expect(modal).toBeHidden({ timeout: 10_000 });
+      await expect(page.getByText('Provider added')).toBeVisible({ timeout: 5_000 });
+    } finally {
+      const api = new CleanuparrApi({ token: await loginAndGetToken() });
+      const list = (await (await api.notifications.list()).json()) as {
+        providers: { id: string; name: string }[];
+      };
+      const created = list.providers.find((provider) => provider.name === name);
+      if (created) {
+        await api.notifications.delete(created.id);
+      }
+    }
   });
 
   test('Apprise mode switches between API and CLI fields', async ({ page }) => {

@@ -136,6 +136,14 @@ const EMAIL_ADDRESS_PATTERN = /^(?:[^@\s<>]+@[^@\s<>]+|[^<>]*<[^@\s<>]+@[^@\s<>]
 
 const WEBHOOK_HEADER_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+\s*:/;
 
+const ULONG_MAX = 18446744073709551615n;
+
+// Mirrors ulong.TryParse in NotifiarrConfig.Validate: digits with surrounding whitespace.
+function isValidNotifiarrChannelId(value: string): boolean {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) && BigInt(trimmed) <= ULONG_MAX;
+}
+
 const WEBHOOK_SAMPLE_PAYLOAD = JSON.stringify({
   eventType: 'queueItemDeleted',
   title: 'Deleting item from queue with reason: Stalled',
@@ -245,6 +253,19 @@ export class NotificationProviderModalComponent {
     validate(p.botToken, this.requiredError('botToken', 'Bot token is required'));
     validate(p.chatId, this.requiredError('chatId', 'Chat ID is required'));
     validate(p.apiKey, this.requiredError('apiKey', 'API key is required'));
+    validate(p.channelId, this.requiredError('channelId', 'Channel ID is required'));
+    validate(p.channelId, () => {
+      if (this.modalType() !== NotificationProviderType.Notifiarr) {
+        return undefined;
+      }
+      const channelId = this.modalModel().channelId;
+      if (!channelId.trim()) {
+        return undefined;
+      }
+      return isValidNotifiarrChannelId(channelId)
+        ? undefined
+        : { kind: 'pattern', message: 'Channel ID must be a valid numeric ID' };
+    });
     validate(p.appriseUrl, this.requiredError('appriseUrl', 'Server URL is required'));
     validate(p.appriseKey, this.requiredError('appriseKey', 'Config key is required'));
     validate(p.ntfyServerUrl, this.requiredError('ntfyServerUrl', 'Server URL is required'));

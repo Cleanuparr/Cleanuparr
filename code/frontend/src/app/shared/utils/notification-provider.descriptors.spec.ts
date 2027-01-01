@@ -298,8 +298,8 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
       });
     });
 
-    it('requires only apiKey', () => {
-      expect(descriptor.requiredFields(baseModel())).toEqual(['apiKey']);
+    it('requires apiKey and channelId', () => {
+      expect(descriptor.requiredFields(baseModel())).toEqual(['apiKey', 'channelId']);
     });
 
     it('sends includeImages false when the toggle is off', () => {

@@ -202,7 +202,7 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
       includeImages: m.includeImages,
       providerId,
     }),
-    requiredFields: () => ['apiKey'],
+    requiredFields: () => ['apiKey', 'channelId'],
   },
   [NotificationProviderType.Apprise]: {
     urlSegment: 'apprise',
