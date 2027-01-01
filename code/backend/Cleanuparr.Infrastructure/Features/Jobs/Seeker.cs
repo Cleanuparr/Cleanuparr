@@ -104,10 +104,13 @@ public sealed class Seeker : IHandler
 
         if (replacementItem is not null)
         {
-            await ProcessReplacementItemAsync(replacementItem, isDryRun, cancellationToken);
+            bool removed = await ProcessReplacementItemAsync(replacementItem, isDryRun, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             await _statusNotifier.NotifySearchStatsUpdatedAsync(cancellationToken);
-            return;
+            if (removed)
+            {
+                return;
+            }
         }
 
         // Missing items and quality upgrades
@@ -145,7 +148,7 @@ public sealed class Seeker : IHandler
         }
     }
 
-    private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)
+    private async Task<bool> ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)
     {
         ArrInstance? arrInstance = await _dataContext.ArrInstances
             .Include(a => a.ArrConfig)
@@ -160,7 +163,7 @@ public sealed class Seeker : IHandler
             _logger.LogWarning(
                 "Removed {Count} queued replacement searches: arr instance {InstanceId} {State}",
                 removedCount, item.ArrInstanceId, arrInstance is null ? "no longer exists" : "is disabled");
-            return;
+            return true;
         }
 
         ContextProvider.Set(nameof(InstanceType), arrInstance.ArrConfig.Type);
@@ -176,12 +179,25 @@ public sealed class Seeker : IHandler
             .Select(q => q.Id)
             .ToListAsync();
 
+        bool keepQueued = false;
+
         try
         {
             IArrClient arrClient = _arrClientFactory.GetClient(arrInstance.ArrConfig.Type, arrInstance.Version);
             SearchItem searchItem = BuildSearchItem(item);
 
-            long? commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
+            long? commandId;
+            try
+            {
+                commandId = await arrClient.SearchItemAsync(arrInstance, searchItem);
+            }
+            catch (Exception ex) when (ShouldKeepQueued(ex))
+            {
+                keepQueued = true;
+                _logger.LogWarning(ex, "Replacement search for '{Title}' on {InstanceName} failed, stays queued",
+                    item.Title, arrInstance.Name);
+                return false;
+            }
 
             Guid eventId = await _eventPublisher.PublishSearchTriggered(
                 item.Title, SeekerSearchType.Replacement, SeekerSearchReason.Replacement, isDryRun: isDryRun, isTracked: commandId.HasValue);
@@ -208,14 +224,44 @@ public sealed class Seeker : IHandler
         }
         finally
         {
+            DateTimeOffset movedAt = _timeProvider.GetUtcNow();
+
             foreach (Guid[] chunk in queueIds.Chunk(ChunkSize))
             {
                 List<Guid> chunkList = chunk.ToList();
-                await _eventsContext.SearchQueue
-                    .Where(q => chunkList.Contains(q.Id))
-                    .ExecuteDeleteAsync();
+
+                if (keepQueued)
+                {
+                    await _eventsContext.SearchQueue
+                        .Where(q => chunkList.Contains(q.Id))
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(q => q.CreatedAt, movedAt));
+                }
+                else
+                {
+                    await _eventsContext.SearchQueue
+                        .Where(q => chunkList.Contains(q.Id))
+                        .ExecuteDeleteAsync();
+                }
             }
         }
+
+        return true;
+    }
+
+    private static bool ShouldKeepQueued(Exception exception)
+    {
+        if (exception is not HttpRequestException httpException)
+        {
+            return exception is OperationCanceledException;
+        }
+
+        if (httpException.StatusCode is null)
+        {
+            return true;
+        }
+
+        int statusCode = (int)httpException.StatusCode.Value;
+        return statusCode >= 500 || statusCode is 408 or 429;
     }
 
     private static SearchItem BuildSearchItem(SearchQueueItem item)

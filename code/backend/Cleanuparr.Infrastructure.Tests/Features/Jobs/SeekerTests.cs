@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Entities.Arr.Queue;
 using Cleanuparr.Domain.Enums;
@@ -2229,6 +2231,27 @@ public class SeekerTests : IDisposable
 
     #endregion
 
+    private async Task<(ArrInstance Instance, IArrClient Client)> ArrangeReplacementQueueAsync(params SearchQueueItem[] items)
+    {
+        ArrInstance radarrInstance = TestDataContextFactory.AddRadarrInstance(_fixture.DataContext);
+
+        foreach (SearchQueueItem item in items)
+        {
+            item.ArrInstanceId = radarrInstance.Id;
+            _fixture.EventsContext.SearchQueue.Add(item);
+        }
+
+        await _fixture.DataContext.SaveChangesAsync();
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        IArrClient mockArrClient = Substitute.For<IArrClient>();
+        _fixture.ArrClientFactory
+            .GetClient(InstanceType.Radarr, Arg.Any<float>())
+            .Returns(mockArrClient);
+
+        return (radarrInstance, mockArrClient);
+    }
+
     #region Replacement Edge Cases
 
     [Fact]
@@ -2367,7 +2390,7 @@ public class SeekerTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReplacementItem_EnabledInstanceWithDisabledSeekerConfig_StillSearches_Control()
+    public async Task ExecuteAsync_ReplacementItem_EnabledInstanceWithDisabledSeekerConfig_StillSearches()
     {
         SeekerConfig config = await _fixture.DataContext.SeekerConfigs.FirstAsync();
         config.SearchEnabled = true;
@@ -2463,6 +2486,459 @@ public class SeekerTests : IDisposable
         List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
         remaining.Select(q => q.ItemId).ShouldBe([44, 45], ignoreOrder: true);
         await mockArrClient.DidNotReceive().SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementConnectionFailure_KeepsAndMovesRow()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Offline Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Connection refused"));
+
+        await CreateSut().ExecuteAsync();
+
+        SearchQueueItem remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().SingleAsync();
+        remaining.CreatedAt.ShouldBe(now);
+        _logger.HasLogContaining(LogLevel.Warning,
+            "Replacement search for 'Offline Movie' on Test Radarr failed, stays queued").ShouldBeTrue();
+        await _fixture.EventPublisher.DidNotReceive()
+            .PublishSearchTriggered(
+                Arg.Any<string>(),
+                Arg.Any<SeekerSearchType>(),
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>(),
+                Arg.Any<bool>());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task ExecuteAsync_ReplacementTemporaryHttpError_KeepsRow(HttpStatusCode statusCode)
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Unavailable Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Temporary error", null, statusCode));
+
+        await CreateSut().ExecuteAsync();
+
+        SearchQueueItem remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().SingleAsync();
+        remaining.CreatedAt.ShouldBe(now);
+        _logger.HasLogContaining(LogLevel.Warning,
+            "Replacement search for 'Unavailable Movie' on Test Radarr failed, stays queued").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementTimeout_KeepsRow()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Slow Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout",
+                new TimeoutException()));
+
+        await CreateSut().ExecuteAsync();
+
+        SearchQueueItem remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().SingleAsync();
+        remaining.CreatedAt.ShouldBe(now);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task ExecuteAsync_ReplacementClientError_DeletesRow(HttpStatusCode statusCode)
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Rejected Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Rejected", null, statusCode));
+
+        await CreateSut().ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+        _logger.HasLogContaining(LogLevel.Error,
+            "Failed to process replacement search for 'Rejected Movie' on Test Radarr").ShouldBeTrue();
+        _logger.HasNoLogContaining(LogLevel.Warning, "stays queued").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementUnreadableReply_DeletesRow()
+    {
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Unreadable Movie",
+            CreatedAt = _fixture.TimeProvider.GetUtcNow().AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new JsonException("not JSON"));
+
+        await CreateSut().ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementPublishFailure_DeletesRow()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Publish Fails Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+        _fixture.EventPublisher
+            .When(publisher => publisher.PublishSearchTriggered(
+                Arg.Any<string>(),
+                Arg.Any<SeekerSearchType>(),
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>(),
+                Arg.Any<bool>()))
+            .Do(_ => throw new InvalidOperationException("publish failed"));
+
+        await CreateSut().ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+        _logger.HasLogContaining(LogLevel.Error,
+            "Failed to process replacement search for 'Publish Fails Movie' on Test Radarr").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementFailure_MovesKeptRowBehindSecondItem()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(
+            new SearchQueueItem
+            {
+                ItemId = 1,
+                Title = "Failing Movie",
+                CreatedAt = now.AddMinutes(-10)
+            },
+            new SearchQueueItem
+            {
+                ItemId = 2,
+                Title = "Second Movie",
+                CreatedAt = now.AddMinutes(-5)
+            });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 1));
+        List<SearchQueueItem> kept = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
+        kept.Single(item => item.ItemId == 1).CreatedAt.ShouldBe(now);
+        kept.Single(item => item.ItemId == 2).CreatedAt.ShouldBe(now.AddMinutes(-5));
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 1));
+        await mockArrClient.Received(1).SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 2));
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
+        remaining.ShouldHaveSingleItem().ItemId.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementFailure_KeepsAllDuplicateRowsAndMovesThem()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(
+            new SearchQueueItem
+            {
+                ItemId = 1,
+                Title = "Duplicate Movie",
+                CreatedAt = now.AddMinutes(-10)
+            },
+            new SearchQueueItem
+            {
+                ItemId = 1,
+                Title = "Duplicate Movie",
+                CreatedAt = now.AddMinutes(-9)
+            },
+            new SearchQueueItem
+            {
+                ItemId = 1,
+                Title = "Duplicate Movie",
+                CreatedAt = now.AddMinutes(-8)
+            },
+            new SearchQueueItem
+            {
+                ItemId = 2,
+                Title = "Second Movie",
+                CreatedAt = now.AddMinutes(-5)
+            });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 1));
+        List<SearchQueueItem> kept = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
+        kept.Count.ShouldBe(4);
+        kept.Where(item => item.ItemId == 1).Select(item => item.CreatedAt).ShouldAllBe(createdAt => createdAt == now);
+        kept.Single(item => item.ItemId == 2).CreatedAt.ShouldBe(now.AddMinutes(-5));
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+
+        await sut.ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 2));
+        List<SearchQueueItem> remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().ToListAsync();
+        remaining.Count.ShouldBe(3);
+        remaining.ShouldAllBe(item => item.ItemId == 1 && item.CreatedAt == now);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementFailure_ContinuesWithProactiveSearch()
+    {
+        IArrClient mockArrClient = await ArrangeRadarrProactiveSearchAsync(new TimeOnly(1, 0), new TimeOnly(2, 0));
+        ArrInstance radarrInstance = await _fixture.DataContext.ArrInstances.FirstAsync();
+
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ItemId = 42,
+            Title = "Failing Replacement",
+            CreatedAt = _fixture.TimeProvider.GetUtcNow().AddMinutes(-1)
+        });
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 42))
+            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        await CreateSut().ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 42));
+        await mockArrClient.Received(1).SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 1));
+        await _fixture.EventPublisher.Received(1)
+            .PublishSearchTriggered(
+                "Movie",
+                SeekerSearchType.Proactive,
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementSuccess_DoesNotRunProactiveSearch()
+    {
+        IArrClient mockArrClient = await ArrangeRadarrProactiveSearchAsync(new TimeOnly(1, 0), new TimeOnly(2, 0));
+        ArrInstance radarrInstance = await _fixture.DataContext.ArrInstances.FirstAsync();
+
+        _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+        {
+            ArrInstanceId = radarrInstance.Id,
+            ItemId = 42,
+            Title = "Replacement Movie",
+            CreatedAt = _fixture.TimeProvider.GetUtcNow().AddMinutes(-1)
+        });
+        await _fixture.EventsContext.SaveChangesAsync();
+
+        await CreateSut().ExecuteAsync();
+
+        await mockArrClient.Received(1).SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 42));
+        await mockArrClient.DidNotReceive().SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 1));
+        await _fixture.EventPublisher.Received(1)
+            .PublishSearchTriggered(
+                "Replacement Movie",
+                SeekerSearchType.Replacement,
+                SeekerSearchReason.Replacement,
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>());
+        await _fixture.EventPublisher.DidNotReceive()
+            .PublishSearchTriggered(
+                Arg.Any<string>(),
+                SeekerSearchType.Proactive,
+                Arg.Any<SeekerSearchReason>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>());
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementFailureDuringQuietHours_SkipsProactiveSearch()
+    {
+        TimeZoneInfo previousZone = _fixture.TimeProvider.LocalTimeZone;
+        _fixture.TimeProvider.SetLocalTimeZone(TimeZoneInfo.Utc);
+
+        try
+        {
+            IArrClient mockArrClient = await ArrangeRadarrProactiveSearchAsync(new TimeOnly(23, 0), new TimeOnly(1, 0));
+            ArrInstance radarrInstance = await _fixture.DataContext.ArrInstances.FirstAsync();
+
+            _fixture.EventsContext.SearchQueue.Add(new SearchQueueItem
+            {
+                ArrInstanceId = radarrInstance.Id,
+                ItemId = 42,
+                Title = "Quiet Replacement",
+                CreatedAt = _fixture.TimeProvider.GetUtcNow().AddMinutes(-1)
+            });
+            await _fixture.EventsContext.SaveChangesAsync();
+
+            mockArrClient
+                .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Is<SearchItem>(item => item.Id == 42))
+                .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+            await CreateSut().ExecuteAsync();
+
+            await mockArrClient.Received(1).SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 42));
+            await mockArrClient.DidNotReceive().SearchItemAsync(radarrInstance, Arg.Is<SearchItem>(item => item.Id == 1));
+            (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(1);
+        }
+        finally
+        {
+            _fixture.TimeProvider.SetLocalTimeZone(previousZone);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementFailureThenLaterSuccess_DeletesRow()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Recovered Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        SeekerJob sut = CreateSut();
+
+        await sut.ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.AsNoTracking().SingleAsync()).CreatedAt.ShouldBe(now);
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .Returns(100L);
+
+        await sut.ExecuteAsync();
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(0);
+        await _fixture.EventPublisher.Received(1)
+            .PublishSearchTriggered(
+                "Recovered Movie",
+                SeekerSearchType.Replacement,
+                SeekerSearchReason.Replacement,
+                Arg.Any<Guid?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<SeekerContentKind?>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DryRunReplacementFailure_KeepsAndMovesRow()
+    {
+        _dryRunInterceptor.IsDryRunEnabled().Returns(true);
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Dry Run Movie",
+            IsDryRun = true,
+            CreatedAt = now.AddMinutes(-10)
+        });
+
+        mockArrClient
+            .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
+            .ThrowsAsync(new HttpRequestException("Service unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        await CreateSut().ExecuteAsync();
+
+        SearchQueueItem remaining = await _fixture.EventsContext.SearchQueue.AsNoTracking().SingleAsync();
+        remaining.IsDryRun.ShouldBeTrue();
+        remaining.CreatedAt.ShouldBe(now);
+        _logger.HasLogContaining(LogLevel.Warning,
+            "Replacement search for 'Dry Run Movie' on Test Radarr failed, stays queued").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReplacementTimeoutDuringShutdown_KeepsRow()
+    {
+        DateTimeOffset now = _fixture.TimeProvider.GetUtcNow();
+        (_, IArrClient mockArrClient) = await ArrangeReplacementQueueAsync(new SearchQueueItem
+        {
+            ItemId = 42,
+            Title = "Canceled Movie",
+            CreatedAt = now.AddMinutes(-10)
+        });
+        using CancellationTokenSource cts = new();
+
+        mockArrClient
+            .When(client => client.SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>()))
+            .Do(ci =>
+            {
+                cts.Cancel();
+                throw new TaskCanceledException("timed out", new TimeoutException());
+            });
+
+        await Should.ThrowAsync<OperationCanceledException>(() => CreateSut().ExecuteAsync(cts.Token));
+
+        (await _fixture.EventsContext.SearchQueue.CountAsync()).ShouldBe(1);
     }
 
     #endregion
@@ -7798,7 +8274,7 @@ public class SeekerTests : IDisposable
         var mockArrClient = Substitute.For<IArrClient>();
         mockArrClient
             .SearchItemAsync(Arg.Any<ArrInstance>(), Arg.Any<SearchItem>())
-            .ThrowsAsync(new HttpRequestException("Connection refused"));
+            .ThrowsAsync(new HttpRequestException("Not found", null, HttpStatusCode.NotFound));
 
         _fixture.ArrClientFactory
             .GetClient(InstanceType.Radarr, Arg.Any<float>())

@@ -1,3 +1,4 @@
+using System.Net;
 using Cleanuparr.Domain.Entities.Arr;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.Arr.Interfaces;
@@ -349,7 +350,7 @@ public class SeekerIntegrationTests : IDisposable
                     Title = "Late Movie",
                 });
                 _fixture.EventsContext.SaveChanges();
-                return Task.FromException<long?>(new HttpRequestException("arr down"));
+                return Task.FromException<long?>(new HttpRequestException("arr down", null, HttpStatusCode.NotFound));
             });
 
         SeekerJob sut = CreateSut();
