@@ -261,7 +261,11 @@ export class QueueCleanerComponent implements HasPendingChanges {
     {
       isVisible: () => this.jobDetailsVisible(),
       isValid: (m) => m.failedMaxStrikes === 0 || m.failedPatternMode !== PatternMode.Include || m.failedPatterns.length > 0,
-      restore: (m, saved) => ({ ...m, failedPatterns: [...saved.failedPatterns] }),
+      restore: (m, saved) => ({
+        ...m,
+        failedPatternMode: saved.failedPatternMode,
+        failedPatterns: [...saved.failedPatterns],
+      }),
     },
     {
       isVisible: () => this.jobDetailsVisible(),

@@ -717,7 +717,7 @@ describe('QueueCleanerComponent', () => {
     return config.errored.maxStrikes;
   }
 
-  it.each(STRIKE_FIELDS)('control: keeps hidden $field invalid while the queue cleaner is on', ({ field }) => {
+  it.each(STRIKE_FIELDS)('control: keeps $field invalid while the queue cleaner is on', ({ field }) => {
     const { fixture, component } = setup();
 
     component.qcForm[field]().value.set(2);
@@ -816,6 +816,26 @@ describe('QueueCleanerComponent', () => {
     const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
     expect(sent.failedImport.patterns).toEqual(['unpack']);
     expect(component.qcForm.failedPatterns().value()).toEqual(['unpack']);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('saves the last saved pattern mode when include mode has no saved patterns', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, patterns: [], patternMode: PatternMode.Exclude },
+    });
+
+    component.qcForm.failedPatternMode().value.set(PatternMode.Include);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0];
+    expect(sent.failedImport.patternMode).toBe(PatternMode.Exclude);
+    expect(sent.failedImport.patterns).toEqual([]);
+    expect(component.qcForm.failedPatternMode().value()).toBe(PatternMode.Exclude);
     expect(component.dirty()).toBe(false);
   });
 
