@@ -17,6 +17,12 @@ test.describe('General: Escape in a dropdown', () => {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await expect(name).toHaveValue('Typed before Escape');
 
+    await trigger.click();
+    await modal.getByRole('listbox').click({ position: { x: 2, y: 2 } });
+    await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(name).toHaveValue('Typed before Escape');
+
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
   });

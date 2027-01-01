@@ -90,6 +90,8 @@ export class SelectComponent {
       return;
     }
     this.isOpen.set(true);
+    // Safari does not focus a clicked button, and the keys are handled there
+    this.el.nativeElement.querySelector('.select-trigger')?.focus();
     const selected = this.options().findIndex((o) => o.value === this.value() && !o.disabled);
     this.setActive(selected >= 0 ? selected : this.step(-1, 1));
   }

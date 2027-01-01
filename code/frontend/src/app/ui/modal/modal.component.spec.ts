@@ -90,4 +90,17 @@ describe('ModalComponent', () => {
     pressEscape();
     expect(fixture.componentInstance.visible()).toBe(false);
   });
+
+  it('stays open when Escape closes a select whose button got no focus from the click', async () => {
+    await open();
+    const trigger: HTMLElement = fixture.nativeElement.querySelector('.select-trigger');
+    trigger.click();
+    fixture.detectChanges();
+
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.componentInstance.visible()).toBe(true);
+  });
 });
