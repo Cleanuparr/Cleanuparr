@@ -116,7 +116,7 @@ public sealed class DownloadCleanerConfigController : ControllerBase
             }
 
             // Validate cron expression format
-            if (!string.IsNullOrEmpty(newConfigDto.CronExpression))
+            if (newConfigDto.Enabled || !string.IsNullOrEmpty(newConfigDto.CronExpression))
             {
                 CronValidationHelper.ValidateCronExpression(newConfigDto.CronExpression);
             }
@@ -145,17 +145,10 @@ public sealed class DownloadCleanerConfigController : ControllerBase
     {
         if (config.Enabled)
         {
-            if (!string.IsNullOrEmpty(config.CronExpression))
-            {
-                _logger.LogInformation("{name} is enabled, updating job schedule with cron expression: {CronExpression}",
-                    jobType.ToString(), config.CronExpression);
+            _logger.LogInformation("{name} is enabled, updating job schedule with cron expression: {CronExpression}",
+                jobType.ToString(), config.CronExpression);
 
-                await _jobManagementService.StartJob(jobType, null, config.CronExpression);
-            }
-            else
-            {
-                _logger.LogWarning("{name} is enabled, but no cron expression was found in the configuration", jobType.ToString());
-            }
+            await _jobManagementService.StartJob(jobType, null, config.CronExpression);
 
             return;
         }

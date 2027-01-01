@@ -3,6 +3,8 @@ using Cleanuparr.Api.Features.QueueCleaner.Contracts.Responses;
 using Cleanuparr.Api.Features.QueueCleaner.Controllers;
 using Cleanuparr.Api.Tests.TestHelpers;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Models;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Persistence;
 using Cleanuparr.Persistence.Models.Configuration.QueueCleaner;
@@ -115,6 +117,37 @@ public class QueueCleanerConfigControllerTests : IDisposable
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
+        await _jobManagementService.Received(1).StopJob(JobType.QueueCleaner);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateQueueCleanerConfig_EnabledWithoutCron_IsRejectedAndNotSaved(string cronExpression)
+    {
+        UpdateQueueCleanerConfigRequest request = new()
+        {
+            Enabled = true,
+            CronExpression = cronExpression,
+        };
+
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+            () => _controller.UpdateQueueCleanerConfig(request));
+
+        exception.Message.ShouldBe("Cron expression cannot be null or empty");
+        (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldNotBe(cronExpression);
+        await _jobManagementService.DidNotReceive().StartJob(Arg.Any<JobType>(), Arg.Any<JobSchedule?>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task UpdateQueueCleanerConfig_DisabledWithoutCron_IsSavedAndStopsJob()
+    {
+        UpdateQueueCleanerConfigRequest request = new() { Enabled = false, CronExpression = "" };
+
+        IActionResult result = await _controller.UpdateQueueCleanerConfig(request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        (await _dataContext.QueueCleanerConfigs.AsNoTracking().FirstAsync()).CronExpression.ShouldBe("");
         await _jobManagementService.Received(1).StopJob(JobType.QueueCleaner);
     }
 
