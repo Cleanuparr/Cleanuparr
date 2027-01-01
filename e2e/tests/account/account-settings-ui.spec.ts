@@ -51,6 +51,25 @@ test.describe('Account Settings UI', () => {
     await expect(card.getByRole('button', { name: 'Change Username' })).toBeDisabled();
   });
 
+  test('one wrong current password is reported as wrong, not as too many attempts', async ({ page }) => {
+    await loginAndGotoSettings(page, 'account');
+    const card = page.locator('app-card').filter({ hasText: 'Change Password' });
+    const submit = card.getByRole('button', { name: 'Change Password' });
+
+    await textInput(card, 'Current Password').fill('not-the-password');
+    await card.getByRole('textbox', { name: 'New Password', exact: true }).fill('An0ther-passw0rd');
+    await textInput(card, 'Confirm New Password').fill('An0ther-passw0rd');
+    await submit.click();
+
+    // The wait lasts two seconds, so look for it first.
+    await expect(card.getByText(/^Try again in \d+s$/)).toBeVisible();
+    await expect(page.getByText('Current password is incorrect')).toBeVisible();
+    await expect(page.getByText('Too many failed attempts')).toHaveCount(0);
+
+    // Later tests log in again, so wait until the account is unlocked.
+    await expect(submit).toBeEnabled({ timeout: 10_000 });
+  });
+
   test('API key reveal toggles between masked and revealed', async ({ page }) => {
     await loginAndGotoSettings(page, 'account');
     const card = page.locator('app-card').filter({ hasText: 'API Key' });
