@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, viewChild, viewChildren, effect, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, required, min, max, validate, disabled, FormField } from '@angular/forms/signals';
+import { form, applyWhen, required, min, max, validate, disabled, FormField } from '@angular/forms/signals';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
   CardComponent, ButtonComponent, InputComponent, ToggleComponent,
@@ -21,6 +21,7 @@ import { ScheduleUnit, PatternMode } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
+import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
 import { generateCronExpression, resolveSchedule } from '@shared/utils/schedule.util';
 import { analyzeCoverage } from './coverage-analysis.util';
 
@@ -67,6 +68,10 @@ function strikeLimitError(strikes: number | null): { kind: string; message: stri
   return strikes !== null && strikes > 0 && strikes < 3
     ? { kind: 'min', message: 'Minimum value is 3 (or 0 to disable)' }
     : undefined;
+}
+
+function isValidStrikeLimit(strikes: number | null): boolean {
+  return isNumberInRange(strikes, 0, 5000) && strikeLimitError(strikes) === undefined;
 }
 
 @Component({
@@ -135,6 +140,10 @@ export class QueueCleanerComponent implements HasPendingChanges {
     erroredChangeCategory: false,
   });
 
+  readonly jobDetailsVisible = computed(() => this.model().enabled);
+  private readonly basicScheduleVisible = computed(() => this.jobDetailsVisible() && !this.model().useAdvancedScheduling);
+  private readonly cronScheduleVisible = computed(() => this.jobDetailsVisible() && this.model().useAdvancedScheduling);
+
   readonly failedSubFieldsDisabled = computed(() => this.model().failedMaxStrikes === 0);
 
   readonly failedDeletePrivateDisabled = computed(() =>
@@ -148,46 +157,57 @@ export class QueueCleanerComponent implements HasPendingChanges {
   );
 
   readonly qcForm = form(this.model, (p) => {
-    required(p.failedMaxStrikes, { message: 'This field is required' });
-    min(p.failedMaxStrikes, 0, { message: 'Value cannot be negative' });
-    max(p.failedMaxStrikes, 5000, { message: 'Value cannot exceed 5000' });
-    validate(p.failedMaxStrikes, ({ value }) => strikeLimitError(value()));
-
-    required(p.failedForceImportMaxTries, { message: 'This field is required' });
-    min(p.failedForceImportMaxTries, 1, { message: 'Value must be at least 1' });
-    max(p.failedForceImportMaxTries, 5000, { message: 'Value cannot exceed 5000' });
-
-    required(p.metadataMaxStrikes, { message: 'This field is required' });
-    min(p.metadataMaxStrikes, 0, { message: 'Value cannot be negative' });
-    max(p.metadataMaxStrikes, 5000, { message: 'Value cannot exceed 5000' });
-    validate(p.metadataMaxStrikes, ({ value }) => strikeLimitError(value()));
-
-    required(p.erroredMaxStrikes, { message: 'This field is required' });
-    min(p.erroredMaxStrikes, 0, { message: 'Value cannot be negative' });
-    max(p.erroredMaxStrikes, 5000, { message: 'Value cannot exceed 5000' });
-    validate(p.erroredMaxStrikes, ({ value }) => strikeLimitError(value()));
-
-    validate(p.scheduleEvery, ({ value, valueOf }) => {
-      if (!valueOf(p.enabled) || valueOf(p.useAdvancedScheduling)) {
-        return undefined;
-      }
-      const options = ScheduleOptions[valueOf(p.scheduleUnit)] ?? [];
-      return options.includes(value()) ? undefined : { kind: 'schedule', message: 'Please select a value' };
+    applyWhen(p.failedMaxStrikes, () => this.jobDetailsVisible(), (strikes) => {
+      required(strikes, { message: 'This field is required' });
+      min(strikes, 0, { message: 'Value cannot be negative' });
+      max(strikes, 5000, { message: 'Value cannot exceed 5000' });
+      validate(strikes, ({ value }) => strikeLimitError(value()));
     });
 
-    validate(p.cronExpression, ({ value, valueOf }) => {
-      return valueOf(p.enabled) && valueOf(p.useAdvancedScheduling) && !value().trim()
-        ? { kind: 'required', message: 'Cron expression is required' }
-        : undefined;
+    applyWhen(p.failedForceImportMaxTries, () => this.jobDetailsVisible(), (tries) => {
+      required(tries, { message: 'This field is required' });
+      min(tries, 1, { message: 'Value must be at least 1' });
+      max(tries, 5000, { message: 'Value cannot exceed 5000' });
     });
 
-    validate(p.failedPatterns, ({ value, valueOf }) => {
-      if (valueOf(p.failedMaxStrikes) === 0) {
-        return undefined;
-      }
-      return valueOf(p.failedPatternMode) === PatternMode.Include && value().length === 0
-        ? { kind: 'required', message: 'At least one pattern is required when using Include mode' }
-        : undefined;
+    applyWhen(p.metadataMaxStrikes, () => this.jobDetailsVisible(), (strikes) => {
+      required(strikes, { message: 'This field is required' });
+      min(strikes, 0, { message: 'Value cannot be negative' });
+      max(strikes, 5000, { message: 'Value cannot exceed 5000' });
+      validate(strikes, ({ value }) => strikeLimitError(value()));
+    });
+
+    applyWhen(p.erroredMaxStrikes, () => this.jobDetailsVisible(), (strikes) => {
+      required(strikes, { message: 'This field is required' });
+      min(strikes, 0, { message: 'Value cannot be negative' });
+      max(strikes, 5000, { message: 'Value cannot exceed 5000' });
+      validate(strikes, ({ value }) => strikeLimitError(value()));
+    });
+
+    applyWhen(p.scheduleEvery, () => this.basicScheduleVisible(), (scheduleEvery) => {
+      validate(scheduleEvery, ({ value, valueOf }) => {
+        const options = ScheduleOptions[valueOf(p.scheduleUnit)] ?? [];
+        return options.includes(value()) ? undefined : { kind: 'schedule', message: 'Please select a value' };
+      });
+    });
+
+    applyWhen(p.cronExpression, () => this.cronScheduleVisible(), (cronExpression) => {
+      validate(cronExpression, ({ value }) => {
+        return !value().trim()
+          ? { kind: 'required', message: 'Cron expression is required' }
+          : undefined;
+      });
+    });
+
+    applyWhen(p.failedPatterns, () => this.jobDetailsVisible(), (failedPatterns) => {
+      validate(failedPatterns, ({ value, valueOf }) => {
+        if (valueOf(p.failedMaxStrikes) === 0) {
+          return undefined;
+        }
+        return valueOf(p.failedPatternMode) === PatternMode.Include && value().length === 0
+          ? { kind: 'required', message: 'At least one pattern is required when using Include mode' }
+          : undefined;
+      });
     });
 
     disabled(p.failedIgnorePrivate, () => this.model().failedMaxStrikes === 0);
@@ -231,6 +251,39 @@ export class QueueCleanerComponent implements HasPendingChanges {
 
   private readonly dirtyTracker = createDirtyTracker(this.model);
   readonly dirty = this.dirtyTracker.dirty;
+
+  private readonly hiddenFieldRules: HiddenFieldRule<QueueCleanerFormModel>[] = [
+    {
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => isValidStrikeLimit(m.failedMaxStrikes),
+      restore: (m, saved) => ({ ...m, failedMaxStrikes: saved.failedMaxStrikes }),
+    },
+    {
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => m.failedMaxStrikes === 0 || m.failedPatternMode !== PatternMode.Include || m.failedPatterns.length > 0,
+      restore: (m, saved) => ({ ...m, failedPatterns: [...saved.failedPatterns] }),
+    },
+    {
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => isNumberInRange(m.failedForceImportMaxTries, 1, 5000),
+      restore: (m, saved) => ({ ...m, failedForceImportMaxTries: saved.failedForceImportMaxTries }),
+    },
+    {
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => isValidStrikeLimit(m.metadataMaxStrikes),
+      restore: (m, saved) => ({ ...m, metadataMaxStrikes: saved.metadataMaxStrikes }),
+    },
+    {
+      isVisible: () => this.jobDetailsVisible(),
+      isValid: (m) => isValidStrikeLimit(m.erroredMaxStrikes),
+      restore: (m, saved) => ({ ...m, erroredMaxStrikes: saved.erroredMaxStrikes }),
+    },
+    {
+      isVisible: () => this.cronScheduleVisible(),
+      isValid: (m) => !m.useAdvancedScheduling || m.cronExpression.trim() !== '',
+      restore: (m, saved) => ({ ...m, cronExpression: saved.cronExpression }),
+    },
+  ];
 
   constructor() {
     effect(() => {
@@ -412,7 +465,11 @@ export class QueueCleanerComponent implements HasPendingChanges {
   save(): void {
     if (!this.config) return;
 
-    const m = this.model();
+    const current = this.model();
+    const m = restoreHiddenFields(current, this.dirtyTracker.lastSaved(), this.hiddenFieldRules);
+    if (m !== current) {
+      this.model.set(m);
+    }
     const jobSchedule = { every: m.scheduleEvery ?? 5, type: m.scheduleUnit };
     const cronExpression = m.useAdvancedScheduling
       ? m.cronExpression

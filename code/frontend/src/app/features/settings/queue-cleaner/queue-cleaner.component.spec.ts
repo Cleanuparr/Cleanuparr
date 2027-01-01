@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
@@ -73,7 +73,7 @@ function createApi(config: QueueCleanerConfig, stall: StallRule[], slow: SlowRul
   return {
     state,
     getConfig: vi.fn(() => of(config)),
-    updateConfig: vi.fn(() => of(undefined)),
+    updateConfig: vi.fn<(config: QueueCleanerConfig) => Observable<undefined>>(() => of(undefined)),
     getStallRules: vi.fn(() => of(state.stall)),
     getSlowRules: vi.fn(() => of(state.slow)),
     deleteStallRule: vi.fn(() => of(undefined)),
@@ -699,5 +699,209 @@ describe('QueueCleanerComponent', () => {
     const { component } = setup(CONFIG, STALL_RULES, SLOW_RULES, api);
 
     expect(component.slowRules()).toEqual([]);
+  });
+
+  const STRIKE_FIELDS = [
+    { field: 'failedMaxStrikes', saved: 4 },
+    { field: 'metadataMaxStrikes', saved: 6 },
+    { field: 'erroredMaxStrikes', saved: 0 },
+  ] as const;
+
+  function sentStrikeCount(config: QueueCleanerConfig, field: (typeof STRIKE_FIELDS)[number]['field']): number {
+    if (field === 'failedMaxStrikes') {
+      return config.failedImport.maxStrikes;
+    }
+    if (field === 'metadataMaxStrikes') {
+      return config.downloadingMetadataMaxStrikes;
+    }
+    return config.errored.maxStrikes;
+  }
+
+  it.each(STRIKE_FIELDS)('control: keeps hidden $field invalid while the queue cleaner is on', ({ field }) => {
+    const { fixture, component } = setup();
+
+    component.qcForm[field]().value.set(2);
+    fixture.detectChanges();
+
+    expect(component.qcForm[field]().errors()[0]?.message).toBe('Minimum value is 3 (or 0 to disable)');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it.each(STRIKE_FIELDS)('saves the last saved $field when the queue cleaner is off', ({ field, saved }) => {
+    const { fixture, component, api } = setup();
+
+    component.qcForm[field]().value.set(2);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sentStrikeCount(sent, field)).toBe(saved);
+    expect(component.qcForm[field]().value()).toBe(saved);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps the force import try limit invalid while the queue cleaner is on', () => {
+    const config: QueueCleanerConfig = {
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true },
+    };
+    const { fixture, component } = setup(config);
+
+    component.qcForm.failedForceImportMaxTries().value.set(0);
+    fixture.detectChanges();
+
+    expect(component.qcForm.failedForceImportMaxTries().errors()[0]?.message).toBe('Value must be at least 1');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved force import try limit when the queue cleaner is off', () => {
+    const config: QueueCleanerConfig = {
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true },
+    };
+    const { fixture, component, api } = setup(config);
+
+    component.qcForm.failedForceImportMaxTries().value.set(0);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.failedImport.forceImportMaxTries).toBe(3);
+    expect(component.qcForm.failedForceImportMaxTries().value()).toBe(3);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps the include mode patterns invalid while the queue cleaner is on', () => {
+    const { fixture, component } = setup();
+
+    component.qcForm.failedPatternMode().value.set(PatternMode.Include);
+    component.qcForm.failedPatterns().value.set([]);
+    fixture.detectChanges();
+
+    expect(component.qcForm.failedPatterns().errors()[0]?.message).toBe(
+      'At least one pattern is required when using Include mode',
+    );
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved failed patterns when the queue cleaner is off', () => {
+    const { fixture, component, api } = setup();
+
+    component.qcForm.failedPatternMode().value.set(PatternMode.Include);
+    component.qcForm.failedPatterns().value.set([]);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.failedImport.patterns).toEqual(['unpack']);
+    expect(component.qcForm.failedPatterns().value()).toEqual(['unpack']);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: keeps the cron expression invalid while the queue cleaner is on', () => {
+    const { fixture, component } = setup({ ...CONFIG, useAdvancedScheduling: true });
+
+    component.qcForm.cronExpression().value.set('');
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().errors()[0]?.message).toBe('Cron expression is required');
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves the last saved cron expression when the queue cleaner is off', () => {
+    const { fixture, component, api } = setup({ ...CONFIG, useAdvancedScheduling: true });
+
+    component.qcForm.cronExpression().value.set('');
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.cronExpression).toBe(CONFIG.cronExpression);
+    expect(component.qcForm.cronExpression().value()).toBe(CONFIG.cronExpression);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('control: saves a valid edited field while the queue cleaner is off', () => {
+    const { fixture, component, api } = setup();
+
+    component.qcForm.metadataMaxStrikes().value.set(9);
+    component.qcForm.enabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(api.updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ downloadingMetadataMaxStrikes: 9 }),
+    );
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps other edits after a failed save that restored hidden fields', () => {
+    const { fixture, component, api } = setup();
+    api.updateConfig.mockReturnValue(throwError(() => ({ message: 'Invalid configuration' })));
+
+    component.qcForm.metadataMaxStrikes().value.set(2);
+    component.qcForm.enabled().value.set(false);
+    component.qcForm.ignoredDownloads().value.set(['keep-me']);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(component.qcForm.metadataMaxStrikes().value()).toBe(6);
+    expect(component.qcForm.ignoredDownloads().value()).toEqual(['keep-me']);
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('sends the current value when the saved hidden value is invalid too', () => {
+    const config: QueueCleanerConfig = {
+      ...CONFIG,
+      enabled: false,
+      downloadingMetadataMaxStrikes: 2,
+    };
+    const { fixture, component, api } = setup(config);
+
+    component.qcForm.metadataMaxStrikes().value.set(1);
+    component.qcForm.ignoredDownloads().value.set(['keep-me']);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.downloadingMetadataMaxStrikes).toBe(1);
+    expect(component.qcForm.metadataMaxStrikes().value()).toBe(1);
   });
 });
