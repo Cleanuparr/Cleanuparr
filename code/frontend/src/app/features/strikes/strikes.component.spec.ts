@@ -271,6 +271,23 @@ describe('StrikesComponent', () => {
     }
   });
 
+  it('goes back to page 1 on Enter with unchanged search text', () => {
+    const { fixture, filters } = setup({ totalCount: 500 });
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+    input.value = 'abc';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    fixture.componentInstance.onPageChange(3);
+    fixture.detectChanges();
+    expect(lastFilter(filters)).toEqual({ page: 3, pageSize: 50, search: 'abc' });
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+  });
+
   it('applies the search at once on Enter and cancels the pending wait', () => {
     vi.useFakeTimers();
     try {
