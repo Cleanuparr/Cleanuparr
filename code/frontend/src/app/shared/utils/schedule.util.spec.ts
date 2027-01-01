@@ -45,6 +45,14 @@ describe('schedule.util', () => {
     expect(parseCronToJobSchedule('0 0/5 * ? * * * *')).toBeUndefined();
   });
 
+  it('reads a cron with a wildcard hour as every hour', () => {
+    const hourly = { every: 1, type: ScheduleUnit.Hours };
+
+    expect(parseCronToJobSchedule('0 0 * * * ?')).toEqual(hourly);
+    expect(parseCronToJobSchedule('0 0 * ? * * *')).toEqual(hourly);
+    expect(parseCronToJobSchedule('0 30 * ? * * *')).toBeUndefined();
+  });
+
   it('rejects out-of-range intervals', () => {
     expect(parseCronToJobSchedule('0/0 * * ? * * *')).toBeUndefined();
     expect(parseCronToJobSchedule('0/60 * * ? * * *')).toBeUndefined();
