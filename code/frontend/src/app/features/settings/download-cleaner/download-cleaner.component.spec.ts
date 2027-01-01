@@ -441,6 +441,25 @@ describe('DownloadCleanerComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Clean up orphaned downloads');
   });
 
+  it('expands and collapses the unlinked downloads accordion from its header', async () => {
+    const { fixture, component } = await setup();
+    const header = Array.from(
+      fixture.nativeElement.querySelectorAll('.accordion__header') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Unlinked Downloads'));
+
+    expect(header).toBeDefined();
+
+    header!.click();
+    fixture.detectChanges();
+    expect(component.unlinkedExpanded()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Enable management of downloads that have no hardlinks');
+
+    header!.click();
+    fixture.detectChanges();
+    expect(component.unlinkedExpanded()).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Enable management of downloads that have no hardlinks');
+  });
+
   it('hides seeding rules and unlinked downloads for a seeding-incapable client but keeps orphaned files', async () => {
     const { fixture, component } = await setup();
 
