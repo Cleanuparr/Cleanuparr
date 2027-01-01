@@ -136,26 +136,20 @@
 }
 
 .modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--overlay);
-}
-
-.modalContent {
-  position: relative;
-  width: 100%;
+  width: calc(100% - 32px);
   max-width: 500px;
   max-height: calc(100vh - 32px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--bg);
+  color: var(--text);
+}
+
+.modal::backdrop {
+  background: var(--overlay);
 }
 
 .modalClose {
