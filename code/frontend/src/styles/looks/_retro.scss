@@ -11,6 +11,7 @@ $look: 'retro';
 ));
 
 $dark: (
+  'color-primary-fg': 'var(--brand-200)',
   'surface-ground': '#0b3a3e',
   'surface-card': '#3a3a3f',
   'surface-overlay': '#3a3a3f',
@@ -158,7 +159,7 @@ $light: (
 :root[data-look='retro'] .event-count, :root[data-look='retro'] .log-count, :root[data-look='retro'] .strike-count, :root[data-look='retro'] .stats-bar__label, :root[data-look='retro'] .stats-bar__value, :root[data-look='retro'] .tabs__tab.tabs__tab, :root[data-look='retro'] .tabs__tab.tabs__tab:hover:not(:disabled), :root[data-look='retro'] .toolbar__filters .select-label.select-label.select-label, :root[data-look='retro'] .paginator__info:not(.drawer *), :root[data-look='retro'] .paginator__page:not(.drawer *), :root[data-look='retro'] .paginator__page-size-label:not(.drawer *) { color: #fff; }
 :root[data-look='retro'] .tabs__tab--active { border-bottom-color: #fff; font-weight: 700; }
 :root[data-look='retro'] .active-filter, :root[data-look='retro'] .export-menu { background: var(--surface-card); color: var(--text-primary); border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
-:root[data-look='retro'] .export-menu__item.export-menu__item:hover { background: var(--color-primary-solid); color: var(--color-primary-text); }
+:root[data-look='retro'] .export-menu__item.export-menu__item:hover:not(.export-menu__item--danger) { background: var(--color-primary-solid); color: var(--color-primary-text); }
 :root[data-look='retro'] .badge { background: var(--input-bg); }
 :root[data-look='retro'] .btn--primary, :root[data-look='retro'] .btn--secondary, :root[data-look='retro'] .btn--ghost, :root[data-look='retro'] .btn--destructive { background: var(--surface-card) !important; color: var(--text-primary) !important; border: 0 !important; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2) !important; font-weight: 400; }
 :root[data-look='retro'] .btn--primary { font-weight: 700; outline: 1px solid #000; }
