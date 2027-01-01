@@ -141,6 +141,7 @@ export class DashboardComponent {
   private readonly backlogUnavailable = signal(false);
   private readonly backlogLoaded = signal(false);
   private backlogGeneration = 0;
+  private reloadingManualEvents = false;
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
@@ -321,6 +322,7 @@ export class DashboardComponent {
   private reloadManualEvents(): void {
     this.backlogGeneration += 1;
     const generation = this.backlogGeneration;
+    this.reloadingManualEvents = true;
     this.loadingMoreManualEvents.set(true);
     const hubIdsBefore = new Set(this.hub.manualEvents().map((event) => event.id));
     const pageSize = DashboardComponent.MANUAL_RELOAD_PAGE_SIZE;
@@ -335,6 +337,7 @@ export class DashboardComponent {
           if (generation !== this.backlogGeneration) {
             return;
           }
+          this.reloadingManualEvents = false;
           const responseIds = new Set(res.items.map((event) => event.id));
           for (const id of hubIdsBefore) {
             if (!responseIds.has(id)) {
@@ -352,14 +355,20 @@ export class DashboardComponent {
           if (generation !== this.backlogGeneration) {
             return;
           }
+          this.reloadingManualEvents = false;
           this.loadingMoreManualEvents.set(false);
-          if (!this.backlogLoaded()) {
-            this.backlogUnavailable.set(true);
-            this.backlogLoaded.set(true);
-          }
+          this.backlogUnavailable.set(true);
+          this.backlogLoaded.set(true);
           this.toast.error(`Failed to load more events: ${err.message}`);
         },
       });
+  }
+
+  // The answer of a running reload may still hold events dismissed since it started.
+  private restartRunningReload(): void {
+    if (this.reloadingManualEvents) {
+      this.reloadManualEvents();
+    }
   }
 
   private readonly dismissingManualEventIds = signal<ReadonlySet<string>>(new Set());
@@ -391,6 +400,7 @@ export class DashboardComponent {
         this.hub.removeManualEvent(event.id);
         this.loadedManualEvents.update((cur) => cur.filter((e) => e.id !== event.id));
         this.totalUnresolvedManualEvents.update((t) => Math.max(0, t - 1));
+        this.restartRunningReload();
         // Top up from the next keyset slice before the buffer runs dry
         if (this.unresolvedManualEvents().length <= DashboardComponent.MANUAL_REFILL_THRESHOLD && this.hasMoreBacklog()) {
           this.loadManualEvents(false);
@@ -419,6 +429,7 @@ export class DashboardComponent {
         this.loadedManualEvents.set([]);
         this.totalUnresolvedManualEvents.set(0);
         this.hasMoreBacklog.set(false);
+        this.restartRunningReload();
         this.toast.success(`Dismissed ${res.resolvedCount} events`);
       },
       error: (err: ApiError) => this.toast.error(err.message),

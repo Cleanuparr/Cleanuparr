@@ -1047,6 +1047,69 @@ describe('DashboardComponent', () => {
     ).toContain('Could not load pending actions.');
   });
 
+  it('says pending actions are unavailable when the reload after an outage fails', () => {
+    const { fixture, hubConnected } = setup({
+      manualEventsResponses: [
+        { items: [], totalCount: 0 },
+        new ApiError('down'),
+        { items: [], totalCount: 0 },
+      ],
+    });
+    const statusText = (): string | null =>
+      (fixture.nativeElement.querySelector('.status-line') as HTMLElement).textContent;
+
+    reconnect(fixture, hubConnected);
+    expect(statusText()).toContain('Could not load pending actions.');
+
+    reconnect(fixture, hubConnected);
+    expect(statusText()).not.toContain('Could not load pending actions.');
+  });
+
+  it('does not bring back an event dismissed while the reload was running', () => {
+    const reloadPending = new Subject<PaginatedResult<ManualEvent>>();
+    const stale = [manualEvent('a', 0), manualEvent('b', 1)];
+    const { fixture, hubConnected, requests } = setup({
+      manualEventsResponses: [
+        { items: stale, totalCount: 2 },
+        reloadPending,
+        { items: [stale[1]], totalCount: 1 },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    reconnect(fixture, hubConnected);
+    component.dismissManualEvent(component.currentManualEvent()!);
+    reloadPending.next({ items: stale, page: 1, pageSize: 500, totalCount: 2, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['b']);
+    expect(component.manualEventCount()).toBe(1);
+    expect(requests).toHaveLength(3);
+    expect(component.loadingMoreManualEvents()).toBe(false);
+  });
+
+  it('does not bring back events after dismiss all while the reload was running', async () => {
+    const reloadPending = new Subject<PaginatedResult<ManualEvent>>();
+    const stale = [manualEvent('a', 0), manualEvent('b', 1)];
+    const { fixture, hubConnected } = setup({
+      manualEventsResponses: [
+        { items: stale, totalCount: 2 },
+        reloadPending,
+        { items: [], totalCount: 0 },
+      ],
+    });
+    const component = fixture.componentInstance;
+
+    reconnect(fixture, hubConnected);
+    await component.dismissAllManualEvents();
+    reloadPending.next({ items: stale, page: 1, pageSize: 500, totalCount: 2, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual([]);
+    expect(component.manualEventCount()).toBe(0);
+    expect(component.loadingMoreManualEvents()).toBe(false);
+  });
+
   it('sends no second request on a normal page open (control)', () => {
     const { fixture, requests } = setup({
       pages: [{ items: [manualEvent('a', 0)], totalCount: 1 }],
