@@ -79,6 +79,6 @@ export class NavSidebarComponent {
   }
 
   logout(): void {
-    this.auth.logout();
+    this.auth.requestLogout();
   }
 }

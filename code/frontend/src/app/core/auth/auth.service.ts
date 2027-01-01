@@ -7,6 +7,7 @@ import { PasswordPromptService } from '@core/services/password-prompt.service';
 import { ROUTES } from '@shared/routes';
 export const ACCESS_TOKEN_KEY = 'access_token';
 export const REFRESH_TOKEN_KEY = 'refresh_token';
+export const LOGOUT_REQUESTED = 'logout-requested';
 
 export interface AuthStatus {
   setupCompleted: boolean;
@@ -274,12 +275,21 @@ export class AuthService {
   }
 
   logout(): void {
+    this.endSession();
+    this.navigateToLogin();
+  }
+
+  /** Opens the login page, which ends the session unless the user stays to keep unsaved changes. */
+  requestLogout(): void {
+    void this.router.navigate([ROUTES.login], { info: LOGOUT_REQUESTED });
+  }
+
+  endSession(): void {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
     if (refreshToken) {
       this.revokeRefreshToken(refreshToken);
     }
     this.clearAuth();
-    this.navigateToLogin();
   }
 
   private revokeRefreshToken(refreshToken: string): void {

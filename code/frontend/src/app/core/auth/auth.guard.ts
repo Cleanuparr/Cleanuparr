@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { filter, map, take } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthService, LOGOUT_REQUESTED } from './auth.service';
 import { ROUTES } from '@shared/routes';
 
 /**
@@ -49,6 +49,10 @@ export const setupIncompleteGuard: CanActivateFn = waitForAuth((auth, router) =>
 export const loginGuard: CanActivateFn = waitForAuth((auth, router) => {
   if (!auth.isSetupComplete()) {
     return router.createUrlTree(['/auth/setup']);
+  }
+  if (router.currentNavigation()?.extras.info === LOGOUT_REQUESTED) {
+    auth.endSession();
+    return true;
   }
   if (auth.isAuthenticated()) {
     return router.createUrlTree([ROUTES.dashboard]);

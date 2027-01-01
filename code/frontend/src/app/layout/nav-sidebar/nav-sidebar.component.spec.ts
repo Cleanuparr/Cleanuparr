@@ -27,7 +27,7 @@ describe('NavSidebarComponent', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: AppHubService, useValue: { appStatus } },
-        { provide: AuthService, useValue: { logout: () => logouts.push(1) } },
+        { provide: AuthService, useValue: { requestLogout: () => logouts.push(1) } },
       ],
     });
 
