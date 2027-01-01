@@ -1,0 +1,164 @@
+@use 'mixins' as *;
+
+$look: 'retro';
+
+@include look-radius($look, 0px, 0px);
+
+@include look-default-accent($look, '#2a3fd0', '42, 63, 208', (
+  700: 25%,
+  800: 38%,
+  900: 50%,
+));
+
+$dark: (
+  'surface-ground': '#0b3a3e',
+  'surface-card': '#3a3a3f',
+  'surface-overlay': '#3a3a3f',
+  'surface-elevated': '#3a3a3f',
+  'sidebar-solid': '#3a3a3f',
+  'toolbar-solid': '#3a3a3f',
+  'elevated-solid': '#3a3a3f',
+  'dropdown-solid': '#3a3a3f',
+  'overlay-solid': '#3a3a3f',
+  'glass-bg': '#3a3a3f',
+  'glass-bg-hover': '#4a4a50',
+  'glass-bg-active': '#4a4a50',
+  'glass-border': '#55555c',
+  'glass-border-hover': '#7a7a82',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#f4f4f4',
+  'text-secondary': '#dcdcde',
+  'text-tertiary': '#c0c0c4',
+  'sidebar-bg': '#3a3a3f',
+  'sidebar-border': '#55555c',
+  'sidebar-item-text': '#f0f0f0',
+  'sidebar-item-hover': 'color-mix(in srgb, #f0f0f0 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': 'var(--color-primary-text)',
+  'sidebar-item-active-icon': 'var(--color-primary-text)',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#c6c6ca',
+  'sidebar-section-label-hover': '#f0f0f0',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#3a3a3f',
+  'toolbar-border': '#55555c',
+  'toolbar-line': 'none',
+  'surface-inset': '#1c1c1f',
+  'surface-inset-hover': '#1c1c1f',
+  'input-bg': '#1c1c1f',
+  'input-bg-hover': '#1c1c1f',
+  'input-border': '#7a7a82',
+  'input-border-hover': '#c0c0c4',
+  'input-placeholder': '#c0c0c4',
+  'input-text': '#f4f4f4',
+  'dropdown-bg': '#3a3a3f',
+  'divider': '#55555c',
+  'scrollbar-thumb': '#7a7a82',
+  'scrollbar-thumb-hover': '#c0c0c4',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#7a7a82',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+  'b1': '#77777f',
+  'b2': '#55555c',
+  'b3': '#222226',
+  'b4': '#000',
+);
+
+$light: (
+  'surface-ground': '#008080',
+  'surface-card': '#c3c3c3',
+  'surface-overlay': '#c3c3c3',
+  'surface-elevated': '#c3c3c3',
+  'sidebar-solid': '#c3c3c3',
+  'toolbar-solid': '#c3c3c3',
+  'elevated-solid': '#c3c3c3',
+  'dropdown-solid': '#c3c3c3',
+  'overlay-solid': '#c3c3c3',
+  'glass-bg': '#c3c3c3',
+  'glass-bg-hover': '#d4d4d4',
+  'glass-bg-active': '#d4d4d4',
+  'glass-border': '#8a8a8a',
+  'glass-border-hover': '#6a6a6a',
+  'glass-shadow': 'none',
+  'glass-noise': 'none',
+  'glass-glow': 'none',
+  'text-primary': '#000000',
+  'text-secondary': '#1c1c1c',
+  'text-tertiary': '#3a3a3a',
+  'sidebar-bg': '#c3c3c3',
+  'sidebar-border': '#8a8a8a',
+  'sidebar-item-text': '#000000',
+  'sidebar-item-hover': 'color-mix(in srgb, #000000 14%, transparent)',
+  'sidebar-item-active-bg': 'var(--color-primary-solid)',
+  'sidebar-item-active-text': 'var(--color-primary-text)',
+  'sidebar-item-active-icon': 'var(--color-primary-text)',
+  'sidebar-item-active-shadow': 'none',
+  'sidebar-section-label': '#333333',
+  'sidebar-section-label-hover': '#000000',
+  'sidebar-blur': 'none',
+  'toolbar-bg': '#c3c3c3',
+  'toolbar-border': '#8a8a8a',
+  'toolbar-line': 'none',
+  'surface-inset': '#ffffff',
+  'surface-inset-hover': '#ffffff',
+  'input-bg': '#ffffff',
+  'input-bg-hover': '#ffffff',
+  'input-border': '#6a6a6a',
+  'input-border-hover': '#3a3a3a',
+  'input-placeholder': '#3a3a3a',
+  'input-text': '#000000',
+  'dropdown-bg': '#c3c3c3',
+  'divider': '#8a8a8a',
+  'scrollbar-thumb': '#6a6a6a',
+  'scrollbar-thumb-hover': '#3a3a3a',
+  'orb-opacity': '0',
+  'overlay-sheen': 'none',
+  'modal-edge': 'none',
+  'overlay-blur': 'none',
+  'primary-button-shadow': 'none',
+  'toggle-border': '#6a6a6a',
+  'dropdown-shadow': '0 4px 12px rgba(0,0,0,.35)',
+  'b1': '#fff',
+  'b2': '#dfdfdf',
+  'b3': '#808080',
+  'b4': '#000',
+);
+
+@include look-palette($look, $dark, $light);
+
+:root[data-look='retro'] { --font-family: 'MS Sans Serif', Tahoma, Geneva, Verdana, sans-serif; --font-heading: var(--font-family); --font-label: var(--font-family); --cap: linear-gradient(90deg, var(--brand-800), var(--brand-500)); }
+:root[data-look='retro'] body { font-family: var(--font-family); }
+:root[data-look='retro'] .card, :root[data-look='retro'] .manual-event, :root[data-look='retro'] .accordion, :root[data-look='retro'] .modal, :root[data-look='retro'] .drawer, :root[data-look='retro'] .toast, :root[data-look='retro'] .confirm, :root[data-look='retro'] .sidebar, :root[data-look='retro'] .toolbar, :root[data-look='retro'] .select-dropdown, :root[data-look='retro'] .stats__tile, :root[data-look='retro'] .support-section__link { border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
+:root[data-look='retro'] .sidebar { padding: 2px; }
+:root[data-look='retro'] .sidebar.sidebar--mobile-open { box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
+:root[data-look='retro'] .card__header, :root[data-look='retro'] .card-header, :root[data-look='retro'] .modal__header, :root[data-look='retro'] .drawer__header { background: var(--cap); border: 0; }
+:root[data-look='retro'] .sidebar__logo-text { font-size: 16px; letter-spacing: 0; }
+:root[data-look='retro'] .card__title, :root[data-look='retro'] .card-header__title, :root[data-look='retro'] .modal__title, :root[data-look='retro'] .drawer__title { color: #fff; font-size: 14px; font-weight: 700; letter-spacing: 0; }
+:root[data-look='retro'] .card__header .card__subtitle, :root[data-look='retro'] .card-header__subtitle, :root[data-look='retro'] .card-header a, :root[data-look='retro'] .card-header ng-icon, :root[data-look='retro'] .modal__header ng-icon, :root[data-look='retro'] .drawer__header ng-icon { color: #fff; }
+:root[data-look='retro'] .card__header { margin: calc(-1 * var(--space-6) + 3px) calc(-1 * var(--space-6) + 3px) var(--space-4); padding: 6px 10px; }
+:root[data-look='retro'] .card--no-padding .card__header { margin: 3px 3px 0; }
+:root[data-look='retro'] .page-header__title, :root[data-look='retro'] .page-header__subtitle { color: #fff; }
+:root[data-look='retro'] .status-line { background: var(--surface-card); border: 0; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2); }
+:root[data-look='retro'] .card-header button:not([aria-pressed='true']):not([aria-selected='true']):not([aria-checked='true']), :root[data-look='retro'] .card__header button:not([aria-pressed='true']):not([aria-selected='true']):not([aria-checked='true']):not(.btn) { color: #fff; }
+:root[data-look='retro'] .page-header__title { font-size: 24px; }
+:root[data-look='retro'] .btn--primary, :root[data-look='retro'] .btn--secondary, :root[data-look='retro'] .btn--ghost, :root[data-look='retro'] .btn--destructive { background: var(--surface-card) !important; color: var(--text-primary) !important; border: 0 !important; box-shadow: inset -1px -1px 0 var(--b4), inset 1px 1px 0 var(--b1), inset -2px -2px 0 var(--b3), inset 2px 2px 0 var(--b2) !important; font-weight: 400; }
+:root[data-look='retro'] .btn--primary { font-weight: 700; outline: 1px solid #000; }
+:root[data-look='retro'] .btn--destructive { color: var(--color-error-text) !important; }
+:root[data-look='retro'] .btn:active:not(:disabled) { box-shadow: inset -1px -1px 0 var(--b1), inset 1px 1px 0 var(--b3), inset -2px -2px 0 var(--b2), inset 2px 2px 0 var(--b4) !important; }
+:root[data-look='retro'] .input-field, :root[data-look='retro'] .select-trigger, :root[data-look='retro'] .number-wrapper, :root[data-look='retro'] .size-wrapper, :root[data-look='retro'] .chip-wrapper { border: 0 !important; background: var(--input-bg) !important; box-shadow: inset -1px -1px 0 var(--b1), inset 1px 1px 0 var(--b3), inset -2px -2px 0 var(--b2), inset 2px 2px 0 var(--b4) !important; }
+:root[data-look='retro'] .toggle__track, :root[data-look='retro'] .stats__tile, :root[data-look='retro'] .cf-scores__stat { border: 0; background: var(--input-bg); box-shadow: inset -1px -1px 0 var(--b1), inset 1px 1px 0 var(--b3), inset -2px -2px 0 var(--b2), inset 2px 2px 0 var(--b4); }
+:root[data-look='retro'] .number-wrapper .input-field, :root[data-look='retro'] .size-wrapper .input-field, :root[data-look='retro'] .size-wrapper .select-trigger { box-shadow: none !important; }
+:root[data-look='retro'] .toggle__track { width: 22px; height: 22px; }
+:root[data-look='retro'] .toggle__thumb { background: none !important; transform: none !important; inset: 0; width: 22px; height: 22px; transition: none; }
+:root[data-look='retro'] .toggle__track--checked { background: var(--input-bg); }
+:root[data-look='retro'] .toggle__track--checked .toggle__thumb::after { content: ''; position: absolute; left: 8px; top: 4px; width: 5px; height: 10px; border: solid var(--text-primary); border-width: 0 3px 3px 0; transform: rotate(42deg); }
+:root[data-look='retro'] .sidebar__item--active, :root[data-look='retro'] .sidebar__item--active:hover { background: var(--brand-700); }
+:root[data-look='retro'] .accordion__header { padding-block: 10px; }
+
+:root[data-look='retro'][data-theme='light'] { --focus-ring: var(--text-primary); }
