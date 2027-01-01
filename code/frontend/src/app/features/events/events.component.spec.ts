@@ -2,7 +2,7 @@ vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.st
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { EventsApi } from '@core/api/events.api';
 import { ToastService } from '@core/services/toast.service';
 import { AppEvent, EventFilter, EventTypeTimelineResponse } from '@core/models/event.models';
@@ -78,6 +78,7 @@ describe('EventsComponent', () => {
     failSeverities?: () => boolean;
     failTypes?: () => boolean;
     events?: AppEvent[];
+    getEventsResponse?: (call: number) => Observable<PaginatedResult<AppEvent>>;
   } = {}): Harness {
     localStorage.clear();
     if (options.storedPageSize !== undefined) {
@@ -91,6 +92,7 @@ describe('EventsComponent', () => {
     const toastSuccessSpy = vi.fn();
     let severitiesCalls = 0;
     let typeCalls = 0;
+    let eventsCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -100,6 +102,10 @@ describe('EventsComponent', () => {
           useValue: {
             getEvents: (filter: EventFilter) => {
               filters.push(filter);
+              eventsCalls++;
+              if (options.getEventsResponse) {
+                return options.getEventsResponse(eventsCalls);
+              }
               if (options.eventsLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('failed to fetch events'));
               }
@@ -648,6 +654,14 @@ describe('EventsComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
     expect(fixture.nativeElement.textContent).not.toContain('No events yet');
     expect(fixture.nativeElement.querySelector('.event-count')).toBeNull();
+  });
+
+  it('shows no empty state while the first load is still pending', () => {
+    const pending = new Subject<PaginatedResult<AppEvent>>();
+    const { fixture } = setup({ getEventsResponse: () => pending });
+
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No events yet');
   });
 
   it('shows the unfiltered empty state when no filters are set', () => {
