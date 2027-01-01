@@ -27,9 +27,12 @@ $scope: look-scope($flat-looks);
 }
 
 #{$scope} .shell__main::before,
-#{$scope} .auth-layout::before,
-#{$scope} .auth-layout__logo {
+#{$scope} .auth-layout::before {
   display: none;
+  animation: none;
+}
+
+#{$scope} .auth-layout__logo {
   animation: none;
 }
 
