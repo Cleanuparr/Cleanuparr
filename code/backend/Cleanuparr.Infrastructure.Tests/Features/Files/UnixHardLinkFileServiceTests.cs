@@ -55,6 +55,7 @@ public sealed class UnixHardLinkFileServiceTests : IDisposable
     }
 
     [SkippableFact]
+    [Trait("Category", "macOS")]
     public void PopulateFileCounts_SameFolderInDifferentCasing_CountsLinksOnce()
     {
         Skip.IfNot(OperatingSystem.IsMacOS(), "macOS only");

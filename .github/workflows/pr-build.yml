@@ -48,7 +48,7 @@ jobs:
               '/test': {
                 target: 'test',
                 label: 'Unit tests',
-                artifacts: '`test-results`, `coverage-report`, `windows-test-results`, `windows-coverage-report` and `frontend-coverage-report`'
+                artifacts: '`test-results`, `coverage-report`, `windows-test-results`, `windows-coverage-report`, `macos-test-results`, `macos-coverage-report` and `frontend-coverage-report`'
               },
               '/e2e': {
                 target: 'e2e',
