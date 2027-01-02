@@ -690,7 +690,7 @@ describe('AccountSettingsComponent', () => {
     expect(component.hasPendingChanges()).toBe(false);
   });
 
-  it('keeps dirty OIDC state and shows no confirmation when linking', async () => {
+  it('keeps dirty OIDC state and shows no confirmation when linking is canceled', async () => {
     const { fixture, component, confirmations } = setup({
       oidc: ENABLED_OIDC,
       linkError: promptCancelledError(),

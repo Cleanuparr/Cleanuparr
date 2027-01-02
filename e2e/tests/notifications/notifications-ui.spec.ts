@@ -73,7 +73,7 @@ test.describe('Notifications UI', () => {
       };
       const created = list.providers.find((provider) => provider.name === name);
       if (created) {
-        await api.notifications.delete(created.id);
+        expect((await api.notifications.delete(created.id)).ok).toBe(true);
       }
     }
   });

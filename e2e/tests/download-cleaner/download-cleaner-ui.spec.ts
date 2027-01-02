@@ -278,7 +278,7 @@ test.describe.serial('Download Cleaner UI', () => {
     const original = config.clients.find((client) => client.downloadClientId === clientId)?.orphanedFilesConfig ?? {
       enabled: false,
       scanDirectories: [],
-      orphanedDirectory: '',
+      orphanedDirectory: '/e2e-orphan-dest',
       excludePatterns: [],
       minFileAgeHours: 24,
       purgeAfterHours: null,
