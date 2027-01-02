@@ -146,6 +146,24 @@ describe('QueueCleanerComponent', () => {
     fixture.detectChanges();
   }
 
+  function failedImportAccordion(fixture: ComponentFixture<QueueCleanerComponent>): HTMLButtonElement {
+    const header = Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('button.accordion__header'),
+    ).find((button) => button.textContent!.includes('Failed Import'))!;
+    header.click();
+    fixture.detectChanges();
+    return header;
+  }
+
+  function numberInputByLabel(
+    fixture: ComponentFixture<QueueCleanerComponent>,
+    label: string,
+  ): HTMLElement {
+    return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-number-input')).find(
+      (el) => el.textContent!.includes(label),
+    )!;
+  }
+
   it('keeps the save button disabled until an edit makes the form dirty', () => {
     const { fixture, component } = setup();
 
@@ -598,6 +616,41 @@ describe('QueueCleanerComponent', () => {
         failedImport: expect.objectContaining({ forceImportMaxTries: 5 }),
       }),
     );
+  });
+
+  it('shows the required error on Force Import Max Tries and disables Save when it is cleared', () => {
+    const { fixture } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 3 },
+    });
+    failedImportAccordion(fixture);
+    const wrapper = numberInputByLabel(fixture, 'Force Import Max Tries');
+    const input = wrapper.querySelector('.number-field') as HTMLInputElement;
+
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(saveButton(fixture).disabled).toBe(true);
+    expect(wrapper.querySelector('.number-error')?.textContent?.trim()).toBe('This field is required');
+  });
+
+  it('control: shows no Force Import Max Tries error while Force Import is off', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: false, forceImportMaxTries: 3 },
+    });
+    failedImportAccordion(fixture);
+    const wrapper = numberInputByLabel(fixture, 'Force Import Max Tries');
+    const input = wrapper.querySelector('.number-field') as HTMLInputElement;
+
+    component.qcForm.failedForceImportMaxTries().value.set(null);
+    fixture.detectChanges();
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(wrapper.querySelector('.number-error')).toBeNull();
   });
 
   it('rejects a force import try limit of zero', () => {
