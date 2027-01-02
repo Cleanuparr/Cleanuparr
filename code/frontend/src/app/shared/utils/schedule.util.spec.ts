@@ -1,10 +1,8 @@
 import { ScheduleUnit } from '@shared/models/enums';
 import {
-  cronForAdvancedMode,
   generateCronExpression,
   parseCronToJobSchedule,
   resolveSchedule,
-  ScheduleFields,
   ScheduleOptions,
 } from './schedule.util';
 
@@ -105,37 +103,5 @@ describe('resolveSchedule', () => {
       every: 1,
       type: ScheduleUnit.Hours,
     });
-  });
-});
-
-describe('cronForAdvancedMode', () => {
-  const SAVED: ScheduleFields = {
-    useAdvancedScheduling: false,
-    cronExpression: '0 0 9 ? * * *',
-    scheduleEvery: 5,
-    scheduleUnit: ScheduleUnit.Minutes,
-  };
-
-  it('keeps the saved cron while the basic fields still match the saved ones', () => {
-    expect(cronForAdvancedMode({ ...SAVED }, SAVED)).toBe('0 0 9 ? * * *');
-  });
-
-  it('follows a changed interval or unit when the cron is still the saved one', () => {
-    expect(cronForAdvancedMode({ ...SAVED, scheduleEvery: 10 }, SAVED)).toBe('0 0/10 * ? * * *');
-    expect(cronForAdvancedMode({ ...SAVED, scheduleEvery: 2, scheduleUnit: ScheduleUnit.Hours }, SAVED)).toBe(
-      '0 0 0/2 ? * * *',
-    );
-  });
-
-  it('keeps a typed cron that no basic schedule can express', () => {
-    expect(cronForAdvancedMode({ ...SAVED, cronExpression: '0 30 4 ? * * *', scheduleEvery: 10 }, SAVED)).toBe(
-      '0 30 4 ? * * *',
-    );
-  });
-
-  it('replaces an outdated interval that came from an earlier switch', () => {
-    expect(cronForAdvancedMode({ ...SAVED, cronExpression: '0 0/10 * ? * * *', scheduleEvery: 15 }, SAVED)).toBe(
-      '0 0/15 * ? * * *',
-    );
   });
 });

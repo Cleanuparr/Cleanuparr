@@ -6,7 +6,7 @@ import { ApiError } from '@core/interceptors/error.interceptor';
 import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { DirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { DeferredLoader } from '@shared/utils/loading.util';
-import { cronForAdvancedMode, ScheduleFields } from '@shared/utils/schedule.util';
+import { generateCronExpression, JobSchedule, ScheduleFields } from '@shared/utils/schedule.util';
 
 export interface SettingsResourceOptions<T, P> {
   /** Reactive params for the load call; re-runs the load whenever they change. */
@@ -66,20 +66,31 @@ export function createSettingsResource<T, P = void>(
   };
 }
 
-/** Keeps the cron field in step with the basic schedule each time advanced scheduling is switched on. */
+/** Shows the basic schedule in the cron field when advanced scheduling is switched on and that schedule has changed. */
 export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: WritableSignal<T>, tracker: DirtyTracker<T>): void {
   const advanced = computed(() => model().useAdvancedScheduling);
+  let followed: JobSchedule | undefined;
   effect(() => {
     if (!advanced()) {
       return;
     }
     untracked(() => {
       const saved = tracker.lastSaved();
-      if (saved) {
-        model.update((m) => ({ ...m, cronExpression: cronForAdvancedMode(m, saved) }));
+      if (!saved) {
+        return;
+      }
+      const basic = basicSchedule(model());
+      const previous = followed ?? basicSchedule(saved);
+      followed = basic;
+      if (basic.every !== previous.every || basic.type !== previous.type) {
+        model.update((m) => ({ ...m, cronExpression: generateCronExpression(basic) }));
       }
     });
   });
+}
+
+function basicSchedule(fields: ScheduleFields): JobSchedule {
+  return { every: fields.scheduleEvery, type: fields.scheduleUnit };
 }
 
 /** Applies a successful save to the form, keeping edits made while the request was in flight. */

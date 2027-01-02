@@ -283,21 +283,46 @@ describe('QueueCleanerComponent', () => {
     expect(component.hasPendingChanges()).toBe(false);
   });
 
-  it('keeps a typed cron expression when advanced scheduling is switched off and on', () => {
+  it.each(['0 0 9 ? * * *', '0 0/10 * ? * * *'])(
+    'keeps the typed cron expression %s when advanced scheduling is switched off and on',
+    (typed) => {
+      const { fixture, component } = setup({
+        ...CONFIG,
+        cronExpression: '0 0/5 * ? * * *',
+        useAdvancedScheduling: true,
+      });
+
+      component.qcForm.cronExpression().value.set(typed);
+      fixture.detectChanges();
+      component.qcForm.useAdvancedScheduling().value.set(false);
+      fixture.detectChanges();
+      component.qcForm.useAdvancedScheduling().value.set(true);
+      fixture.detectChanges();
+
+      expect(component.qcForm.cronExpression().value()).toBe(typed);
+    },
+  );
+
+  it('has no pending changes after the basic schedule is set back with a switch to advanced in between', () => {
     const { fixture, component } = setup({
       ...CONFIG,
       cronExpression: '0 0/5 * ? * * *',
-      useAdvancedScheduling: true,
+      useAdvancedScheduling: false,
     });
 
-    component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
-    fixture.detectChanges();
-    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
     fixture.detectChanges();
     component.qcForm.useAdvancedScheduling().value.set(true);
     fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(5);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
 
-    expect(component.qcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
   });
 
   it('keeps a cron expression typed while the save is running as unsaved', () => {
@@ -315,6 +340,7 @@ describe('QueueCleanerComponent', () => {
     expect(api.updateConfig).toHaveBeenCalledTimes(1);
 
     component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
     component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
     fixture.detectChanges();
 
@@ -662,8 +688,11 @@ describe('QueueCleanerComponent', () => {
     );
   });
 
-  it('falls back to three tries when the field is empty', () => {
-    const { fixture, component, api } = setup();
+  it('falls back to three tries when the field is empty and the saved limit is invalid', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImportMaxTries: 0 },
+    });
 
     // An empty number input clears the field, and the save button is disabled until it is filled.
     component.qcForm.failedForceImportMaxTries().value.set(null);

@@ -27,7 +27,7 @@ import { ScheduleUnit, DownloadClientTypeName, DownloadClientCapability, Seeding
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { applySavedModel, syncCronOnAdvancedSwitch, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker, DirtyTracker, mergeSaved } from '@shared/utils/dirty-tracker.util';
-import { generateCronExpression, parseCronToJobSchedule } from '@shared/utils/schedule.util';
+import { generateCronExpression, parseCronToJobSchedule, scheduleSnapshot } from '@shared/utils/schedule.util';
 import { SeedingRuleModalComponent } from './seeding-rule-modal.component';
 
 const SCHEDULE_UNIT_OPTIONS: SelectOption[] = [
@@ -282,7 +282,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     min(p.purgeAfterHours, 1);
   });
 
-  private readonly dirtyTracker = createDirtyTracker(this.model);
+  private readonly dirtyTracker = createDirtyTracker(this.model, scheduleSnapshot);
   readonly dirty = this.dirtyTracker.dirty;
 
   private readonly unlinkedDirtyTracker = createDirtyTracker(this.unlinkedModel);

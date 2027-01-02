@@ -1114,21 +1114,46 @@ describe('DownloadCleanerComponent', () => {
     expect(component.hasPendingChanges()).toBe(false);
   });
 
-  it('keeps a typed cron expression when advanced scheduling is switched off and on', async () => {
+  it.each(['0 0 9 ? * * *', '0 0/10 * ? * * *'])(
+    'keeps the typed cron expression %s when advanced scheduling is switched off and on',
+    async (typed) => {
+      const { fixture, component } = await setup({
+        ...CONFIG,
+        cronExpression: '0 0/5 * ? * * *',
+        useAdvancedScheduling: true,
+      });
+
+      component.dcForm.cronExpression().value.set(typed);
+      fixture.detectChanges();
+      component.dcForm.useAdvancedScheduling().value.set(false);
+      fixture.detectChanges();
+      component.dcForm.useAdvancedScheduling().value.set(true);
+      fixture.detectChanges();
+
+      expect(component.dcForm.cronExpression().value()).toBe(typed);
+    },
+  );
+
+  it('has no pending changes after the basic schedule is set back with a switch to advanced in between', async () => {
     const { fixture, component } = await setup({
       ...CONFIG,
       cronExpression: '0 0/5 * ? * * *',
-      useAdvancedScheduling: true,
+      useAdvancedScheduling: false,
     });
 
-    component.dcForm.cronExpression().value.set('0 0 9 ? * * *');
-    fixture.detectChanges();
-    component.dcForm.useAdvancedScheduling().value.set(false);
+    component.dcForm.scheduleEvery().value.set(10);
     fixture.detectChanges();
     component.dcForm.useAdvancedScheduling().value.set(true);
     fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+    component.dcForm.useAdvancedScheduling().value.set(false);
+    component.dcForm.scheduleEvery().value.set(5);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
 
-    expect(component.dcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    expect(component.dcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
   });
 
   it('keeps a cron expression typed while the save is running as unsaved', async () => {
@@ -1146,6 +1171,7 @@ describe('DownloadCleanerComponent', () => {
     expect(api.updateConfig).toHaveBeenCalledTimes(1);
 
     component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
     component.dcForm.cronExpression().value.set('0 0 9 ? * * *');
     fixture.detectChanges();
 
