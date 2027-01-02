@@ -16,7 +16,7 @@ import { UpdateSeekerConfig } from '@shared/models/seeker-config.model';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { createSettingsResource } from '@shared/utils/settings-resource.util';
-import { createDirtyTracker, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
+import { createDirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { RadarrReleaseGate, SelectionStrategy, SonarrSearchMode } from '@shared/models/enums';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
 
@@ -317,13 +317,16 @@ export class SeekerComponent implements HasPendingChanges {
 
   save(): void {
     const m = this.model();
+    const searchInterval = m.searchInterval ?? 2;
+    const postReleaseGraceHours = m.postReleaseGraceHours ?? 6;
+    const savedModel: SeekerFormModel = { ...m, searchInterval, postReleaseGraceHours };
     const config: UpdateSeekerConfig = {
       searchEnabled: m.searchEnabled,
-      searchInterval: m.searchInterval ?? 2,
+      searchInterval,
       proactiveSearchEnabled: m.proactiveSearchEnabled,
       selectionStrategy: m.selectionStrategy,
       useRoundRobin: m.useRoundRobin,
-      postReleaseGraceHours: m.postReleaseGraceHours ?? 6,
+      postReleaseGraceHours,
       quietHoursEnabled: m.quietHoursEnabled,
       quietHoursStart: m.quietHoursStart || '23:00',
       quietHoursEnd: m.quietHoursEnd || '07:00',
@@ -347,14 +350,16 @@ export class SeekerComponent implements HasPendingChanges {
     };
 
     const snapshot = this.snapshotSource();
+    const savedSnapshot = { settings: savedModel, instances: snapshot.instances };
     this.saving.set(true);
     this.api.updateConfig(config).subscribe({
       next: () => {
+        this.model.update((current) => mergeSaved(current, m, savedModel));
         this.toast.success('Seeker settings saved');
         this.saving.set(false);
         this.saved.set(true);
         setTimeout(() => this.saved.set(false), SAVED_FLASH_MS);
-        this.dirtyTracker.markSaved(snapshot);
+        this.dirtyTracker.markSaved(savedSnapshot);
       },
       error: (err: ApiError) => {
         this.toast.error(err.message);

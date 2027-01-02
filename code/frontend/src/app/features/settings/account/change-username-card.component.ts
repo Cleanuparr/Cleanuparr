@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, signal, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, input, output, signal, effect, untracked } from '@angular/core';
 import { form, required, validate, FormField } from '@angular/forms/signals';
 import { CardComponent, InputComponent, ButtonComponent, SpinnerComponent } from '@ui';
 import { AccountApi } from '@core/api/account.api';
@@ -27,6 +27,7 @@ export class ChangeUsernameCardComponent {
 
   readonly currentUsername = input('');
   readonly oidcExclusiveMode = input(false);
+  readonly usernameChanged = output<void>();
 
   private readonly model = signal<ChangeUsernameFormModel>({
     newUsername: '',
@@ -72,6 +73,7 @@ export class ChangeUsernameCardComponent {
       next: () => {
         this.toast.success('Username changed, please sign in again');
         this.changingUsername.set(false);
+        this.usernameChanged.emit();
         this.auth.logout();
       },
       error: (err: ApiError) => {

@@ -55,6 +55,7 @@
         helpKey="notifications/notifiarr:apiKey" />
       <app-input label="Channel ID" placeholder="Enter Discord channel ID" [formField]="modalForm.channelId"
         hint="The Discord channel ID where notifications will be sent."
+        [error]="modalForm.channelId().touched() ? modalForm.channelId().errors()[0]?.message : undefined"
         helpKey="notifications/notifiarr:channelId" />
     }
 

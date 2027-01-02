@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { ensureToggle, fillPasswordPrompt, loginAndGotoSettings, textInput, toggle } from '../helpers/ui';
+import {
+  ensureToggle,
+  expectGuardOnLeave,
+  expectNoGuardOnLeave,
+  fillPasswordPrompt,
+  loginAndGotoSettings,
+  navLink,
+  textInput,
+  toggle,
+} from '../helpers/ui';
 import { CleanuparrApi } from '../helpers/api';
 import { runCleanup } from '../helpers/download-cleaner';
 import { generateTotpCode } from '../helpers/totp';
@@ -145,6 +154,38 @@ test.describe('Account Settings UI', () => {
         const disabled = await account.disable2fa(TEST_CONFIG.adminPassword, codes[0].trim());
         expect(disabled.ok).toBe(true);
       }]);
+    }
+  });
+
+  test('unsaved OIDC edits guard leaving the page while other card input does not', async ({ page }) => {
+    await loginAndGotoSettings(page, 'account');
+    const token = await page.evaluate(() => localStorage.getItem('access_token')!);
+    const api = new CleanuparrApi({ token });
+    const originalResponse = await api.account.getOidcConfig();
+    expect(originalResponse.ok).toBe(true);
+    const original = (await originalResponse.json()) as Record<string, unknown>;
+
+    try {
+      const usernameCard = page.locator('app-card').filter({ hasText: 'Change Username' });
+      await textInput(usernameCard, 'New Username').fill('someone-else');
+      await expectNoGuardOnLeave(page, 'General');
+
+      await page.goto('/settings/account');
+      const oidcCard = page.locator('app-card').filter({ hasText: 'OIDC / SSO' });
+      const providerName = textInput(oidcCard, 'Provider Name');
+      await expect(providerName).toHaveValue(original['providerName'] as string);
+      await providerName.fill('Unsaved Provider');
+      await expectGuardOnLeave(page, 'General');
+      await expect(providerName).toHaveValue('Unsaved Provider');
+
+      await navLink(page, 'General').click();
+      const dialog = page.getByRole('alertdialog', { name: 'Unsaved Changes' });
+      await expect(dialog).toBeVisible({ timeout: 5_000 });
+      await dialog.getByRole('button', { name: 'Leave', exact: true }).click();
+      await expect(page).toHaveURL(/\/settings\/general/, { timeout: 5_000 });
+    } finally {
+      const restored = await api.account.updateOidcConfig(original);
+      expect(restored.ok).toBe(true);
     }
   });
 

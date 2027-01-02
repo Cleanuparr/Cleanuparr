@@ -16,6 +16,8 @@ import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { DeferredLoader } from '@shared/utils/loading.util';
+import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
+import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { ApiKeyCardComponent } from './api-key-card.component';
 import { ChangePasswordCardComponent } from './change-password-card.component';
 import { ChangeUsernameCardComponent } from './change-username-card.component';
@@ -48,7 +50,7 @@ interface OidcFormModel {
   styleUrl: './account-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AccountSettingsComponent implements OnInit {
+export class AccountSettingsComponent implements OnInit, HasPendingChanges {
   private readonly api = inject(AccountApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -80,6 +82,8 @@ export class AccountSettingsComponent implements OnInit {
     authorizedSubject: '',
     exclusiveMode: false,
   });
+  private readonly oidcDirtyTracker = createDirtyTracker(this.oidcModel);
+  private loggingOutAfterUsernameChange = false;
   readonly oidcForm = form(this.oidcModel, (p) => {
     required(p.issuerUrl, { when: ({ valueOf }) => valueOf(p.enabled), message: 'Issuer URL is required' });
     required(p.clientId, { when: ({ valueOf }) => valueOf(p.enabled), message: 'Client ID is required' });
@@ -123,6 +127,7 @@ export class AccountSettingsComponent implements OnInit {
           authorizedSubject: oidc.authorizedSubject,
           exclusiveMode: oidc.exclusiveMode,
         });
+        this.oidcDirtyTracker.markSaved();
       });
     });
 
@@ -195,6 +200,7 @@ export class AccountSettingsComponent implements OnInit {
       exclusiveMode: m.exclusiveMode,
     }).subscribe({
       next: () => {
+        this.oidcDirtyTracker.markSaved(m);
         this.toast.success('OIDC settings saved');
         this.oidcSaving.set(false);
         this.oidcSaved.set(true);
@@ -224,6 +230,14 @@ export class AccountSettingsComponent implements OnInit {
     });
   }
 
+  onUsernameChanged(): void {
+    this.loggingOutAfterUsernameChange = true;
+  }
+
+  hasPendingChanges(): boolean {
+    return !this.loggingOutAfterUsernameChange && this.oidcDirtyTracker.dirty();
+  }
+
   async confirmUnlinkOidc(): Promise<void> {
     const confirmed = await this.confirmService.confirm({
       title: 'Unlink OIDC Account',
@@ -237,6 +251,14 @@ export class AccountSettingsComponent implements OnInit {
     this.api.unlinkOidc().subscribe({
       next: () => {
         this.oidcModel.update(m => ({ ...m, authorizedSubject: '', exclusiveMode: false }));
+        const saved = this.oidcDirtyTracker.snapshot();
+        if (saved) {
+          this.oidcDirtyTracker.markSaved({
+            ...(JSON.parse(saved) as OidcFormModel),
+            authorizedSubject: '',
+            exclusiveMode: false,
+          });
+        }
         this.toast.success('OIDC account unlinked');
         this.oidcUnlinking.set(false);
       },

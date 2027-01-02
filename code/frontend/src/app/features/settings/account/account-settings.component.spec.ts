@@ -67,6 +67,7 @@ describe('AccountSettingsComponent', () => {
     recoveryCodes?: string[];
     saveFails?: boolean;
     saveError?: ApiError;
+    pendingSave?: boolean;
     linkError?: ApiError;
     unlinkFails?: boolean;
     unlinkError?: ApiError;
@@ -76,9 +77,11 @@ describe('AccountSettingsComponent', () => {
     const toasts: string[] = [];
     const confirmations: ConfirmOptions[] = [];
     const pendingInfo = new Subject<AccountInfo>();
+    const pendingSave = new Subject<void>();
     const savedConfigs: Partial<OidcConfig>[] = [];
     let infoCalls = 0;
     let unlinkCalls = 0;
+    let logoutCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
@@ -104,6 +107,9 @@ describe('AccountSettingsComponent', () => {
               savedConfigs.push(config);
               if (options.saveError) {
                 return throwError(() => options.saveError);
+              }
+              if (options.pendingSave) {
+                return pendingSave;
               }
               return options.saveFails ? throwError(() => ({ message: 'Invalid issuer URL' })) : of(undefined);
             },
@@ -135,7 +141,7 @@ describe('AccountSettingsComponent', () => {
               options.linkError
                 ? throwError(() => options.linkError)
                 : throwError(() => ({ message: 'OIDC configuration invalid' })),
-            logout: () => undefined,
+            logout: () => { logoutCalls++; },
           },
         },
         {
@@ -161,12 +167,15 @@ describe('AccountSettingsComponent', () => {
     fixture.detectChanges();
     return {
       fixture,
+      component: fixture.componentInstance,
       toasts,
       confirmations,
       savedConfigs,
       infoCalls: () => infoCalls,
       unlinkCalls: () => unlinkCalls,
+      logoutCalls: () => logoutCalls,
       pendingInfo,
+      pendingSave,
     };
   }
 
@@ -558,5 +567,159 @@ describe('AccountSettingsComponent', () => {
     expect(toasts).toEqual(['error:Unlink failed']);
     expect(fixture.componentInstance.oidcAuthorizedSubject()).toBe('subject-123');
     expect(fixture.componentInstance.oidcUnlinking()).toBe(false);
+  });
+
+  it('reports no pending changes once the OIDC settings load', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('reports pending changes only for OIDC fields', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+
+    type(labelledInput(fixture, 'New Username')!, 'someone-else');
+    type(labelledInput(fixture, 'Current Password')!, 'my-password');
+    type(fixture.nativeElement.querySelector('input[placeholder="Enter your password"]'), 'my-password');
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(false);
+
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(true);
+  });
+
+  it('clears pending changes after a successful save', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    button(fixture, 'Save OIDC Settings').click();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps pending changes after a failed save', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC, saveFails: true });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    button(fixture, 'Save OIDC Settings').click();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(true);
+    expect(labelledInput(fixture, 'Client ID')!.value).toBe('edited-client');
+  });
+
+  it('keeps a field edited while the save is in flight', async () => {
+    const { fixture, component, pendingSave } = setup({ oidc: ENABLED_OIDC, pendingSave: true });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'before-save');
+    fixture.detectChanges();
+
+    button(fixture, 'Save OIDC Settings').click();
+    fixture.detectChanges();
+    type(labelledInput(fixture, 'Client ID')!, 'during-save');
+    fixture.detectChanges();
+
+    pendingSave.next();
+    pendingSave.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(true);
+    expect(labelledInput(fixture, 'Client ID')!.value).toBe('during-save');
+  });
+
+  it('clears pending changes after unlinking without other edits', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+
+    await component.confirmUnlinkOidc();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps pending changes after unlinking when another OIDC field was edited', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    await component.confirmUnlinkOidc();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(true);
+    expect(labelledInput(fixture, 'Client ID')!.value).toBe('edited-client');
+  });
+
+  it('keeps pending changes across an account reload', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    const card = fixture.debugElement.query(By.directive(PlexIntegrationCardComponent));
+    (card.componentInstance as PlexIntegrationCardComponent).changed.emit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(true);
+  });
+
+  it('stays clean across an account reload without OIDC edits', async () => {
+    const { fixture, component } = setup({ oidc: ENABLED_OIDC });
+    await fixture.whenStable();
+
+    const card = fixture.debugElement.query(By.directive(PlexIntegrationCardComponent));
+    (card.componentInstance as PlexIntegrationCardComponent).changed.emit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps dirty OIDC state and shows no confirmation when linking is canceled', async () => {
+    const { fixture, component, confirmations } = setup({
+      oidc: ENABLED_OIDC,
+      linkError: promptCancelledError(),
+    });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+
+    button(fixture, 'Re-link').click();
+    fixture.detectChanges();
+
+    expect(confirmations).toEqual([]);
+    expect(component.hasPendingChanges()).toBe(true);
+  });
+
+  it('logs out after a username change without blocking on pending OIDC changes', async () => {
+    const { fixture, component, logoutCalls } = setup({ oidc: { ...ENABLED_OIDC, exclusiveMode: false } });
+    await fixture.whenStable();
+    type(labelledInput(fixture, 'Client ID')!, 'edited-client');
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    type(labelledInput(fixture, 'New Username')!, 'renamed');
+    type(labelledInput(fixture, 'Current Password')!, 'my-password');
+    fixture.detectChanges();
+    button(fixture, 'Change Username').click();
+    fixture.detectChanges();
+
+    expect(logoutCalls()).toBe(1);
+    expect(component.hasPendingChanges()).toBe(false);
   });
 });

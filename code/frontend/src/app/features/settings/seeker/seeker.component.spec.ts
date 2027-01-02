@@ -924,7 +924,7 @@ describe('SeekerComponent', () => {
     expect(text(fixture)).toContain('Saved!');
   });
 
-  it('falls back to the default interval and grace period on cleared inputs', () => {
+  it('falls back to the default interval and grace period on cleared inputs and shows them', () => {
     const { fixture, component, updateConfig } = setup();
 
     component.seekerForm.searchInterval().value.set(null as unknown as number);
@@ -932,10 +932,82 @@ describe('SeekerComponent', () => {
     fixture.detectChanges();
 
     component.save();
+    fixture.detectChanges();
 
     expect(updateConfig).toHaveBeenCalledWith(
       expect.objectContaining({ searchInterval: 2, postReleaseGraceHours: 6 }),
     );
+    expect(component.seekerForm.searchInterval().value()).toBe(2);
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('shows the default grace period and goes clean after saving a cleared one', () => {
+    const { fixture, component, updateConfig } = setup();
+
+    setNumberField(fixture, 'Post-Release Grace Period', '');
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBeNull();
+    expect(component.dirty()).toBe(true);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ postReleaseGraceHours: 6 }));
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(numberField(fixture, 'Post-Release Grace Period').value).toBe('6');
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps the typed empty grace period when the save fails (control)', () => {
+    const saveError = Object.assign(new ApiError('boom'), { statusCode: 500 });
+    const { fixture, component } = setup({ saveError });
+
+    setNumberField(fixture, 'Post-Release Grace Period', '');
+    component.save();
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBeNull();
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('fills a cleared grace period when another field is edited while the save is in flight', () => {
+    const { fixture, component, updateConfig } = setup();
+    const save$ = new Subject<undefined>();
+    updateConfig.mockReturnValue(save$);
+    const roundRobin = component.seekerForm.useRoundRobin().value();
+
+    setNumberField(fixture, 'Post-Release Grace Period', '');
+    component.save();
+    component.seekerForm.useRoundRobin().value.set(!roundRobin);
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(component.seekerForm.useRoundRobin().value()).toBe(!roundRobin);
+    expect(component.dirty()).toBe(true);
+
+    component.seekerForm.useRoundRobin().value.set(roundRobin);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps a grace period edited while the save is in flight (control)', () => {
+    const { fixture, component, updateConfig } = setup();
+    const save$ = new Subject<undefined>();
+    updateConfig.mockReturnValue(save$);
+
+    setNumberField(fixture, 'Post-Release Grace Period', '');
+    component.save();
+    fixture.detectChanges();
+
+    setNumberField(fixture, 'Post-Release Grace Period', '12');
+
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(12);
+    expect(component.dirty()).toBe(true);
   });
 
   it('clears the saved label after the confirmation delay', () => {

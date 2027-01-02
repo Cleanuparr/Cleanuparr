@@ -19,6 +19,7 @@
   <app-change-username-card
     [currentUsername]="account()!.username"
     [oidcExclusiveMode]="oidcExclusiveMode()"
+    (usernameChanged)="onUsernameChanged()"
   />
 
   <!-- Change Password -->

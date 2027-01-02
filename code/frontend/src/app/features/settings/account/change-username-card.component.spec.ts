@@ -28,6 +28,7 @@ describe('ChangeUsernameCardComponent', () => {
     const toasts: string[] = [];
     const requests: ChangeUsernameRequest[] = [];
     const pending = new Subject<void>();
+    const events: string[] = [];
     let logouts = 0;
 
     TestBed.configureTestingModule({
@@ -60,7 +61,7 @@ describe('ChangeUsernameCardComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { logout: () => logouts++ },
+          useValue: { logout: () => { logouts++; events.push('logout'); } },
         },
         {
           provide: ToastService,
@@ -76,7 +77,8 @@ describe('ChangeUsernameCardComponent', () => {
     fixture.componentRef.setInput('currentUsername', 'admin');
     fixture.componentRef.setInput('oidcExclusiveMode', options.oidcExclusiveMode ?? false);
     fixture.detectChanges();
-    return { fixture, toasts, requests, pending, logoutCount: () => logouts };
+    fixture.componentInstance.usernameChanged.subscribe(() => events.push('changed'));
+    return { fixture, toasts, requests, pending, events, logoutCount: () => logouts };
   }
 
   function fill(
@@ -171,6 +173,16 @@ describe('ChangeUsernameCardComponent', () => {
     expect(requests).toEqual([{ currentPassword: 'old-secret', newUsername: 'renamed' }]);
     expect(toasts).toEqual(['success:Username changed, please sign in again']);
     expect(logoutCount()).toBe(1);
+  });
+
+  it('emits usernameChanged before signing out', () => {
+    const { fixture, events } = setup();
+
+    fill(fixture, { username: 'renamed', password: 'old-secret' });
+    submitButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(events).toEqual(['changed', 'logout']);
   });
 
   it('surfaces a rejected password, keeps the values and stays signed in', () => {

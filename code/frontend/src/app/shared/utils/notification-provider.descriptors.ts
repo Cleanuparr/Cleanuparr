@@ -191,18 +191,18 @@ export const NOTIFICATION_PROVIDER_DESCRIPTORS: {
     buildRequest: (m) => ({
       name: m.name,
       apiKey: m.apiKey,
-      channelId: m.channelId,
+      channelId: m.channelId.trim(),
       includeImages: m.includeImages,
       isEnabled: m.enabled,
       ...eventFlags(m),
     }),
     buildTestRequest: (m, providerId) => ({
       apiKey: m.apiKey,
-      channelId: m.channelId,
+      channelId: m.channelId.trim(),
       includeImages: m.includeImages,
       providerId,
     }),
-    requiredFields: () => ['apiKey'],
+    requiredFields: () => ['apiKey', 'channelId'],
   },
   [NotificationProviderType.Apprise]: {
     urlSegment: 'apprise',

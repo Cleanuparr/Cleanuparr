@@ -142,7 +142,7 @@ const NOTIFIARR_PROVIDER: NotificationProviderDto = {
   events: DEFAULT_EVENTS,
   configuration: {
     apiKey: 'key123',
-    channelId: 'channel1',
+    channelId: '123456789012345678',
   },
 };
 
@@ -352,7 +352,7 @@ describe('NotificationProviderModalComponent', () => {
       name: 'My notifiarr',
       enabled: true,
       apiKey: 'key123',
-      channelId: 'channel1',
+      channelId: '123456789012345678',
     });
     expect(component.hasPendingChanges()).toBe(false);
     expect(component.modalForm().invalid()).toBe(false);
@@ -471,8 +471,8 @@ describe('NotificationProviderModalComponent', () => {
     },
     {
       type: NotificationProviderType.Notifiarr,
-      errors: ['API key is required'],
-      fill: (c) => c.modalModel.update((m) => ({ ...m, apiKey: 'key' })),
+      errors: ['API key is required', 'Channel ID is required'],
+      fill: (c) => c.modalModel.update((m) => ({ ...m, apiKey: 'key', channelId: '123' })),
     },
     {
       type: NotificationProviderType.Apprise,
@@ -1084,7 +1084,7 @@ describe('NotificationProviderModalComponent', () => {
   it('keeps the modal open and toasts when the save request fails', () => {
     const { fixture, component, api, toast, onSaved } = setup({ initialType: NotificationProviderType.Notifiarr });
 
-    component.modalModel.update((m) => ({ ...m, name: 'Provider', apiKey: 'key' }));
+    component.modalModel.update((m) => ({ ...m, name: 'Provider', apiKey: 'key', channelId: '123' }));
     fixture.detectChanges();
 
     api.create.mockReturnValue(throwError(() => new Error('boom')));
@@ -1177,6 +1177,67 @@ describe('NotificationProviderModalComponent', () => {
     expect(component.modalModel().ntfyTopics).toEqual([]);
     expect(errorMessages(fixture)).toEqual(['At least one topic is required']);
     expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+  });
+
+  it('shows the Notifiarr Channel ID required error only after focus and blur', () => {
+    const { fixture } = setup({ initialType: NotificationProviderType.Notifiarr });
+    const input = inputFor(fixture, 'Channel ID');
+
+    expect(errorMessages(fixture)).toEqual([]);
+    input.focus();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual(['Channel ID is required']);
+  });
+
+  it.each(['channel1', 'abc123', '12.34', '-123', '18446744073709551616'])(
+    'rejects the Notifiarr Channel ID %s',
+    (channelId) => {
+      const { fixture, component } = setup({ initialType: NotificationProviderType.Notifiarr });
+
+      component.modalModel.update((m) => ({ ...m, name: 'Provider', apiKey: 'key', channelId }));
+      fixture.detectChanges();
+      component.modalForm().markAsTouched();
+      fixture.detectChanges();
+
+      expect(errorMessages(fixture)).toEqual(['Channel ID must be a valid numeric ID']);
+      expect(component.modalForm().invalid()).toBe(true);
+      expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+    },
+  );
+
+  it.each(['0', '123', ' 123 ', '18446744073709551615'])(
+    'accepts the Notifiarr Channel ID %s',
+    (channelId) => {
+      const { fixture, component } = setup({ initialType: NotificationProviderType.Notifiarr });
+
+      component.modalModel.update((m) => ({ ...m, name: 'Provider', apiKey: 'key', channelId }));
+      fixture.detectChanges();
+      component.modalForm().markAsTouched();
+      fixture.detectChanges();
+
+      expect(errorMessages(fixture)).toEqual([]);
+      expect(component.modalForm().invalid()).toBe(false);
+      expect(footerButtons(fixture).some((button) => button.disabled)).toBe(false);
+    },
+  );
+
+  it('ignores the Channel ID value for providers other than Notifiarr', () => {
+    const { fixture, component } = setup({ initialType: NotificationProviderType.Discord });
+
+    component.modalModel.update((m) => ({
+      ...m,
+      name: 'Provider',
+      webhookUrl: 'https://discord.com/api/webhooks/1/a',
+      channelId: 'not-a-number',
+    }));
+    fixture.detectChanges();
+    component.modalForm().markAsTouched();
+    fixture.detectChanges();
+
+    expect(errorMessages(fixture)).toEqual([]);
+    expect(component.modalForm().invalid()).toBe(false);
   });
 
   it('shows the Email Port error after the number input gets an invalid value and is blurred', () => {

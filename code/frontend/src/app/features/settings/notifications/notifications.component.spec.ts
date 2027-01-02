@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 import { NotificationApi } from '@core/api/notification.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
-import { NotificationProviderDto } from '@shared/models/notification-provider.model';
+import { NotificationEventFlags, NotificationProviderDto } from '@shared/models/notification-provider.model';
 import { NotificationProviderType } from '@shared/models/enums';
 import { By } from '@angular/platform-browser';
 import { NotificationsComponent } from './notifications.component';
@@ -184,6 +184,50 @@ describe('NotificationsComponent', () => {
       'Update Available',
       'App Updated',
     ]);
+  });
+
+  it('shows exactly one tag for every event flag switched on alone and none when all are off', () => {
+    const eventTags: Record<keyof NotificationEventFlags, string> = {
+      onFailedImportStrike: 'Failed Import',
+      onStalledStrike: 'Stalled',
+      onSlowStrike: 'Slow',
+      onQueueItemDeleted: 'Queue Deleted',
+      onDownloadCleaned: 'Download Cleaned',
+      onDownloadStopped: 'Download Stopped',
+      onCategoryChanged: 'Category Changed',
+      onSearchTriggered: 'Search Triggered',
+      onSearchItemGrabbed: 'Search Item Grabbed',
+      onForceImported: 'Force Imported',
+      onErroredStrike: 'Errored Strike',
+      onSeekerCycleCompleted: 'Seeker Cycle Completed',
+      onOrphanedFileMoved: 'Orphaned File Moved',
+      onOrphanedFilePurged: 'Orphaned File Purged',
+      onArrUnreachable: 'Arr Unreachable',
+      onDownloadClientUnreachable: 'Download Client Unreachable',
+      onUpdateAvailable: 'Update Available',
+      onAppUpdated: 'App Updated',
+    };
+    const offEvents = Object.fromEntries(
+      Object.keys(DISCORD_PROVIDER.events).map((key) => [key, false]),
+    ) as unknown as NotificationEventFlags;
+    const providers: NotificationProviderDto[] = Object.entries(eventTags).map(([flag, label]) => ({
+      ...DISCORD_PROVIDER,
+      id: flag,
+      name: label,
+      events: { ...offEvents, [flag]: true },
+    }));
+    providers.push({ ...DISCORD_PROVIDER, id: 'none', name: 'None', events: offEvents });
+
+    const { fixture } = setup(providers);
+
+    expect(Object.keys(eventTags).sort()).toEqual(Object.keys(DISCORD_PROVIDER.events).sort());
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('.provider-row__events'));
+    const labels = Object.values(eventTags);
+    expect(rows).toHaveLength(labels.length + 1);
+    labels.forEach((label, index) => {
+      expect(texts(rows[index], '.event-tag')).toEqual([label]);
+    });
+    expect(texts(rows[labels.length], '.event-tag')).toEqual([]);
   });
 
   it('shows the empty state when no providers are configured', () => {

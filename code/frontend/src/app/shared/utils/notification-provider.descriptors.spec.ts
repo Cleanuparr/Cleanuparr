@@ -298,8 +298,14 @@ describe('NOTIFICATION_PROVIDER_DESCRIPTORS', () => {
       });
     });
 
-    it('requires only apiKey', () => {
-      expect(descriptor.requiredFields(baseModel())).toEqual(['apiKey']);
+    it('sends the channel id without surrounding spaces', () => {
+      const model = baseModel({ apiKey: 'key1', channelId: ' 123 ' });
+      expect(descriptor.buildRequest(model)).toMatchObject({ channelId: '123' });
+      expect(descriptor.buildTestRequest(model, 'provider-1')).toMatchObject({ channelId: '123' });
+    });
+
+    it('requires apiKey and channelId', () => {
+      expect(descriptor.requiredFields(baseModel())).toEqual(['apiKey', 'channelId']);
     });
 
     it('sends includeImages false when the toggle is off', () => {

@@ -13,6 +13,17 @@ export interface DirtyTracker<T> {
   markSaved(value?: T): void;
 }
 
+/** Takes the saved value of every field that was not edited since the save started. */
+export function mergeSaved<T extends object>(current: T, typed: T, saved: T): T {
+  const merged = { ...current };
+  for (const key of Object.keys(saved) as (keyof T)[]) {
+    if (JSON.stringify(current[key]) === JSON.stringify(typed[key])) {
+      merged[key] = saved[key];
+    }
+  }
+  return merged;
+}
+
 /**
  * JSON-snapshot-comparison dirty tracking, shared by every settings component.
  * Signal Forms' own `dirty()` means "touched", not "differs from saved",
