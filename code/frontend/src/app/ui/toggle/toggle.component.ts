@@ -19,6 +19,7 @@ export class ToggleComponent {
   protected readonly controlId = generateControlId('app-toggle');
 
   label = input<string>();
+  ariaLabel = input<string>();
   featureId = input<string>();
   disabled = input(false);
   forceDisabled = input(false);

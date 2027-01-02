@@ -5,7 +5,7 @@
     [class.toggle__track--checked]="checked()"
     role="switch"
     [attr.aria-checked]="checked()"
-    [attr.aria-label]="label()"
+    [attr.aria-label]="label() ?? ariaLabel()"
     [disabled]="effectiveDisabled()"
     (click)="toggle()"
     (keydown)="onKeydown($event)"
