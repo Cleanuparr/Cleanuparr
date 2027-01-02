@@ -104,29 +104,6 @@ test.describe.serial('BlacklistSync: execution', () => {
     await setupApi.general.patch({ dryRun: originalDryRun });
   });
 
-  test('a disabled sync writes nothing even when a qBittorrent client exists', async ({ api, mocks }) => {
-    await disableSync(api);
-    const suffix = currentTestId();
-    const clientId = await createQbitClient(api, `e2e-sync-disabled-${suffix}`, TEST_CONFIG.mocks.downloadClientUrl);
-    try {
-      await stubHealthyQbit(mocks.downloadClient);
-      const before = await completedRuns(api);
-      const trigger = await api.jobs.trigger('BlacklistSynchronizer');
-      expect(trigger.status).toBeLessThan(300);
-      await waitForCompletedRun(api, before);
-
-      expect(
-        await mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/api/v2/auth/login' }),
-      ).toHaveLength(0);
-      expect(
-        await mocks.downloadClient.findRequests({ method: 'POST', urlPath: '/api/v2/app/setPreferences' }),
-      ).toHaveLength(0);
-    } finally {
-      await api.downloadClient.delete(clientId);
-      await api.blacklistSync.updateConfig(originalConfig);
-    }
-  });
-
   test('enabling with an empty path is rejected and the config stays unchanged', async ({ api }) => {
     await disableSync(api);
     const before = await (await api.blacklistSync.getConfig()).json();

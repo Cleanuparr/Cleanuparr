@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.Jobs;
@@ -47,7 +49,7 @@ public sealed class BlacklistSynchronizer : IHandler
             .AsNoTracking()
             .FirstAsync(cancellationToken);
         
-        if (!config.Enabled)
+        if (!config.Enabled && !ContextProvider.IsManualRun())
         {
             _logger.LogDebug("Blacklist sync is disabled");
             return;
@@ -55,8 +57,7 @@ public sealed class BlacklistSynchronizer : IHandler
 
         if (string.IsNullOrWhiteSpace(config.BlacklistPath))
         {
-            _logger.LogWarning("Blacklist sync path is not configured");
-            return;
+            throw new CustomValidationException("Blacklist sync path is not configured");
         }
         
         string[] patterns = await _fileReader.ReadContentAsync(config.BlacklistPath, cancellationToken);

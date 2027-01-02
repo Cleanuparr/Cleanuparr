@@ -38,20 +38,38 @@ test.describe('Core — jobs', () => {
 
   for (const type of TRIGGERABLE) {
     test(`POST /trigger ${type} runs the job once and records its outcome`, async ({ api }) => {
-      const before = await finishedRuns(api, type);
+      const originalConfig =
+        type === 'BlacklistSynchronizer' ? await (await api.blacklistSync.getConfig()).json() : undefined;
+      if (type === 'BlacklistSynchronizer') {
+        const updated = await api.blacklistSync.updateConfig({ enabled: false, blacklistPath: null });
+        expect(updated.ok).toBe(true);
+      }
 
-      const res = await api.jobs.trigger(type);
-      expect(res.status).toBe(200);
-      const body = await res.json();
-      expect(body.message).toContain(type);
+      try {
+        const before = await finishedRuns(api, type);
 
-      await expect
-        .poll(() => finishedRuns(api, type), { timeout: 30_000, intervals: [500] })
-        .toBeGreaterThan(before);
+        const res = await api.jobs.trigger(type);
+        expect(res.status).toBe(200);
+        const body = await res.json();
+        expect(body.message).toContain(type);
 
-      const job: JobBody = await (await api.jobs.get(type)).json();
-      expect(job.lastRunStatus).toBe('Completed');
-      expect(job.lastRunError ?? null).toBeNull();
+        await expect
+          .poll(() => finishedRuns(api, type), { timeout: 30_000, intervals: [500] })
+          .toBeGreaterThan(before);
+
+        const job: JobBody = await (await api.jobs.get(type)).json();
+        if (type === 'BlacklistSynchronizer') {
+          expect(job.lastRunStatus).toBe('Failed');
+          expect(job.lastRunError).toBe('Blacklist sync path is not configured');
+        } else {
+          expect(job.lastRunStatus).toBe('Completed');
+          expect(job.lastRunError ?? null).toBeNull();
+        }
+      } finally {
+        if (originalConfig) {
+          expect((await api.blacklistSync.updateConfig(originalConfig)).ok).toBe(true);
+        }
+      }
     });
   }
 

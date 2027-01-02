@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services;
 using Cleanuparr.Infrastructure.Tests.Features.Jobs.TestHelpers;
@@ -485,6 +486,36 @@ public class JobManagementServiceTests : IDisposable
         scheduled.Count.ShouldBe(2);
         scheduled[0].Key.Name.ShouldStartWith("MalwareBlocker-immediate-manual-");
         scheduled[1].Key.Name.ShouldNotBe(scheduled[0].Key.Name);
+    }
+
+    [Fact]
+    public async Task TriggerJobOnce_ManualRun_MarksTheTriggerAsManual()
+    {
+        List<ITrigger> scheduled = [];
+        _scheduler.CheckExists(Arg.Any<JobKey>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _scheduler.ScheduleJob(Arg.Do<ITrigger>(scheduled.Add), Arg.Any<CancellationToken>())
+            .Returns(DateTimeOffset.Now);
+
+        await _service.TriggerJobOnce(JobType.BlacklistSynchronizer, isManualRun: true);
+
+        ITrigger trigger = scheduled.ShouldHaveSingleItem();
+        trigger.JobDataMap.GetBoolean(ContextProvider.ManualRunKey).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task TriggerJobOnce_ConfigTrigger_IsNotMarkedAsManual()
+    {
+        List<ITrigger> scheduled = [];
+        _scheduler.CheckExists(Arg.Any<JobKey>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _scheduler.ScheduleJob(Arg.Do<ITrigger>(scheduled.Add), Arg.Any<CancellationToken>())
+            .Returns(DateTimeOffset.Now);
+
+        await _service.TriggerJobOnce(JobType.BlacklistSynchronizer);
+
+        ITrigger trigger = scheduled.ShouldHaveSingleItem();
+        trigger.JobDataMap.ContainsKey(ContextProvider.ManualRunKey).ShouldBeFalse();
     }
 
     [Fact]

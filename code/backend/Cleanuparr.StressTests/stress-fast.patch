@@ -11,14 +11,14 @@ index 404d045ba..d6a5f69ac 100644
 -            return this.ProblemResult(StatusCodes.Status400BadRequest, "The Seeker job cannot be manually triggered");
 -        }
 -
-         var result = await _jobManagementService.TriggerJobOnce(jobType);
+         var result = await _jobManagementService.TriggerJobOnce(jobType, isManualRun: true);
 
          if (!result)
 diff --git a/code/backend/Cleanuparr.Infrastructure/Features/Jobs/Seeker.cs b/code/backend/Cleanuparr.Infrastructure/Features/Jobs/Seeker.cs
 index 2491d990..b3daacd0 100644
 --- a/code/backend/Cleanuparr.Infrastructure/Features/Jobs/Seeker.cs
 +++ b/code/backend/Cleanuparr.Infrastructure/Features/Jobs/Seeker.cs
-@@ -124,15 +124,7 @@ public sealed class Seeker : IHandler
+@@ -137,15 +137,7 @@ public sealed class Seeker : IHandler
              return;
          }
  
@@ -34,4 +34,4 @@ index 2491d990..b3daacd0 100644
 +        await Task.CompletedTask;
      }
  
-     private async Task ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)
+     private async Task<bool> ProcessReplacementItemAsync(SearchQueueItem item, bool isDryRun, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Extensions;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Models;
 using Cleanuparr.Infrastructure.Services.Interfaces;
 using Cleanuparr.Infrastructure.Utilities;
@@ -156,15 +157,20 @@ public class JobManagementService : IJobManagementService
     /// <summary>
     /// Triggers a job immediately with a one-time trigger
     /// </summary>
-    private async Task TriggerJobImmediately(IScheduler scheduler, JobKey jobKey, string reason)
+    private async Task TriggerJobImmediately(IScheduler scheduler, JobKey jobKey, string reason, bool isManualRun = false)
     {
         try
         {
-            var immediateTrigger = TriggerBuilder.Create()
+            TriggerBuilder triggerBuilder = TriggerBuilder.Create()
                 .WithIdentity($"{jobKey.Name}-immediate-{reason}-{Guid.NewGuid():N}")
                 .ForJob(jobKey)
-                .StartNow()
-                .Build();
+                .StartNow();
+            if (isManualRun)
+            {
+                triggerBuilder.UsingJobData(ContextProvider.ManualRunKey, true);
+            }
+
+            ITrigger immediateTrigger = triggerBuilder.Build();
             
             await scheduler.ScheduleJob(immediateTrigger);
             _logger.LogDebug("Triggered job {jobName} immediately for reason: {reason}", jobKey.Name, reason);
@@ -362,21 +368,21 @@ public class JobManagementService : IJobManagementService
         }
     }
 
-    public async Task<bool> TriggerJobOnce(JobType jobType)
+    public async Task<bool> TriggerJobOnce(JobType jobType, bool isManualRun = false)
     {
         string jobName = jobType.ToString();
         try
         {
             var scheduler = await _schedulerFactory.GetScheduler();
             var jobKey = new JobKey(jobName);
-            
+
             if (!await scheduler.CheckExists(jobKey))
             {
                 _logger.LogError("Job {name} does not exist", jobName);
                 return false;
             }
 
-            await TriggerJobImmediately(scheduler, jobKey, "manual");
+            await TriggerJobImmediately(scheduler, jobKey, "manual", isManualRun);
             _logger.LogInformation("Job {name} triggered for one-time execution", jobName);
             
             return true;
