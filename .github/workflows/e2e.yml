@@ -231,6 +231,8 @@ jobs:
       - name: Run E2E tests
         working-directory: e2e
         timeout-minutes: ${{ matrix.suite.budget-minutes }}
+        env:
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.suite.shard-weights }}
         run: npx playwright test ${{ matrix.suite.projects }}
 
       - name: Summarize test timings
