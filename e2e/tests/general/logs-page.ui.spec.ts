@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../fixtures/base';
 import { runCleanup } from '../helpers/download-cleaner';
+
+function inlineJson(route: Route, data: unknown): Promise<void> {
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(data),
+  });
+}
 
 function signalRPayload(payload: unknown): string {
   return `${JSON.stringify(payload)}\u001e`;
@@ -136,5 +144,81 @@ test.describe('General: logs page', () => {
     expect(lines[1]).toBe(
       '"2026-07-30T12:00:00Z","Error","QueueCleaner","Stalled, ""quoted"" release","trace, ""detail""","QueueCleaner","Sonarr, ""Main""","qBittorrent","Seed, ""box""","run-csv"',
     );
+  });
+
+  test('keeps the job run filter in the address across links, reloads, clearing and Back', async ({ authenticatedPage }) => {
+    const event = {
+      id: 'e2e-run-link',
+      timestamp: '2026-07-30T12:00:00Z',
+      eventType: 'StalledStrike',
+      message: 'run link event',
+      severity: 'Warning',
+      isDryRun: false,
+      jobRunId: 'run-a',
+    };
+    const logs = [
+      { timestamp: '2026-07-30T12:00:00Z', level: 'Information', message: 'run a log', jobRunId: 'run-a' },
+      { timestamp: '2026-07-30T11:00:00Z', level: 'Information', message: 'run b log', jobRunId: 'run-b' },
+    ];
+    await mockLogsHub(authenticatedPage, logs);
+    await authenticatedPage.route(/\/api\/events(\/|\?|$)/, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/events') {
+        return inlineJson(route, { items: [event], page: 1, pageSize: 50, totalCount: 1, totalPages: 1 });
+      }
+      if (path === '/api/events/severities') {
+        return inlineJson(route, ['Warning']);
+      }
+      if (path === '/api/events/types') {
+        return inlineJson(route, ['StalledStrike']);
+      }
+      if (path === '/api/events/timeline') {
+        return inlineJson(route, { types: [], buckets: [] });
+      }
+      return route.continue();
+    });
+
+    await authenticatedPage.goto('/events');
+    const eventRow = authenticatedPage.locator('.event-row').filter({ hasText: 'run link event' });
+    await expect(eventRow).toHaveCount(1);
+    await eventRow.locator('.event-row__main').click();
+    await eventRow.getByRole('link', { name: 'View Logs' }).click();
+    await expect(authenticatedPage).toHaveURL(/\/logs\?jobRunId=run-a$/);
+    const activeFilter = authenticatedPage.locator('.active-filter');
+    const runALog = authenticatedPage.locator('.log-entry__message').filter({ hasText: 'run a log' });
+    const runBLog = authenticatedPage.locator('.log-entry__message').filter({ hasText: 'run b log' });
+    await expect(activeFilter).toContainText('run-a');
+    await expect(runALog).toBeVisible();
+    await expect(runBLog).toHaveCount(0);
+
+    await authenticatedPage.reload();
+    await expect(activeFilter).toContainText('run-a');
+    await expect(runALog).toBeVisible();
+    await expect(runBLog).toHaveCount(0);
+
+    await activeFilter.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(authenticatedPage).not.toHaveURL(/jobRunId=/);
+    await expect(activeFilter).toHaveCount(0);
+    await expect(runBLog).toBeVisible();
+    await expect(runALog).toBeVisible();
+
+    await authenticatedPage.reload();
+    await expect(activeFilter).toHaveCount(0);
+    await expect(runALog).toBeVisible();
+    await expect(runBLog).toBeVisible();
+
+    const runBRow = authenticatedPage.locator('.log-entry').filter({ hasText: 'run b log' });
+    await runBRow.locator('.log-entry__row').click();
+    await runBRow.locator('.log-entry__run-id').click();
+    await expect(authenticatedPage).toHaveURL(/\/logs\?jobRunId=run-b$/);
+    await expect(activeFilter).toContainText('run-b');
+    await expect(runBLog).toBeVisible();
+    await expect(runALog).toHaveCount(0);
+
+    await authenticatedPage.goBack();
+    await expect(authenticatedPage).not.toHaveURL(/jobRunId=/);
+    await expect(activeFilter).toHaveCount(0);
+    await expect(runALog).toBeVisible();
+    await expect(runBLog).toBeVisible();
   });
 });

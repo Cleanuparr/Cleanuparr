@@ -1,6 +1,10 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { Location } from '@angular/common';
+import { SpyLocation, provideLocationMocks } from '@angular/common/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { ToastService } from '@core/services/toast.service';
 import { LogEntry } from '@core/models/signalr.models';
@@ -90,8 +94,12 @@ describe('LogsComponent', () => {
         },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap(queryParams) },
+            queryParamMap: of(convertToParamMap(queryParams)),
+          },
         },
+        { provide: Router, useValue: { navigate: vi.fn() } },
         {
           provide: ToastService,
           useValue: { success: toastSuccessSpy, error: toastErrorSpy, info: toastInfoSpy },
@@ -104,8 +112,77 @@ describe('LogsComponent', () => {
     return { fixture, logsSignal, toastSuccess: toastSuccessSpy, toastError: toastErrorSpy, toastInfo: toastInfoSpy, clearLogs: clearLogsSpy };
   }
 
+  async function setupRouted(
+    logs: LogEntry[] = LOGS,
+    initialUrl = '/logs',
+  ): Promise<{
+    harness: RouterTestingHarness;
+    component: LogsComponent;
+    router: Router;
+    location: SpyLocation;
+    logsSignal: WritableSignal<LogEntry[]>;
+    clearLogs: ReturnType<typeof vi.fn>;
+  }> {
+    const logsSignal = signal(logs);
+    const clearLogsSpy = vi.fn();
+    vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'logs', component: LogsComponent }]),
+        provideLocationMocks(),
+        {
+          provide: AppHubService,
+          useValue: {
+            logs: logsSignal,
+            isConnected: signal(true),
+            clearLogs: clearLogsSpy,
+            requestRecentLogs: () => undefined,
+          },
+        },
+        {
+          provide: ToastService,
+          useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+        },
+      ],
+    });
+
+    const harness = await RouterTestingHarness.create(initialUrl);
+    const router = TestBed.inject(Router);
+    router.initialNavigation();
+    const component = harness.routeDebugElement!.componentInstance as LogsComponent;
+    const location = TestBed.inject(Location) as unknown as SpyLocation;
+    return {
+      harness,
+      component,
+      router,
+      location,
+      logsSignal,
+      clearLogs: clearLogsSpy,
+    };
+  }
+
+  function messagesOf(component: LogsComponent): string[] {
+    return component.filteredLogs().map((log) => log.message);
+  }
+
   function messages(fixture: ComponentFixture<LogsComponent>): string[] {
-    return fixture.componentInstance.filteredLogs().map((log) => log.message);
+    return messagesOf(fixture.componentInstance);
+  }
+
+  function expandLog(harness: RouterTestingHarness, message: string): HTMLElement {
+    const row = Array.from<HTMLElement>(harness.fixture.nativeElement.querySelectorAll('.log-entry')).find(
+      (element) => element.textContent!.includes(message),
+    )!;
+    (row.querySelector('.log-entry__row') as HTMLElement).click();
+    harness.detectChanges();
+    return row;
+  }
+
+  function runIdButton(harness: RouterTestingHarness, runId: string): HTMLButtonElement {
+    return Array.from<HTMLButtonElement>(harness.fixture.nativeElement.querySelectorAll('.log-entry__run-id')).find(
+      (element) => element.textContent!.trim() === runId,
+    )!;
   }
 
   it('returns every log sorted newest first when no filter is active', () => {
@@ -186,16 +263,129 @@ describe('LogsComponent', () => {
     expect(messages(fixture)).toEqual([]);
   });
 
-  it('pre-filters on the job run id taken from the route query parameters', () => {
-    const { fixture } = setup(LOGS, { jobRunId: 'run-b' });
+  it('control: pre-filters on the job run id taken from the route query parameters', async () => {
+    const { harness, component } = await setupRouted(LOGS, '/logs?jobRunId=run-b');
 
-    expect(fixture.componentInstance.selectedJobRunId()).toBe('run-b');
-    expect(messages(fixture)).toEqual(['Connection refused']);
+    expect(component.selectedJobRunId()).toBe('run-b');
+    expect(messagesOf(component)).toEqual(['Connection refused']);
+    expect(harness.fixture.nativeElement.querySelector('.active-filter')).not.toBeNull();
 
-    fixture.componentInstance.clearJobRunFilter();
-    fixture.detectChanges();
+    await component.clearJobRunFilter();
+    harness.detectChanges();
 
-    expect(messages(fixture)).toHaveLength(3);
+    expect(messagesOf(component)).toHaveLength(3);
+  });
+
+  it('sets the job run parameter when a run id is clicked and keeps other parameters and the fragment', async () => {
+    const { harness, component, location } = await setupRouted(LOGS, '/logs?other=keep#section');
+
+    expandLog(harness, 'Connection refused');
+    runIdButton(harness, 'run-b').click();
+
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBe('run-b');
+      expect(location.path()).toBe('/logs?other=keep&jobRunId=run-b#section');
+    });
+    harness.detectChanges();
+
+    expect(messagesOf(component)).toEqual(['Connection refused']);
+  });
+
+  it('keeps the other filters, the scroll position and the live log list when the address changes', async () => {
+    const { harness, component, location, logsSignal } = await setupRouted(LOGS, '/logs');
+    component.selectedLevel.set('Error');
+    harness.detectChanges();
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+    expandLog(harness, 'Connection refused');
+    runIdButton(harness, 'run-b').click();
+
+    await vi.waitFor(() => {
+      expect(location.path()).toContain('jobRunId=run-b');
+    });
+    harness.detectChanges();
+
+    expect(component.selectedLevel()).toBe('Error');
+    expect(harness.routeDebugElement!.componentInstance).toBe(component);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    logsSignal.set([
+      entry('2026-07-30T13:00:00Z', { level: 'Error', message: 'Fresh run log', jobRunId: 'run-b' }),
+      ...LOGS,
+    ]);
+    harness.detectChanges();
+
+    expect(messagesOf(component)).toEqual(['Fresh run log', 'Connection refused']);
+  });
+
+  it('removes the job run parameter when the filter is cleared and keeps other parameters and the fragment', async () => {
+    const { harness, component, location } = await setupRouted(LOGS, '/logs?jobRunId=run-b&other=keep#section');
+
+    (harness.fixture.nativeElement.querySelector('.active-filter button') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBeNull();
+      expect(location.path()).toBe('/logs?other=keep#section');
+    });
+    harness.detectChanges();
+
+    expect(messagesOf(component)).toHaveLength(3);
+  });
+
+  it('keeps a clicked job run filter after a reload', async () => {
+    const first = await setupRouted(LOGS, '/logs');
+    expandLog(first.harness, 'Connection refused');
+    runIdButton(first.harness, 'run-b').click();
+
+    await vi.waitFor(() => {
+      expect(first.location.path()).toBe('/logs?jobRunId=run-b');
+    });
+    const clickedPath = first.location.path();
+    first.harness.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const second = await setupRouted(LOGS, clickedPath);
+
+    expect(second.component.selectedJobRunId()).toBe('run-b');
+    expect(messagesOf(second.component)).toEqual(['Connection refused']);
+  });
+
+  it('updates the job run filter on Back and Forward', async () => {
+    const { harness, component, location } = await setupRouted(LOGS, '/logs?jobRunId=run-a');
+
+    await component.filterByJobRunId('run-b');
+    harness.detectChanges();
+    expect(location.path()).toBe('/logs?jobRunId=run-b');
+    expect(messagesOf(component)).toEqual(['Connection refused']);
+
+    location.back();
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBe('run-a');
+    });
+    harness.detectChanges();
+    expect(messagesOf(component)).toEqual(['Torrent stalled', 'Queue scan finished']);
+
+    location.forward();
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBe('run-b');
+    });
+    harness.detectChanges();
+    expect(messagesOf(component)).toEqual(['Connection refused']);
+  });
+
+  it('adds no history entry when the same job run filter is applied again', async () => {
+    const { harness, component, location } = await setupRouted(LOGS, '/logs');
+
+    await component.filterByJobRunId('run-b');
+    harness.detectChanges();
+    expect(location.path()).toBe('/logs?jobRunId=run-b');
+    const changes = location.urlChanges.length;
+
+    await component.filterByJobRunId('run-b');
+    harness.detectChanges();
+
+    expect(location.urlChanges.length).toBe(changes);
+    expect(location.path()).toBe('/logs?jobRunId=run-b');
   });
 
   it('lists deduped sorted categories behind an all-categories entry and skips empty ones', () => {

@@ -1,7 +1,9 @@
-import { Component, ChangeDetectionStrategy, ElementRef, HostListener, inject, computed, signal, viewChild, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, HostListener, inject, computed, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import { CardComponent, BadgeComponent, ButtonComponent, SelectComponent, InputComponent, EmptyStateComponent, type SelectOption } from '@ui';
@@ -47,10 +49,11 @@ const LOG_LEVELS: SelectOption[] = [
   styleUrl: './logs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LogsComponent implements OnInit {
+export class LogsComponent {
   private readonly hub = inject(AppHubService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly connected = this.hub.isConnected;
   readonly levelOptions = LOG_LEVELS;
@@ -78,14 +81,10 @@ export class LogsComponent implements OnInit {
   onEscape(): void {
     this.showActionsMenu.set(false);
   }
-  readonly selectedJobRunId = signal<string | null>(null);
-
-  ngOnInit(): void {
-    const runId = this.route.snapshot.queryParamMap.get('jobRunId');
-    if (runId) {
-      this.selectedJobRunId.set(runId);
-    }
-  }
+  readonly selectedJobRunId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('jobRunId') || null)),
+    { initialValue: this.route.snapshot.queryParamMap.get('jobRunId') || null },
+  );
 
   readonly filteredLogs = computed(() => {
     let logs = this.hub.logs();
@@ -235,12 +234,22 @@ export class LogsComponent implements OnInit {
     this.toast.success(`Logs exported as ${format.toUpperCase()}`);
   }
 
-  filterByJobRunId(runId: string): void {
-    this.selectedJobRunId.set(runId);
+  filterByJobRunId(runId: string): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { jobRunId: runId },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
   }
 
-  clearJobRunFilter(): void {
-    this.selectedJobRunId.set(null);
+  clearJobRunFilter(): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { jobRunId: null },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
   }
 
   readonly jobDisplayName = jobDisplayName;
