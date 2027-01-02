@@ -1,4 +1,5 @@
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Domain.Exceptions;
 using Cleanuparr.Infrastructure.Features.BlacklistSync;
 using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
@@ -150,33 +151,47 @@ public class BlacklistSynchronizerTests : IDisposable
     #region ExecuteAsync - Path Not Configured Tests
 
     [Fact]
-    public async Task ExecuteAsync_WhenPathNotConfigured_LogsWarningAndReturns()
+    public async Task ExecuteAsync_WhenPathNotConfigured_ThrowsValidationError()
     {
-        // Arrange
         await SetupBlacklistSyncConfig(enabled: true, blacklistPath: null);
 
-        // Act
-        await _synchronizer.ExecuteAsync();
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+            () => _synchronizer.ExecuteAsync());
 
-        // Assert
+        exception.Message.ShouldBe("Blacklist sync path is not configured");
         _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
-
-        _logger.HasLogContaining(LogLevel.Warning, "path is not configured").ShouldBeTrue();
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenPathIsWhitespace_LogsWarningAndReturns()
+    public async Task ExecuteAsync_WhenPathIsWhitespace_ThrowsValidationError()
     {
-        // Arrange
         await SetupBlacklistSyncConfig(enabled: true, blacklistPath: "   ");
 
-        // Act
-        await _synchronizer.ExecuteAsync();
+        CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+            () => _synchronizer.ExecuteAsync());
 
-        // Assert
+        exception.Message.ShouldBe("Blacklist sync path is not configured");
         _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+    }
 
-        _logger.HasLogContaining(LogLevel.Warning, "path is not configured").ShouldBeTrue();
+    [Fact]
+    public async Task ExecuteAsync_WhenDisabledAndManualWithPathNotConfigured_ThrowsValidationError()
+    {
+        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: null);
+
+        ContextProvider.SetManualRun(true);
+        try
+        {
+            CustomValidationException exception = await Should.ThrowAsync<CustomValidationException>(
+                () => _synchronizer.ExecuteAsync());
+
+            exception.Message.ShouldBe("Blacklist sync path is not configured");
+            _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+        }
+        finally
+        {
+            ContextProvider.SetManualRun(false);
+        }
     }
 
     #endregion

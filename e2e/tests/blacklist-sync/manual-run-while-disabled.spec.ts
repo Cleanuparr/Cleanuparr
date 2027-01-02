@@ -52,6 +52,14 @@ async function syncedPatterns(mocks: MockServers): Promise<string | undefined> {
   return requests.length > 0 ? excludedFileNames(requests[requests.length - 1].body) : undefined;
 }
 
+async function finishedRuns(): Promise<number> {
+  const body = (await (await admin.stats.get({ hours: 24 })).json()) as {
+    jobs?: { byType?: Record<string, { completed?: number; failed?: number } | undefined> };
+  };
+  const runs = body.jobs?.byType?.BlacklistSynchronizer;
+  return (runs?.completed ?? 0) + (runs?.failed ?? 0);
+}
+
 async function setConfig(enabled: boolean, blacklistPath: string | null): Promise<void> {
   const res = await admin.blacklistSync.updateConfig({ enabled, blacklistPath });
   expect(res.ok, `blacklist sync config update: ${res.status} ${await res.text()}`).toBe(true);
@@ -108,5 +116,36 @@ test.describe.serial('Blacklist Sync manual run while turned off', () => {
 
     const config = (await (await admin.blacklistSync.getConfig()).json()) as Record<string, unknown>;
     expect(config.enabled, 'the manual run changed the enabled setting').toBe(false);
+  });
+
+  test('a manual run without a path fails and reports the message', async ({ mocks }) => {
+    test.setTimeout(120_000);
+    await mocks.downloadClient.stubMany(qbitStubs());
+    await setConfig(false, null);
+
+    const before = await finishedRuns();
+    const trigger = await admin.jobs.trigger('BlacklistSynchronizer');
+    expect(trigger.ok, `trigger BlacklistSynchronizer: ${trigger.status} ${await trigger.text()}`).toBe(true);
+
+    await expect
+      .poll(finishedRuns, {
+        message: 'the manual run without a path never finished',
+        timeout: 30_000,
+        intervals: [250],
+      })
+      .toBeGreaterThan(before);
+
+    const job = (await (await admin.jobs.get('BlacklistSynchronizer')).json()) as {
+      lastRunStatus?: string | null;
+      lastRunError?: string | null;
+    };
+    expect(job.lastRunStatus).toBe('Failed');
+    expect(job.lastRunError).toBe('Blacklist sync path is not configured');
+
+    const requests = await mocks.downloadClient.findRequests({
+      method: 'POST',
+      urlPath: '/api/v2/app/setPreferences',
+    });
+    expect(requests, 'the failed run pushed patterns to the qBittorrent client').toHaveLength(0);
   });
 });
