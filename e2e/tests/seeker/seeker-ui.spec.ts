@@ -83,6 +83,54 @@ test.describe('Seeker UI', () => {
     }
   });
 
+  test('keeps an instance switched off when search is turned off in the same save', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await (await api.seeker.getConfig()).json() as Record<string, unknown>;
+    let createdId: string | undefined;
+    try {
+      const response = await api.arr.createInstance('radarr', {
+        name: 'seeker-switched-off-e2e',
+        url: TEST_CONFIG.mocks.arrUrl,
+        apiKey: 'e2e-test-key',
+        version: 6,
+        enabled: true,
+      });
+      expect(response.status).toBeLessThan(300);
+      const instanceId: string = (await response.json()).id;
+      createdId = instanceId;
+      const listed = await (await api.seeker.getConfig()).json() as { instances: { arrInstanceId: string }[] };
+      const seeded = await api.seeker.updateConfig({
+        ...listed,
+        searchEnabled: true,
+        proactiveSearchEnabled: true,
+        instances: listed.instances.map((instance) => ({
+          ...instance,
+          enabled: instance.arrInstanceId === instanceId,
+        })),
+      });
+      expect(seeded.ok).toBe(true);
+
+      await loginAndGotoSettings(page, 'seeker');
+      const row = page.locator('.instance-row').filter({ hasText: 'seeker-switched-off-e2e' });
+      await ensureToggle(row.locator('.instance-row__header').getByRole('switch'), false);
+      await ensureToggle(toggle(page, 'Search Enabled'), false);
+      await saveSettings(page, 'seeker');
+
+      const stored = await (await api.seeker.getConfig()).json() as {
+        searchEnabled: boolean;
+        instances: { arrInstanceId: string; enabled: boolean }[];
+      };
+      expect(stored.searchEnabled).toBe(false);
+      expect(stored.instances.find((instance) => instance.arrInstanceId === instanceId)?.enabled).toBe(false);
+    } finally {
+      if (createdId) {
+        await api.arr.deleteInstance('radarr', createdId);
+      }
+      const restored = await api.seeker.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
   test('turns search off after the only enabled instance was deleted', async ({ page }) => {
     const api = new CleanuparrApi({ token: await loginAndGetToken() });
     const original = await (await api.seeker.getConfig()).json() as Record<string, unknown>;
