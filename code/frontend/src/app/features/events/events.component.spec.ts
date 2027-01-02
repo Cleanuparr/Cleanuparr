@@ -59,6 +59,7 @@ interface Harness {
   toastSuccess: ReturnType<typeof vi.fn>;
   severitiesCalls: () => number;
   typeCalls: () => number;
+  timelineCalls: () => number;
 }
 
 describe('EventsComponent', () => {
@@ -101,6 +102,7 @@ describe('EventsComponent', () => {
     const toastSuccessSpy = vi.fn();
     let severitiesCalls = 0;
     let typeCalls = 0;
+    let timelineCalls = 0;
     let eventsCalls = 0;
 
     TestBed.configureTestingModule({
@@ -140,7 +142,10 @@ describe('EventsComponent', () => {
               }
               return of(['StalledStrike', 'QueueItemDeleted']);
             },
-            getEventTypeTimeline: () => of(EMPTY_TIMELINE),
+            getEventTypeTimeline: () => {
+              timelineCalls++;
+              return of(EMPTY_TIMELINE);
+            },
           },
         },
         {
@@ -159,6 +164,7 @@ describe('EventsComponent', () => {
       toastSuccess: toastSuccessSpy,
       severitiesCalls: () => severitiesCalls,
       typeCalls: () => typeCalls,
+      timelineCalls: () => timelineCalls,
     };
   }
 
@@ -625,6 +631,35 @@ describe('EventsComponent', () => {
 
     expect(component.currentPage()).toBe(2);
     expect(filters.map((f) => f.page)).toEqual([1, 2, 2]);
+  });
+
+  it('reloads the activity chart when Refresh is clicked', () => {
+    const { fixture, timelineCalls } = setup();
+    expect(timelineCalls()).toBe(1);
+
+    const refresh = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find(
+      (el) => el.textContent!.trim() === 'Refresh',
+    )!;
+    refresh.click();
+    fixture.detectChanges();
+
+    expect(timelineCalls()).toBe(2);
+  });
+
+  it('does not reload the activity chart on the poll (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, timelineCalls, filters } = setup();
+      const before = filters.length;
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before + 1);
+      expect(timelineCalls()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('leaves the page alone while a load fails (control)', () => {

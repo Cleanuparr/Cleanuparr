@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, linkedSignal, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, linkedSignal, viewChild, OnInit, OnDestroy } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -63,6 +63,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pagination = inject(PaginationService);
+  private readonly statsCard = viewChild(EventsStatsCardComponent);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly expandedId = signal<string | null>(null);
@@ -256,6 +257,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   refresh(): void {
     this.eventsErrorToast.requestToast();
     this.eventsResource.reload();
+    this.statsCard()?.retry();
   }
 
   retry(): void {
