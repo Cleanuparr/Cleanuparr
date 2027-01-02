@@ -251,7 +251,8 @@ export class QualityTabComponent implements OnDestroy {
     });
     effect(() => {
       const id = this.expandedId();
-      if (id && this.loaded() && !this.items().some((item) => item.id === id)) {
+      // Reloading after a failed load reads as an empty list until the answer arrives.
+      if (id && this.scoresResource.status() === 'resolved' && !this.items().some((item) => item.id === id)) {
         this.collapseRow();
       }
     });

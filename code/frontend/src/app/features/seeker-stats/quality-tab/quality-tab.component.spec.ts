@@ -778,19 +778,29 @@ describe('QualityTabComponent', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it('keeps the row open when the list fails to load and comes back with it', () => {
-    let fail = false;
-    const { fixture, component } = setup({ failLoad: () => fail });
+  it('keeps the row open when the list fails to load and comes back with it', async () => {
+    const retried = new Subject<CfScoreEntriesResponse>();
+    const { fixture, component } = setup({
+      getScoresResponse: (call) => {
+        if (call === 2) {
+          return throwError(() => new ApiError('scores unavailable'));
+        }
+        return call === 1 ? of(SCORES) : retried;
+      },
+    });
     (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
     fixture.detectChanges();
 
-    fail = true;
     component.refresh();
     fixture.detectChanges();
     expect(component.loadError()).toBe(true);
 
-    fail = false;
     component.retry();
+    fixture.detectChanges();
+    expect(component.expandedId()).toBe('entry-1');
+
+    retried.next(SCORES);
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(component.expandedId()).toBe('entry-1');
