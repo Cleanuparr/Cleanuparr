@@ -52,9 +52,9 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The text entry <input> inside an app-chip-input whose label contains `label`. */
+/** The text entry <input> inside an app-chip-input whose label contains `label`. Hints are excluded because they name other fields. */
 export function chipInput(scope: Scope, label: string): Locator {
-  return scope.locator('app-chip-input').filter({ hasText: label }).locator('input');
+  return scope.locator(`app-chip-input:has(.chip-label:has-text(${JSON.stringify(label)}))`).locator('input');
 }
 
 /** The combobox trigger button inside an app-select whose label contains `label`. */
