@@ -111,8 +111,10 @@ describe('DocumentationService', () => {
 
   it('maps every help key used in the templates', () => {
     const { mappings } = setup();
+    const keys = helpKeys();
 
-    for (const key of helpKeys()) {
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
       const separator = key.indexOf(':');
       const section = key.slice(0, separator);
       const field = key.slice(separator + 1);
@@ -131,7 +133,7 @@ describe('DocumentationService', () => {
     }
   });
 
-  it('opens the docs for the download cleaner client and scheduling fields', () => {
+  it('opens the docs for the download cleaner client field', () => {
     const { service, open } = setup();
 
     service.openFieldDocumentation('download-cleaner', 'downloadClient');
