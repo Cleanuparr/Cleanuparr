@@ -151,4 +151,15 @@ describe('SlowRuleModalComponent', () => {
       'Downloads of this size or larger will be ignored',
     );
   });
+
+  it('describes when the strikes of a slow download are reset', () => {
+    const { fixture } = setup();
+
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-toggle') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Reset Strikes on Progress'))!;
+
+    expect(field.querySelector('.toggle__hint')!.textContent!.trim()).toBe(
+      'Reset strike count when the speed or the estimated time left is within the limit again',
+    );
+  });
 });

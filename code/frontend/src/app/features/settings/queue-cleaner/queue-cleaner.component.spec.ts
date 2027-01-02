@@ -1251,4 +1251,17 @@ describe('QueueCleanerComponent', () => {
     expect(sent.downloadingMetadataMaxStrikes).toBe(1);
     expect(component.qcForm.metadataMaxStrikes().value()).toBe(1);
   });
+
+  it('says that changing the category of a failed import is for torrents only', () => {
+    const { fixture, component } = setup();
+    component.failedExpanded.set(true);
+    fixture.detectChanges();
+
+    const toggle = Array.from(fixture.nativeElement.querySelectorAll('app-toggle') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Change category instead of delete'))!;
+
+    expect(toggle.querySelector('.toggle__hint')!.textContent!.trim()).toBe(
+      'Changes the category of torrents to the post-import category set in your arr',
+    );
+  });
 });

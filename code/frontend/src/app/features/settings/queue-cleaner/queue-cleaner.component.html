@@ -72,7 +72,7 @@
           hint="When enabled, private torrents will not be checked for being failed imports"
           helpKey="queue-cleaner:failedImport.ignorePrivate" />
         <app-toggle label="Change category instead of delete" [formField]="qcForm.failedChangeCategory" [forceDisabled]="qcForm.failedChangeCategory().disabled()"
-          hint="Changes the category to the post-import category set in your arr"
+          hint="Changes the category of torrents to the post-import category set in your arr"
           helpKey="queue-cleaner:failedImport.changeCategory" />
         @if (!qcForm.failedChangeCategory().value()) {
           <app-toggle label="Delete Private from Client" [formField]="qcForm.failedDeletePrivate" [forceDisabled]="qcForm.failedDeletePrivate().disabled()"
