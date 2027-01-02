@@ -4,8 +4,9 @@ import { Observable } from 'rxjs';
 import { ToastService } from '@core/services/toast.service';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
-import { SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
+import { DirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { DeferredLoader } from '@shared/utils/loading.util';
+import { generateCronExpression, JobSchedule, ScheduleFields } from '@shared/utils/schedule.util';
 
 export interface SettingsResourceOptions<T, P> {
   /** Reactive params for the load call; re-runs the load whenever they change. */
@@ -63,6 +64,51 @@ export function createSettingsResource<T, P = void>(
     loadError,
     retry: () => resource.reload(),
   };
+}
+
+/** Shows the basic schedule in the cron field when advanced scheduling is switched on and that schedule has changed. */
+export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: WritableSignal<T>, tracker: DirtyTracker<T>): void {
+  const advanced = computed(() => model().useAdvancedScheduling);
+  let shown: JobSchedule | undefined;
+  let seenSave: T | undefined;
+  let wasAdvanced = false;
+  effect(() => {
+    const isAdvanced = advanced();
+    const saved = tracker.lastSaved();
+    if (!saved) {
+      return;
+    }
+    untracked(() => {
+      const basic = basicSchedule(model());
+      // A save in basic mode also replaces the hidden cron field.
+      if (!shown || (!wasAdvanced && saved !== seenSave)) {
+        shown = basicSchedule(saved);
+      }
+      if (isAdvanced) {
+        if (!wasAdvanced && (basic.every !== shown.every || basic.type !== shown.type)) {
+          model.update((m) => ({ ...m, cronExpression: generateCronExpression(basic) }));
+        }
+        shown = basic;
+      }
+      seenSave = saved;
+      wasAdvanced = isAdvanced;
+    });
+  });
+}
+
+function basicSchedule(fields: ScheduleFields): JobSchedule {
+  return { every: fields.scheduleEvery, type: fields.scheduleUnit };
+}
+
+/** Applies a successful save to the form, keeping edits made while the request was in flight. */
+export function applySavedModel<T extends object>(
+  model: WritableSignal<T>,
+  tracker: DirtyTracker<T>,
+  typed: T,
+  saved: T,
+): void {
+  model.update((current) => mergeSaved(current, typed, saved));
+  tracker.markSaved(saved);
 }
 
 export interface SettingsSaveOptions {

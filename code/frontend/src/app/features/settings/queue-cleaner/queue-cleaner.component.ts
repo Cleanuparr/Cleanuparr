@@ -19,10 +19,10 @@ import { SlowRuleModalComponent } from './slow-rule-modal.component';
 import { StallRuleModalComponent } from './stall-rule-modal.component';
 import { ScheduleUnit, PatternMode } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
-import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
+import { applySavedModel, syncCronOnAdvancedSwitch, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
 import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
-import { generateCronExpression, resolveSchedule } from '@shared/utils/schedule.util';
+import { generateCronExpression, resolveSchedule, scheduleSnapshot } from '@shared/utils/schedule.util';
 import { analyzeCoverage } from './coverage-analysis.util';
 
 const PATTERN_MODE_OPTIONS: SelectOption[] = [
@@ -249,7 +249,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
 
   readonly usenetExpanded = signal(false);
 
-  private readonly dirtyTracker = createDirtyTracker(this.model);
+  private readonly dirtyTracker = createDirtyTracker(this.model, scheduleSnapshot);
   readonly dirty = this.dirtyTracker.dirty;
 
   private readonly hiddenFieldRules: HiddenFieldRule<QueueCleanerFormModel>[] = [
@@ -274,7 +274,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
       restore: (m, saved) => ({ ...m, failedMaxStrikes: saved.failedMaxStrikes }),
     },
     {
-      isVisible: () => this.jobDetailsVisible(),
+      isVisible: () => this.jobDetailsVisible() && this.model().failedForceImport,
       isValid: (m) => isNumberInRange(m.failedForceImportMaxTries, 1, 5000),
       restore: (m, saved) => ({ ...m, failedForceImportMaxTries: saved.failedForceImportMaxTries }),
     },
@@ -296,6 +296,8 @@ export class QueueCleanerComponent implements HasPendingChanges {
   ];
 
   constructor() {
+    syncCronOnAdvancedSwitch(this.model, this.dirtyTracker);
+
     effect(() => {
       const unit = this.model().scheduleUnit;
       const options = ScheduleOptions[unit] ?? [];
@@ -517,7 +519,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'Queue cleaner settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => applySavedModel(this.model, this.dirtyTracker, m, { ...m, cronExpression }),
     });
   }
 

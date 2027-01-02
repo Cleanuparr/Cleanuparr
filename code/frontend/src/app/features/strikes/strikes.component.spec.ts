@@ -588,7 +588,7 @@ describe('StrikesComponent', () => {
     expect(component.expandedId()).toBe('item-1');
   });
 
-  it('control: keeps the delete button working and outside the row toggle', async () => {
+  it('keeps the delete button working and outside the row toggle', async () => {
     const { fixture, deleted } = setup({ confirmed: true });
     const component = fixture.componentInstance;
     const button = fixture.nativeElement.querySelector('.strike-row__delete') as HTMLButtonElement;

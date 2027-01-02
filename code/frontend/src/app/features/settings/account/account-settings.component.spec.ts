@@ -388,6 +388,38 @@ describe('AccountSettingsComponent', () => {
     expect(button(fixture, 'Save OIDC Settings').disabled).toBe(true);
   });
 
+  it('shows the required error on an empty Issuer URL after blur and keeps Save disabled', () => {
+    const { fixture } = setup();
+
+    toggle(fixture, 'Enable OIDC').click();
+    fixture.detectChanges();
+    const issuer = labelledInput(fixture, 'Issuer URL')!;
+    const field = issuer.closest('app-input') as HTMLElement;
+    expect(field.querySelector('.input-error')).toBeNull();
+
+    issuer.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(field.querySelector('.input-error')?.textContent?.trim()).toBe('Issuer URL is required');
+    expect(button(fixture, 'Save OIDC Settings').disabled).toBe(true);
+  });
+
+  it('shows the required error on an empty Client ID after blur and keeps Save disabled', () => {
+    const { fixture } = setup();
+
+    toggle(fixture, 'Enable OIDC').click();
+    fixture.detectChanges();
+    const clientId = labelledInput(fixture, 'Client ID')!;
+    const field = clientId.closest('app-input') as HTMLElement;
+    expect(field.querySelector('.input-error')).toBeNull();
+
+    clientId.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(field.querySelector('.input-error')?.textContent?.trim()).toBe('Client ID is required');
+    expect(button(fixture, 'Save OIDC Settings').disabled).toBe(true);
+  });
+
   it('fills the form from the loaded config and shows the linked subject', async () => {
     const { fixture } = setup({ oidc: ENABLED_OIDC });
     await fixture.whenStable();

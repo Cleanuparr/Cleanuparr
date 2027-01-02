@@ -157,6 +157,19 @@ describe('SeekerComponent', () => {
     ) as HTMLElement | undefined;
   }
 
+  it('gives every instance enable switch an accessible name containing the instance name', () => {
+    const { fixture } = setup();
+    const rows = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.instance-row'));
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows) {
+      const instanceName = row.querySelector('.instance-row__name')!.textContent!.trim();
+      const toggle = row.querySelector('.instance-row__header button[role="switch"]') as HTMLButtonElement;
+      const name = (toggle.getAttribute('aria-label') ?? toggle.closest('label')?.textContent ?? '').trim();
+      expect(name).toContain(instanceName);
+    }
+  });
+
   function text(fixture: ComponentFixture<SeekerComponent>): string {
     return fixture.nativeElement.textContent as string;
   }

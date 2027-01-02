@@ -16,7 +16,7 @@
         placeholder="e.g. 100"
         hint="Minimum speed threshold for slow downloads"
         helpKey="queue-cleaner:slowRule.minSpeed" />
-      <app-number-input label="Maximum Time (Hours)" [formField]="form.maxTimeHours"
+      <app-number-input label="Maximum Time (Hours)" [formField]="form.maxTimeHours" [allowDecimals]="true"
         hint="Maximum time allowed for slow downloads (0 means disabled)"
         helpKey="queue-cleaner:slowRule.maxTimeHours" />
       <app-select label="Privacy Type" [options]="privacyTypeOptions" [formField]="form.privacyType"

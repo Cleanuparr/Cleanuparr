@@ -173,7 +173,7 @@ describe('SeekerStatsComponent', () => {
     expect(renderedTabs(fixture)).toEqual(['app-searches-tab']);
   });
 
-  it('control: clicks one tab with one navigation and one tab component', () => {
+  it('clicks one tab with one navigation and one tab component', () => {
     const { fixture, component, navigate, setParams } = setup({}, { stubQualityTab: true });
     const tabs: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]'));
     const qualityTab = tabs.find((tab) => tab.textContent!.trim() === 'Quality Scores')!;

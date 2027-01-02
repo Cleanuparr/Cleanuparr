@@ -56,6 +56,95 @@ test.describe('Queue Cleaner UI', () => {
     await expect(page.locator('app-select').filter({ hasText: 'Schedule Unit' })).toHaveCount(0);
   });
 
+  test('saved basic schedule shows in the cron field after switching to advanced and survives reload', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.queueCleaner.getJsonConfig();
+    try {
+      await loginAndGotoSettings(page, 'queue-cleaner');
+      await ensureToggle(toggle(page, 'Enabled'), true);
+      await ensureToggle(toggle(page, 'Advanced Scheduling'), false);
+      await selectOption(page, 'Schedule Unit', 'Minutes');
+      const taken = String(original.cronExpression);
+      const interval = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30].find(
+        (value) => `0 0/${value} * ? * * *` !== taken,
+      )!;
+      const cron = `0 0/${interval} * ? * * *`;
+      await selectOption(page, 'Every', String(interval));
+      await saveSettings(page, 'queue_cleaner');
+
+      await ensureToggle(toggle(page, 'Advanced Scheduling'), true);
+      const cronInput = page.locator('app-input').filter({ hasText: 'Cron Expression' }).locator('input');
+      await expect(cronInput).toHaveValue(cron);
+
+      await saveSettings(page, 'queue_cleaner');
+      await page.reload();
+      await expect(toggle(page, 'Advanced Scheduling')).toHaveAttribute('aria-checked', 'true');
+      await expect(cronInput).toHaveValue(cron);
+    } finally {
+      const restored = await api.queueCleaner.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
+  test('an unsaved basic schedule shows in the cron field after switching to advanced', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    await ensureToggle(toggle(page, 'Enabled'), true);
+    await ensureToggle(toggle(page, 'Advanced Scheduling'), false);
+    await selectOption(page, 'Schedule Unit', 'Hours');
+    await selectOption(page, 'Every', '6');
+
+    await ensureToggle(toggle(page, 'Advanced Scheduling'), true);
+    const cronInput = page.locator('app-input').filter({ hasText: 'Cron Expression' }).locator('input');
+    await expect(cronInput).toHaveValue('0 0 0/6 ? * * *');
+  });
+
+  test('saving with Force Import off keeps the stored Max Tries after the field was cleared', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.queueCleaner.getJsonConfig();
+    try {
+      const seeded = await api.queueCleaner.updateConfig({
+        ...original,
+        enabled: true,
+        failedImport: { ...(original.failedImport as object), forceImport: true, forceImportMaxTries: 7 },
+      });
+      expect(seeded.ok).toBe(true);
+      await loginAndGotoSettings(page, 'queue-cleaner');
+      await ensureAccordionExpanded(page, 'Failed Import', toggle(page, 'Force Import'));
+      const input = page.locator('app-number-input').filter({ hasText: 'Force Import Max Tries' }).locator('input');
+      await expect(input).toHaveValue('7');
+
+      await input.fill('');
+      await ensureToggle(toggle(page, 'Force Import'), false);
+      await saveSettings(page, 'queue_cleaner');
+
+      await ensureToggle(toggle(page, 'Force Import'), true);
+      await expect(input).toHaveValue('7');
+      const stored = await api.queueCleaner.getJsonConfig();
+      expect(stored.failedImport).toMatchObject({ forceImport: false, forceImportMaxTries: 7 });
+    } finally {
+      const restored = await api.queueCleaner.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
+  test('clearing Force Import Max Tries shows the required error only while Force Import is on', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    await ensureToggle(toggle(page, 'Enabled'), true);
+    await ensureAccordionExpanded(page, 'Failed Import', toggle(page, 'Force Import'));
+    await ensureToggle(toggle(page, 'Force Import'), true);
+
+    const wrapper = page.locator('app-number-input').filter({ hasText: 'Force Import Max Tries' });
+    const input = wrapper.locator('input');
+    await input.fill('');
+    await input.press('Tab');
+    await expect(wrapper.locator('.number-error')).toHaveText('This field is required');
+    await expect(page.getByRole('button', { name: 'Save Settings' })).toBeDisabled();
+
+    await ensureToggle(toggle(page, 'Force Import'), false);
+    await expect(wrapper.locator('.number-error')).toHaveCount(0);
+    await expect(input).toBeDisabled();
+  });
+
   test('queue cleaner disabled saves the failed import max strikes instead of empty hidden fields', async ({ page }) => {
     const api = new CleanuparrApi({ token: await loginAndGetToken() });
     const original = await api.queueCleaner.getJsonConfig();

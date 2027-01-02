@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
@@ -146,6 +146,24 @@ describe('QueueCleanerComponent', () => {
     fixture.detectChanges();
   }
 
+  function failedImportAccordion(fixture: ComponentFixture<QueueCleanerComponent>): HTMLButtonElement {
+    const header = Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('button.accordion__header'),
+    ).find((button) => button.textContent!.includes('Failed Import'))!;
+    header.click();
+    fixture.detectChanges();
+    return header;
+  }
+
+  function numberInputByLabel(
+    fixture: ComponentFixture<QueueCleanerComponent>,
+    label: string,
+  ): HTMLElement {
+    return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-number-input')).find(
+      (el) => el.textContent!.includes(label),
+    )!;
+  }
+
   it('keeps the save button disabled until an edit makes the form dirty', () => {
     const { fixture, component } = setup();
 
@@ -173,6 +191,238 @@ describe('QueueCleanerComponent', () => {
     expect(component.qcForm.erroredMaxStrikes().value()).toBe(0);
     expect(component.dirty()).toBe(false);
     expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('shows the saved basic schedule in the cron field after switching on Advanced Scheduling', async () => {
+    const { fixture, component } = setup({ ...CONFIG, cronExpression: '0 0/5 * ? * * *', useAdvancedScheduling: false });
+
+    const everySelect = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-select')).find(
+      (el) => el.textContent!.includes('Every'),
+    )!;
+    (everySelect.querySelector('.select-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const tenMinutes = Array.from<HTMLButtonElement>(everySelect.querySelectorAll('.select-option')).find(
+      (el) => el.textContent!.trim() === '10',
+    )!;
+    tenMinutes.click();
+    fixture.detectChanges();
+
+    saveButton(fixture).click();
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+
+    const advanced = fixture.nativeElement.querySelector(
+      'button.toggle__track[aria-label="Advanced Scheduling"]',
+    ) as HTMLButtonElement;
+    advanced.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cronInput = fixture.nativeElement.querySelector(
+      'app-input[helpkey="queue-cleaner:cronExpression"] input',
+    ) as HTMLInputElement;
+    expect(cronInput.value).toBe('0 0/10 * ? * * *');
+  });
+
+  it('shows the chosen basic schedule after switching to advanced without saving', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
+  it('shows the newest basic schedule when it changed while the save was running', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
+    component.qcForm.scheduleEvery().value.set(15);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+  });
+
+  it('keeps a saved advanced interval that the basic options do not offer', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0 0/8 ? * * *',
+      useAdvancedScheduling: true,
+    });
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it.each(['0 0 9 ? * * *', '0 0/10 * ? * * *'])(
+    'keeps the typed cron expression %s when advanced scheduling is switched off and on',
+    (typed) => {
+      const { fixture, component } = setup({
+        ...CONFIG,
+        cronExpression: '0 0/5 * ? * * *',
+        useAdvancedScheduling: true,
+      });
+
+      component.qcForm.cronExpression().value.set(typed);
+      fixture.detectChanges();
+      component.qcForm.useAdvancedScheduling().value.set(false);
+      fixture.detectChanges();
+      component.qcForm.useAdvancedScheduling().value.set(true);
+      fixture.detectChanges();
+
+      expect(component.qcForm.cronExpression().value()).toBe(typed);
+    },
+  );
+
+  it('has no pending changes after the basic schedule is set back with a switch to advanced in between', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(5);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
+  });
+
+  it('shows the changed basic schedule in the cron field after a save between two switches to advanced', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.qcForm.scheduleEvery().value.set(5);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
+  });
+
+  it('shows the basic schedule in the cron field after a switch to advanced during a save', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    component.qcForm.scheduleEvery().value.set(15);
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
+  it('replaces a typed cron expression when the basic schedule is changed afterwards', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    component.qcForm.cronExpression().value.set('0 30 4 ? * * *');
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
+  it('keeps a cron expression typed while the save is running as unsaved', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    saveButton(fixture).click();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
+    fixture.detectChanges();
+
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+    expect(component.hasPendingChanges()).toBe(true);
   });
 
   it('stays clean when the stored interval is not one of the offered options', () => {
@@ -511,8 +761,11 @@ describe('QueueCleanerComponent', () => {
     );
   });
 
-  it('falls back to three tries when the field is empty', () => {
-    const { fixture, component, api } = setup();
+  it('falls back to three tries when the field is empty and the saved limit is invalid', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImportMaxTries: 0 },
+    });
 
     // An empty number input clears the field, and the save button is disabled until it is filled.
     component.qcForm.failedForceImportMaxTries().value.set(null);
@@ -541,6 +794,61 @@ describe('QueueCleanerComponent', () => {
         failedImport: expect.objectContaining({ forceImportMaxTries: 5 }),
       }),
     );
+  });
+
+  it('shows the required error on Force Import Max Tries and disables Save when it is cleared', () => {
+    const { fixture } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 3 },
+    });
+    failedImportAccordion(fixture);
+    const wrapper = numberInputByLabel(fixture, 'Force Import Max Tries');
+    const input = wrapper.querySelector('.number-field') as HTMLInputElement;
+
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(saveButton(fixture).disabled).toBe(true);
+    expect(wrapper.querySelector('.number-error')?.textContent?.trim()).toBe('This field is required');
+  });
+
+  it('shows no Force Import Max Tries error while Force Import is off', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: false, forceImportMaxTries: 3 },
+    });
+    failedImportAccordion(fixture);
+    const wrapper = numberInputByLabel(fixture, 'Force Import Max Tries');
+    const input = wrapper.querySelector('.number-field') as HTMLInputElement;
+
+    component.qcForm.failedForceImportMaxTries().value.set(null);
+    fixture.detectChanges();
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(wrapper.querySelector('.number-error')).toBeNull();
+  });
+
+  it('shows the saved try limit again when force import comes back after saving with a cleared limit', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 7 },
+    });
+
+    component.qcForm.failedForceImportMaxTries().value.set(null);
+    component.qcForm.failedForceImport().value.set(false);
+    fixture.detectChanges();
+    saveButton(fixture).click();
+    fixture.detectChanges();
+    component.qcForm.failedForceImport().value.set(true);
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.failedImport.forceImportMaxTries).toBe(7);
+    expect(component.qcForm.failedForceImportMaxTries().value()).toBe(7);
+    expect(component.hasErrors()).toBe(false);
   });
 
   it('rejects a force import try limit of zero', () => {
@@ -717,7 +1025,7 @@ describe('QueueCleanerComponent', () => {
     return config.errored.maxStrikes;
   }
 
-  it.each(STRIKE_FIELDS)('control: keeps $field invalid while the queue cleaner is on', ({ field }) => {
+  it.each(STRIKE_FIELDS)('keeps $field invalid while the queue cleaner is on', ({ field }) => {
     const { fixture, component } = setup();
 
     component.qcForm[field]().value.set(2);

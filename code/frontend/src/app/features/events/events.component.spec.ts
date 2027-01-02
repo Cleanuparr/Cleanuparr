@@ -789,7 +789,7 @@ describe('EventsComponent', () => {
     expect(harness.fixture.nativeElement.querySelectorAll('.event-row--expanded')).toHaveLength(1);
   });
 
-  it('control: polls the list with the current job run filter', async () => {
+  it('polls the list with the current job run filter', async () => {
     vi.useFakeTimers();
     try {
       const { harness, component, filters } = await setupRouted(RUN_EVENTS, '/events');
@@ -808,7 +808,7 @@ describe('EventsComponent', () => {
     }
   });
 
-  it('control: keeps the View Logs link pointing at the logs page with the job run id', async () => {
+  it('keeps the View Logs link pointing at the logs page with the job run id', async () => {
     const { harness, component } = await setupRouted(RUN_EVENTS, '/events');
     component.toggleExpand('event-a');
     harness.detectChanges();
@@ -1239,7 +1239,7 @@ describe('EventsComponent', () => {
     expect(component.expandedId()).toBeNull();
   });
 
-  it('control: leaves a row that cannot expand with the browser default', () => {
+  it('leaves a row that cannot expand with the browser default', () => {
     const { fixture } = setup();
     const component = fixture.componentInstance;
     const main = fixture.nativeElement.querySelectorAll('.event-row__main')[1] as HTMLElement;
@@ -1253,7 +1253,7 @@ describe('EventsComponent', () => {
     expect(component.expandedId()).toBeNull();
   });
 
-  it('control: keeps the copy button working and outside the row toggle', async () => {
+  it('keeps the copy button working and outside the row toggle', async () => {
     const { fixture, toastSuccess } = setup();
     const component = fixture.componentInstance;
     const writeText = vi.fn(() => Promise.resolve());

@@ -5,6 +5,13 @@ export interface JobSchedule {
   type: ScheduleUnit;
 }
 
+export interface ScheduleFields {
+  useAdvancedScheduling: boolean;
+  cronExpression: string;
+  scheduleEvery: number;
+  scheduleUnit: ScheduleUnit;
+}
+
 export const ScheduleOptions: Record<ScheduleUnit, number[]> = {
   [ScheduleUnit.Seconds]: [30],
   [ScheduleUnit.Minutes]: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
@@ -76,4 +83,9 @@ export function parseCronToJobSchedule(cronExpression: string): JobSchedule | un
   }
 
   return undefined;
+}
+
+/** Dirty-tracking view of a schedule form: the hidden cron field does not count while basic scheduling is on. */
+export function scheduleSnapshot<T extends ScheduleFields>(model: T): T {
+  return model.useAdvancedScheduling ? model : { ...model, cronExpression: '' };
 }

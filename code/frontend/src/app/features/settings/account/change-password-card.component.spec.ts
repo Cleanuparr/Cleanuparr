@@ -200,6 +200,16 @@ describe('ChangePasswordCardComponent', () => {
     expect(submitButton(fixture).disabled).toBe(true);
   });
 
+  it('shows no field errors after a successful change when every field was blurred first', () => {
+    const { fixture } = setup();
+
+    fill(fixture, { current: 'old-secret', next: 'Str0ng-passw0rd', confirm: 'Str0ng-passw0rd' });
+    submitButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(errors(fixture)).toEqual([]);
+  });
+
   it('reports a wrong current password and blocks the form until the wait ends', () => {
     vi.useFakeTimers();
 

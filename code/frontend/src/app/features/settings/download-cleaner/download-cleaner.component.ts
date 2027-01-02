@@ -25,9 +25,9 @@ import { DownloadClientTypeInfo } from '@shared/models/download-client-config.mo
 import { ScheduleOptions } from '@shared/models/queue-cleaner-config.model';
 import { ScheduleUnit, DownloadClientTypeName, DownloadClientCapability, SeedingRuleAction } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
-import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
+import { applySavedModel, syncCronOnAdvancedSwitch, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker, DirtyTracker, mergeSaved } from '@shared/utils/dirty-tracker.util';
-import { generateCronExpression, parseCronToJobSchedule } from '@shared/utils/schedule.util';
+import { generateCronExpression, parseCronToJobSchedule, scheduleSnapshot } from '@shared/utils/schedule.util';
 import { SeedingRuleModalComponent } from './seeding-rule-modal.component';
 
 const SCHEDULE_UNIT_OPTIONS: SelectOption[] = [
@@ -282,7 +282,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     min(p.purgeAfterHours, 1);
   });
 
-  private readonly dirtyTracker = createDirtyTracker(this.model);
+  private readonly dirtyTracker = createDirtyTracker(this.model, scheduleSnapshot);
   readonly dirty = this.dirtyTracker.dirty;
 
   private readonly unlinkedDirtyTracker = createDirtyTracker(this.unlinkedModel);
@@ -336,6 +336,8 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   });
 
   constructor() {
+    syncCronOnAdvancedSwitch(this.model, this.dirtyTracker);
+
     effect(() => {
       const unit = this.model().scheduleUnit;
       const options = ScheduleOptions[unit] ?? [];
@@ -682,7 +684,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'Download cleaner settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => applySavedModel(this.model, this.dirtyTracker, m, { ...m, cronExpression }),
     });
   }
 

@@ -3,7 +3,9 @@ import {
   generateCronExpression,
   parseCronToJobSchedule,
   resolveSchedule,
+  ScheduleFields,
   ScheduleOptions,
+  scheduleSnapshot,
 } from './schedule.util';
 
 describe('schedule.util', () => {
@@ -103,5 +105,24 @@ describe('resolveSchedule', () => {
       every: 1,
       type: ScheduleUnit.Hours,
     });
+  });
+});
+
+describe('scheduleSnapshot', () => {
+  const FIELDS: ScheduleFields = {
+    useAdvancedScheduling: true,
+    cronExpression: '0 0 9 ? * * *',
+    scheduleEvery: 5,
+    scheduleUnit: ScheduleUnit.Minutes,
+  };
+
+  it('keeps the cron expression while advanced scheduling is on', () => {
+    expect(scheduleSnapshot(FIELDS)).toEqual(FIELDS);
+  });
+
+  it('leaves out only the cron expression while basic scheduling is on', () => {
+    const basic: ScheduleFields = { ...FIELDS, useAdvancedScheduling: false };
+
+    expect(scheduleSnapshot(basic)).toEqual({ ...basic, cronExpression: '' });
   });
 });

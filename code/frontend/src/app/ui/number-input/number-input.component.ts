@@ -26,6 +26,7 @@ export class NumberInputComponent {
   min = input<number>();
   max = input<number>();
   step = input(1);
+  allowDecimals = input(false);
   /** Sentinel below the usable range (e.g. -1 for "disabled"); values between it and 0 are skipped. */
   offValue = input<number>();
   suffix = input<string>();
@@ -51,6 +52,10 @@ export class NumberInputComponent {
     const current = this.value();
     if (current != null) {
       let clamped = current;
+      if (!this.allowDecimals()) {
+        const rounded = Math.round(current);
+        clamped = rounded === 0 ? 0 : rounded;
+      }
       const minVal = this.min();
       const maxVal = this.max();
       if (minVal != null) {

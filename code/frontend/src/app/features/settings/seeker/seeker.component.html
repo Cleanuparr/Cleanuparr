@@ -109,7 +109,7 @@
                   <app-new-badge variant="inline" featureId="seeker-sportarr" />
                 }
               </div>
-              <app-toggle [checked]="instance.enabled" [disabled]="!instance.arrInstanceEnabled" (checkedChange)="toggleInstance($index)" helpKey="seeker:enabled" />
+              <app-toggle [checked]="instance.enabled" [disabled]="!instance.arrInstanceEnabled" [ariaLabel]="instance.instanceName" (checkedChange)="toggleInstance($index)" helpKey="seeker:enabled" />
             </div>
             @if (!instance.arrInstanceEnabled) {
               <div class="instance-row__warning">
