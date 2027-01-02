@@ -142,6 +142,7 @@ export class DashboardComponent {
   private readonly backlogLoaded = signal(false);
   private backlogGeneration = 0;
   private reloadingManualEvents = false;
+  private readonly dismissedManualEventIds = new Set<string>();
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
@@ -162,7 +163,7 @@ export class DashboardComponent {
         return events[0].id;
       }
       const previousIndex = previous.source.findIndex((event) => event.id === previousId);
-      const targetIndex = previousIndex < 0 ? 0 : Math.min(previousIndex, events.length - 1);
+      const targetIndex = Math.min(Math.max(previousIndex, 0), events.length - 1);
       return events[targetIndex].id;
     },
   });
@@ -294,10 +295,11 @@ export class DashboardComponent {
             return;
           }
           const seen = new Set(this.loadedManualEvents().map((e) => e.id));
-          const newItems = res.items.filter((e) => !seen.has(e.id));
+          const newItems = res.items.filter((e) => !seen.has(e.id) && !this.dismissedManualEventIds.has(e.id));
           this.loadedManualEvents.update((cur) => [...cur, ...newItems]);
           if (initial) {
-            this.totalUnresolvedManualEvents.set(res.totalCount);
+            const dismissedCount = res.items.length - newItems.length;
+            this.totalUnresolvedManualEvents.set(res.totalCount - dismissedCount);
             this.backlogUnavailable.set(false);
             this.backlogLoaded.set(true);
           }
@@ -371,6 +373,12 @@ export class DashboardComponent {
     }
   }
 
+  private discardRunningSlice(): void {
+    this.backlogGeneration += 1;
+    this.loadingMoreManualEvents.set(false);
+    this.backlogLoaded.set(true);
+  }
+
   private readonly dismissingManualEventIds = signal<ReadonlySet<string>>(new Set());
 
   isDismissingManualEvent(eventId: string): boolean {
@@ -397,6 +405,7 @@ export class DashboardComponent {
     this.eventsApi.resolveManualEvent(event.id).subscribe({
       next: () => {
         this.setDismissingManualEvent(event.id, false);
+        this.dismissedManualEventIds.add(event.id);
         this.hub.removeManualEvent(event.id);
         this.loadedManualEvents.update((cur) => cur.filter((e) => e.id !== event.id));
         this.totalUnresolvedManualEvents.update((t) => Math.max(0, t - 1));
@@ -429,6 +438,9 @@ export class DashboardComponent {
         this.loadedManualEvents.set([]);
         this.totalUnresolvedManualEvents.set(0);
         this.hasMoreBacklog.set(false);
+        if (!this.reloadingManualEvents) {
+          this.discardRunningSlice();
+        }
         this.restartRunningReload();
         this.toast.success(`Dismissed ${res.resolvedCount} events`);
       },

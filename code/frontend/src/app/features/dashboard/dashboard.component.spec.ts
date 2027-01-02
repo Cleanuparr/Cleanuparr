@@ -1088,6 +1088,62 @@ describe('DashboardComponent', () => {
     expect(component.loadingMoreManualEvents()).toBe(false);
   });
 
+  it('does not bring back an event dismissed while the next slice was loading', () => {
+    const slicePending = new Subject<PaginatedResult<ManualEvent>>();
+    const firstPage = manualEventPage('p1', 20);
+    const { fixture } = setup({
+      manualEventsResponses: [{ items: firstPage, totalCount: 22 }, slicePending],
+    });
+    const component = fixture.componentInstance;
+    for (let index = 0; index < 20; index++) {
+      component.nextManualEvent();
+    }
+    const dismissed = component.currentManualEvent()!;
+    expect(dismissed.id).toBe(firstPage[19].id);
+
+    component.dismissManualEvent(dismissed);
+    slicePending.next({ items: [dismissed, ...manualEventPage('p2', 2, 20)], page: 1, pageSize: 20, totalCount: 22, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(component.unresolvedManualEvents()).toHaveLength(21);
+    expect(eventIds(fixture)).not.toContain(dismissed.id);
+    expect(component.manualEventCount()).toBe(21);
+  });
+
+  it('does not count an event dismissed while the first page was loading', () => {
+    const firstPending = new Subject<PaginatedResult<ManualEvent>>();
+    const live = manualEvent('live', 0);
+    const { fixture } = setup({ hubEvents: [live], manualEventsResponses: [firstPending] });
+    const component = fixture.componentInstance;
+
+    component.dismissManualEvent(component.currentManualEvent()!);
+    firstPending.next({ items: [live, manualEvent('other', 1)], page: 1, pageSize: 20, totalCount: 2, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual(['other']);
+    expect(component.manualEventCount()).toBe(1);
+  });
+
+  it('does not bring back events after dismiss all while the next slice was loading', async () => {
+    const slicePending = new Subject<PaginatedResult<ManualEvent>>();
+    const { fixture } = setup({
+      manualEventsResponses: [{ items: manualEventPage('p1', 20), totalCount: 22 }, slicePending],
+    });
+    const component = fixture.componentInstance;
+    for (let index = 0; index < 20; index++) {
+      component.nextManualEvent();
+    }
+    expect(component.loadingMoreManualEvents()).toBe(true);
+
+    await component.dismissAllManualEvents();
+    slicePending.next({ items: manualEventPage('p2', 2, 20), page: 1, pageSize: 20, totalCount: 22, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(eventIds(fixture)).toEqual([]);
+    expect(component.manualEventCount()).toBe(0);
+    expect(component.loadingMoreManualEvents()).toBe(false);
+  });
+
   it('does not bring back events after dismiss all while the reload was running', async () => {
     const reloadPending = new Subject<PaginatedResult<ManualEvent>>();
     const stale = [manualEvent('a', 0), manualEvent('b', 1)];
