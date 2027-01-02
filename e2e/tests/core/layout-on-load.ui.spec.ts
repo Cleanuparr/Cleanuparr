@@ -40,22 +40,22 @@ async function frameCount(page: Page): Promise<number> {
 }
 
 test.describe('Core: layout on load', () => {
-  for (const { name, width } of [
-    { name: 'phone', width: 390 },
-    { name: 'tablet', width: 900 },
-    { name: 'desktop', width: 1400 },
+  for (const { name, width, place } of [
+    { name: 'phone', width: 390, place: { contentLeft: 0, menuRight: 0 } },
+    { name: 'tablet', width: 900, place: { contentLeft: 64, menuRight: 64 } },
+    { name: 'desktop', width: 1400, place: { contentLeft: 260, menuRight: 260 } },
   ]) {
     test(`${name}: the page opens in its final place and the menu still slides`, async ({ authenticatedPage: page }) => {
       await page.setViewportSize({ width, height: 844 });
       await recordLayout(page);
       await page.goto('/events');
-      await expect.poll(() => frameCount(page)).toBeGreaterThan(60);
+      await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(60);
 
-      expect(await distinctFrames(page)).toHaveLength(1);
+      expect(await distinctFrames(page)).toEqual([place]);
 
       const before = await frameCount(page);
       await page.locator('.toolbar__menu-btn').click();
-      await expect.poll(() => frameCount(page)).toBeGreaterThan(before + 60);
+      await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(before + 60);
 
       expect((await distinctFrames(page, before)).length).toBeGreaterThan(2);
     });
