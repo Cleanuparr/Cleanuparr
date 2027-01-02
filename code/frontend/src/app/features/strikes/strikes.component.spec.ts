@@ -187,12 +187,14 @@ describe('StrikesComponent', () => {
 
     component.selectedType.set('Stalled');
     component.searchQuery.set('release');
+    component.applySearch();
     fixture.detectChanges();
 
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, type: 'Stalled', search: 'release' });
 
     component.selectedType.set('');
     component.searchQuery.set('');
+    component.applySearch();
     fixture.detectChanges();
 
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
@@ -212,6 +214,285 @@ describe('StrikesComponent', () => {
 
     expect(component.currentPage()).toBe(1);
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, type: 'Stalled' });
+  });
+
+  it('moves to page one and sends one search request 300 ms after typing on a later page', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('collapses several keystrokes into one search request 300 ms after the last change', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('a');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('ab');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes back to page 1 on Enter with unchanged search text', () => {
+    const { fixture, filters } = setup({ totalCount: 500 });
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+    input.value = 'abc';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    fixture.componentInstance.onPageChange(3);
+    fixture.detectChanges();
+    expect(lastFilter(filters)).toEqual({ page: 3, pageSize: 50, search: 'abc' });
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+  });
+
+  it('applies the search at once on Enter and cancels the pending wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = filters.length;
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.value = 'abc';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeSearch + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the search on page one after 300 ms and returns to page one', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      component.onPageChange(2);
+      fixture.detectChanges();
+      const beforeClear = filters.length;
+
+      component.searchQuery.set('');
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeClear);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(filters.length).toBe(beforeClear + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps page one when searching from page one (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(beforeSearch + 1);
+      expect(component.currentPage()).toBe(1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while a filter change runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.selectedType.set('Stalled');
+      component.onFilterChange();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, type: 'Stalled' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, type: 'Stalled', search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while Refresh runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastFilter(filters)).toEqual({ page: 2, pageSize: 50 });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending search when the component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, filters } = setup({ totalCount: 500 });
+      const component = fixture.componentInstance;
+      const beforeSearch = filters.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      fixture.destroy();
+      vi.advanceTimersByTime(300);
+
+      expect(filters.length).toBe(beforeSearch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => of({
+        items: call === 3 ? ITEMS : [],
+        page: call === 2 ? 4 : call === 3 ? 3 : 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      } as PaginatedResult<DownloadItemStrikes>),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(3);
+    expect(filters.map((f) => f.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => of({
+        items: [],
+        page: call === 2 ? 2 : 1,
+        pageSize: 50,
+        totalCount: call === 1 ? 120 : 0,
+        totalPages: call === 1 ? 3 : 0,
+      } as PaginatedResult<DownloadItemStrikes>),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(1);
+    expect(filters.map((f) => f.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const { fixture, filters } = setup({ totalCount: 120 });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(2);
+    expect(filters.map((f) => f.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, filters } = setup({
+      getStrikesResponse: (call) => call === 1
+        ? of({ items: [], page: 1, pageSize: 50, totalCount: 120, totalPages: 3 } as PaginatedResult<DownloadItemStrikes>)
+        : throwError(() => new ApiError('failed to fetch strikes')),
+    });
+    const component = fixture.componentInstance;
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(4);
+    expect(filters.map((f) => f.page)).toEqual([1, 4]);
   });
 
   it('persists a valid page size and ignores an invalid one', () => {
@@ -325,6 +606,68 @@ describe('StrikesComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith('delete failed');
+  });
+
+  it('toasts once while repeated polls keep failing', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, toastError } = setup({ failLoad: () => true });
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(toastError).toHaveBeenCalledWith('Failed to load strikes: failed to fetch strikes');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('toasts again on the second failure after a successful load (control)', () => {
+    vi.useFakeTimers();
+    try {
+      let fail = false;
+      const { fixture, toastError } = setup({ failLoad: () => fail });
+
+      fail = true;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(1);
+
+      fail = false;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(1);
+
+      fail = true;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(toastError).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({ failLoad: () => true });
+    expect(toastError).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({ failLoad: () => true });
+    expect(toastError).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(2);
   });
 
   it('toasts the error message when loading strikes fails', () => {

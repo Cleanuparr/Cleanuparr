@@ -1,5 +1,5 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -119,6 +119,7 @@ interface Harness {
   getPreview: ReturnType<typeof vi.fn>;
   summaryCalls: () => number;
   confirm: ConfirmService;
+  hubVersion: WritableSignal<number>;
 }
 
 describe('SearchesTabComponent', () => {
@@ -134,6 +135,8 @@ describe('SearchesTabComponent', () => {
     eventsLoadFails?: boolean;
     failLoad?: () => boolean;
     failSummary?: () => boolean;
+    events?: PaginatedResult<SearchEvent>;
+    getEventsResponse?: (query: SearchEventsQuery) => Observable<PaginatedResult<SearchEvent>>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: SearchEventsQuery[] = [];
@@ -141,6 +144,7 @@ describe('SearchesTabComponent', () => {
     const toastSuccessSpy = vi.fn();
     const resetCycleSpy = vi.fn(() => of(null));
     const getPreviewSpy = vi.fn<(instanceId: string) => Observable<null>>(() => of(null));
+    const hubVersion = signal(0);
     let summaryCalls = 0;
 
     TestBed.configureTestingModule({
@@ -157,10 +161,13 @@ describe('SearchesTabComponent', () => {
             },
             getEvents: (query: SearchEventsQuery) => {
               queries.push(query);
+              if (options.getEventsResponse) {
+                return options.getEventsResponse(query);
+              }
               if (options.eventsLoadFails || options.failLoad?.()) {
                 return throwError(() => new ApiError('events unavailable'));
               }
-              return of(EVENTS);
+              return of(options.events ?? EVENTS);
             },
             resetCycle: resetCycleSpy,
             getPreview: getPreviewSpy,
@@ -168,7 +175,7 @@ describe('SearchesTabComponent', () => {
         },
         {
           provide: AppHubService,
-          useValue: { searchStatsVersion: signal(0) },
+          useValue: { searchStatsVersion: hubVersion },
         },
         {
           provide: ToastService,
@@ -191,6 +198,7 @@ describe('SearchesTabComponent', () => {
       getPreview: getPreviewSpy,
       summaryCalls: () => summaryCalls,
       confirm: TestBed.inject(ConfirmService),
+      hubVersion,
     };
   }
 
@@ -273,6 +281,7 @@ describe('SearchesTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('show');
+    component.applySearch();
     component.openFilters();
     component.updateDraft('instanceId', 'radarr-zulu');
     component.toggleStatus(SearchCommandStatus.Completed);
@@ -387,7 +396,7 @@ describe('SearchesTabComponent', () => {
     expect(lastQuery().page).toBe(3);
 
     component.searchQuery.set('stranger');
-    component.onSearchFilterChange();
+    component.applySearch();
     fixture.detectChanges();
     expect(lastQuery()).toMatchObject({ page: 1, search: 'stranger' });
 
@@ -400,6 +409,267 @@ describe('SearchesTabComponent', () => {
     component.onPageSizeChange(0);
     fixture.detectChanges();
     expect(component.pageSize()).toBe(25);
+  });
+
+  it('moves to page one and sends one search request 300 ms after typing on a later page', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ events });
+
+      component.onEventsPageChange(3);
+      fixture.detectChanges();
+      expect(lastQuery().page).toBe(3);
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('collapses several keystrokes into one search request 300 ms after the last change', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ events });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('a');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('ab');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies the search at once on Enter and cancels the pending wait', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ events });
+      component.onEventsPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = queries.length;
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.value = 'abc';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the search on page one after 300 ms and returns to page one', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ events });
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      component.onEventsPageChange(2);
+      fixture.detectChanges();
+      const beforeClear = queries.length;
+
+      component.searchQuery.set('');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps page one when searching from page one (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ events });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(component.eventsPage()).toBe(1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while a filter change runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ events });
+      component.onEventsPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.openFilters();
+      component.updateDraft('instanceId', 'radarr-zulu');
+      component.applyFilters();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({ page: 1, search: undefined, instanceId: 'radarr-zulu' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc', instanceId: 'radarr-zulu' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while Refresh runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ events });
+      component.onEventsPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({ page: 2, search: undefined });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending search when the component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries } = setup({ events });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      fixture.destroy();
+      vi.advanceTimersByTime(300);
+
+      expect(queries.length).toBe(beforeSearch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => of({
+        items: query.page === 3 ? EVENTS.items : [],
+        page: query.page ?? 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      }),
+    });
+
+    component.onEventsPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(3);
+    expect(queries.map((q) => q.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => of({
+        items: [],
+        page: query.page ?? 1,
+        pageSize: 50,
+        totalCount: 0,
+        totalPages: 0,
+      }),
+    });
+
+    component.onEventsPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(1);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const events: PaginatedResult<SearchEvent> = { ...EVENTS, totalCount: 120, totalPages: 3 };
+    const { fixture, component, queries } = setup({ events });
+
+    component.onEventsPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(2);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, component, queries } = setup({
+      getEventsResponse: (query) => query.page === 1
+        ? of({ ...EVENTS, totalCount: 120, totalPages: 3 })
+        : throwError(() => new ApiError('events unavailable')),
+    });
+
+    component.onEventsPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.eventsPage()).toBe(4);
+    expect(queries.map((q) => q.page)).toEqual([1, 4]);
   });
 
   it('renders a row per event with a fallback title and the truncated cycle id', () => {
@@ -536,6 +806,71 @@ describe('SearchesTabComponent', () => {
       cycleCompletedAt: '2026-07-29T09:20:00Z',
     }))).toBe('20m');
     expect(component.cycleDuration(instance({ cycleStartedAt: null }))).toBe('—');
+  });
+
+  it('toasts once per resource when hub refreshes keep failing', () => {
+    const { fixture, toastError, hubVersion } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+    expect(count(summaryMessage)).toBe(1);
+    expect(count(eventsMessage)).toBe(1);
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+    hubVersion.set(2);
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(1);
+    expect(count(eventsMessage)).toBe(1);
+  });
+
+  it('toasts again on the second failure after a successful hub refresh (control)', () => {
+    let fail = false;
+    const { fixture, toastError, hubVersion } = setup({ failSummary: () => fail, failLoad: () => fail });
+    const count = (): number => toastError.mock.calls
+      .filter(([m]) => m === 'Failed to load search events: events unavailable').length;
+
+    fail = true;
+    hubVersion.set(1);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = false;
+    hubVersion.set(2);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = true;
+    hubVersion.set(3);
+    fixture.detectChanges();
+    expect(count()).toBe(2);
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(2);
+    expect(count(eventsMessage)).toBe(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({ summaryLoadFails: true, eventsLoadFails: true });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const summaryMessage = 'Failed to load search stats: summary unavailable';
+    const eventsMessage = 'Failed to load search events: events unavailable';
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(count(summaryMessage)).toBe(2);
+    expect(count(eventsMessage)).toBe(2);
   });
 
   it('toasts the error message when loading search stats fails', () => {
@@ -688,6 +1023,7 @@ describe('SearchesTabComponent', () => {
     const { fixture, component } = setup();
 
     component.searchQuery.set('show');
+    component.applySearch();
     component.openFilters();
     component.updateDraft('instanceId', 'radarr-zulu');
     component.updateDraft('cycleFilter', 'current');
@@ -730,6 +1066,7 @@ describe('SearchesTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('show');
+    component.applySearch();
     component.onSortByChange(SearchEventsSortBy.Title);
     component.openFilters();
     component.updateDraft('instanceId', 'radarr-zulu');
@@ -784,6 +1121,7 @@ describe('SearchesTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('show');
+    component.applySearch();
     component.onSortOrderChange(SortDirection.Asc);
     component.onPageSizeChange(25);
     component.openFilters();

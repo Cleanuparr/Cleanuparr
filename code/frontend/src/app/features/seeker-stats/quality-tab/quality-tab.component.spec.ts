@@ -1,5 +1,5 @@
 import { PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import {
@@ -89,11 +89,13 @@ interface Harness {
   toastError: ReturnType<typeof vi.fn>;
   statsCalls: () => number;
   instancesCalls: () => number;
+  hubVersion: WritableSignal<number>;
 }
 
 describe('QualityTabComponent', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     localStorage.removeItem(PAGE_SIZE_KEY);
   });
 
@@ -106,11 +108,13 @@ describe('QualityTabComponent', () => {
     failStats?: () => boolean;
     failInstances?: () => boolean;
     getScoresResponse?: (call: number) => Observable<CfScoreEntriesResponse>;
+    getInstancesResponse?: (call: number) => Observable<{ instances: CfScoreInstance[] }>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
     const historyCalls: [string, number, number][] = [];
     const toastErrorSpy = vi.fn();
+    const hubVersion = signal(0);
     let statsCalls = 0;
     let instancesCalls = 0;
     let scoresCalls = 0;
@@ -129,6 +133,9 @@ describe('QualityTabComponent', () => {
             },
             getInstances: () => {
               instancesCalls++;
+              if (options.getInstancesResponse) {
+                return options.getInstancesResponse(instancesCalls);
+              }
               if (options.instancesLoadFails || options.failInstances?.()) {
                 return throwError(() => new ApiError('instances unavailable'));
               }
@@ -156,7 +163,7 @@ describe('QualityTabComponent', () => {
         },
         {
           provide: AppHubService,
-          useValue: { cfScoresVersion: signal(0) },
+          useValue: { cfScoresVersion: hubVersion },
         },
         {
           provide: ToastService,
@@ -177,6 +184,7 @@ describe('QualityTabComponent', () => {
       toastError: toastErrorSpy,
       statsCalls: () => statsCalls,
       instancesCalls: () => instancesCalls,
+      hubVersion,
     };
   }
 
@@ -269,6 +277,7 @@ describe('QualityTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('show');
+    component.applySearch();
     component.openFilters();
     component.updateDraft('instanceId', 'sonarr-1');
     component.updateDraft('qualityProfile', 'HD-1080p');
@@ -334,7 +343,7 @@ describe('QualityTabComponent', () => {
     expect(lastQuery().page).toBe(3);
 
     component.searchQuery.set('movie');
-    component.onFilterChange();
+    component.applySearch();
     fixture.detectChanges();
     expect(lastQuery()).toMatchObject({ page: 1, search: 'movie' });
 
@@ -343,6 +352,275 @@ describe('QualityTabComponent', () => {
     fixture.detectChanges();
     expect(lastQuery()).toMatchObject({ page: 1, pageSize: 10 });
     expect(localStorage.getItem(PAGE_SIZE_KEY)).toBe('10');
+  });
+
+  it('moves to page one and sends one search request 300 ms after typing on a later page', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+
+      component.onPageChange(3);
+      fixture.detectChanges();
+      expect(lastQuery().page).toBe(3);
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('collapses several keystrokes into one search request 300 ms after the last change', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('a');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('ab');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(100);
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(299);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies the search at once on Enter and cancels the pending wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+      component.onPageChange(3);
+      fixture.detectChanges();
+      const beforeSearch = queries.length;
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      input.value = 'abc';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeSearch + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the search on page one after 300 ms and returns to page one', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      component.onPageChange(2);
+      fixture.detectChanges();
+      const beforeClear = queries.length;
+
+      component.searchQuery.set('');
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(queries.length).toBe(beforeClear + 1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps page one when searching from page one (control)', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, component, queries, lastQuery } = setup();
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(queries.length).toBe(beforeSearch + 1);
+      expect(component.currentPage()).toBe(1);
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while a filter change runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.openFilters();
+      component.updateDraft('cutoffFilter', CutoffFilter.Below);
+      component.applyFilters();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({
+        page: 1,
+        search: undefined,
+        cutoffFilter: CutoffFilter.Below,
+      });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({
+        page: 1,
+        search: 'abc',
+        cutoffFilter: CutoffFilter.Below,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the typed text while Refresh runs during the search wait', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, lastQuery } = setup({ getScoresResponse: () => of(bigScores) });
+      component.onPageChange(2);
+      fixture.detectChanges();
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      component.refresh();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('abc');
+      expect(lastQuery()).toMatchObject({ page: 2, search: undefined });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(lastQuery()).toMatchObject({ page: 1, search: 'abc' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending search when the component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const bigScores: CfScoreEntriesResponse = { ...SCORES, totalCount: 500, totalPages: 10 };
+      const { fixture, component, queries } = setup({ getScoresResponse: () => of(bigScores) });
+      const beforeSearch = queries.length;
+
+      component.searchQuery.set('abc');
+      fixture.detectChanges();
+      fixture.destroy();
+      vi.advanceTimersByTime(300);
+
+      expect(queries.length).toBe(beforeSearch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves to the last page when the current page is past the end', () => {
+    const { fixture, component, queries } = setup({
+      getScoresResponse: (call) => of({
+        items: call === 3 ? SCORES.items : [],
+        page: call === 2 ? 4 : call === 3 ? 3 : 1,
+        pageSize: 50,
+        totalCount: 120,
+        totalPages: 3,
+      } as CfScoreEntriesResponse),
+    });
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(3);
+    expect(queries.map((q) => q.page)).toEqual([1, 4, 3]);
+  });
+
+  it('returns to page one when the list becomes empty', () => {
+    const { fixture, component, queries } = setup({
+      getScoresResponse: () => of({
+        items: [],
+        page: 1,
+        pageSize: 50,
+        totalCount: 0,
+        totalPages: 0,
+      } as CfScoreEntriesResponse),
+    });
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(1);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 1]);
+  });
+
+  it('keeps a page inside the range after a reload (control)', () => {
+    const { fixture, component, queries } = setup({
+      getScoresResponse: () => of({ ...SCORES, totalCount: 120, totalPages: 3 }),
+    });
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(2);
+    expect(queries.map((q) => q.page)).toEqual([1, 2, 2]);
+  });
+
+  it('leaves the page alone while a load fails (control)', () => {
+    const { fixture, component, queries } = setup({
+      getScoresResponse: (call) => call === 1
+        ? of({ ...SCORES, totalCount: 120, totalPages: 3 })
+        : throwError(() => new ApiError('scores unavailable')),
+    });
+
+    component.onPageChange(4);
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(4);
+    expect(queries.map((q) => q.page)).toEqual([1, 4]);
   });
 
   it('loads the score history when a row expands and clears it when the same row collapses', () => {
@@ -496,6 +774,84 @@ describe('QualityTabComponent', () => {
     expect(instancesCalls()).toBe(instancesBefore);
   });
 
+  it('toasts once per resource when hub refreshes keep failing', () => {
+    const { fixture, toastError, hubVersion } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+    const scoresMessage = 'Failed to load CF scores: scores unavailable';
+    const statsMessage = 'Failed to load CF score stats: stats unavailable';
+    const instancesMessage = 'Failed to load instances: instances unavailable';
+    expect(count(scoresMessage)).toBe(1);
+    expect(count(statsMessage)).toBe(1);
+    expect(count(instancesMessage)).toBe(1);
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+    hubVersion.set(2);
+    fixture.detectChanges();
+
+    expect(count(scoresMessage)).toBe(1);
+    expect(count(statsMessage)).toBe(1);
+    expect(count(instancesMessage)).toBe(1);
+  });
+
+  it('toasts again on the second failure after a successful hub refresh (control)', () => {
+    let fail = false;
+    const { fixture, toastError, hubVersion } = setup({ failLoad: () => fail, failStats: () => fail });
+    const count = (): number => toastError.mock.calls
+      .filter(([m]) => m === 'Failed to load CF scores: scores unavailable').length;
+
+    fail = true;
+    hubVersion.set(1);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = false;
+    hubVersion.set(2);
+    fixture.detectChanges();
+    expect(count()).toBe(1);
+
+    fail = true;
+    hubVersion.set(3);
+    fixture.detectChanges();
+    expect(count()).toBe(2);
+  });
+
+  it('toasts again when Refresh fails after a failed load (control)', () => {
+    const { fixture, toastError } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(count('Failed to load CF scores: scores unavailable')).toBe(2);
+    expect(count('Failed to load CF score stats: stats unavailable')).toBe(2);
+    expect(count('Failed to load instances: instances unavailable')).toBe(2);
+  });
+
+  it('toasts again when Retry fails again (control)', () => {
+    const { fixture, toastError } = setup({
+      scoresLoadFails: true,
+      statsLoadFails: true,
+      instancesLoadFails: true,
+    });
+    const count = (message: string): number => toastError.mock.calls.filter(([m]) => m === message).length;
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(count('Failed to load CF scores: scores unavailable')).toBe(2);
+    expect(count('Failed to load CF score stats: stats unavailable')).toBe(2);
+    expect(count('Failed to load instances: instances unavailable')).toBe(2);
+  });
+
   it('toasts the error message when loading CF scores fails', () => {
     const { fixture, toastError } = setup({ scoresLoadFails: true });
 
@@ -547,6 +903,7 @@ describe('QualityTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('movie');
+    component.applySearch();
     component.onPageSizeChange(10);
     component.openFilters();
     component.updateDraft('instanceId', 'sonarr-1');
@@ -581,6 +938,7 @@ describe('QualityTabComponent', () => {
     const { fixture, component, lastQuery } = setup();
 
     component.searchQuery.set('movie');
+    component.applySearch();
     component.onSortByChange(CfScoresSortBy.CurrentScore);
     component.onPageSizeChange(10);
     component.openFilters();
@@ -612,6 +970,81 @@ describe('QualityTabComponent', () => {
       monitoredFilter: MonitoredFilter.All,
       sortBy: CfScoresSortBy.CurrentScore,
     });
+  });
+
+  it('reloads the instances that feed the instance filter on Refresh', () => {
+    const { fixture, component, instancesCalls } = setup();
+    expect(instancesCalls()).toBe(1);
+
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(2);
+  });
+
+  it('keeps the selected instance when Refresh removes it from the instance list', () => {
+    const { fixture, component, instancesCalls, lastQuery } = setup({
+      getInstancesResponse: (call) => of({
+        instances: call === 1 ? INSTANCES : INSTANCES.filter((instance) => instance.id !== 'radarr-1'),
+      }),
+    });
+    component.openFilters();
+    component.updateDraft('instanceId', 'radarr-1');
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(component.instanceOptions()).toContainEqual({ label: 'Radarr Main (Radarr)', value: 'radarr-1' });
+
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(instancesCalls()).toBe(2);
+    expect(component.instanceOptions()).toEqual([
+      { label: 'All Instances', value: '' },
+      { label: 'Sonarr Main (Sonarr)', value: 'sonarr-1' },
+      { label: 'Readarr Main (Readarr)', value: 'readarr-1' },
+    ]);
+    expect(component.selectedInstanceId()).toBe('radarr-1');
+    expect(renderedChips(fixture)).toEqual([{ name: 'Instance', value: 'radarr-1' }]);
+    expect(lastQuery().instanceId).toBe('radarr-1');
+  });
+
+  it('keeps the quality profile filter when filters are applied after the instances failed to reload', () => {
+    const { fixture, component, lastQuery } = setup({
+      getInstancesResponse: (call) => call === 1
+        ? of({ instances: INSTANCES })
+        : throwError(() => new ApiError('instances unavailable')),
+    });
+    const profile = INSTANCES[0].qualityProfiles![0];
+    component.openFilters();
+    component.updateDraft('qualityProfile', profile);
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(lastQuery().qualityProfile).toBe(profile);
+
+    component.refresh();
+    fixture.detectChanges();
+    component.openFilters();
+    component.updateDraft('monitoredFilter', MonitoredFilter.Monitored);
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(lastQuery()).toMatchObject({ qualityProfile: profile, monitoredFilter: MonitoredFilter.Monitored });
+  });
+
+  it('clears the quality profile filter when the reloaded instance list is empty (control)', () => {
+    const { fixture, component, lastQuery } = setup({
+      getInstancesResponse: (call) => of({ instances: call === 1 ? INSTANCES : [] }),
+    });
+    component.openFilters();
+    component.updateDraft('qualityProfile', INSTANCES[0].qualityProfiles![0]);
+    component.applyFilters();
+    component.refresh();
+    fixture.detectChanges();
+
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(lastQuery().qualityProfile).toBeUndefined();
   });
 
   it('toasts the error message when loading instances fails', () => {

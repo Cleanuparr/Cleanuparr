@@ -5,7 +5,7 @@
       placeholder="Search by title..."
       type="search"
       [(value)]="searchQuery"
-      (entered)="onSearchFilterChange()"
+      (entered)="applySearch()"
     />
     <app-select
       label="Sort by"

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
@@ -17,6 +17,7 @@ import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
 import { PaginatedResult } from '@core/models/pagination.model';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
+import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -56,7 +57,9 @@ export class StrikesComponent implements OnInit, OnDestroy {
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.strikes, PaginationService.DEFAULT_PAGE_SIZE),
   );
   readonly selectedType = signal<unknown>('');
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
 
   private readonly strikeFilter = computed<StrikeFilter>(() => {
     const filter: StrikeFilter = {
@@ -64,7 +67,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
       pageSize: this.pageSize(),
     };
     const type = this.selectedType() as string;
-    const search = this.searchQuery();
+    const search = this.appliedSearchQuery();
     if (type) {
       filter.type = type;
     }
@@ -85,6 +88,11 @@ export class StrikesComponent implements OnInit, OnDestroy {
     defaultValue: [] as string[],
   });
 
+  private readonly strikesErrorToast = createLoadErrorToast(
+    this.strikesResource,
+    (err) => this.toast.error(`Failed to load strikes: ${err.message}`),
+  );
+
   readonly items = computed(() => this.strikesResource.hasValue() ? this.strikesResource.value().items : []);
   readonly totalRecords = computed(() => this.strikesResource.hasValue() ? this.strikesResource.value().totalCount : 0);
   readonly loadError = computed(() => !!this.strikesResource.error());
@@ -98,12 +106,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
   ]);
 
   constructor() {
-    effect(() => {
-      const err = this.strikesResource.error();
-      if (err) {
-        this.toast.error(`Failed to load strikes: ${err.message}`);
-      }
-    });
+    keepPageInRange(this.strikesResource, this.currentPage);
   }
 
   ngOnInit(): void {
@@ -118,6 +121,10 @@ export class StrikesComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onPageChange(page: number): void {
@@ -154,11 +161,13 @@ export class StrikesComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
+    this.strikesErrorToast.requestToast();
     this.strikesResource.reload();
   }
 
   retry(): void {
     if (this.strikesResource.error()) {
+      this.strikesErrorToast.requestToast();
       this.strikesResource.reload();
     }
     if (this.strikeTypesResource.error()) {

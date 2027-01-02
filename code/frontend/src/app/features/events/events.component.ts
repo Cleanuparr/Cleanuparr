@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +24,7 @@ import {
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
+import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -69,7 +70,9 @@ export class EventsComponent implements OnInit, OnDestroy {
   );
   readonly selectedSeverity = signal<unknown>('');
   readonly selectedType = signal<unknown>('');
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
   readonly fromDate = signal('');
   readonly toDate = signal('');
   readonly timeRange = signal<unknown>('');
@@ -88,7 +91,7 @@ export class EventsComponent implements OnInit, OnDestroy {
     };
     const severity = this.selectedSeverity() as string;
     const type = this.selectedType() as string;
-    const search = this.searchQuery();
+    const search = this.appliedSearchQuery();
     const from = this.fromDate();
     const to = this.toDate();
     const jobRunId = this.selectedJobRunId();
@@ -130,6 +133,11 @@ export class EventsComponent implements OnInit, OnDestroy {
     defaultValue: [] as string[],
   });
 
+  private readonly eventsErrorToast = createLoadErrorToast(
+    this.eventsResource,
+    (err) => this.toast.error(`Failed to load events: ${err.message}`),
+  );
+
   readonly events = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().items : []);
   readonly totalRecords = computed(() => this.eventsResource.hasValue() ? this.eventsResource.value().totalCount : 0);
   readonly loadError = computed(() => !!this.eventsResource.error());
@@ -142,7 +150,7 @@ export class EventsComponent implements OnInit, OnDestroy {
     return !!this.selectedSeverity()
       || !!this.selectedType()
       || (!!range && range !== 'custom')
-      || !!this.searchQuery()
+      || !!this.appliedSearchQuery()
       || !!this.fromDate()
       || !!this.toDate()
       || !!this.selectedJobRunId();
@@ -161,12 +169,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   ]);
 
   constructor() {
-    effect(() => {
-      const err = this.eventsResource.error();
-      if (err) {
-        this.toast.error(`Failed to load events: ${err.message}`);
-      }
-    });
+    keepPageInRange(this.eventsResource, this.currentPage);
   }
 
   ngOnInit(): void {
@@ -181,6 +184,10 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   onFilterChange(): void {
     this.currentPage.set(1);
+  }
+
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onTimeRangeChange(): void {
@@ -236,11 +243,13 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
+    this.eventsErrorToast.requestToast();
     this.eventsResource.reload();
   }
 
   retry(): void {
     if (this.eventsResource.error()) {
+      this.eventsErrorToast.requestToast();
       this.eventsResource.reload();
     }
     if (this.severitiesResource.error()) {

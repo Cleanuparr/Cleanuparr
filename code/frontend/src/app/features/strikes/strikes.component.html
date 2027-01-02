@@ -17,7 +17,7 @@
         placeholder="Search by title or hash..."
         type="search"
         [(value)]="searchQuery"
-        (blurred)="onFilterChange()"
+        (entered)="applySearch()"
       />
     </div>
     <div class="toolbar__actions">

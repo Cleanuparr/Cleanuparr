@@ -19,6 +19,7 @@ import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagina
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
+import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 
 const DEFAULT_SORT_BY = CfUpgradesSortBy.UpgradedAt;
 const DEFAULT_SORT_DIRECTION = SortDirection.Desc;
@@ -67,7 +68,9 @@ export class UpgradesTabComponent {
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.seekerUpgrades, PaginationService.DEFAULT_PAGE_SIZE),
   );
 
-  readonly searchQuery = signal('');
+  private readonly search = createDebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.query;
+  private readonly appliedSearchQuery = this.search.applied;
   readonly selectedInstanceId = signal<string>('');
 
   readonly sortBy = signal<CfUpgradesSortBy>(DEFAULT_SORT_BY);
@@ -91,7 +94,7 @@ export class UpgradesTabComponent {
       pageSize: this.pageSize(),
       instanceId: this.selectedInstanceId() || undefined,
       days: Number.isFinite(days) ? days : undefined,
-      search: this.searchQuery() || undefined,
+      search: this.appliedSearchQuery() || undefined,
       sortBy: this.sortBy(),
       sortDirection: this.sortDirection(),
     };
@@ -107,6 +110,16 @@ export class UpgradesTabComponent {
     stream: () => this.api.getInstances(),
     defaultValue: { instances: [] as CfScoreInstance[] },
   });
+
+  private readonly upgradesErrorToast = createLoadErrorToast(
+    this.upgradesResource,
+    (err) => this.toast.error(`Failed to load upgrades: ${err.message}`),
+  );
+
+  private readonly instancesErrorToast = createLoadErrorToast(
+    this.instancesResource,
+    (err) => this.toast.error(`Failed to load instances: ${err.message}`),
+  );
 
   readonly upgrades = computed(() => this.upgradesResource.hasValue() ? this.upgradesResource.value().items : []);
   readonly totalRecords = computed(() => this.upgradesResource.hasValue() ? this.upgradesResource.value().totalCount : 0);
@@ -154,6 +167,7 @@ export class UpgradesTabComponent {
   });
 
   constructor() {
+    keepPageInRange(this.upgradesResource, this.currentPage);
     effect(() => {
       this.hub.cfScoresVersion();
       if (this.initialLoad) {
@@ -162,22 +176,10 @@ export class UpgradesTabComponent {
       }
       this.upgradesResource.reload();
     });
-    effect(() => {
-      const err = this.upgradesResource.error();
-      if (err) {
-        this.toast.error(`Failed to load upgrades: ${err.message}`);
-      }
-    });
-    effect(() => {
-      const err = this.instancesResource.error();
-      if (err) {
-        this.toast.error(`Failed to load instances: ${err.message}`);
-      }
-    });
   }
 
-  onSearchFilterChange(): void {
-    this.currentPage.set(1);
+  applySearch(): void {
+    this.search.applyNow();
   }
 
   onSortByChange(value: CfUpgradesSortBy): void {
@@ -234,14 +236,19 @@ export class UpgradesTabComponent {
   }
 
   refresh(): void {
+    this.upgradesErrorToast.requestToast();
+    this.instancesErrorToast.requestToast();
     this.upgradesResource.reload();
+    this.instancesResource.reload();
   }
 
   retry(): void {
     if (this.upgradesResource.error()) {
+      this.upgradesErrorToast.requestToast();
       this.upgradesResource.reload();
     }
     if (this.instancesResource.error()) {
+      this.instancesErrorToast.requestToast();
       this.instancesResource.reload();
     }
   }
