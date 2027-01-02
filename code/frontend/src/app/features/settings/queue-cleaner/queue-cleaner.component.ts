@@ -19,7 +19,7 @@ import { SlowRuleModalComponent } from './slow-rule-modal.component';
 import { StallRuleModalComponent } from './stall-rule-modal.component';
 import { ScheduleUnit, PatternMode } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
-import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
+import { applySavedModel, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
 import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
 import { generateCronExpression, resolveSchedule } from '@shared/utils/schedule.util';
@@ -517,7 +517,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'Queue cleaner settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => applySavedModel(this.model, this.dirtyTracker, m, { ...m, cronExpression }),
     });
   }
 

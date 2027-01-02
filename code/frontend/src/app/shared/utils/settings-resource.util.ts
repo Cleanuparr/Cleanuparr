@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ToastService } from '@core/services/toast.service';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
-import { SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
+import { DirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { DeferredLoader } from '@shared/utils/loading.util';
 
 export interface SettingsResourceOptions<T, P> {
@@ -63,6 +63,17 @@ export function createSettingsResource<T, P = void>(
     loadError,
     retry: () => resource.reload(),
   };
+}
+
+/** Applies a successful save to the form, keeping edits made while the request was in flight. */
+export function applySavedModel<T extends object>(
+  model: WritableSignal<T>,
+  tracker: DirtyTracker<T>,
+  typed: T,
+  saved: T,
+): void {
+  model.update((current) => mergeSaved(current, typed, saved));
+  tracker.markSaved(saved);
 }
 
 export interface SettingsSaveOptions {

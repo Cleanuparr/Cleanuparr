@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
@@ -173,6 +173,63 @@ describe('QueueCleanerComponent', () => {
     expect(component.qcForm.erroredMaxStrikes().value()).toBe(0);
     expect(component.dirty()).toBe(false);
     expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('shows the saved basic schedule in the cron field after switching on Advanced Scheduling', async () => {
+    const { fixture, component } = setup({ ...CONFIG, cronExpression: '0 0/5 * ? * * *', useAdvancedScheduling: false });
+
+    const everySelect = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-select')).find(
+      (el) => el.textContent!.includes('Every'),
+    )!;
+    (everySelect.querySelector('.select-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const tenMinutes = Array.from<HTMLButtonElement>(everySelect.querySelectorAll('.select-option')).find(
+      (el) => el.textContent!.trim() === '10',
+    )!;
+    tenMinutes.click();
+    fixture.detectChanges();
+
+    saveButton(fixture).click();
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+
+    const advanced = fixture.nativeElement.querySelector(
+      'button.toggle__track[aria-label="Advanced Scheduling"]',
+    ) as HTMLButtonElement;
+    advanced.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cronInput = fixture.nativeElement.querySelector(
+      'app-input[helpkey="queue-cleaner:cronExpression"] input',
+    ) as HTMLInputElement;
+    expect(cronInput.value).toBe('0 0/10 * ? * * *');
+  });
+
+  it('control: keeps a cron expression typed while the save is running as unsaved', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    saveButton(fixture).click();
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
+    fixture.detectChanges();
+
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+    expect(component.hasPendingChanges()).toBe(true);
   });
 
   it('stays clean when the stored interval is not one of the offered options', () => {

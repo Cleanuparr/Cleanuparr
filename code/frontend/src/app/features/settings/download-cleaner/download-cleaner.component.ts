@@ -25,7 +25,7 @@ import { DownloadClientTypeInfo } from '@shared/models/download-client-config.mo
 import { ScheduleOptions } from '@shared/models/queue-cleaner-config.model';
 import { ScheduleUnit, DownloadClientTypeName, DownloadClientCapability, SeedingRuleAction } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
-import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
+import { applySavedModel, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker, DirtyTracker, mergeSaved } from '@shared/utils/dirty-tracker.util';
 import { generateCronExpression, parseCronToJobSchedule } from '@shared/utils/schedule.util';
 import { SeedingRuleModalComponent } from './seeding-rule-modal.component';
@@ -682,7 +682,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
       saving: this.saving,
       saved: this.saved,
       successMessage: 'Download cleaner settings saved',
-      onSaved: () => this.dirtyTracker.markSaved(m),
+      onSaved: () => applySavedModel(this.model, this.dirtyTracker, m, { ...m, cronExpression }),
     });
   }
 
