@@ -56,6 +56,36 @@ test.describe('Queue Cleaner UI', () => {
     await expect(page.locator('app-select').filter({ hasText: 'Schedule Unit' })).toHaveCount(0);
   });
 
+  test('saved basic schedule shows in the cron field after switching to advanced and survives reload', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.queueCleaner.getJsonConfig();
+    try {
+      await loginAndGotoSettings(page, 'queue-cleaner');
+      await ensureToggle(toggle(page, 'Enabled'), true);
+      await ensureToggle(toggle(page, 'Advanced Scheduling'), false);
+      await selectOption(page, 'Schedule Unit', 'Minutes');
+      const taken = String(original.cronExpression);
+      const interval = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30].find(
+        (value) => `0 0/${value} * ? * * *` !== taken,
+      )!;
+      const cron = `0 0/${interval} * ? * * *`;
+      await selectOption(page, 'Every', String(interval));
+      await saveSettings(page, 'queue_cleaner');
+
+      await ensureToggle(toggle(page, 'Advanced Scheduling'), true);
+      const cronInput = page.locator('app-input').filter({ hasText: 'Cron Expression' }).locator('input');
+      await expect(cronInput).toHaveValue(cron);
+
+      await saveSettings(page, 'queue_cleaner');
+      await page.reload();
+      await expect(toggle(page, 'Advanced Scheduling')).toHaveAttribute('aria-checked', 'true');
+      await expect(cronInput).toHaveValue(cron);
+    } finally {
+      const restored = await api.queueCleaner.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
   test('queue cleaner disabled saves the failed import max strikes instead of empty hidden fields', async ({ page }) => {
     const api = new CleanuparrApi({ token: await loginAndGetToken() });
     const original = await api.queueCleaner.getJsonConfig();
