@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked, viewChildren } from '@angular/core';
-import { form, required, min, max, validate, FormField } from '@angular/forms/signals';
+import { form, applyWhen, required, min, max, validate, FormField } from '@angular/forms/signals';
 import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
@@ -18,6 +18,7 @@ import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
+import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
 
 const CERT_OPTIONS: SelectOption[] = [
   { label: 'Enabled', value: CertificateValidationType.Enabled },
@@ -128,6 +129,9 @@ export class GeneralSettingsComponent implements HasPendingChanges {
     logArchiveTimeLimitHours: 720,
   });
 
+  readonly archiveVisible = computed(() => this.model().logArchiveEnabled);
+  readonly connectivityCheckVisible = computed(() => this.model().connectivityCheckEnabled);
+
   readonly genForm = form(this.model, (p) => {
     required(p.httpMaxRetries, { message: 'This field is required' });
     min(p.httpMaxRetries, 0, { message: 'Minimum value is 0' });
@@ -157,21 +161,27 @@ export class GeneralSettingsComponent implements HasPendingChanges {
     min(p.logTimeLimitHours, 0, { message: 'Minimum value is 0' });
     max(p.logTimeLimitHours, 1440, { message: 'Maximum value is 1440 hours (60 days)' });
 
-    required(p.logArchiveRetainedCount, { message: 'This field is required' });
-    min(p.logArchiveRetainedCount, 0, { message: 'Minimum value is 0' });
-    max(p.logArchiveRetainedCount, 100, { message: 'Maximum value is 100' });
-    validate(p.logArchiveRetainedCount, () => this.bothZeroError());
+    applyWhen(p.logArchiveRetainedCount, () => this.archiveVisible(), (retainedCount) => {
+      required(retainedCount, { message: 'This field is required' });
+      min(retainedCount, 0, { message: 'Minimum value is 0' });
+      max(retainedCount, 100, { message: 'Maximum value is 100' });
+      validate(retainedCount, () => this.bothZeroError());
+    });
 
-    required(p.logArchiveTimeLimitHours, { message: 'This field is required' });
-    min(p.logArchiveTimeLimitHours, 0, { message: 'Minimum value is 0' });
-    max(p.logArchiveTimeLimitHours, 1440, { message: 'Maximum value is 1440 hours (60 days)' });
-    validate(p.logArchiveTimeLimitHours, () => this.bothZeroError());
+    applyWhen(p.logArchiveTimeLimitHours, () => this.archiveVisible(), (timeLimit) => {
+      required(timeLimit, { message: 'This field is required' });
+      min(timeLimit, 0, { message: 'Minimum value is 0' });
+      max(timeLimit, 1440, { message: 'Maximum value is 1440 hours (60 days)' });
+      validate(timeLimit, () => this.bothZeroError());
+    });
 
-    validate(p.connectivityCheckUrls, () => {
-      const m = this.model();
-      return m.connectivityCheckEnabled && m.connectivityCheckUrls.length === 0
-        ? { kind: 'required', message: 'Add at least one URL when the connectivity check is enabled' }
-        : undefined;
+    applyWhen(p.connectivityCheckUrls, () => this.connectivityCheckVisible(), (urls) => {
+      validate(urls, () => {
+        const m = this.model();
+        return m.connectivityCheckUrls.length === 0
+          ? { kind: 'required', message: 'Add at least one URL when the connectivity check is enabled' }
+          : undefined;
+      });
     });
   });
 
@@ -192,6 +202,19 @@ export class GeneralSettingsComponent implements HasPendingChanges {
 
   private readonly dirtyTracker = createDirtyTracker(this.model);
   readonly dirty = this.dirtyTracker.dirty;
+
+  private readonly hiddenFieldRules: HiddenFieldRule<GeneralSettingsFormModel>[] = [
+    {
+      isVisible: () => this.archiveVisible(),
+      isValid: (m) => isNumberInRange(m.logArchiveRetainedCount, 0, 100),
+      restore: (m, saved) => ({ ...m, logArchiveRetainedCount: saved.logArchiveRetainedCount }),
+    },
+    {
+      isVisible: () => this.archiveVisible(),
+      isValid: (m) => isNumberInRange(m.logArchiveTimeLimitHours, 0, 1440),
+      restore: (m, saved) => ({ ...m, logArchiveTimeLimitHours: saved.logArchiveTimeLimitHours }),
+    },
+  ];
 
   constructor() {
     effect(() => {
@@ -235,7 +258,11 @@ export class GeneralSettingsComponent implements HasPendingChanges {
   }
 
   save(): void {
-    const m = this.model();
+    const current = this.model();
+    const m = restoreHiddenFields(current, this.dirtyTracker.lastSaved(), this.hiddenFieldRules);
+    if (m !== current) {
+      this.model.set(m);
+    }
     const config: GeneralConfig = {
       displaySupportBanner: m.displaySupportBanner,
       dryRun: m.dryRun,

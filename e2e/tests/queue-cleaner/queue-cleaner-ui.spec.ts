@@ -4,8 +4,11 @@ import { loginAndGotoSettings,
   selectOption,
   ensureToggle,
   ensureAccordionExpanded,
+  saveSettings,
   expectGuardOnLeave,
   expectNoGuardOnLeave, recordPosts } from '../helpers/ui';
+import { loginAndGetToken } from '../helpers/app-api';
+import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the Queue Cleaner settings form + stall-rule modal.
 test.describe('Queue Cleaner UI', () => {
@@ -51,6 +54,34 @@ test.describe('Queue Cleaner UI', () => {
     await ensureToggle(adv, true);
     await expect(page.locator('app-input').filter({ hasText: 'Cron Expression' })).toBeVisible();
     await expect(page.locator('app-select').filter({ hasText: 'Schedule Unit' })).toHaveCount(0);
+  });
+
+  test('queue cleaner disabled saves the failed import max strikes instead of empty hidden fields', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.queueCleaner.getJsonConfig();
+    try {
+      await loginAndGotoSettings(page, 'queue-cleaner');
+      await ensureToggle(toggle(page, 'Enabled'), true);
+      const failedImport = page.locator('app-accordion').filter({ hasText: 'Failed Import' });
+      const failedMaxStrikes = failedImport.locator('app-number-input').filter({ hasText: 'Max Strikes' }).locator('input');
+      await ensureAccordionExpanded(page, 'Failed Import', failedMaxStrikes);
+      const oldValue = await failedMaxStrikes.inputValue();
+
+      await failedMaxStrikes.fill('');
+      await ensureToggle(toggle(page, 'Enabled'), false);
+      await expect(failedImport).toHaveCount(0);
+      await saveSettings(page, 'queue_cleaner');
+
+      await page.reload();
+      await ensureToggle(toggle(page, 'Enabled'), true);
+      const failedImportAfter = page.locator('app-accordion').filter({ hasText: 'Failed Import' });
+      const maxStrikesAfter = failedImportAfter.locator('app-number-input').filter({ hasText: 'Max Strikes' }).locator('input');
+      await ensureAccordionExpanded(page, 'Failed Import', maxStrikesAfter);
+      await expect(maxStrikesAfter).toHaveValue(oldValue);
+    } finally {
+      const restored = await api.queueCleaner.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
   });
 
   test('stall modal shows name-required and completion-range validation', async ({ page }) => {

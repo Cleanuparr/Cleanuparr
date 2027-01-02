@@ -365,6 +365,30 @@ public class SeekerConfigControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateSeekerConfig_WithSearchOffAndProactiveWithoutEnabledInstance_SavesSearchOff()
+    {
+        ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);
+
+        UpdateSeekerConfigRequest request = new()
+        {
+            SearchEnabled = false,
+            SearchInterval = 5,
+            ProactiveSearchEnabled = true,
+            Instances =
+            [
+                new UpdateSeekerInstanceConfigRequest { ArrInstanceId = radarr.Id, Enabled = false }
+            ]
+        };
+
+        IActionResult result = await _controller.UpdateSeekerConfig(request);
+
+        result.ShouldBeOfType<OkObjectResult>();
+        SeekerConfig stored = await _dataContext.SeekerConfigs.AsNoTracking().SingleAsync();
+        stored.SearchEnabled.ShouldBeFalse();
+        stored.ProactiveSearchEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task UpdateSeekerConfig_WithQuietHours_PersistsValues()
     {
         ArrInstance radarr = SeekerTestDataFactory.AddRadarrInstance(_dataContext);

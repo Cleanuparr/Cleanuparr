@@ -22,7 +22,7 @@
       <app-toggle label="Search Enabled" [formField]="seekerForm.searchEnabled"
         hint="Master toggle for all searching. When disabled, no replacement or proactive searches will be performed."
         helpKey="seeker:searchEnabled" />
-      @if (seekerForm.searchEnabled().value()) {
+      @if (searchVisible()) {
         <app-select label="Search Interval" [options]="intervalOptions" [formField]="seekerForm.searchInterval"
           hint="How often the seeker runs to process searches"
           helpKey="seeker:searchInterval" />
@@ -37,13 +37,13 @@
     </div>
   </app-card>
 
-  @if (seekerForm.searchEnabled().value()) {
+  @if (searchVisible()) {
   <app-card header="Proactive Search">
     <div class="form-stack">
       <app-toggle label="Proactive Search" [formField]="seekerForm.proactiveSearchEnabled"
         hint="When enabled, the seeker will periodically search for missing items and quality upgrades across your library"
         helpKey="seeker:proactiveSearchEnabled" />
-      @if (seekerForm.proactiveSearchEnabled().value()) {
+      @if (proactiveSearchVisible()) {
         <app-select label="Selection Strategy" [options]="strategyOptions" [formField]="seekerForm.selectionStrategy"
           hint="How items are selected for searching"
           helpKey="seeker:selectionStrategy"
@@ -70,7 +70,7 @@
         <app-toggle label="Quiet Hours" [formField]="seekerForm.quietHoursEnabled"
           hint="Pause proactive search between these times. Replacement searches keep running. Times follow the container's TZ setting."
           helpKey="seeker:quietHoursEnabled" featureId="seeker-quiet-hours" />
-        @if (seekerForm.quietHoursEnabled().value()) {
+        @if (quietHoursVisible()) {
           <app-time-input label="Quiet From" [formField]="seekerForm.quietHoursStart"
             [error]="seekerForm.quietHoursStart().errors()[0]?.message"
             helpKey="seeker:quietHoursEnabled" />
@@ -83,7 +83,7 @@
     </div>
   </app-card>
 
-  @if (seekerForm.proactiveSearchEnabled().value() && instances().length > 0) {
+  @if (instancesVisible()) {
     <app-card header="Instances">
       @if (instanceError()) {
         <div class="instance-error">{{ instanceError() }}</div>

@@ -68,4 +68,20 @@ describe('createDirtyTracker', () => {
     tracker.markSaved();
     expect(tracker.dirty()).toBe(false);
   });
+
+  it('exposes the last saved value and keeps it across model edits', () => {
+    const model = signal({ enabled: true });
+    const tracker = createDirtyTracker(model);
+
+    expect(tracker.lastSaved()).toBeUndefined();
+
+    tracker.markSaved();
+    expect(tracker.lastSaved()).toEqual({ enabled: true });
+
+    model.set({ enabled: false });
+    expect(tracker.lastSaved()).toEqual({ enabled: true });
+
+    tracker.markSaved({ enabled: false });
+    expect(tracker.lastSaved()).toEqual({ enabled: false });
+  });
 });

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { GeneralConfigApi } from '@core/api/general-config.api';
 import { ConfirmService } from '@core/services/confirm.service';
 import { SystemStatusService } from '@core/services/system-status.service';
@@ -54,7 +54,7 @@ const SPARSE_CONFIG = {
 function createApi(config: GeneralConfig) {
   return {
     get: vi.fn(() => of(config)),
-    update: vi.fn(() => of(undefined)),
+    update: vi.fn<(config: GeneralConfig) => Observable<undefined>>(() => of(undefined)),
     purgeStrikes: vi.fn(() => of({ deletedStrikes: 12, deletedItems: 3 })),
   };
 }
@@ -473,5 +473,147 @@ describe('GeneralSettingsComponent', () => {
     expect(textElements[0].textContent).toContain(
       'Dry run is off. Cleanuparr removes downloads for real when a rule matches. Takes effect when you save.',
     );
+  });
+
+  const ARCHIVE_FIELDS = [
+    {
+      field: 'logArchiveRetainedCount',
+      sentKey: 'archiveRetainedCount',
+      invalid: 101,
+      saved: 4,
+      message: 'Maximum value is 100',
+    },
+    {
+      field: 'logArchiveTimeLimitHours',
+      sentKey: 'archiveTimeLimitHours',
+      invalid: 1441,
+      saved: 240,
+      message: 'Maximum value is 1440 hours (60 days)',
+    },
+  ] as const;
+
+  it.each(ARCHIVE_FIELDS)('control: keeps archive $field invalid while archive is on', ({ field, invalid, message }) => {
+    const { fixture, component } = setup();
+
+    component.genForm[field]().value.set(invalid);
+    fixture.detectChanges();
+
+    expect(component.genForm[field]().errors()[0]?.message).toBe(message);
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it.each(ARCHIVE_FIELDS)('saves the last saved archive $field when archive is off', ({ field, sentKey, invalid, saved }) => {
+    const { fixture, component, api } = setup();
+
+    component.genForm[field]().value.set(invalid);
+    component.genForm.logArchiveEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.update.mock.calls[0][0];
+    expect(sent.log?.[sentKey]).toBe(saved);
+    expect(component.genForm[field]().value()).toBe(saved);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('saves a valid edited archive field while archive is off', () => {
+    const { fixture, component, api } = setup();
+
+    component.genForm.logArchiveRetainedCount().value.set(7);
+    component.genForm.logArchiveTimeLimitHours().value.set(99);
+    component.genForm.logArchiveEnabled().value.set(false);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        log: expect.objectContaining({ archiveRetainedCount: 7, archiveTimeLimitHours: 99 }),
+      }),
+    );
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps the connectivity urls invalid while the check is on', () => {
+    const { fixture, component } = setup();
+
+    component.genForm.connectivityCheckEnabled().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.genForm.connectivityCheckUrls().errors()[0]?.message).toBe(
+      'Add at least one URL when the connectivity check is enabled',
+    );
+    expect(component.hasErrors()).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(true);
+  });
+
+  it('saves cleared connectivity urls when the check is off', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      connectivityCheckEnabled: false,
+      connectivityCheckUrls: ['https://example.com/health'],
+    });
+
+    component.genForm.connectivityCheckEnabled().value.set(true);
+    component.genForm.connectivityCheckUrls().value.set([]);
+    fixture.detectChanges();
+    component.genForm.connectivityCheckEnabled().value.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+    expect(saveButton(fixture).disabled).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(
+      expect.objectContaining({ connectivityCheckEnabled: false, connectivityCheckUrls: [] }),
+    );
+    expect(component.genForm.connectivityCheckUrls().value()).toEqual([]);
+    expect(component.dirty()).toBe(false);
+  });
+
+  it('keeps other edits after a failed save that restored hidden archive fields', () => {
+    const { fixture, component, api } = setup();
+    api.update.mockReturnValue(throwError(() => ({ message: 'Invalid configuration' })));
+
+    component.genForm.logArchiveRetainedCount().value.set(101);
+    component.genForm.logArchiveEnabled().value.set(false);
+    component.genForm.httpTimeout().value.set(60);
+    fixture.detectChanges();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(component.genForm.logArchiveRetainedCount().value()).toBe(4);
+    expect(component.genForm.httpTimeout().value()).toBe(60);
+    expect(component.dirty()).toBe(true);
+  });
+
+  it('sends the current value when the saved hidden archive value is invalid too', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      log: { ...CONFIG.log!, archiveEnabled: false, archiveRetainedCount: 101 },
+    });
+
+    component.genForm.logArchiveRetainedCount().value.set(102);
+    component.genForm.httpTimeout().value.set(60);
+    fixture.detectChanges();
+
+    expect(component.hasErrors()).toBe(false);
+
+    component.save();
+    fixture.detectChanges();
+
+    const sent = api.update.mock.calls[0][0];
+    expect(sent.log?.archiveRetainedCount).toBe(102);
+    expect(component.genForm.logArchiveRetainedCount().value()).toBe(102);
   });
 });

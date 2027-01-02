@@ -22,7 +22,7 @@
       <app-toggle label="Enabled" [formField]="qcForm.enabled"
         hint="When enabled, the queue cleaner will run according to the schedule"
         helpKey="queue-cleaner:enabled" />
-      @if (qcForm.enabled().value()) {
+      @if (jobDetailsVisible()) {
         <app-toggle label="Process downloads with no content ID" [formField]="qcForm.processNoContentId"
           hint="Process downloads from the queue that are not linked to any content in the arr app. Cleanuparr will not be able to trigger a search for a replacement when this happens."
           helpKey="queue-cleaner:processNoContentId" />
@@ -30,7 +30,7 @@
         <app-toggle label="Advanced Scheduling" [formField]="qcForm.useAdvancedScheduling"
           hint="Choose between basic scheduling or advanced cron expression"
           helpKey="queue-cleaner:useAdvancedScheduling" />
-        @if (qcForm.useAdvancedScheduling().value()) {
+        @if (cronScheduleVisible()) {
           <app-input label="Cron Expression" placeholder="0 0/5 * ? * * *" [formField]="qcForm.cronExpression"
             hint="Enter a valid Quartz cron expression (e.g., &quot;0 0/5 * ? * * *&quot; runs every 5 minutes)"
             [error]="qcForm.cronExpression().errors()[0]?.message"
@@ -58,7 +58,7 @@
     </div>
   </app-card>
 
-  @if (qcForm.enabled().value()) {
+  @if (jobDetailsVisible()) {
     <app-accordion header="Failed Import" subtitle="Settings for handling failed imports" [(expanded)]="failedExpanded">
       <div class="form-stack">
         <app-number-input label="Max Strikes" [formField]="qcForm.failedMaxStrikes"

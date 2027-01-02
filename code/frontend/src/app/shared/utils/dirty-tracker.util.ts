@@ -7,6 +7,8 @@ export const SAVED_FLASH_MS = 1500;
 export interface DirtyTracker<T> {
   /** JSON snapshot of the model as of the last `markSaved()` call, or `''` before the first one. */
   readonly snapshot: Signal<string>;
+  /** The value captured by the last `markSaved()` call, or `undefined` before the first one. */
+  readonly lastSaved: Signal<T | undefined>;
   /** `true` once the model's current JSON differs from the last saved snapshot. */
   readonly dirty: Signal<boolean>;
   /** Captures `value`, or the model's current value, as the new saved snapshot. */
@@ -34,6 +36,7 @@ export function createDirtyTracker<T>(
   toSnapshot: (value: T) => unknown = (value) => value,
 ): DirtyTracker<T> {
   const snapshot = signal('');
+  const lastSaved = signal<T | undefined>(undefined);
 
   const dirty = computed(() => {
     const saved = snapshot();
@@ -41,8 +44,10 @@ export function createDirtyTracker<T>(
   });
 
   const markSaved = (value?: T): void => {
-    snapshot.set(JSON.stringify(toSnapshot(value ?? model())));
+    const next = value ?? model();
+    lastSaved.set(next);
+    snapshot.set(JSON.stringify(toSnapshot(next)));
   };
 
-  return { snapshot: snapshot.asReadonly(), dirty, markSaved };
+  return { snapshot: snapshot.asReadonly(), lastSaved: lastSaved.asReadonly(), dirty, markSaved };
 }

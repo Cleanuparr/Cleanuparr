@@ -63,7 +63,7 @@
       <app-toggle label="Internet Connectivity Check" featureId="connectivity-check" [formField]="genForm.connectivityCheckEnabled"
         hint="When enabled, the Queue Cleaner skips its run if none of the URLs below are reachable, so genuine downloads are not struck or removed during an internet outage. Only the Queue Cleaner is affected; Download Cleaner and Malware Blocker keep running."
         helpKey="general:connectivityCheckEnabled" />
-      @if (genForm.connectivityCheckEnabled().value()) {
+      @if (connectivityCheckVisible()) {
         <app-chip-input
           label="Connectivity Check URLs"
           placeholder="e.g. https://github.com or http://gluetun:9999"
@@ -174,7 +174,7 @@
       <app-toggle label="Archive Enabled" [formField]="genForm.logArchiveEnabled"
         hint="Enable archiving of old log files"
         helpKey="general:log.archiveEnabled" />
-      @if (genForm.logArchiveEnabled().value()) {
+      @if (archiveVisible()) {
         <div class="form-row">
           <app-number-input label="Archive Retained Count" [formField]="genForm.logArchiveRetainedCount"
             hint="Number of archive files to retain (0 = unlimited)"
