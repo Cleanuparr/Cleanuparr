@@ -86,6 +86,24 @@ test.describe('Queue Cleaner UI', () => {
     }
   });
 
+  test('clearing Force Import Max Tries shows the required error only while Force Import is on', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    await ensureToggle(toggle(page, 'Enabled'), true);
+    await ensureAccordionExpanded(page, 'Failed Import', toggle(page, 'Force Import'));
+    await ensureToggle(toggle(page, 'Force Import'), true);
+
+    const wrapper = page.locator('app-number-input').filter({ hasText: 'Force Import Max Tries' });
+    const input = wrapper.locator('input');
+    await input.fill('');
+    await input.press('Tab');
+    await expect(wrapper.locator('.number-error')).toHaveText('This field is required');
+    await expect(page.getByRole('button', { name: 'Save Settings' })).toBeDisabled();
+
+    await ensureToggle(toggle(page, 'Force Import'), false);
+    await expect(wrapper.locator('.number-error')).toHaveCount(0);
+    await expect(input).toBeDisabled();
+  });
+
   test('queue cleaner disabled saves the failed import max strikes instead of empty hidden fields', async ({ page }) => {
     const api = new CleanuparrApi({ token: await loginAndGetToken() });
     const original = await api.queueCleaner.getJsonConfig();
