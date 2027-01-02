@@ -129,4 +129,26 @@ describe('SlowRuleModalComponent', () => {
 
     expect(activeUnit(fixture)).toBe('KB/s');
   });
+
+  it('describes the maximum time as the estimated time left', () => {
+    const { fixture } = setup();
+
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-number-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Maximum Time'))!;
+
+    expect(field.querySelector('.number-hint')!.textContent!.trim()).toBe(
+      'Maximum estimated time left for slow downloads (0 means disabled)',
+    );
+  });
+
+  it('describes the ignored size as that size or larger', () => {
+    const { fixture } = setup();
+
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-size-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Ignore Above Size'))!;
+
+    expect(field.querySelector('.size-hint')!.textContent!.trim()).toBe(
+      'Downloads of this size or larger will be ignored',
+    );
+  });
 });

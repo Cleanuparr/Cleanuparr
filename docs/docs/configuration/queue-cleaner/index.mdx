@@ -541,7 +541,7 @@ Number of strikes before a download stuck in "Downloading Metadata" state is rem
 <SectionTitle>Slow Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Slow downloads stay below a speed you set or take longer than a time you set. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
+  Slow downloads stay below a speed you set, or their download client estimates more time left than you set. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
 </p>
 
 <Important>
@@ -584,7 +584,7 @@ Downloads that stay below this speed accumulate strikes (for example, `100KB/s`)
   title="Maximum Time (Hours)"
 >
 
-Hours a download may take before it accumulates strikes, regardless of speed. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
+A strike is given when the download client's estimate of time left is above this many hours, regardless of speed. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
 
 </ConfigSection>
 
