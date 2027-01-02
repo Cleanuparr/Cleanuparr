@@ -71,8 +71,9 @@ test.describe('Seeker UI', () => {
 
   test('waiting Skip Tags text disables Save and asks before leaving', async ({ page }) => {
     const token = await loginAndGetToken();
+    const name = `E2E Seeker Sonarr ${Date.now()}`;
     const create = await createArrInstance(token, 'sonarr', {
-      name: `E2E Seeker Sonarr ${Date.now()}`,
+      name,
       url: TEST_CONFIG.mocks.arrUrl,
       apiKey: 'e2e-test-key',
       version: 4,
@@ -86,11 +87,16 @@ test.describe('Seeker UI', () => {
       const searchEnabled = toggle(page, 'Search Enabled');
       const proactive = toggle(page, 'Proactive Search');
       const searchEnabledWasOn = await isToggleOn(searchEnabled);
-      const proactiveWasOn = await isToggleOn(proactive);
       await ensureToggle(searchEnabled, true);
+      const proactiveWasOn = await isToggleOn(proactive);
       await ensureToggle(proactive, true);
 
-      const skipTags = chipInput(page, 'Skip Tags');
+      // New instances start with Seeker off, and Skip Tags shows for enabled ones only
+      const row = page.locator('.instance-row').filter({ hasText: name });
+      const instanceOn = row.locator('.instance-row__header').getByRole('switch');
+      await ensureToggle(instanceOn, true);
+
+      const skipTags = chipInput(row, 'Skip Tags');
       await expect(skipTags).toBeVisible();
 
       const grace = numberInput(page, 'Post-Release Grace Period');
@@ -110,6 +116,7 @@ test.describe('Seeker UI', () => {
       await expect(skipTags).toHaveValue('pending-tag');
 
       await skipTags.fill('');
+      await ensureToggle(instanceOn, false);
       await ensureToggle(proactive, proactiveWasOn);
       await ensureToggle(searchEnabled, searchEnabledWasOn);
       await expectNoGuardOnLeave(page);
