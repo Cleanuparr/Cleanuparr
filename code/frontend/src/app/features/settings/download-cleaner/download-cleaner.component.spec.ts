@@ -1143,6 +1143,7 @@ describe('DownloadCleanerComponent', () => {
     component.dcForm.scheduleEvery().value.set(10);
     fixture.detectChanges();
     component.save();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
 
     component.dcForm.useAdvancedScheduling().value.set(true);
     component.dcForm.cronExpression().value.set('0 0 9 ? * * *');

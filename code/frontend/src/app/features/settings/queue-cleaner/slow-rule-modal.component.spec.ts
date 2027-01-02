@@ -78,7 +78,7 @@ describe('SlowRuleModalComponent', () => {
     expect(modal.form.name().touched()).toBe(true);
   });
 
-  it('control: saves a fractional Maximum Time (Hours)', () => {
+  it('saves a fractional Maximum Time (Hours)', () => {
     const { fixture, modal, api } = setup();
     open(fixture, 'rule-1');
     const field = numberField(fixture, 'Maximum Time (Hours)');

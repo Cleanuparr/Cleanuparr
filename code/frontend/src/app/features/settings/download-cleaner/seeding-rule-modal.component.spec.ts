@@ -210,7 +210,7 @@ describe('SeedingRuleModalComponent', () => {
     { label: 'Max Inactive Days', key: 'maxInactiveDays', value: '3.5', expected: 3.5, inactivity: true },
   ];
 
-  it.each(DECIMAL_FIELDS)('control: saves a fractional $label', ({ label, key, value, expected, inactivity }) => {
+  it.each(DECIMAL_FIELDS)('saves a fractional $label', ({ label, key, value, expected, inactivity }) => {
     const { fixture, host, modal, api } = setup(RULE);
     if (inactivity) {
       host.isInactivityFilterableClient.set(true);

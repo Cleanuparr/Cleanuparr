@@ -312,6 +312,7 @@ describe('QueueCleanerComponent', () => {
     component.qcForm.scheduleEvery().value.set(10);
     fixture.detectChanges();
     saveButton(fixture).click();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
 
     component.qcForm.useAdvancedScheduling().value.set(true);
     component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
@@ -711,7 +712,7 @@ describe('QueueCleanerComponent', () => {
     expect(wrapper.querySelector('.number-error')?.textContent?.trim()).toBe('This field is required');
   });
 
-  it('control: shows no Force Import Max Tries error while Force Import is off', () => {
+  it('shows no Force Import Max Tries error while Force Import is off', () => {
     const { fixture, component } = setup({
       ...CONFIG,
       failedImport: { ...CONFIG.failedImport, forceImport: false, forceImportMaxTries: 3 },
@@ -726,6 +727,26 @@ describe('QueueCleanerComponent', () => {
     fixture.detectChanges();
 
     expect(wrapper.querySelector('.number-error')).toBeNull();
+  });
+
+  it('shows the saved try limit again when force import comes back after saving with a cleared limit', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 7 },
+    });
+
+    component.qcForm.failedForceImportMaxTries().value.set(null);
+    component.qcForm.failedForceImport().value.set(false);
+    fixture.detectChanges();
+    saveButton(fixture).click();
+    fixture.detectChanges();
+    component.qcForm.failedForceImport().value.set(true);
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.failedImport.forceImportMaxTries).toBe(7);
+    expect(component.qcForm.failedForceImportMaxTries().value()).toBe(7);
+    expect(component.hasErrors()).toBe(false);
   });
 
   it('rejects a force import try limit of zero', () => {
@@ -804,26 +825,6 @@ describe('QueueCleanerComponent', () => {
 
   it('shows the load error and recovers on retry', () => {
     const api = {
-  it('shows the saved try limit again when force import comes back after saving with a cleared limit', () => {
-    const { fixture, component, api } = setup({
-      ...CONFIG,
-      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 7 },
-    });
-
-    component.qcForm.failedForceImportMaxTries().value.set(null);
-    component.qcForm.failedForceImport().value.set(false);
-    fixture.detectChanges();
-    saveButton(fixture).click();
-    fixture.detectChanges();
-    component.qcForm.failedForceImport().value.set(true);
-    fixture.detectChanges();
-
-    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
-    expect(sent.failedImport.forceImportMaxTries).toBe(7);
-    expect(component.qcForm.failedForceImportMaxTries().value()).toBe(7);
-    expect(component.hasErrors()).toBe(false);
-  });
-
       state: { stall: STALL_RULES, slow: SLOW_RULES },
       getConfig: vi.fn()
         .mockReturnValueOnce(throwError(() => new Error('offline')))
@@ -922,7 +923,7 @@ describe('QueueCleanerComponent', () => {
     return config.errored.maxStrikes;
   }
 
-  it.each(STRIKE_FIELDS)('control: keeps $field invalid while the queue cleaner is on', ({ field }) => {
+  it.each(STRIKE_FIELDS)('keeps $field invalid while the queue cleaner is on', ({ field }) => {
     const { fixture, component } = setup();
 
     component.qcForm[field]().value.set(2);

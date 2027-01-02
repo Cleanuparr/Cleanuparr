@@ -53,7 +53,7 @@ describe('DrawerComponent', () => {
     expect(drawer.contains(document.activeElement)).toBe(true);
   });
 
-  it('control: focuses the first control in the drawer body when there is one', async () => {
+  it('focuses the first control in the drawer body when there is one', async () => {
     fixture.componentInstance.withControl.set(true);
     fixture.detectChanges();
 
@@ -62,7 +62,7 @@ describe('DrawerComponent', () => {
     expect(document.activeElement).toBe(document.body.querySelector('.inside'));
   });
 
-  it('control: returns focus to the opener when the drawer closes', async () => {
+  it('returns focus to the opener when the drawer closes', async () => {
     const opener = await openDrawer();
 
     fixture.componentInstance.visible.set(false);

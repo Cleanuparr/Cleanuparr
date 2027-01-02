@@ -22,7 +22,7 @@ describe('ToggleComponent', () => {
     expect(fixture.nativeElement.querySelector('.toggle__label')).toBeNull();
   });
 
-  it('control: keeps the visible label and uses it for the accessible name', () => {
+  it('keeps the visible label and uses it for the accessible name', () => {
     const fixture = create({ label: 'Enabled' });
 
     const track: HTMLButtonElement = fixture.nativeElement.querySelector('button[role="switch"]');

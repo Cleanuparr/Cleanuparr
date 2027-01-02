@@ -125,9 +125,17 @@ describe('NumberInputComponent', () => {
 
     expect(host.value()).toBe(10);
     expect(host.emissions).toEqual([3, 10, 10]);
+
+    host.min.set(2.6);
+    host.value.set(2.4);
+    fixture.detectChanges();
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(2.6);
   });
 
-  it('control: keeps a fractional value on blur when the field allows decimals', () => {
+  it('keeps a fractional value on blur when the field allows decimals', () => {
     const fixture = setup();
     const host = fixture.componentInstance;
     host.allowDecimals.set(true);

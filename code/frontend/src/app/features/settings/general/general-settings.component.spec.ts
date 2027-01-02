@@ -514,7 +514,7 @@ describe('GeneralSettingsComponent', () => {
     },
   ] as const;
 
-  it.each(ARCHIVE_FIELDS)('control: keeps archive $field invalid while archive is on', ({ field, invalid, message }) => {
+  it.each(ARCHIVE_FIELDS)('keeps archive $field invalid while archive is on', ({ field, invalid, message }) => {
     const { fixture, component } = setup();
 
     component.genForm[field]().value.set(invalid);
