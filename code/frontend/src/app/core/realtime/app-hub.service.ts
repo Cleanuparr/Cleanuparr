@@ -21,6 +21,7 @@ export class AppHubService implements OnDestroy {
   private connection: signalR.HubConnection | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private hasConnected = false;
 
   private readonly connected = signal(false);
   readonly isConnected = this.connected.asReadonly();
@@ -90,6 +91,7 @@ export class AppHubService implements OnDestroy {
         return;
       }
       this.connected.set(true);
+      this.bumpRefreshVersions();
       this.requestInitialData();
     });
     connection.onclose(() => {
@@ -109,6 +111,11 @@ export class AppHubService implements OnDestroy {
         return;
       }
       this.connected.set(true);
+      if (this.hasConnected) {
+        this.bumpRefreshVersions();
+      } else {
+        this.hasConnected = true;
+      }
       this.requestInitialData();
     } catch (err) {
       console.warn('[SignalR] Connection failed:', err);
@@ -274,6 +281,11 @@ export class AppHubService implements OnDestroy {
     connection.on('SearchStatsUpdated', () => {
       this._searchStatsVersion.update(v => v + 1);
     });
+  }
+
+  private bumpRefreshVersions(): void {
+    this._cfScoresVersion.update((v) => v + 1);
+    this._searchStatsVersion.update((v) => v + 1);
   }
 
   private requestInitialData(): void {
