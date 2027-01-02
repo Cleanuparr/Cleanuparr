@@ -247,7 +247,7 @@ export class QualityTabComponent implements OnDestroy {
       }
       this.scoresResource.reload();
       this.statsResource.reload();
-      this.reloadHistory();
+      this.reloadHistory(false);
     });
   }
 
@@ -337,7 +337,7 @@ export class QualityTabComponent implements OnDestroy {
     this.scoresResource.reload();
     this.statsResource.reload();
     this.instancesResource.reload();
-    this.reloadHistory();
+    this.reloadHistory(true);
   }
 
   retry(): void {
@@ -370,18 +370,19 @@ export class QualityTabComponent implements OnDestroy {
 
     this.expandedId.set(id);
     this.expandedItem = item;
-    this.loadHistory(item, false);
+    this.loadHistory(item, false, true);
   }
 
-  private reloadHistory(): void {
+  private reloadHistory(reportError: boolean): void {
     if (this.expandedItem) {
-      this.loadHistory(this.expandedItem, !untracked(this.historyLoading));
+      const pending = untracked(this.historyLoading);
+      this.loadHistory(this.expandedItem, !pending, reportError || pending);
     }
   }
 
-  private loadHistory(item: CfScoreEntry, background: boolean): void {
+  private loadHistory(item: CfScoreEntry, keepEntries: boolean, reportError: boolean): void {
     this.historySubscription?.unsubscribe();
-    if (!background) {
+    if (!keepEntries) {
       this.historyLoading.set(true);
       this.historyEntries.set([]);
     }
@@ -392,7 +393,7 @@ export class QualityTabComponent implements OnDestroy {
       },
       error: () => {
         this.historyLoading.set(false);
-        if (!background) {
+        if (reportError) {
           this.toast.error('Failed to load score history');
         }
       },

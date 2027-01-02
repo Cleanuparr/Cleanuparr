@@ -691,7 +691,12 @@ describe('QualityTabComponent', () => {
   });
 
   it('reloads the open row history when Refresh is clicked', () => {
-    const { fixture, historyCalls } = setup();
+    const updated: CfScoreHistoryResponse = {
+      entries: [{ score: 99, cutoffScore: 200, recordedAt: '2026-07-30T10:00:00Z' }],
+    };
+    const { fixture, historyCalls } = setup({
+      getHistoryResponse: (call) => of(call === 1 ? HISTORY : updated),
+    });
     (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
     fixture.detectChanges();
 
@@ -702,6 +707,22 @@ describe('QualityTabComponent', () => {
     fixture.detectChanges();
 
     expect(historyCalls).toHaveLength(2);
+    const scores: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.history-table__score'));
+    expect(scores.map((score) => score.textContent!.trim())).toEqual(['99']);
+  });
+
+  it('keeps the open row history and shows the error when Refresh cannot reload it', () => {
+    const { fixture, component, toastError } = setup({
+      getHistoryResponse: (call) => (call === 1 ? of(HISTORY) : throwError(() => new Error('boom'))),
+    });
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('Failed to load score history');
+    expect(component.historyEntries()).toEqual(HISTORY.entries);
   });
 
   it('shows the error when a reload replaces a pending history request and fails', () => {
