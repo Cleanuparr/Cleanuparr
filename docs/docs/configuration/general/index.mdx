@@ -93,7 +93,9 @@ Only enable this if you are using a reverse proxy that you control. Enabling thi
   title="Additional Trusted Networks"
 >
 
-These IP addresses and CIDR ranges also bypass authentication, in addition to the built-in local address ranges.
+These IP addresses and CIDR ranges count as local, in addition to the built-in ranges:
+- With *Disable Auth for Local Addresses* on, they bypass authentication.
+- With *Trust Forwarded Headers* on, Cleanuparr accepts forwarded headers from proxies at these addresses.
 
 Examples:
 ```

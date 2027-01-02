@@ -84,11 +84,11 @@
       <app-toggle label="Trust Forwarded Headers" [formField]="genForm.authTrustForwardedHeaders"
         hint="Behind a reverse proxy, read the client's real IP address and the public address from the X-Forwarded headers. Only enable this if you are using a reverse proxy."
         helpKey="general:auth.trustForwardedHeaders" />
-      @if (genForm.authDisableLocalAuth().value()) {
+      @if (genForm.authDisableLocalAuth().value() || genForm.authTrustForwardedHeaders().value()) {
         <app-chip-input
           label="Additional Trusted Networks"
           placeholder="e.g. 192.168.1.0/24"
-          hint="Add custom IP addresses or CIDR ranges that should bypass authentication"
+          hint="Add IP addresses or CIDR ranges that count as local, for the skipped login and for trusted proxies"
           [formField]="genForm.authTrustedNetworks"
           helpKey="general:auth.trustedNetworks"
         />

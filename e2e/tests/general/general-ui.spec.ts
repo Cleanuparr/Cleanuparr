@@ -21,7 +21,7 @@ test.describe('General Settings UI', () => {
     page.locator('app-chip-input').filter({ hasText: 'Ignored Downloads' }).locator('.chip').filter({ hasText: value });
 
 
-  test('local-auth-bypass toggle reveals and hides the trusted networks', async ({ page }) => {
+  test('local auth and forwarded headers toggles reveal the trusted networks', async ({ page }) => {
     await loginAndGotoSettings(page, 'general');
     const networks = page.locator('app-chip-input').filter({ hasText: 'Additional Trusted Networks' });
 
@@ -35,6 +35,9 @@ test.describe('General Settings UI', () => {
     await toggle(page, 'Disable Authentication for Local Addresses').click();
     await expect(toggle(page, 'Trust Forwarded Headers')).toBeVisible();
     await expect(networks).toHaveCount(0);
+
+    await toggle(page, 'Trust Forwarded Headers').click();
+    await expect(networks).toBeVisible();
   });
 
   test('saves Trust Forwarded Headers while the login stays on for local addresses', async ({ page }) => {
