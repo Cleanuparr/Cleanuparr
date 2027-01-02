@@ -1008,6 +1008,45 @@ describe('QualityTabComponent', () => {
     expect(lastQuery().instanceId).toBe('radarr-1');
   });
 
+  it('keeps the quality profile filter when filters are applied after the instances failed to reload', () => {
+    const { fixture, component, lastQuery } = setup({
+      getInstancesResponse: (call) => call === 1
+        ? of({ instances: INSTANCES })
+        : throwError(() => new ApiError('instances unavailable')),
+    });
+    const profile = INSTANCES[0].qualityProfiles![0];
+    component.openFilters();
+    component.updateDraft('qualityProfile', profile);
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(lastQuery().qualityProfile).toBe(profile);
+
+    component.refresh();
+    fixture.detectChanges();
+    component.openFilters();
+    component.updateDraft('monitoredFilter', MonitoredFilter.Monitored);
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(lastQuery()).toMatchObject({ qualityProfile: profile, monitoredFilter: MonitoredFilter.Monitored });
+  });
+
+  it('clears the quality profile filter when the reloaded instance list is empty (control)', () => {
+    const { fixture, component, lastQuery } = setup({
+      getInstancesResponse: (call) => of({ instances: call === 1 ? INSTANCES : [] }),
+    });
+    component.openFilters();
+    component.updateDraft('qualityProfile', INSTANCES[0].qualityProfiles![0]);
+    component.applyFilters();
+    component.refresh();
+    fixture.detectChanges();
+
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(lastQuery().qualityProfile).toBeUndefined();
+  });
+
   it('toasts the error message when loading instances fails', () => {
     const { fixture, toastError } = setup({ instancesLoadFails: true });
 

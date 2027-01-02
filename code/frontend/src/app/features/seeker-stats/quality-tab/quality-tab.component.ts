@@ -282,7 +282,8 @@ export class QualityTabComponent {
     const draft = { ...this.filters.draft() };
     // Quality profile options narrow to the chosen instance — clear any stale
     // selection that no longer belongs to the drafted instance's profiles.
-    if (draft.qualityProfile) {
+    // After a failed load the list says nothing about the selection.
+    if (draft.qualityProfile && !this.instancesResource.error()) {
       const profiles = this.collectProfilesFor(draft.instanceId);
       if (!profiles.has(draft.qualityProfile)) {
         draft.qualityProfile = '';
