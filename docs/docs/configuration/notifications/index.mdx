@@ -57,7 +57,7 @@ Sent when a download receives a strike because it failed to import.
   title="Stalled Strike"
 >
 
-Sent when a download receives a strike because it is stalled.
+Sent when a download receives a strike because it is stalled or stuck downloading metadata.
 
 </ConfigSection>
 
@@ -65,7 +65,7 @@ Sent when a download receives a strike because it is stalled.
   title="Slow Strike"
 >
 
-Sent when a download receives a strike for slow speed.
+Sent when a download receives a strike for low speed or too much time left.
 
 </ConfigSection>
 
@@ -99,7 +99,7 @@ The torrent stays in the download client and its files stay on disk.
   title="Category Changed"
 >
 
-Sent when Download Cleaner changes a download's category.
+Sent when Download Cleaner changes a download's category or adds a tag.
 
 </ConfigSection>
 
@@ -130,7 +130,7 @@ Sent when the health check, which runs every 5 minutes, cannot reach an enabled 
 
 You get a second notification when the media manager recovers.
 
-Fields: name, type, error and last checked.
+Fields: name, type and last checked, plus error when the check gave a reason. Recovery sends no error.
 
 </ConfigSection>
 
@@ -142,7 +142,7 @@ Sent when the health check, which runs every 5 minutes, cannot reach an enabled 
 
 You get a second notification when the download client recovers.
 
-Fields: name, type, error and last checked.
+Fields: name, type and last checked, plus error when the check gave a reason. Recovery sends no error.
 
 </ConfigSection>
 
@@ -173,7 +173,7 @@ Fields: previous version and current version.
   title="Search Triggered"
 >
 
-Sent when the Seeker triggers a search for a missing or removed item.
+Sent when the Seeker triggers a search for a missing or removed item, or for an upgrade.
 
 </ConfigSection>
 
