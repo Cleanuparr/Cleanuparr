@@ -244,21 +244,22 @@ test.describe('Core: events page', () => {
   });
 
   test('Refresh reloads the activity chart', async ({ authenticatedPage }) => {
-    const initialTimeline = authenticatedPage.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/events/timeline';
+    let requests = 0;
+    await authenticatedPage.route('**/api/events/timeline**', async (route) => {
+      requests++;
+      const type = requests === 1 ? 'StalledStrike' : 'DownloadCleaned';
+      const buckets = ['10', '11'].map((hour) => ({ date: `2026-07-30T${hour}:00:00Z`, counts: { [type]: 1 } }));
+      await inlineJson(route, { types: [type], buckets });
     });
     await authenticatedPage.goto('/events');
-    await expect(
-      authenticatedPage.getByRole('heading', { name: 'Events', exact: true }),
-    ).toBeVisible();
-    expect((await initialTimeline).status()).toBe(200);
+    const legend = authenticatedPage.locator('.stats__legend');
+    // Refresh does nothing while the first load is still running.
+    await expect(legend).toContainText('Stalled Strike');
+    await expect(authenticatedPage.locator('.stats__chart--loading')).toHaveCount(0);
 
-    const refreshedTimeline = authenticatedPage.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/events/timeline';
-    });
     await authenticatedPage.getByRole('button', { name: 'Refresh', exact: true }).click();
-    expect((await refreshedTimeline).status()).toBe(200);
+
+    await expect(legend).toContainText('Download Cleaned');
+    expect(requests).toBe(2);
   });
 });
