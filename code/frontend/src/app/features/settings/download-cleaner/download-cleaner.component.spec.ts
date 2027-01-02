@@ -340,6 +340,28 @@ describe('DownloadCleanerComponent', () => {
     expect(chipInput(fixture, label).value).toBe('');
   });
 
+  it('clears waiting text on a client switch when both clients show the section', async () => {
+    const second = { ...CONFIG.clients[0], downloadClientId: 'client-qb-2', downloadClientName: 'Second' };
+    const { fixture, component, confirm } = await setup({ ...CONFIG, clients: [...CONFIG.clients, second] });
+    component.unlinkedExpanded.set(true);
+    component.deadTorrentExpanded.set(true);
+    component.orphanedFilesExpanded.set(true);
+    fixture.detectChanges();
+    const labels = ['Unlinked Categories', 'Scan Directories', 'Exclude Patterns'];
+    const inputs = labels.map((label) => chipInput(fixture, label));
+    inputs.forEach((input) => type(fixture, input, 'pending-value'));
+    vi.spyOn(confirm, 'confirm').mockResolvedValue(true);
+
+    await component.onClientChange('client-qb-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.selectedClientId()).toBe('client-qb-2');
+    expect(labels.map((label) => chipInput(fixture, label))).toEqual(inputs);
+    expect(inputs.map((input) => input.value)).toEqual(['', '', '']);
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
   it('stays clean when the stored interval is not one of the offered options', async () => {
     const { component } = await setup({ ...CONFIG, cronExpression: '0 0/7 * ? * * *' });
 
