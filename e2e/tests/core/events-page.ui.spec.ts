@@ -133,4 +133,113 @@ test.describe('Core: events page', () => {
       '"2026-07-30T12:00:00Z","Warning","StalledStrike","Stalled, ""quoted"" release","\'=Some ""quoted"", release","hash-1","track-1","run-csv","Sonarr","http://sonarr.local:8989/, ""main""","qBittorrent","Seed, ""box"""',
     );
   });
+
+  test('keeps the job run filter in the address across links, reloads, clearing and Back', async ({ authenticatedPage }) => {
+    const events = [
+      {
+        id: 'e2e-run-a',
+        timestamp: '2026-07-30T12:00:00Z',
+        eventType: 'StalledStrike',
+        message: 'run a event',
+        severity: 'Warning',
+        isDryRun: false,
+        jobRunId: 'run-a',
+      },
+      {
+        id: 'e2e-run-b',
+        timestamp: '2026-07-30T11:00:00Z',
+        eventType: 'StalledStrike',
+        message: 'run b event',
+        severity: 'Warning',
+        isDryRun: false,
+        jobRunId: 'run-b',
+      },
+    ];
+    await authenticatedPage.route(/\/api\/events(\/|\?|$)/, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/api/events') {
+        const jobRunId = url.searchParams.get('jobRunId');
+        const items = jobRunId ? events.filter((event) => event.jobRunId === jobRunId) : events;
+        return inlineJson(route, {
+          items,
+          page: Number(url.searchParams.get('page') ?? 1),
+          pageSize: 50,
+          totalCount: items.length,
+          totalPages: 1,
+        });
+      }
+      if (url.pathname === '/api/events/severities') {
+        return inlineJson(route, ['Warning']);
+      }
+      if (url.pathname === '/api/events/types') {
+        return inlineJson(route, ['StalledStrike']);
+      }
+      if (url.pathname === '/api/events/timeline') {
+        return inlineJson(route, { types: [], buckets: [] });
+      }
+      return route.continue();
+    });
+
+    await authenticatedPage.goto('/events');
+    const rowA = authenticatedPage.locator('.event-row').filter({ hasText: 'run a event' });
+    const rowB = authenticatedPage.locator('.event-row').filter({ hasText: 'run b event' });
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(1);
+
+    await rowA.locator('.event-row__main').click();
+    await expect(rowA.getByRole('link', { name: 'View Logs' })).toHaveAttribute('href', '/logs?jobRunId=run-a');
+    const filtered = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/events' && url.searchParams.get('jobRunId') === 'run-a';
+    });
+    await rowA.locator('.event-row__run-id').click();
+    const filteredResponse = await filtered;
+    expect(new URL(filteredResponse.url()).searchParams.get('page')).toBe('1');
+    await expect(authenticatedPage).toHaveURL(/\/events\?jobRunId=run-a$/);
+    const activeFilter = authenticatedPage.locator('.active-filter');
+    await expect(activeFilter).toContainText('run-a');
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(0);
+
+    await authenticatedPage.reload();
+    await expect(activeFilter).toContainText('run-a');
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(0);
+
+    const cleared = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/events' && !url.searchParams.has('jobRunId');
+    });
+    await activeFilter.getByRole('button', { name: 'Clear filter' }).click();
+    const clearedResponse = await cleared;
+    expect(new URL(clearedResponse.url()).searchParams.get('page')).toBe('1');
+    await expect(authenticatedPage).not.toHaveURL(/jobRunId=/);
+    await expect(activeFilter).toHaveCount(0);
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(1);
+
+    await authenticatedPage.reload();
+    await expect(activeFilter).toHaveCount(0);
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(1);
+
+    await rowB.locator('.event-row__main').click();
+    await expect(rowB.getByRole('link', { name: 'View Logs' })).toHaveAttribute('href', '/logs?jobRunId=run-b');
+    await rowB.locator('.event-row__run-id').click();
+    await expect(authenticatedPage).toHaveURL(/\/events\?jobRunId=run-b$/);
+    await expect(activeFilter).toContainText('run-b');
+    await expect(rowB).toHaveCount(1);
+    await expect(rowA).toHaveCount(0);
+
+    await authenticatedPage.goBack();
+    await expect(authenticatedPage).not.toHaveURL(/jobRunId=/);
+    await expect(activeFilter).toHaveCount(0);
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(1);
+
+    await authenticatedPage.goto('/events?jobRunId=run-a');
+    await expect(activeFilter).toContainText('run-a');
+    await expect(rowA).toHaveCount(1);
+    await expect(rowB).toHaveCount(0);
+  });
 });

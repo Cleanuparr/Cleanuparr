@@ -1,7 +1,10 @@
 vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.stub')).createUnovisStub());
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { SpyLocation, provideLocationMocks } from '@angular/common/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { EventsApi } from '@core/api/events.api';
 import { ToastService } from '@core/services/toast.service';
@@ -42,6 +45,11 @@ const EVENTS: AppEvent[] = [
     severity: 'Error',
     message: 'Removed from queue',
   }),
+];
+
+const RUN_EVENTS: AppEvent[] = [
+  appEvent({ id: 'event-a', message: 'Run A event', jobRunId: 'run-a' }),
+  appEvent({ id: 'event-b', message: 'Run B event', eventType: 'QueueItemDeleted', severity: 'Error', jobRunId: 'run-b' }),
 ];
 
 interface Harness {
@@ -154,8 +162,66 @@ describe('EventsComponent', () => {
     };
   }
 
+  interface RoutedHarness {
+    harness: RouterTestingHarness;
+    component: EventsComponent;
+    router: Router;
+    location: SpyLocation;
+    filters: EventFilter[];
+  }
+
+  async function setupRouted(events: AppEvent[] = RUN_EVENTS, initialUrl = '/events'): Promise<RoutedHarness> {
+    const filters: EventFilter[] = [];
+    vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'events', component: EventsComponent }]),
+        provideLocationMocks(),
+        {
+          provide: EventsApi,
+          useValue: {
+            getEvents: (filter: EventFilter) => {
+              filters.push({ ...filter });
+              const matching = events.filter((event) =>
+                (!filter.jobRunId || event.jobRunId === filter.jobRunId) &&
+                (!filter.severity || event.severity === filter.severity),
+              );
+              return of({
+                items: matching,
+                page: filter.page ?? 1,
+                pageSize: filter.pageSize ?? 50,
+                totalCount: matching.length,
+                totalPages: 1,
+              } as PaginatedResult<AppEvent>);
+            },
+            getSeverities: () => of(['Information', 'Warning', 'Error']),
+            getEventTypes: () => of(['StalledStrike', 'QueueItemDeleted']),
+            getEventTypeTimeline: () => of(EMPTY_TIMELINE),
+          },
+        },
+        {
+          provide: ToastService,
+          useValue: { error: vi.fn(), success: vi.fn() },
+        },
+      ],
+    });
+
+    const harness = await RouterTestingHarness.create(initialUrl);
+    const component = harness.routeDebugElement!.componentInstance as EventsComponent;
+    const router = TestBed.inject(Router);
+    router.initialNavigation();
+    const location = TestBed.inject(Location) as unknown as SpyLocation;
+    return { harness, component, router, location, filters };
+  }
+
   function lastFilter(filters: EventFilter[]): EventFilter {
     return filters[filters.length - 1];
+  }
+
+  function messagesOf(component: EventsComponent): string[] {
+    return component.events().map((event) => event.message);
   }
 
   it('sends only the populated filters to the api', () => {
@@ -488,14 +554,14 @@ describe('EventsComponent', () => {
     }
   });
 
-  it('filters by a job run and drops the filter again, resetting the page each time', () => {
+  it('filters by a job run and drops the filter again, resetting the page each time', async () => {
     const { fixture, filters } = setup({ totalCount: 500 });
     const component = fixture.componentInstance;
 
     component.onPageChange(2);
     fixture.detectChanges();
 
-    component.filterByJobRunId('run-a');
+    await component.filterByJobRunId('run-a');
     fixture.detectChanges();
 
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, jobRunId: 'run-a' });
@@ -503,7 +569,7 @@ describe('EventsComponent', () => {
 
     component.onPageChange(2);
     fixture.detectChanges();
-    component.clearJobRunFilter();
+    await component.clearJobRunFilter();
     fixture.detectChanges();
 
     expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
@@ -574,6 +640,181 @@ describe('EventsComponent', () => {
 
     expect(component.currentPage()).toBe(4);
     expect(filters.map((f) => f.page)).toEqual([1, 4]);
+  });
+
+  it('loads the filtered list once from a job run parameter on start', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events?jobRunId=run-a');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(component.selectedJobRunId()).toBe('run-a');
+    expect(filters).toEqual([{ page: 1, pageSize: 50, jobRunId: 'run-a' }]);
+    expect(messagesOf(component)).toEqual(['Run A event']);
+    expect(component.freshIds().size).toBe(0);
+    expect(location.path()).toBe('/events?jobRunId=run-a');
+    expect(harness.fixture.nativeElement.querySelector('.active-filter')).not.toBeNull();
+  });
+
+  it('sends one page one list request when a run id is clicked and keeps other parameters and the fragment', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events?other=keep#section');
+    component.onPageChange(2);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    component.toggleExpand('event-a');
+    harness.detectChanges();
+    const before = filters.length;
+
+    (harness.fixture.nativeElement.querySelector('.event-row__run-id') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => {
+      expect(location.path()).toBe('/events?other=keep&jobRunId=run-a#section');
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(filters).toHaveLength(before + 1);
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, jobRunId: 'run-a' });
+    expect(component.currentPage()).toBe(1);
+    expect(component.freshIds().size).toBe(0);
+    expect(messagesOf(component)).toEqual(['Run A event']);
+    expect(harness.fixture.nativeElement.textContent).toContain('Run A event');
+  });
+
+  it('sends one page one list request when the job run filter is cleared and keeps other parameters and the fragment', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events?jobRunId=run-a&other=keep#section');
+    component.onPageChange(2);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const before = filters.length;
+
+    (harness.fixture.nativeElement.querySelector('.active-filter button') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => {
+      expect(location.path()).toBe('/events?other=keep#section');
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(filters).toHaveLength(before + 1);
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50 });
+    expect(component.selectedJobRunId()).toBeNull();
+    expect(component.currentPage()).toBe(1);
+    expect(messagesOf(component)).toEqual(['Run A event', 'Run B event']);
+    expect(harness.fixture.nativeElement.querySelector('.active-filter')).toBeNull();
+  });
+
+  it('changes the filter and loads the list once on Back and Forward', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events?jobRunId=run-a');
+    await component.filterByJobRunId('run-b');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    component.onPageChange(2);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const beforeBack = filters.length;
+
+    location.back();
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBe('run-a');
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(filters).toHaveLength(beforeBack + 1);
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, jobRunId: 'run-a' });
+    expect(messagesOf(component)).toEqual(['Run A event']);
+
+    location.forward();
+    await vi.waitFor(() => {
+      expect(component.selectedJobRunId()).toBe('run-b');
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(filters).toHaveLength(beforeBack + 2);
+    expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, jobRunId: 'run-b' });
+    expect(messagesOf(component)).toEqual(['Run B event']);
+  });
+
+  it('adds no history entry and sends no request when the same job run filter is applied again', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events?jobRunId=run-a');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const changes = location.urlChanges.length;
+    const requests = filters.length;
+
+    await component.filterByJobRunId('run-a');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(location.urlChanges.length).toBe(changes);
+    expect(location.path()).toBe('/events?jobRunId=run-a');
+    expect(filters.length).toBe(requests);
+  });
+
+  it('keeps the other filters, the page size, the scroll position and the expanded row when the address changes', async () => {
+    const { harness, component, filters, location } = await setupRouted(RUN_EVENTS, '/events');
+    component.selectedSeverity.set('Warning');
+    component.onFilterChange();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    component.onPageSizeChange(25);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    component.toggleExpand('event-a');
+    harness.detectChanges();
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const before = filters.length;
+
+    (harness.fixture.nativeElement.querySelector('.event-row__run-id') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => {
+      expect(location.path()).toBe('/events?jobRunId=run-a');
+    });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(filters).toHaveLength(before + 1);
+    expect(lastFilter(filters)).toEqual({
+      page: 1,
+      pageSize: 25,
+      severity: 'Warning',
+      jobRunId: 'run-a',
+    });
+    expect(component.selectedSeverity()).toBe('Warning');
+    expect(component.pageSize()).toBe(25);
+    expect(harness.routeDebugElement!.componentInstance).toBe(component);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(component.expandedId()).toBe('event-a');
+    expect(harness.fixture.nativeElement.querySelectorAll('.event-row--expanded')).toHaveLength(1);
+  });
+
+  it('control: polls the list with the current job run filter', async () => {
+    vi.useFakeTimers();
+    try {
+      const { harness, component, filters } = await setupRouted(RUN_EVENTS, '/events');
+      await component.filterByJobRunId('run-a');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      const before = filters.length;
+
+      vi.advanceTimersByTime(10_000);
+      harness.detectChanges();
+
+      expect(filters).toHaveLength(before + 1);
+      expect(lastFilter(filters)).toEqual({ page: 1, pageSize: 50, jobRunId: 'run-a' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('control: keeps the View Logs link pointing at the logs page with the job run id', async () => {
+    const { harness, component } = await setupRouted(RUN_EVENTS, '/events');
+    component.toggleExpand('event-a');
+    harness.detectChanges();
+
+    const link = harness.fixture.nativeElement.querySelector('.event-row__run-id-link') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/logs?jobRunId=run-a');
   });
 
   it('persists a valid page size and ignores an invalid one', () => {
@@ -1113,7 +1354,7 @@ describe('EventsComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No events match your current filters.');
   });
 
-  const FILTER_CASES: { name: string; apply: (component: EventsComponent) => void }[] = [
+  const FILTER_CASES: { name: string; apply: (component: EventsComponent) => void | Promise<boolean> }[] = [
     { name: 'severity', apply: (c) => c.selectedSeverity.set('Error') },
     { name: 'type', apply: (c) => c.selectedType.set('QueueItemDeleted') },
     { name: 'time range', apply: (c) => c.timeRange.set('24') },
@@ -1129,12 +1370,12 @@ describe('EventsComponent', () => {
     { name: 'job run', apply: (c) => c.filterByJobRunId('run-a') },
   ];
 
-  it.each(FILTER_CASES)('keeps the filtered empty state when the $name filter is set', ({ apply }) => {
+  it.each(FILTER_CASES)('keeps the filtered empty state when the $name filter is set', async ({ apply }) => {
     const { fixture } = setup({ events: [] });
     const component: EventsComponent = fixture.componentInstance;
     expect(fixture.nativeElement.textContent).toContain('No events yet');
 
-    apply(component);
+    await apply(component);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('No events match your current filters.');

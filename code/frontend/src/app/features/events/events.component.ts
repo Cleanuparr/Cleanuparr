@@ -1,8 +1,9 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, linkedSignal, OnInit, OnDestroy } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { NgIcon } from '@ng-icons/core';
 import { PageHeaderComponent } from '@layout/page-header/page-header.component';
 import {
@@ -57,15 +58,22 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   private readonly eventsApi = inject(EventsApi);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pagination = inject(PaginationService);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly expandedId = signal<string | null>(null);
   readonly showExportMenu = signal(false);
-  readonly selectedJobRunId = signal<string | null>(null);
+  readonly selectedJobRunId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('jobRunId') || null)),
+    { initialValue: this.route.snapshot.queryParamMap.get('jobRunId') || null },
+  );
 
-  readonly currentPage = signal(1);
+  readonly currentPage = linkedSignal(() => {
+    this.selectedJobRunId();
+    return 1;
+  });
   readonly pageSize = signal(
     this.pagination.getPageSize(PAGE_SIZE_STORAGE_KEYS.events, PaginationService.DEFAULT_PAGE_SIZE),
   );
@@ -261,14 +269,22 @@ export class EventsComponent implements OnInit, OnDestroy {
     }
   }
 
-  filterByJobRunId(runId: string): void {
-    this.selectedJobRunId.set(runId);
-    this.currentPage.set(1);
+  filterByJobRunId(runId: string): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { jobRunId: runId },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
   }
 
-  clearJobRunFilter(): void {
-    this.selectedJobRunId.set(null);
-    this.currentPage.set(1);
+  clearJobRunFilter(): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { jobRunId: null },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
   }
 
   exportEvents(format: 'json' | 'csv' | 'text'): void {
