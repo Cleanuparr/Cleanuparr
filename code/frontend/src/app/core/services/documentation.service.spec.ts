@@ -89,7 +89,7 @@ function headingIds(section: string): Set<string> {
       }
       ids.add(attribute(match[3], 'id') ?? slug(title, prefix));
     } else if (match[4] !== undefined) {
-      ids.add(attribute(match[4], 'id') ?? slug(match[5].trim(), prefix));
+      ids.add(attribute(match[4], 'id') ?? slug(match[5].trim()));
     }
   }
   return ids;
