@@ -23,6 +23,10 @@
   border-radius: 0;
   animation: drawer-slide-in var(--duration-normal) var(--ease-default);
 
+  &:focus {
+    outline: none;
+  }
+
   &__header {
     display: flex;
     align-items: center;

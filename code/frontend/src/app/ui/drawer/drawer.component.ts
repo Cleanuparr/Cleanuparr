@@ -86,11 +86,11 @@ export class DrawerComponent {
   }
 
   private focusFirstControl(): void {
-    const panel = this.overlayRef?.overlayElement.querySelector('.drawer__body') as HTMLElement | null;
+    const panel = this.overlayRef?.overlayElement.querySelector('.drawer') as HTMLElement | null;
     const focusable = panel?.querySelector(
-      'input, select, textarea, button, [tabindex]:not([tabindex="-1"])'
+      '.drawer__body input, .drawer__body select, .drawer__body textarea, .drawer__body button, .drawer__body [tabindex]:not([tabindex="-1"])'
     ) as HTMLElement | null;
-    focusable?.focus();
+    (focusable ?? panel)?.focus();
   }
 
   private restoreFocus(): void {
