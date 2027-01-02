@@ -40,10 +40,10 @@ async function frameCount(page: Page): Promise<number> {
 }
 
 test.describe('Core: layout on load', () => {
-  for (const { name, width, place } of [
-    { name: 'phone', width: 390, place: { contentLeft: 0, menuRight: 0 } },
-    { name: 'tablet', width: 900, place: { contentLeft: 64, menuRight: 64 } },
-    { name: 'desktop', width: 1400, place: { contentLeft: 260, menuRight: 260 } },
+  for (const { name, width, place, toggled } of [
+    { name: 'phone', width: 390, place: { contentLeft: 0, menuRight: 0 }, toggled: { contentLeft: 0, menuRight: 260 } },
+    { name: 'tablet', width: 900, place: { contentLeft: 64, menuRight: 64 }, toggled: { contentLeft: 260, menuRight: 260 } },
+    { name: 'desktop', width: 1400, place: { contentLeft: 260, menuRight: 260 }, toggled: { contentLeft: 64, menuRight: 64 } },
   ]) {
     test(`${name}: the page opens in its final place and the menu still slides`, async ({ authenticatedPage: page }) => {
       await page.setViewportSize({ width, height: 844 });
@@ -57,7 +57,12 @@ test.describe('Core: layout on load', () => {
       await page.locator('.toolbar__menu-btn').click();
       await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(before + 60);
 
-      expect((await distinctFrames(page, before)).length).toBeGreaterThan(2);
+      const frames = await distinctFrames(page, before);
+      expect(frames.at(-1)).toEqual(toggled);
+      expect(new Set(frames.map((frame) => frame.menuRight)).size).toBeGreaterThan(2);
+      if (toggled.contentLeft !== place.contentLeft) {
+        expect(new Set(frames.map((frame) => frame.contentLeft)).size).toBeGreaterThan(2);
+      }
     });
   }
 });
