@@ -55,10 +55,12 @@
         <app-input label="Issuer URL" [formField]="oidcForm.issuerUrl"
           helpKey="account:oidcIssuerUrl"
           placeholder="https://auth.example.com/application/o/cleanuparr/"
+          [error]="oidcForm.issuerUrl().touched() ? oidcForm.issuerUrl().errors()[0]?.message : undefined"
           hint="The OpenID Connect issuer URL from your identity provider. Must use HTTPS." />
         <div class="form-row">
           <app-input label="Client ID" [formField]="oidcForm.clientId"
             helpKey="account:oidcClientId"
+            [error]="oidcForm.clientId().touched() ? oidcForm.clientId().errors()[0]?.message : undefined"
             hint="The client ID assigned by your identity provider" />
           <app-input label="Client Secret" [formField]="oidcForm.clientSecret" type="password" [revealable]="false"
             helpKey="account:oidcClientSecret"
