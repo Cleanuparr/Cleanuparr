@@ -119,9 +119,9 @@ You can adjust the maximum strikes per rule type in the <Link to="/docs/configur
 Dry run mode logs what Cleanuparr would do without doing it:
 
 - Downloads are not removed
-- Strikes are not issued
 - Searches are not triggered
-- Actions are logged as `[DRY RUN]`
+- Strikes are recorded as separate dry run strikes. They never count as real strikes and are deleted when dry run is switched off
+- Skipped actions are logged as `[DRY RUN]`, other log lines look the same as in a real run
 
 Use it for:
 - Testing new configuration
