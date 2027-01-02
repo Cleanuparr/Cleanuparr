@@ -263,7 +263,7 @@ describe('LogsComponent', () => {
     expect(messages(fixture)).toEqual([]);
   });
 
-  it('control: pre-filters on the job run id taken from the route query parameters', async () => {
+  it('pre-filters on the job run id taken from the route query parameters', async () => {
     const { harness, component } = await setupRouted(LOGS, '/logs?jobRunId=run-b');
 
     expect(component.selectedJobRunId()).toBe('run-b');
@@ -771,7 +771,7 @@ describe('LogsComponent', () => {
     expect(component.expandedLog()).toBeNull();
   });
 
-  it('control: leaves a row that cannot expand with the browser default', () => {
+  it('leaves a row that cannot expand with the browser default', () => {
     const { fixture } = setup(LOGS.concat(entry('2026-07-30T09:00:00Z', { message: 'Plain' })));
     const component = fixture.componentInstance;
     const plain = fixture.nativeElement.querySelectorAll('.log-entry__row')[3] as HTMLElement;
@@ -785,7 +785,7 @@ describe('LogsComponent', () => {
     expect(component.expandedLog()).toBeNull();
   });
 
-  it('control: keeps the copy button working and outside the row toggle', async () => {
+  it('keeps the copy button working and outside the row toggle', async () => {
     const { fixture, toastSuccess } = setup();
     const component = fixture.componentInstance;
     const writeText = vi.fn(() => Promise.resolve());

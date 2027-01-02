@@ -83,7 +83,7 @@ describe('RowToggleDirective', () => {
     expect(fixture.componentInstance.toggles).toBe(0);
   });
 
-  it('control: leaves a row that cannot expand with the browser default', () => {
+  it('leaves a row that cannot expand with the browser default', () => {
     fixture.componentInstance.expandable.set(false);
     fixture.detectChanges();
 
@@ -94,7 +94,7 @@ describe('RowToggleDirective', () => {
     expect(fixture.componentInstance.toggles).toBe(0);
   });
 
-  it('control: leaves Space and Enter on a button inside the row untouched', () => {
+  it('leaves Space and Enter on a button inside the row untouched', () => {
     for (const key of [' ', 'Enter']) {
       const event = press(button(), key);
       expect(event.defaultPrevented).toBe(false);

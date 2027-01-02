@@ -28,15 +28,15 @@ describe('buildCsv', () => {
     },
   );
 
-  it('control: keeps formula characters in the middle of a string', () => {
+  it('keeps formula characters in the middle of a string', () => {
     expect(buildCsv(['Value'], [['a=b+c-d@e\tf\rg']])).toBe('"Value"\n"a=b+c-d@e\tf\rg"');
   });
 
-  it('control: keeps the sign of a negative number', () => {
+  it('keeps the sign of a negative number', () => {
     expect(buildCsv(['Value'], [[-5]])).toBe('"Value"\n"-5"');
   });
 
-  it('control: leaves header names unprefixed', () => {
+  it('leaves header names unprefixed', () => {
     expect(buildCsv(['=Header'], [['value']])).toBe('"=Header"\n"value"');
   });
 });
