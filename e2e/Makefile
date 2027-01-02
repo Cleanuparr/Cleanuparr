@@ -4,6 +4,7 @@
 
 COMPOSE = docker compose -f docker-compose.e2e.yml
 WAIT = --remove-orphans --wait --wait-timeout 150
+PULL = bash ./scripts/retry.sh $(COMPOSE) pull --quiet --ignore-buildable --include-deps
 
 # The app reaches these through depends_on, so a stack started without it must name them.
 WIREMOCKS = wiremock-arr wiremock-dlc wiremock-notify wiremock-blocklist mailpit
@@ -46,18 +47,23 @@ up-lazylibrarian: down setup
 
 # CI raises the stack while a separate job is still building the app image.
 up-stack-core: down setup
+	$(PULL) $(CORE_STACK)
 	$(COMPOSE) up -d $(WAIT) $(CORE_STACK)
 
 up-stack-clients: down setup
+	$(PULL) $(CLIENTS_STACK)
 	$(COMPOSE) up -d $(WAIT) $(CLIENTS_STACK)
 
 up-stack-arr: down setup
+	$(PULL) $(ARR_STACK)
 	$(COMPOSE) up -d $(WAIT) $(ARR_STACK)
 
 up-stack-lazylibrarian: down setup
+	$(PULL) $(LAZYLIBRARIAN_STACK)
 	$(COMPOSE) up -d $(WAIT) $(LAZYLIBRARIAN_STACK)
 
 up-app:
+	$(PULL) $(APP_SERVICES)
 	$(COMPOSE) up -d $(WAIT) $(APP_SERVICES)
 
 # Rebuilds e2e/arr-seed from scratch.
