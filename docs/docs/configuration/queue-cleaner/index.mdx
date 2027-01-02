@@ -172,7 +172,7 @@ This setting needs a download client of the matching protocol to be configured.
 
 Asks the *arr to change the download's category to the post-import category instead of deleting it from the download client.
 
-This works for torrents only. Usenet jobs are always deleted from the download client.
+Usenet jobs are always deleted from the download client.
 
 </ConfigSection>
 
@@ -544,7 +544,7 @@ Number of strikes before a download stuck in "Downloading Metadata" state is rem
 <SectionTitle>Slow Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Slow downloads stay below a speed you set, or need more time than you set. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
+  Slow downloads stay below a speed you set, or need more time than you set. Downloads with a speed of zero are not checked. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
 </p>
 
 <Important>
@@ -587,7 +587,7 @@ Downloads that stay below this speed accumulate strikes (for example, `100KB/s`)
   title="Maximum Time (Hours)"
 >
 
-A strike is given when the estimated time left is above this many hours. Downloads with a speed of zero are not checked. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
+A strike is given when the estimated time left is above this many hours. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
 
 </ConfigSection>
 

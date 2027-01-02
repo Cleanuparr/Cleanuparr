@@ -159,7 +159,7 @@ describe('SlowRuleModalComponent', () => {
       .find((el) => el.textContent!.includes('Reset Strikes on Progress'))!;
 
     expect(field.querySelector('.toggle__hint')!.textContent!.trim()).toBe(
-      'Reset strike count when the speed or the estimated time left is within the limit again',
+      'Reset speed strikes once the speed recovers, and time strikes once the estimated time left is short enough',
     );
   });
 });

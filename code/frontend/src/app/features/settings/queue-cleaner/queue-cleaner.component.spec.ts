@@ -1252,7 +1252,7 @@ describe('QueueCleanerComponent', () => {
     expect(component.qcForm.metadataMaxStrikes().value()).toBe(1);
   });
 
-  it('says that changing the category of a failed import is for torrents only', () => {
+  it('says that failed usenet imports are deleted instead of getting a category', () => {
     const { fixture, component } = setup();
     component.failedExpanded.set(true);
     fixture.detectChanges();
@@ -1261,7 +1261,7 @@ describe('QueueCleanerComponent', () => {
       .find((el) => el.textContent!.includes('Change category instead of delete'))!;
 
     expect(toggle.querySelector('.toggle__hint')!.textContent!.trim()).toBe(
-      'Changes the category of torrents to the post-import category set in your arr',
+      'Changes the category to the post-import category set in your arr. Usenet jobs are always deleted',
     );
   });
 });
