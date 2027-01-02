@@ -119,7 +119,7 @@ public sealed class SeekerConfigController : ControllerBase
             request.ApplyTo(config);
             config.Validate();
 
-            if (request.ProactiveSearchEnabled && !request.Instances.Any(i => i.Enabled))
+            if (request.SearchEnabled && request.ProactiveSearchEnabled && !request.Instances.Any(i => i.Enabled))
             {
                 throw new Domain.Exceptions.CustomValidationException(
                     "At least one instance must be enabled when proactive search is enabled");

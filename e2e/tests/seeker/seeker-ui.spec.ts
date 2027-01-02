@@ -12,7 +12,6 @@ import {
   expectNoGuardOnLeave,
   chipInput,
 } from '../helpers/ui';
-import { loginAndGetToken } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the Seeker settings form.
@@ -79,6 +78,57 @@ test.describe('Seeker UI', () => {
       await ensureToggle(toggle(page, 'Proactive Search'), true);
       await expect(numberInput(page, 'Post-Release Grace Period')).toHaveValue('12');
     } finally {
+      const restored = await api.seeker.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
+  test('turns search off after the only enabled instance was deleted', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await (await api.seeker.getConfig()).json() as Record<string, unknown>;
+    const created: string[] = [];
+    try {
+      for (const name of ['seeker-enabled-e2e', 'seeker-other-e2e']) {
+        const response = await api.arr.createInstance('radarr', {
+          name,
+          url: TEST_CONFIG.mocks.arrUrl,
+          apiKey: 'e2e-test-key',
+          version: 6,
+          enabled: true,
+        });
+        expect(response.status).toBeLessThan(300);
+        created.push((await response.json()).id);
+      }
+      const [enabledId, otherId] = created;
+      const listed = await (await api.seeker.getConfig()).json() as { instances: { arrInstanceId: string }[] };
+      const seeded = await api.seeker.updateConfig({
+        ...listed,
+        searchEnabled: true,
+        proactiveSearchEnabled: true,
+        instances: listed.instances.map((instance) => ({
+          ...instance,
+          enabled: instance.arrInstanceId === enabledId,
+        })),
+      });
+      expect(seeded.ok).toBe(true);
+      await api.arr.deleteInstance('radarr', enabledId);
+      created.splice(0, 1);
+
+      await loginAndGotoSettings(page, 'seeker');
+      await expect(page.locator('.instance-row').filter({ hasText: 'seeker-other-e2e' })).toBeVisible();
+      await ensureToggle(toggle(page, 'Search Enabled'), false);
+      await saveSettings(page, 'seeker');
+
+      const stored = await (await api.seeker.getConfig()).json() as {
+        searchEnabled: boolean;
+        instances: { arrInstanceId: string; enabled: boolean }[];
+      };
+      expect(stored.searchEnabled).toBe(false);
+      expect(stored.instances.find((instance) => instance.arrInstanceId === otherId)?.enabled).toBe(false);
+    } finally {
+      for (const id of created) {
+        await api.arr.deleteInstance('radarr', id);
+      }
       const restored = await api.seeker.updateConfig(original);
       expect(restored.ok).toBe(true);
     }
