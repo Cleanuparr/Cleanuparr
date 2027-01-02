@@ -1,6 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { addChip, loginAndGotoSettings, selectOption } from '../helpers/ui';
-import { loginAndGetToken } from '../helpers/app-api';
+import {
+  createNotificationProvider,
+  deleteNotificationProvider,
+  loginAndGetToken,
+} from '../helpers/app-api';
+import { TEST_CONFIG } from '../helpers/test-config';
+import { addChip, chipInput, loginAndGotoSettings, navLink, selectOption } from '../helpers/ui';
 import { CleanuparrApi } from '../helpers/api';
 
 // Behavior-parity spec for the Notifications provider modal (discriminated union over provider type).
@@ -186,5 +191,76 @@ test.describe('Notifications UI', () => {
     await expect(save).toBeDisabled();
     await addChip(modal, 'To', 'you@example.com');
     await expect(save).toBeEnabled();
+  });
+
+  test('Ntfy modal keeps a waiting topic on stay and saves it after Enter', async ({ page }) => {
+    const token = await loginAndGetToken();
+    const name = `E2E Ntfy Waiting ${Date.now()}`;
+    const create = await createNotificationProvider(token, 'ntfy', {
+      name,
+      serverUrl: TEST_CONFIG.mocks.notifyUrl,
+      topics: ['alpha'],
+      authenticationType: 'None',
+      priority: 'Default',
+    });
+    const created = await create.text();
+    expect(create.status, created).toBeLessThan(300);
+    const providerId = (JSON.parse(created) as { id: string }).id;
+
+    try {
+      await loginAndGotoSettings(page, 'notifications');
+      await page.locator('.provider-row').filter({ hasText: name }).getByRole('button', { name: 'Edit' }).click();
+      const modal = page.getByRole('dialog', { name: 'Edit Ntfy Provider' });
+      await expect(modal).toBeVisible();
+
+      const topics = chipInput(modal, 'Topics');
+      await topics.fill('beta');
+      const testButton = modal.getByRole('button', { name: 'Test', exact: true });
+      const save = modal.getByRole('button', { name: 'Save', exact: true });
+      await expect(testButton).toBeDisabled();
+      await expect(save).toBeDisabled();
+
+      await navLink(page, 'Dashboard').dispatchEvent('click');
+      const dialog = page.getByRole('alertdialog', { name: 'Unsaved Changes' });
+      await expect(dialog).toBeVisible({ timeout: 5_000 });
+      await dialog.getByRole('button', { name: 'Stay', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(topics).toHaveValue('beta');
+
+      await topics.press('Enter');
+      const topicChips = modal.locator('app-chip-input').filter({ hasText: 'Topics' }).locator('.chip');
+      await expect(topicChips.filter({ hasText: 'beta' })).toBeVisible();
+      await expect(testButton).toBeEnabled();
+      await expect(save).toBeEnabled();
+
+      await save.click();
+      await expect(modal).toBeHidden();
+
+      const list = await fetch(`${TEST_CONFIG.appUrl}/api/configuration/notification_providers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(list.status).toBe(200);
+      const body = (await list.json()) as {
+        providers: { id: string; configuration: { topics?: string[] } }[];
+      };
+      expect(body.providers.find((provider) => provider.id === providerId)?.configuration.topics)
+        .toEqual(['alpha', 'beta']);
+    } finally {
+      const cleanup = await deleteNotificationProvider(token, providerId);
+      expect.soft(cleanup.status, await cleanup.text()).toBeLessThan(300);
+    }
+  });
+
+  test('Ntfy modal discards waiting topic text after close and reopen', async ({ page }) => {
+    await loginAndGotoSettings(page, 'notifications');
+    const modal = await openProvider(page, 'Ntfy');
+    const topics = chipInput(modal, 'Topics');
+    await topics.fill('leftover-topic');
+
+    await modal.locator('.modal__close').click();
+    await expect(modal).toBeHidden();
+
+    const reopened = await openProvider(page, 'Ntfy');
+    await expect(chipInput(reopened, 'Topics')).toHaveValue('');
   });
 });

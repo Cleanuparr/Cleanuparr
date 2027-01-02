@@ -6,7 +6,9 @@ import {
   getDownloadCleanerConfig,
   listDownloadClients,
   updateOrphanedFilesConfig,
+  updateDownloadCleanerConfig,
 } from '../helpers/app-api';
+import { farFutureCron } from '../helpers/test-config';
 import { loginAndGotoSettings,
   toggle,
   select,
@@ -15,7 +17,7 @@ import { loginAndGotoSettings,
   ensureAccordionExpanded,
   textInput,
   numberInput,
-  addChip, recordPosts } from '../helpers/ui';
+  addChip, chipInput, navLink, recordPosts } from '../helpers/ui';
 
 const CLIENT_A = 'E2E DC One';
 const CLIENT_B = 'E2E DC Two';
@@ -348,5 +350,44 @@ test.describe.serial('Download Cleaner UI', () => {
     await page.getByRole('button', { name: 'Retry' }).click();
 
     await expect(toggle(page, 'Enabled')).toBeVisible();
+  });
+
+  test('leaving the page with waiting seeding-rule text asks first', async ({ page }) => {
+    const token = await loginAndGetToken();
+    const current = (await (await getDownloadCleanerConfig(token)).json()) as {
+      enabled: boolean;
+      cronExpression: string;
+      useAdvancedScheduling: boolean;
+      ignoredDownloads: string[];
+    };
+
+    const update = await updateDownloadCleanerConfig(token, {
+      enabled: true,
+      cronExpression: farFutureCron(),
+      useAdvancedScheduling: true,
+      ignoredDownloads: current.ignoredDownloads ?? [],
+    });
+    expect(update.status, await update.text()).toBeLessThan(300);
+
+    try {
+      await enableAndSelect(page);
+      await ensureAccordionExpanded(page, 'Seeding Rules', page.getByRole('button', { name: 'Add Seeding Rule' }));
+      await page.getByRole('button', { name: 'Add Seeding Rule' }).click();
+
+      const modal = page.getByRole('dialog', { name: 'Add Seeding Rule' });
+      await expect(modal).toBeVisible();
+      await chipInput(modal, 'Categories').fill('pending-category');
+
+      await navLink(page, 'Dashboard').dispatchEvent('click');
+      await expect(page.getByRole('alertdialog', { name: 'Unsaved Changes' })).toBeVisible({ timeout: 5_000 });
+    } finally {
+      const cleanup = await updateDownloadCleanerConfig(token, {
+        enabled: current.enabled,
+        cronExpression: current.cronExpression,
+        useAdvancedScheduling: current.useAdvancedScheduling,
+        ignoredDownloads: current.ignoredDownloads ?? [],
+      });
+      expect.soft(cleanup.status, await cleanup.text()).toBeLessThan(300);
+    }
   });
 });

@@ -105,6 +105,18 @@ describe('GeneralSettingsComponent', () => {
     return fixture.nativeElement.querySelector('.form-actions button') as HTMLButtonElement;
   }
 
+  function chipInput(fixture: ComponentFixture<GeneralSettingsComponent>, label: string): HTMLInputElement {
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-chip-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes(label))!;
+    return field.querySelector('input')!;
+  }
+
+  function type(fixture: ComponentFixture<GeneralSettingsComponent>, input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
   it('keeps the save button disabled until an edit makes the form dirty', () => {
     const { fixture, component } = setup();
 
@@ -431,6 +443,19 @@ describe('GeneralSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(note().textContent).not.toContain('Takes effect when you save');
+  });
+
+  it('treats waiting chip text as a pending change until the text is removed', () => {
+    const { fixture, component } = setup();
+    const input = chipInput(fixture, 'Ignored Downloads');
+
+    expect(component.hasPendingChanges()).toBe(false);
+
+    type(fixture, input, 'pending-hash');
+    expect(component.hasPendingChanges()).toBe(true);
+
+    type(fixture, input, '');
+    expect(component.hasPendingChanges()).toBe(false);
   });
 
   it('keeps both safety sentences in one text element with a space between them while a change is pending', () => {

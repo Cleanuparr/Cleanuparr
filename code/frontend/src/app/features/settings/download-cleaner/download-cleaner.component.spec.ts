@@ -212,6 +212,156 @@ describe('DownloadCleanerComponent', () => {
     };
   }
 
+  function chipInput(fixture: ComponentFixture<DownloadCleanerComponent>, label: string): HTMLInputElement {
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-chip-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes(label))!;
+    return field.querySelector('input')!;
+  }
+
+  function type(fixture: ComponentFixture<DownloadCleanerComponent>, input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function sectionSaveButton(fixture: ComponentFixture<DownloadCleanerComponent>, header: string): HTMLButtonElement {
+    const accordion = Array.from(fixture.nativeElement.querySelectorAll('app-accordion') as NodeListOf<HTMLElement>)
+      .find((el) => el.querySelector('.accordion__title')?.textContent?.trim() === header)!;
+    return accordion.querySelector('.card-actions button') as HTMLButtonElement;
+  }
+
+  it('treats waiting chip text as a pending change until the text is removed', async () => {
+    const { fixture, component } = await setup();
+    const input = chipInput(fixture, 'Ignored Downloads');
+
+    expect(component.hasPendingChanges()).toBe(false);
+
+    type(fixture, input, 'pending-hash');
+    expect(component.hasPendingChanges()).toBe(true);
+
+    type(fixture, input, '');
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('disables the unlinked Save while its chip inputs hold waiting text', async () => {
+    const { fixture, component } = await setup();
+    component.unlinkedExpanded.set(true);
+    component.unlinkedModel.update((m) => ({ ...m, targetCategory: 'unlinked-2' }));
+    fixture.detectChanges();
+
+    expect(sectionSaveButton(fixture, 'Unlinked Downloads').disabled).toBe(false);
+
+    for (const label of ['Ignored Root Directories', 'Unlinked Categories']) {
+      const input = chipInput(fixture, label);
+      type(fixture, input, 'pending-value');
+      expect(sectionSaveButton(fixture, 'Unlinked Downloads').disabled).toBe(true);
+      type(fixture, input, '');
+      expect(sectionSaveButton(fixture, 'Unlinked Downloads').disabled).toBe(false);
+    }
+  });
+
+  it('disables the dead torrents Save while its Categories chip holds waiting text', async () => {
+    const { fixture, component } = await setup();
+    component.deadTorrentExpanded.set(true);
+    component.deadTorrentModel.update((m) => ({ ...m, maxStrikes: 6 }));
+    fixture.detectChanges();
+
+    expect(sectionSaveButton(fixture, 'Dead Torrents').disabled).toBe(false);
+
+    const input = chipInput(fixture, 'Categories');
+    type(fixture, input, 'pending-category');
+    expect(sectionSaveButton(fixture, 'Dead Torrents').disabled).toBe(true);
+
+    type(fixture, input, '');
+    expect(sectionSaveButton(fixture, 'Dead Torrents').disabled).toBe(false);
+  });
+
+  it('disables the orphaned files Save while its chip inputs hold waiting text', async () => {
+    const { fixture, component } = await setup();
+    component.orphanedFilesExpanded.set(true);
+    component.orphanedFilesModel.update((m) => ({ ...m, orphanedDirectory: '/data/other' }));
+    fixture.detectChanges();
+
+    expect(sectionSaveButton(fixture, 'Orphaned Files').disabled).toBe(false);
+
+    for (const label of ['Scan Directories', 'Exclude Patterns']) {
+      const input = chipInput(fixture, label);
+      type(fixture, input, 'pending-value');
+      expect(sectionSaveButton(fixture, 'Orphaned Files').disabled).toBe(true);
+      type(fixture, input, '');
+      expect(sectionSaveButton(fixture, 'Orphaned Files').disabled).toBe(false);
+    }
+  });
+
+  it('keeps waiting section text when a section is collapsed', async () => {
+    const { fixture, component } = await setup();
+    component.deadTorrentExpanded.set(true);
+    fixture.detectChanges();
+    type(fixture, chipInput(fixture, 'Categories'), 'pending-category');
+
+    component.deadTorrentExpanded.set(false);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    component.deadTorrentExpanded.set(true);
+    fixture.detectChanges();
+    expect(chipInput(fixture, 'Categories').value).toBe('pending-category');
+  });
+
+  it.each([
+    { section: 'unlinked', label: 'Unlinked Categories' },
+    { section: 'dead torrents', label: 'Categories' },
+    { section: 'orphaned files', label: 'Scan Directories' },
+  ])('asks before a client switch drops waiting $section text', async ({ section, label }) => {
+    const { fixture, component, confirm } = await setup();
+    component.unlinkedExpanded.set(section === 'unlinked');
+    component.deadTorrentExpanded.set(section === 'dead torrents');
+    component.orphanedFilesExpanded.set(section === 'orphaned files');
+    fixture.detectChanges();
+    type(fixture, chipInput(fixture, label), 'pending-value');
+    const ask = vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
+
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(component.selectedClientId()).toBe('client-qb');
+    expect(chipInput(fixture, label).value).toBe('pending-value');
+
+    ask.mockResolvedValue(true);
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    expect(component.selectedClientId()).toBe('client-rt');
+    expect(component.hasPendingChanges()).toBe(false);
+
+    await component.onClientChange('client-qb');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(chipInput(fixture, label).value).toBe('');
+  });
+
+  it('clears waiting text on a client switch when both clients show the section', async () => {
+    const second = { ...CONFIG.clients[0], downloadClientId: 'client-qb-2', downloadClientName: 'Second' };
+    const { fixture, component, confirm } = await setup({ ...CONFIG, clients: [...CONFIG.clients, second] });
+    component.unlinkedExpanded.set(true);
+    component.deadTorrentExpanded.set(true);
+    component.orphanedFilesExpanded.set(true);
+    fixture.detectChanges();
+    const labels = ['Unlinked Categories', 'Scan Directories', 'Exclude Patterns'];
+    const inputs = labels.map((label) => chipInput(fixture, label));
+    inputs.forEach((input) => type(fixture, input, 'pending-value'));
+    vi.spyOn(confirm, 'confirm').mockResolvedValue(true);
+
+    await component.onClientChange('client-qb-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.selectedClientId()).toBe('client-qb-2');
+    expect(labels.map((label) => chipInput(fixture, label))).toEqual(inputs);
+    expect(inputs.map((input) => input.value)).toEqual(['', '', '']);
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
   it('stays clean when the stored interval is not one of the offered options', async () => {
     const { component } = await setup({ ...CONFIG, cronExpression: '0 0/7 * ? * * *' });
 

@@ -1120,6 +1120,12 @@ describe('NotificationProviderModalComponent', () => {
     return field.querySelector('input')!;
   }
 
+  function chipInputFor(fixture: ComponentFixture<NotificationProviderModalComponent>, label: string): HTMLInputElement {
+    const field = Array.from(fixture.nativeElement.querySelectorAll('app-chip-input') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes(label))!;
+    return field.querySelector('input')!;
+  }
+
   it('shows the Discord Webhook URL error only after focus and blur', () => {
     const { fixture } = setup({ initialType: NotificationProviderType.Discord });
     const input = inputFor(fixture, 'Webhook URL');
@@ -1286,6 +1292,91 @@ describe('NotificationProviderModalComponent', () => {
 
     component.visible.set(false);
     fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it.each([
+    { type: NotificationProviderType.Ntfy, label: 'Topics', provider: NTFY_PROVIDER },
+    { type: NotificationProviderType.Pushover, label: 'Devices', provider: PUSHOVER_PROVIDER },
+  ])('disables Save and Test while the $type $label chip input holds waiting text', ({ label, provider }) => {
+    const { fixture, component, api } = setup({ editingProvider: provider });
+    const input = chipInputFor(fixture, label);
+
+    expect(footerButtons(fixture).some((button) => button.disabled)).toBe(false);
+
+    input.value = 'pending';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+
+    footerButtons(fixture).forEach((button) => button.click());
+    component.testNotification();
+    component.saveProvider();
+    fixture.detectChanges();
+
+    expect(api.test).not.toHaveBeenCalled();
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('enables Save and Test again after Enter adds the waiting text and saves it', () => {
+    const { fixture, component, api } = setup({ editingProvider: NTFY_PROVIDER });
+    const input = chipInputFor(fixture, 'Topics');
+
+    input.value = 'gamma';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(footerButtons(fixture).every((button) => button.disabled)).toBe(true);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(component.modalModel().ntfyTopics).toEqual(['alpha', 'beta', 'gamma']);
+    expect(footerButtons(fixture).some((button) => button.disabled)).toBe(false);
+
+    footerButtons(fixture)[1].click();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(
+      NOTIFICATION_PROVIDER_DESCRIPTORS[NotificationProviderType.Ntfy],
+      'ntfy-1',
+      expect.objectContaining({ topics: ['alpha', 'beta', 'gamma'] }),
+    );
+  });
+
+  it('treats waiting chip text as a pending change until the text is removed', () => {
+    const { fixture, component } = setup({ editingProvider: NTFY_PROVIDER });
+    const input = chipInputFor(fixture, 'Topics');
+
+    expect(component.hasPendingChanges()).toBe(false);
+
+    input.value = 'gamma';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('clears waiting chip text after the modal is closed and reopened', () => {
+    const { fixture, component } = setup({ editingProvider: NTFY_PROVIDER });
+    const input = chipInputFor(fixture, 'Topics');
+
+    input.value = 'gamma';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(input.value).toBe('gamma');
+
+    component.visible.set(false);
+    fixture.detectChanges();
+    component.visible.set(true);
+    fixture.detectChanges();
+
+    expect(chipInputFor(fixture, 'Topics').value).toBe('');
     expect(component.hasPendingChanges()).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, untracked, viewChildren } from '@angular/core';
 import { form, applyWhen, min, max, required, validate, FormField } from '@angular/forms/signals';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
@@ -122,6 +122,7 @@ export class SeekerComponent implements HasPendingChanges {
   private readonly api = inject(SeekerApi);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly chipInputs = viewChildren(ChipInputComponent);
 
   private readonly settings = createSettingsResource({
     load: () => this.api.getConfig(),
@@ -185,7 +186,13 @@ export class SeekerComponent implements HasPendingChanges {
     return undefined;
   });
 
-  readonly hasErrors = computed(() => this.seekerForm().invalid() || !!this.instanceError());
+  readonly hasUncommittedInputs = computed(() =>
+    this.chipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasErrors = computed(() =>
+    this.seekerForm().invalid() || !!this.instanceError() || this.hasUncommittedInputs()
+  );
 
   private readonly snapshotSource = computed(() => ({ settings: this.model(), instances: this.instances() }));
   private readonly dirtyTracker = createDirtyTracker(this.snapshotSource, ({ settings, instances }) => ({
@@ -369,6 +376,6 @@ export class SeekerComponent implements HasPendingChanges {
   }
 
   hasPendingChanges(): boolean {
-    return this.dirty();
+    return this.dirty() || this.hasUncommittedInputs();
   }
 }

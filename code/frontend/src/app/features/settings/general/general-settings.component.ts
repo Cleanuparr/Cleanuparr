@@ -182,8 +182,12 @@ export class GeneralSettingsComponent implements HasPendingChanges {
       : undefined;
   }
 
+  readonly hasUncommittedInputs = computed(() =>
+    this.chipInputs().some(c => c.hasUncommittedInput())
+  );
+
   readonly hasErrors = computed(() =>
-    this.genForm().invalid() || this.chipInputs().some(c => c.hasUncommittedInput())
+    this.genForm().invalid() || this.hasUncommittedInputs()
   );
 
   private readonly dirtyTracker = createDirtyTracker(this.model);
@@ -276,7 +280,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
   }
 
   hasPendingChanges(): boolean {
-    return this.dirty();
+    return this.dirty() || this.hasUncommittedInputs();
   }
 
   async confirmPurgeStrikes(): Promise<void> {

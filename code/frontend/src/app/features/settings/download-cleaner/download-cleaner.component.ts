@@ -93,6 +93,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
+  private readonly unlinkedChipInputs = viewChildren<ChipInputComponent>('unlinkedChipInput');
+  private readonly deadTorrentChipInputs = viewChildren<ChipInputComponent>('deadTorrentChipInput');
+  private readonly orphanedFilesChipInputs = viewChildren<ChipInputComponent>('orphanedFilesChipInput');
   private readonly seedingRuleModal = viewChild(SeedingRuleModalComponent);
 
   private hasCapability(typeName: DownloadClientTypeName | undefined, capability: DownloadClientCapability): boolean {
@@ -423,8 +426,24 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     tracker.markSaved(saved);
   }
 
+  readonly hasUncommittedInputs = computed(() =>
+    this.chipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasUnlinkedUncommittedInputs = computed(() =>
+    this.unlinkedChipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasDeadTorrentUncommittedInputs = computed(() =>
+    this.deadTorrentChipInputs().some(c => c.hasUncommittedInput())
+  );
+
+  readonly hasOrphanedFilesUncommittedInputs = computed(() =>
+    this.orphanedFilesChipInputs().some(c => c.hasUncommittedInput())
+  );
+
   readonly hasGlobalErrors = computed(() =>
-    this.dcForm().invalid() || this.chipInputs().some(c => c.hasUncommittedInput())
+    this.dcForm().invalid() || this.hasUncommittedInputs()
   );
 
   private config: DownloadCleanerConfig | null = null;
@@ -511,7 +530,10 @@ export class DownloadCleanerComponent implements HasPendingChanges {
 
   async onClientChange(newClientId: unknown): Promise<void> {
     this.clientSelectValue.set(newClientId);
-    if (this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty()) {
+    const hasWaitingText = this.hasUnlinkedUncommittedInputs()
+      || this.hasDeadTorrentUncommittedInputs()
+      || this.hasOrphanedFilesUncommittedInputs();
+    if (this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty() || hasWaitingText) {
       const confirmed = await this.confirm.confirm({
         title: 'Unsaved Changes',
         message: 'You have unsaved changes for this client. Discard them?',
@@ -526,6 +548,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     // Changing the selection resets the per-client linkedSignal models to the newly
     // selected client's saved snapshot, discarding any edits on the previous client.
     this.selectedClientId.set(newClientId as string | null);
+    for (const chip of [...this.unlinkedChipInputs(), ...this.deadTorrentChipInputs(), ...this.orphanedFilesChipInputs()]) {
+      chip.inputValue.set('');
+    }
   }
 
   // --- Unlinked config ---
@@ -663,6 +688,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
 
   hasPendingChanges(): boolean {
     return this.dirty() || this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty()
+      || this.hasUncommittedInputs()
       || !!this.seedingRuleModal()?.hasPendingChanges();
   }
 }

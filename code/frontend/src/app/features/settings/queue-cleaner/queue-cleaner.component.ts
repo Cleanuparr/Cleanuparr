@@ -339,8 +339,12 @@ export class QueueCleanerComponent implements HasPendingChanges {
   readonly stallCoverage = computed(() => analyzeCoverage(this.stallRules()));
   readonly slowCoverage = computed(() => analyzeCoverage(this.slowRules()));
 
+  readonly hasUncommittedInputs = computed(() =>
+    this.chipInputs().some(c => c.hasUncommittedInput())
+  );
+
   readonly hasErrors = computed(() =>
-    this.qcForm().invalid() || this.chipInputs().some(c => c.hasUncommittedInput())
+    this.qcForm().invalid() || this.hasUncommittedInputs()
   );
 
   private config: QueueCleanerConfig | null = null;
@@ -452,6 +456,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
 
   hasPendingChanges(): boolean {
     return this.dirty()
+      || this.hasUncommittedInputs()
       || !!this.stallModal()?.hasPendingChanges()
       || !!this.slowModal()?.hasPendingChanges();
   }

@@ -195,15 +195,15 @@
                   <app-chip-input label="Ignored Root Directories" placeholder="Add directory path..."
                     [formField]="unlinkedForm.ignoredRootDirs"
                     hint="Root directories to ignore when checking for unlinked downloads (used for cross-seed)"
-                    helpKey="download-cleaner:unlinkedIgnoredRootDir" />
+                    helpKey="download-cleaner:unlinkedIgnoredRootDir" #unlinkedChipInput />
                   <app-chip-input label="Unlinked Categories" placeholder="Add category..."
                     [formField]="unlinkedForm.categories"
                     hint="Categories to check for unlinked downloads"
                     [error]="unlinkedForm.categories().errors()[0]?.message"
-                    helpKey="download-cleaner:unlinkedCategories" />
+                    helpKey="download-cleaner:unlinkedCategories" #unlinkedChipInput />
                 }
                 <div class="card-actions">
-                  <app-button variant="primary" [glowing]="unlinkedDirty()" [loading]="unlinkedSaving()" [disabled]="unlinkedSaving() || unlinkedSaved() || !unlinkedDirty() || unlinkedForm.categories().invalid()" (clicked)="saveUnlinkedConfig()">
+                  <app-button variant="primary" [glowing]="unlinkedDirty()" [loading]="unlinkedSaving()" [disabled]="unlinkedSaving() || unlinkedSaved() || !unlinkedDirty() || unlinkedForm.categories().invalid() || hasUnlinkedUncommittedInputs()" (clicked)="saveUnlinkedConfig()">
                     {{ unlinkedSaved() ? 'Saved!' : 'Save' }}
                   </app-button>
                 </div>
@@ -242,10 +242,10 @@
                     [formField]="deadTorrentForm.categories"
                     hint="Categories to scan for dead torrents"
                     [error]="deadTorrentForm.categories().errors()[0]?.message"
-                    helpKey="download-cleaner:deadTorrentCategories" />
+                    helpKey="download-cleaner:deadTorrentCategories" #deadTorrentChipInput />
                 }
                 <div class="card-actions">
-                  <app-button variant="primary" [glowing]="deadTorrentDirty()" [loading]="deadTorrentSaving()" [disabled]="deadTorrentSaving() || deadTorrentSaved() || !deadTorrentDirty() || deadTorrentForm.categories().invalid() || deadTorrentForm.maxStrikes().invalid()" (clicked)="saveDeadTorrentConfig()">
+                  <app-button variant="primary" [glowing]="deadTorrentDirty()" [loading]="deadTorrentSaving()" [disabled]="deadTorrentSaving() || deadTorrentSaved() || !deadTorrentDirty() || deadTorrentForm.categories().invalid() || deadTorrentForm.maxStrikes().invalid() || hasDeadTorrentUncommittedInputs()" (clicked)="saveDeadTorrentConfig()">
                     {{ deadTorrentSaved() ? 'Saved!' : 'Save' }}
                   </app-button>
                 </div>
@@ -270,6 +270,7 @@
                     [formField]="orphanedFilesForm.scanDirectories"
                     [error]="orphanedFilesForm.scanDirectories().errors()[0]?.message"
                     helpKey="download-cleaner:orphanedFilesScanDirectories"
+                    #orphanedFilesChipInput
                   />
                   <app-input
                     label="Orphaned Directory"
@@ -285,6 +286,7 @@
                     hint="File or directory names matching these patterns are never considered orphaned (e.g. *.nfo, .DS_Store)"
                     [formField]="orphanedFilesForm.excludePatterns"
                     helpKey="download-cleaner:orphanedFilesExcludePatterns"
+                    #orphanedFilesChipInput
                   />
                   <app-number-input
                     label="Min File Age"
@@ -306,7 +308,7 @@
                     variant="primary"
                     [glowing]="orphanedFilesDirty()"
                     [loading]="orphanedFilesSaving()"
-                    [disabled]="orphanedFilesSaving() || orphanedFilesSaved() || !orphanedFilesDirty() || orphanedFilesForm.scanDirectories().invalid() || orphanedFilesForm.orphanedDirectory().invalid()"
+                    [disabled]="orphanedFilesSaving() || orphanedFilesSaved() || !orphanedFilesDirty() || orphanedFilesForm.scanDirectories().invalid() || orphanedFilesForm.orphanedDirectory().invalid() || hasOrphanedFilesUncommittedInputs()"
                     (clicked)="saveOrphanedFilesConfig()"
                   >
                     {{ orphanedFilesSaved() ? 'Saved!' : 'Save' }}
