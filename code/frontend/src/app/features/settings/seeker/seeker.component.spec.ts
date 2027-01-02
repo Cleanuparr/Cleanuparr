@@ -1113,7 +1113,7 @@ describe('SeekerComponent', () => {
     quietHoursEnd: '06:45:00',
   };
 
-  it('control: keeps the grace period invalid while proactive search is on', () => {
+  it('keeps the grace period invalid while proactive search is on', () => {
     const { fixture, component } = setup();
 
     component.seekerForm.postReleaseGraceHours().value.set(100);
@@ -1163,7 +1163,7 @@ describe('SeekerComponent', () => {
     expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
   });
 
-  it('control: keeps a visible quiet hours start invalid', () => {
+  it('keeps a visible quiet hours start invalid', () => {
     const { fixture, component } = setup();
 
     component.seekerForm.quietHoursStart().value.set('');
@@ -1195,7 +1195,7 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps a visible quiet hours end invalid', () => {
+  it('keeps a visible quiet hours end invalid', () => {
     const { fixture, component } = setup();
 
     component.seekerForm.quietHoursEnd().value.set('');
@@ -1227,7 +1227,7 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps matching quiet hours times invalid', () => {
+  it('keeps matching quiet hours times invalid', () => {
     const { fixture, component } = setup();
 
     component.seekerForm.quietHoursEnd().value.set('23:00');
@@ -1259,7 +1259,7 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps the instance error while search and proactive search are on', () => {
+  it('keeps the instance error while search and proactive search are on', () => {
     const { fixture, component } = setup();
 
     component.toggleInstance(0);
@@ -1315,7 +1315,7 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: saves a valid edited hidden instance field as edited', () => {
+  it('saves a valid edited hidden instance field as edited', () => {
     const { fixture, component, updateConfig } = setup();
 
     component.patchInstance(0, { skipTags: ['new-tag'] });
@@ -1348,7 +1348,7 @@ describe('SeekerComponent', () => {
     expect(component.dirty()).toBe(true);
   });
 
-  it('control: sends the current grace period when the saved hidden value is invalid too', () => {
+  it('sends the current grace period when the saved hidden value is invalid too', () => {
     const config: SeekerConfig = { ...CONFIG, searchEnabled: false, postReleaseGraceHours: 100 };
     const { fixture, component, updateConfig } = setup({ config });
 

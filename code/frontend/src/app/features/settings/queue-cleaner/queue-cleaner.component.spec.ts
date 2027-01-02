@@ -747,7 +747,7 @@ describe('QueueCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps the force import try limit invalid while the queue cleaner is on', () => {
+  it('keeps the force import try limit invalid while the queue cleaner is on', () => {
     const config: QueueCleanerConfig = {
       ...CONFIG,
       failedImport: { ...CONFIG.failedImport, forceImport: true },
@@ -785,7 +785,7 @@ describe('QueueCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps the include mode patterns invalid while the queue cleaner is on', () => {
+  it('keeps the include mode patterns invalid while the queue cleaner is on', () => {
     const { fixture, component } = setup();
 
     component.qcForm.failedPatternMode().value.set(PatternMode.Include);
@@ -858,7 +858,7 @@ describe('QueueCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps the cron expression invalid while the queue cleaner is on', () => {
+  it('keeps the cron expression invalid while the queue cleaner is on', () => {
     const { fixture, component } = setup({ ...CONFIG, useAdvancedScheduling: true });
 
     component.qcForm.cronExpression().value.set('');
@@ -888,7 +888,7 @@ describe('QueueCleanerComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: saves a valid edited field while the queue cleaner is off', () => {
+  it('saves a valid edited field while the queue cleaner is off', () => {
     const { fixture, component, api } = setup();
 
     component.qcForm.metadataMaxStrikes().value.set(9);

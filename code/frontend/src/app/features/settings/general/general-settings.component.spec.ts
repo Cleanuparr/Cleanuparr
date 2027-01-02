@@ -522,7 +522,7 @@ describe('GeneralSettingsComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: saves a valid edited archive field while archive is off', () => {
+  it('saves a valid edited archive field while archive is off', () => {
     const { fixture, component, api } = setup();
 
     component.genForm.logArchiveRetainedCount().value.set(7);
@@ -541,7 +541,7 @@ describe('GeneralSettingsComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('control: keeps the connectivity urls invalid while the check is on', () => {
+  it('keeps the connectivity urls invalid while the check is on', () => {
     const { fixture, component } = setup();
 
     component.genForm.connectivityCheckEnabled().value.set(true);
@@ -554,7 +554,7 @@ describe('GeneralSettingsComponent', () => {
     expect(saveButton(fixture).disabled).toBe(true);
   });
 
-  it('control: saves cleared connectivity urls when the check is off', () => {
+  it('saves cleared connectivity urls when the check is off', () => {
     const { fixture, component, api } = setup({
       ...CONFIG,
       connectivityCheckEnabled: false,
