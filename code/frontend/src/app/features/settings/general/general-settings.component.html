@@ -20,7 +20,7 @@
   <app-card header="Safety">
     <div class="form-stack">
       <app-toggle label="Dry Run Mode" [formField]="genForm.dryRun"
-        hint="Log what Cleanuparr would do without making live changes"
+        hint="Log what Cleanuparr would do without doing it"
         helpKey="general:dryRun" />
       <output class="safety-state" [class.safety-state--live]="!genForm.dryRun().value()">
         <ng-icon [name]="genForm.dryRun().value() ? 'tablerFlask' : 'tablerAlertTriangle'" aria-hidden="true" />
