@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
@@ -20,6 +20,7 @@ import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
 import { PaginatedResult } from '@core/models/pagination.model';
 import { formatStrikeType, strikeTypeSeverity } from '@shared/utils/strike-display.util';
 import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
+import { startVisiblePoll } from '@shared/utils/visible-poll.util';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -45,14 +46,14 @@ const POLL_INTERVAL_MS = 10_000;
   styleUrl: './strikes.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class StrikesComponent implements OnInit, OnDestroy {
+export class StrikesComponent implements OnInit {
 
   private readonly strikesApi = inject(StrikesApi);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly hub = inject(AppHubService);
   private readonly pagination = inject(PaginationService);
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly expandedId = signal<string | null>(null);
 
@@ -114,13 +115,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.pollTimer = setInterval(() => this.strikesResource.reload(), POLL_INTERVAL_MS);
-  }
-
-  ngOnDestroy(): void {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-    }
+    startVisiblePoll(() => this.strikesResource.reload(), POLL_INTERVAL_MS, this.destroyRef);
   }
 
   onFilterChange(): void {

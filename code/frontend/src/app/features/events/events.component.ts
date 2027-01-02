@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, linkedSignal, viewChild, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, linkedSignal, viewChild, OnInit } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,6 +25,7 @@ import {
 } from '@shared/utils/event-display.util';
 import { EventsStatsCardComponent } from './events-stats-card/events-stats-card.component';
 import { freshRowKeys } from '@shared/utils/fresh-rows.util';
+import { startVisiblePoll } from '@shared/utils/visible-poll.util';
 import { copyToClipboard } from '@shared/utils/clipboard.util';
 import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
 import { buildCsv } from '@shared/utils/csv.util';
@@ -56,15 +57,15 @@ const POLL_INTERVAL_MS = 10_000;
   styleUrl: './events.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EventsComponent implements OnInit, OnDestroy {
+export class EventsComponent implements OnInit {
 
   private readonly eventsApi = inject(EventsApi);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pagination = inject(PaginationService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly statsCard = viewChild(EventsStatsCardComponent);
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly expandedId = signal<string | null>(null);
   readonly showExportMenu = signal(false);
@@ -185,13 +186,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.pollTimer = setInterval(() => this.eventsResource.reload(), POLL_INTERVAL_MS);
-  }
-
-  ngOnDestroy(): void {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-    }
+    startVisiblePoll(() => this.eventsResource.reload(), POLL_INTERVAL_MS, this.destroyRef);
   }
 
   onFilterChange(): void {

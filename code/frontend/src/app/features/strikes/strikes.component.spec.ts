@@ -73,6 +73,7 @@ interface Harness {
 
 describe('StrikesComponent', () => {
   afterEach(() => {
+    Reflect.deleteProperty(document, 'hidden');
     vi.unstubAllGlobals();
     vi.useRealTimers();
     localStorage.clear();
@@ -670,6 +671,44 @@ describe('StrikesComponent', () => {
     vi.advanceTimersByTime(30_000);
 
     expect(filters.length).toBe(afterInit + 1);
+  });
+
+  it('sends no poll request while the document is hidden', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
+  });
+
+  it('reloads once when the tab becomes visible again', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(filters.length).toBe(before);
+
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before + 1);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
   });
 
   it('toasts the backend message when deleting strikes fails', async () => {

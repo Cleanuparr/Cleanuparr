@@ -64,6 +64,7 @@ interface Harness {
 
 describe('EventsComponent', () => {
   afterEach(() => {
+    Reflect.deleteProperty(document, 'hidden');
     vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -644,6 +645,44 @@ describe('EventsComponent', () => {
     fixture.detectChanges();
 
     expect(timelineCalls()).toBe(2);
+  });
+
+  it('sends no poll request while the document is hidden', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
+  });
+
+  it('reloads once when the tab becomes visible again', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(filters.length).toBe(before);
+
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before + 1);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
   });
 
   it('does not reload the activity chart on the poll (control)', () => {
