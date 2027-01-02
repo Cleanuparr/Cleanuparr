@@ -75,6 +75,7 @@ export class ChangePasswordCardComponent {
       next: () => {
         this.toast.success('Password changed successfully');
         this.model.set({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        this.passwordForm().reset();
         this.changingPassword.set(false);
       },
       error: (err: ApiError) => {
