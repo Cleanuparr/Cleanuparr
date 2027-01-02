@@ -26,7 +26,7 @@ import { ScheduleOptions } from '@shared/models/queue-cleaner-config.model';
 import { ScheduleUnit, DownloadClientTypeName, DownloadClientCapability, SeedingRuleAction } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
-import { createDirtyTracker, DirtyTracker } from '@shared/utils/dirty-tracker.util';
+import { createDirtyTracker, DirtyTracker, mergeSaved } from '@shared/utils/dirty-tracker.util';
 import { generateCronExpression, parseCronToJobSchedule } from '@shared/utils/schedule.util';
 import { SeedingRuleModalComponent } from './seeding-rule-modal.component';
 
@@ -411,7 +411,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
   private clientSwitchCount = 0;
 
   /** Resyncs a model rehydrated from the pre-save snapshot when the user left and returned mid-save without editing. */
-  private applySavedClientModel<T>(
+  private applySavedClientModel<T extends object>(
     model: WritableSignal<T>,
     tracker: DirtyTracker<T>,
     switchCountAtSave: number,
@@ -419,9 +419,7 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     saved: T,
   ): void {
     const switched = this.clientSwitchCount !== switchCountAtSave && !tracker.dirty();
-    if (switched || JSON.stringify(model()) === JSON.stringify(typed)) {
-      model.set(saved);
-    }
+    model.update((current) => switched ? saved : mergeSaved(current, typed, saved));
     tracker.markSaved(saved);
   }
 

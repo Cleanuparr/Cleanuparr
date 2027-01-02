@@ -721,6 +721,27 @@ describe('DownloadCleanerComponent', () => {
     expect(component.orphanedFilesDirty()).toBe(true);
   });
 
+  it('fills a cleared Min File Age when another field is edited while the save is in flight', async () => {
+    const { fixture, component, api } = await setup();
+    const save$ = new Subject<OrphanedFilesConfig>();
+    api.updateOrphanedFilesConfig.mockReturnValue(save$);
+    const directory = component.orphanedFilesModel().orphanedDirectory;
+
+    component.orphanedFilesModel.update((m) => ({ ...m, minFileAgeHours: null }));
+    fixture.detectChanges();
+    component.saveOrphanedFilesConfig();
+    component.orphanedFilesModel.update((m) => ({ ...m, orphanedDirectory: '/later-edit' }));
+    save$.next({} as OrphanedFilesConfig);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.orphanedFilesModel()).toMatchObject({ minFileAgeHours: 24, orphanedDirectory: '/later-edit' });
+    expect(component.orphanedFilesDirty()).toBe(true);
+
+    component.orphanedFilesModel.update((m) => ({ ...m, orphanedDirectory: directory }));
+    expect(component.orphanedFilesDirty()).toBe(false);
+  });
+
   it('keeps the typed empty Dead Torrent Strikes when the save fails (control)', async () => {
     const { fixture, component, api } = await setup();
     api.updateDeadTorrentConfig.mockReturnValue(throwError(() => ({ message: 'boom' })));

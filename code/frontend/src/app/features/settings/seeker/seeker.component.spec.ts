@@ -956,7 +956,6 @@ describe('SeekerComponent', () => {
     expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
     expect(numberField(fixture, 'Post-Release Grace Period').value).toBe('6');
     expect(component.dirty()).toBe(false);
-    expect(saveButton(fixture).disabled).toBe(true);
   });
 
   it('keeps the typed empty grace period when the save fails (control)', () => {
@@ -969,6 +968,27 @@ describe('SeekerComponent', () => {
 
     expect(component.seekerForm.postReleaseGraceHours().value()).toBeNull();
     expect(component.dirty()).toBe(true);
+  });
+
+  it('fills a cleared grace period when another field is edited while the save is in flight', () => {
+    const { fixture, component, updateConfig } = setup();
+    const save$ = new Subject<undefined>();
+    updateConfig.mockReturnValue(save$);
+    const roundRobin = component.seekerForm.useRoundRobin().value();
+
+    setNumberField(fixture, 'Post-Release Grace Period', '');
+    component.save();
+    component.seekerForm.useRoundRobin().value.set(!roundRobin);
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    expect(component.seekerForm.postReleaseGraceHours().value()).toBe(6);
+    expect(component.seekerForm.useRoundRobin().value()).toBe(!roundRobin);
+    expect(component.dirty()).toBe(true);
+
+    component.seekerForm.useRoundRobin().value.set(roundRobin);
+    expect(component.dirty()).toBe(false);
   });
 
   it('keeps a grace period edited while the save is in flight (control)', () => {

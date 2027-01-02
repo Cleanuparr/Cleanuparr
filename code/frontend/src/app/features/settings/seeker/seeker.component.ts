@@ -16,7 +16,7 @@ import { UpdateSeekerConfig } from '@shared/models/seeker-config.model';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { createSettingsResource } from '@shared/utils/settings-resource.util';
-import { createDirtyTracker, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
+import { createDirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { RadarrReleaseGate, SelectionStrategy, SonarrSearchMode } from '@shared/models/enums';
 import { instanceTypeSeverity } from '@shared/utils/instance-display.util';
 
@@ -354,9 +354,7 @@ export class SeekerComponent implements HasPendingChanges {
     this.saving.set(true);
     this.api.updateConfig(config).subscribe({
       next: () => {
-        if (JSON.stringify(this.model()) === JSON.stringify(m)) {
-          this.model.set(savedModel);
-        }
+        this.model.update((current) => mergeSaved(current, m, savedModel));
         this.toast.success('Seeker settings saved');
         this.saving.set(false);
         this.saved.set(true);
