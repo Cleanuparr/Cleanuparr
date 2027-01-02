@@ -8,7 +8,8 @@ public class UnixHardLinkFileService : IUnixHardLinkFileService, IDisposable
 {
     private readonly ILogger<UnixHardLinkFileService> _logger;
     private readonly ConcurrentDictionary<(ulong Device, ulong Inode), (int Count, ConcurrentBag<string> Files)> _inodeCounts = new();
-    private readonly ConcurrentDictionary<string, byte> _processedPaths = new();
+    private readonly ConcurrentDictionary<string, byte> _processedPaths = new(
+        OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     
     public UnixHardLinkFileService(ILogger<UnixHardLinkFileService> logger)
     {

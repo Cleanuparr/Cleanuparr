@@ -54,6 +54,37 @@ public sealed class UnixHardLinkFileServiceTests : IDisposable
         _sut.GetHardLinkCount(download, true).ShouldBe(1);
     }
 
+    [SkippableFact]
+    public void PopulateFileCounts_SameFolderInDifferentCasing_CountsLinksOnce()
+    {
+        Skip.IfNot(OperatingSystem.IsMacOS(), "macOS only");
+        Skip.If(!Directory.Exists(Path.Combine(_root, "IGNORED")), "requires a case insensitive file system");
+
+        string download = CreateFile(_downloadDir, "movie.mkv");
+        Syscall.link(download, Path.Combine(_root, "library.mkv")).ShouldBe(0);
+        _sut.PopulateFileCounts(_ignoredDir);
+        _sut.PopulateFileCounts(Path.Combine(_root, "IGNORED"));
+
+        _sut.GetHardLinkCount(download, true).ShouldBe(1);
+    }
+
+    [SkippableFact]
+    public void PopulateFileCounts_SiblingFoldersDifferingOnlyInCasing_CountsBothLinks()
+    {
+        Skip.IfNot(OperatingSystem.IsLinux(), "Linux only");
+
+        string dirLower = Path.Combine(_root, "a");
+        string dirUpper = Path.Combine(_root, "A");
+        Directory.CreateDirectory(dirLower);
+        Directory.CreateDirectory(dirUpper);
+        string file = CreateFile(dirLower, "movie.mkv");
+        Syscall.link(file, Path.Combine(dirUpper, "movie.mkv")).ShouldBe(0);
+
+        _sut.PopulateFileCounts(_root);
+
+        _sut.GetHardLinkCount(file, true).ShouldBe(0);
+    }
+
     private static string CreateFile(string directory, string name)
     {
         string path = Path.Combine(directory, name);
