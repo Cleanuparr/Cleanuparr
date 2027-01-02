@@ -134,6 +134,8 @@ services:
       # two mounts fails with the EXDEV error. The cross-device orphaned-files
       # test uses this behavior.
       - ./test-data/orphaned-xdev:/e2e-orphaned
+      - e2e-drive-a:/e2e-drive-a
+      - e2e-drive-b:/e2e-drive-b
 
   nginx:
     image: nginx:1.27-alpine
@@ -187,6 +189,8 @@ services:
     volumes:
       - ./test-data/qbittorrent-config:/config
       - ./test-data/downloads/qbittorrent:/downloads
+      - e2e-drive-a:/e2e-drive-a
+      - e2e-drive-b:/e2e-drive-b
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8090/api/v2/app/version > /dev/null 2>&1 || exit 1"]
       interval: 5s
@@ -486,3 +490,18 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
+
+volumes:
+  # Two separate tmpfs file systems, so files on each start their inode numbers from the same range.
+  e2e-drive-a:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=32m,mode=1777
+  e2e-drive-b:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=32m,mode=1777

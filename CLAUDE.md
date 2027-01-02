@@ -160,7 +160,7 @@ npm run test:ci     # single run with coverage, written to coverage/ui/ (what CI
 npm run lint
 ```
 Both run as concurrent `backend` and `frontend` jobs in `.github/workflows/test.yml`.
-The `backend-windows` job there runs the tests with `[Trait("Category", "Windows")]`, which skip themselves elsewhere.
+The `backend-windows` and `backend-macos` jobs there run the tests with `[Trait("Category", "Windows")]` and `[Trait("Category", "macOS")]`, which skip themselves elsewhere.
 
 ## Database Migrations
 

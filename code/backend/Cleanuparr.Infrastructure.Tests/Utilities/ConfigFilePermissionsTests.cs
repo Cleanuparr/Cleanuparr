@@ -197,6 +197,7 @@ public sealed class ConfigFilePermissionsTests : IDisposable
     }
 
     [SkippableFact]
+    [Trait("Category", "macOS")]
     public void Restrict_continues_into_entries_when_folder_chmod_fails()
     {
         Skip.IfNot(OperatingSystem.IsMacOS(), "Making a folder chmod fail without root requires macOS file flags");

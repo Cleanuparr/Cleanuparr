@@ -85,6 +85,11 @@ jobs:
       - name: Build solution
         run: dotnet build code/backend/cleanuparr.sln --configuration Release --no-restore
 
+      - name: Pull the test images
+        run: |
+          grep -rhoE --include='*.cs' '"(lscr\.io/[^"]+|ekho/[^"]+|debian|postgres):[^"]+"' code/backend/*.Tests | tr -d '"' | sort -u \
+            | xargs -P 4 -n 1 bash e2e/scripts/retry.sh docker pull --quiet
+
       - name: Run tests
         id: run-tests
         run: dotnet test code/backend/cleanuparr.sln --configuration Release --no-build --verbosity normal --logger trx --collect:"XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory ./coverage
@@ -128,11 +133,24 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Test artifacts have been uploaded for detailed analysis." >> $GITHUB_STEP_SUMMARY
 
-  backend-windows:
+  backend-os:
+    name: backend-${{ matrix.id }}
     needs: stack-gate
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     if: needs.stack-gate.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows
+            runner: windows-latest
+            category: Windows
+            projects: Cleanuparr.Infrastructure.Tests Cleanuparr.Persistence.Tests
+          - id: macos
+            runner: macos-latest
+            category: macOS
+            projects: Cleanuparr.Infrastructure.Tests
 
     steps:
       - name: Checkout repository
@@ -156,35 +174,32 @@ jobs:
             ${{ runner.os }}-nuget-
 
       - name: Restore dependencies
-        shell: pwsh
+        shell: bash
         run: |
-          dotnet restore code/backend/Cleanuparr.Infrastructure.Tests/Cleanuparr.Infrastructure.Tests.csproj
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet restore code/backend/Cleanuparr.Persistence.Tests/Cleanuparr.Persistence.Tests.csproj
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          for project in ${{ matrix.projects }}; do
+            dotnet restore "code/backend/$project/$project.csproj"
+          done
 
       - name: Build test projects
-        shell: pwsh
+        shell: bash
         run: |
-          dotnet build code/backend/Cleanuparr.Infrastructure.Tests/Cleanuparr.Infrastructure.Tests.csproj --configuration Release --no-restore
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build code/backend/Cleanuparr.Persistence.Tests/Cleanuparr.Persistence.Tests.csproj --configuration Release --no-restore
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          for project in ${{ matrix.projects }}; do
+            dotnet build "code/backend/$project/$project.csproj" --configuration Release --no-restore
+          done
 
-      - name: Run Windows tests
+      - name: Run ${{ matrix.category }} tests
         id: run-tests
-        shell: pwsh
+        shell: bash
         run: |
-          dotnet test code/backend/Cleanuparr.Infrastructure.Tests/Cleanuparr.Infrastructure.Tests.csproj --configuration Release --no-build --verbosity normal --filter "Category=Windows" --logger trx --collect "XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory ./coverage/infrastructure -- RunConfiguration.TreatNoTestsAsError=true
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test code/backend/Cleanuparr.Persistence.Tests/Cleanuparr.Persistence.Tests.csproj --configuration Release --no-build --verbosity normal --filter "Category=Windows" --logger trx --collect "XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory ./coverage/persistence -- RunConfiguration.TreatNoTestsAsError=true
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          for project in ${{ matrix.projects }}; do
+            dotnet test "code/backend/$project/$project.csproj" --configuration Release --no-build --verbosity normal --filter "Category=${{ matrix.category }}" --logger trx --collect "XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory "./coverage/$project" -- RunConfiguration.TreatNoTestsAsError=true
+          done
 
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: windows-test-results
+          name: ${{ matrix.id }}-test-results
           path: ./coverage/**/*.trx
           retention-days: 30
 
@@ -192,7 +207,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: windows-coverage-report
+          name: ${{ matrix.id }}-coverage-report
           path: ./coverage/**/coverage.cobertura.xml
           retention-days: 30
 
@@ -200,25 +215,26 @@ jobs:
         if: inputs.ref == ''
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
-          files: ./coverage/**/coverage.cobertura.xml
+          # Git Bash on Windows expands a files pattern into arguments the uploader refuses
+          directory: ./coverage
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
           flags: backend
-          name: backend-windows-coverage
+          name: backend-${{ matrix.id }}-coverage
 
       - name: Test Summary
         if: ${{ !cancelled() }}
-        shell: pwsh
+        shell: bash
         run: |
-          "## Test Results" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ("${{ steps.run-tests.outcome }}" -eq "success") {
-            "All tests passed!" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          } else {
-            "Tests failed or were cancelled. Status: ${{ steps.run-tests.outcome }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          }
-          "" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "Test artifacts have been uploaded for detailed analysis." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          echo "## Test Results" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.run-tests.outcome }}" == "success" ]; then
+            echo "All tests passed!" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Tests failed or were cancelled. Status: ${{ steps.run-tests.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Test artifacts have been uploaded for detailed analysis." >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     needs: stack-gate

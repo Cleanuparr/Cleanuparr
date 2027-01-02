@@ -13,17 +13,28 @@
 #
 # shards turns one suite into that many legs, each running part of its specs.
 #
+# shard-weights holds the number of tests per shard. Without it, every shard gets the same number.
+# Take the numbers from the test timings, so that every shard runs for about the same time.
+#
 set -euo pipefail
 
 suites=()
 
 # These folders need only the app, Keycloak, nginx and the wiremocks.
 suites+=('{
-  "name": "core",
+  "name": "core-1",
   "budget-minutes": 15,
   "stack-target": "up-stack-core",
   "image-variant": "plain",
-  "projects": "--project=account --project=api-key-env --project=arr --project=auth --project=blacklist-sync --project=core --project=general --project=notifications --project=oidc --project=regression --project=seeker --project=signalr"
+  "projects": "--project=api-key-env --project=arr --project=blacklist-sync --project=core --project=general"
+}')
+
+suites+=('{
+  "name": "core-2",
+  "budget-minutes": 15,
+  "stack-target": "up-stack-core",
+  "image-variant": "plain",
+  "projects": "--project=account --project=auth --project=notifications --project=oidc --project=regression --project=seeker --project=signalr"
 }')
 
 # Same stack, but the app is built from patched sources so the Seeker can be
@@ -40,8 +51,9 @@ suites+=('{
 # Each gets its own leg, since together they made the slowest leg.
 suites+=('{
   "name": "download-cleaner",
-  "budget-minutes": 20,
-  "shards": 2,
+  "budget-minutes": 15,
+  "shards": 3,
+  "shard-weights": [33, 94, 79],
   "stack-target": "up-stack-clients",
   "image-variant": "plain",
   "projects": "--project=download-cleaner"
@@ -117,6 +129,11 @@ if [ -n "$problems" ]; then
 fi
 
 matrix=$(jq '[.[] | (.shards // 1) as $total
+  | (.["shard-weights"] // []) as $weights
+  | if ($weights | length) > 0 and ($weights | length) != $total then
+      error("\(.name) needs one shard weight per shard")
+    else . end
+  | .["shard-weights"] = ($weights | map(tostring) | join(":"))
   | if $total == 1 then .
     else range(1; $total + 1) as $shard
       | .name += "-\($shard)" | .projects += " --shard=\($shard)/\($total)"

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Cleanuparr.Infrastructure.Tests.TestHelpers;
 
@@ -14,6 +15,18 @@ public static class HardLinkTestHelper
         {
             throw new Win32Exception(Marshal.GetLastWin32Error());
         }
+    }
+
+    public static (uint VolumeSerialNumber, ulong FileIndex) GetFileIdentity(string path)
+    {
+        using SafeFileHandle handle = File.OpenHandle(path, share: FileShare.ReadWrite | FileShare.Delete);
+
+        if (!GetFileInformationByHandle(handle, out BY_HANDLE_FILE_INFORMATION information))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        return (information.VolumeSerialNumber, ((ulong)information.FileIndexHigh << 32) | information.FileIndexLow);
     }
 
     private static string ToExtendedPath(string path)
@@ -34,4 +47,10 @@ public static class HardLinkTestHelper
         string lpFileName,
         string lpExistingFileName,
         IntPtr lpSecurityAttributes);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(
+        SafeFileHandle hFile,
+        out BY_HANDLE_FILE_INFORMATION lpFileInformation);
 }

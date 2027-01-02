@@ -276,6 +276,60 @@ public sealed class WindowsHardLinkFileServiceTests : IDisposable
         _service.GetHardLinkCount(link, false).ShouldBe(1);
     }
 
+    [SkippableFact]
+    [Trait("Category", "Windows")]
+    public void PopulateFileCounts_TwoDrivesSharingAFileIndex_CountsOnlyLinksOnTheSameDrive()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only");
+        bool elevated = VirtualNtfsDisk.IsProcessElevated();
+        if (!elevated && Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            throw new InvalidOperationException("Creating virtual disks with diskpart requires administrator rights");
+        }
+
+        Skip.IfNot(elevated, "Creating virtual disks with diskpart requires administrator rights");
+
+        string mountA = Path.Combine(_root, "drive-a", "mount");
+        string mountB = Path.Combine(_root, "drive-b", "mount");
+        using VirtualNtfsDisk diskA = VirtualNtfsDisk.Create(Path.Combine(_root, "drive-a", "disk.vhd"), mountA);
+        using VirtualNtfsDisk diskB = VirtualNtfsDisk.Create(Path.Combine(_root, "drive-b", "disk.vhd"), mountB);
+
+        string downloadsA = Path.Combine(mountA, "downloads");
+        string libraryA = Path.Combine(mountA, "library");
+        string downloadsB = Path.Combine(mountB, "downloads");
+        Directory.CreateDirectory(downloadsA);
+        Directory.CreateDirectory(libraryA);
+        Directory.CreateDirectory(downloadsB);
+
+        string download = Path.Combine(downloadsA, "movie.mkv");
+        File.WriteAllText(download, "content");
+        HardLinkTestHelper.CreateHardLink(Path.Combine(libraryA, "movie.mkv"), download);
+
+        (uint VolumeSerialNumber, ulong FileIndex) downloadIdentity = HardLinkTestHelper.GetFileIdentity(download);
+
+        string? collidingFile = null;
+        for (int i = 0; i < 500; i++)
+        {
+            string candidate = Path.Combine(downloadsB, $"candidate-{i}.bin");
+            File.WriteAllText(candidate, "content");
+            (uint VolumeSerialNumber, ulong FileIndex) candidateIdentity = HardLinkTestHelper.GetFileIdentity(candidate);
+            candidateIdentity.VolumeSerialNumber.ShouldNotBe(downloadIdentity.VolumeSerialNumber);
+            if (candidateIdentity.FileIndex == downloadIdentity.FileIndex)
+            {
+                collidingFile = candidate;
+                break;
+            }
+        }
+
+        collidingFile.ShouldNotBeNull("no file on the second drive shared the download's file index");
+        HardLinkTestHelper.GetFileIdentity(collidingFile).FileIndex.ShouldBe(downloadIdentity.FileIndex);
+
+        _service.PopulateFileCounts(downloadsA);
+        _service.PopulateFileCounts(downloadsB);
+
+        _service.GetHardLinkCount(download, true).ShouldBe(1);
+    }
+
     private string CreateFile(string relativePath)
     {
         string path = Path.Combine(_root, relativePath);

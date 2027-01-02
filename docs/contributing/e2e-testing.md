@@ -80,10 +80,10 @@ Specs in `live-arr-fast` must never rely on the schedule. Its setup project park
 
 ## CI
 
-E2E tests do not run automatically. Trigger them on a pull request by commenting `/e2e`, which dispatches `.github/workflows/e2e.yml` through `.github/workflows/pr-build.yml`. Build commands only work for the maintainer, on their own pull requests from a branch in this repository. The result is posted back as a PR comment; reports land in the `e2e-test-results-core`, `e2e-test-results-clients` and `e2e-test-results-live-arr` artifacts of that run.
+E2E tests do not run automatically. Trigger them on a pull request by commenting `/e2e`, which dispatches `.github/workflows/e2e.yml` through `.github/workflows/pr-build.yml`. Build commands only work for the maintainer, on their own pull requests from a branch in this repository. The result is posted back as a PR comment; each leg uploads its report as `e2e-test-results-<leg>`, for example `e2e-test-results-core-1`.
 
 Only the accounts in the allowlist in `.github/workflows/pr-build.yml` can trigger a run. A command from any other account does nothing and gets no reply. Ask a maintainer to run the suite for you.
 
 The suite runs as a matrix of legs, defined in `e2e/scripts/ci-matrix.sh`. Each leg starts only the services its folders need. `seeker-fast` and `live-arr-fast` build the app from patched sources; every other leg builds it clean.
 
-`live-arr-fast` runs as two legs. Playwright assigns whole files to a leg by test count, so split a spec file that takes more than a few minutes.
+`live-arr-fast` runs as two legs and `download-cleaner` as three. Playwright assigns whole files to a leg by test count, so split a spec file that takes more than a few minutes. `shard-weights` in `ci-matrix.sh` sets how many tests each leg gets.
