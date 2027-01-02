@@ -54,7 +54,8 @@ Built-in trusted ranges:
 - `10.0.0.0/8` (Class A private)
 - `172.16.0.0/12` (Class B private)
 - `192.168.0.0/16` (Class C private)
-- IPv6 link-local (`fe80::`) and unique-local (`fd00::`) addresses
+- `169.254.0.0/16` (link-local)
+- IPv6 link-local (`fe80::/10`), unique-local (`fc00::/7`) and site-local (`fec0::/10`) addresses
 
 <Warning>
 Only enable this if your Cleanuparr instance is not exposed to the internet. Anyone on your local network will have full access without authentication.
@@ -159,7 +160,9 @@ Downloads matching these patterns are skipped during all cleaning operations. Ma
 - Deluge label
 - Transmission category (last directory from the save location)
 - uTorrent label
-- rTorrent label
+- rTorrent label, or a single Flood tag when [Flood Tags](../download-client#flood-tags) is enabled
+- aMule category
+- SABnzbd category
 - Tracker domain
 - Download client name as configured in your *arrs (Queue Cleaner and Malware Blocker only)
 
