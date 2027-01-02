@@ -81,10 +81,12 @@ public class BlacklistSynchronizerTests : IDisposable
 
     #region ExecuteAsync - Disabled Tests
 
-    [Fact]
-    public async Task ExecuteAsync_WhenDisabledAndNotManual_ReturnsEarlyWithoutProcessing_Control()
+    [Theory]
+    [InlineData("https://example.com/blocklist.txt")]
+    [InlineData(null)]
+    public async Task ExecuteAsync_WhenDisabledAndNotManual_ReturnsEarlyWithoutProcessing_Control(string? blacklistPath)
     {
-        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: "https://example.com/blocklist.txt");
+        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: blacklistPath);
 
         await _synchronizer.ExecuteAsync();
 

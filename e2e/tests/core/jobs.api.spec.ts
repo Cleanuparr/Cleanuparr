@@ -67,7 +67,7 @@ test.describe('Core — jobs', () => {
         }
       } finally {
         if (originalConfig) {
-          await api.blacklistSync.updateConfig(originalConfig);
+          expect((await api.blacklistSync.updateConfig(originalConfig)).ok).toBe(true);
         }
       }
     });

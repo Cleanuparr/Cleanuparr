@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CleanuparrApi } from '../helpers/api';
 import { loginAndGetToken, runJob } from '../helpers/app-api';
@@ -65,10 +66,6 @@ async function setConfig(enabled: boolean, blacklistPath: string | null): Promis
   expect(res.ok, `blacklist sync config update: ${res.status} ${await res.text()}`).toBe(true);
 }
 
-function writeBlocklist(pattern: string): void {
-  writeFileShared(resolve(HOST_DOWNLOADS, BLOCKLIST_REL_PATH), pattern ? `${pattern}\n` : '');
-}
-
 test.describe.serial('Blacklist Sync manual run while turned off', () => {
   test.beforeAll(async () => {
     token = await loginAndGetToken();
@@ -88,19 +85,16 @@ test.describe.serial('Blacklist Sync manual run while turned off', () => {
     clientId = (await created.json()).id as string;
   });
 
-  test.afterEach(async () => {
-    await admin.blacklistSync.updateConfig(baseline).catch(() => undefined);
-  });
-
   test.afterAll(async () => {
-    await admin.blacklistSync.updateConfig(baseline).catch(() => undefined);
-    await admin.downloadClient.delete(clientId).catch(() => undefined);
-    writeBlocklist('');
+    rmSync(resolve(HOST_DOWNLOADS, BLOCKLIST_REL_PATH), { force: true });
+    const restored = await admin.blacklistSync.updateConfig(baseline);
+    const deleted = await admin.downloadClient.delete(clientId);
+    expect([restored.ok, deleted.ok]).toEqual([true, true]);
   });
 
   test('a manual run syncs while the feature is off', async ({ mocks }) => {
     test.setTimeout(120_000);
-    writeBlocklist(PATTERN);
+    writeFileShared(resolve(HOST_DOWNLOADS, BLOCKLIST_REL_PATH), `${PATTERN}\n`);
     await mocks.downloadClient.stubMany(qbitStubs());
     await setConfig(false, APP_BLOCKLIST_PATH);
 

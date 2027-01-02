@@ -159,7 +159,7 @@ public class BlacklistSyncConfigControllerTests : IDisposable
         result.ShouldBeOfType<OkObjectResult>();
         await _jobManagementService.DidNotReceive().StartJob(Arg.Any<JobType>(), Arg.Any<Cleanuparr.Infrastructure.Models.JobSchedule?>(), Arg.Any<string?>());
         await _jobManagementService.DidNotReceive().StopJob(Arg.Any<JobType>());
-        await _jobManagementService.DidNotReceive().TriggerJobOnce(Arg.Any<JobType>());
+        await _jobManagementService.DidNotReceive().TriggerJobOnce(Arg.Any<JobType>(), Arg.Any<bool>());
     }
 
     [Fact]
