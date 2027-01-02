@@ -81,6 +81,8 @@ proxy_set_header Host $host;
 Uses the `X-Forwarded-For` header to determine the client's real IP address instead of the proxy's address. Enable it behind a reverse proxy such as Nginx, Caddy or Traefik.
 If the proxy sends a client address that Cleanuparr cannot read, that request does not count as local.
 
+It also takes the public address from `X-Forwarded-Proto` and `X-Forwarded-Host`. OIDC uses that address when its *Redirect URL* is empty.
+
 <Warning>
 Only enable this if you are using a reverse proxy that you control. Enabling this without a proxy in front, or with a proxy that doesn't overwrite/append `X-Forwarded-For`, allows remote clients to spoof their IP and bypass authentication when *Disable Auth for Local Addresses* is also enabled.
 </Warning>
@@ -91,7 +93,9 @@ Only enable this if you are using a reverse proxy that you control. Enabling thi
   title="Additional Trusted Networks"
 >
 
-These IP addresses and CIDR ranges also bypass authentication, in addition to the built-in local address ranges.
+These IP addresses and CIDR ranges count as local, in addition to the built-in ranges:
+- With *Disable Auth for Local Addresses* on, they bypass authentication.
+- With *Trust Forwarded Headers* on, Cleanuparr accepts forwarded headers from proxies at these addresses.
 
 Examples:
 ```

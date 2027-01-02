@@ -316,16 +316,23 @@ describe('GeneralSettingsComponent', () => {
     expect(component.hasErrors()).toBe(false);
   });
 
-  it('hides the trusted network fields unless local auth is disabled', () => {
+  it('shows the trusted networks while a setting that reads them is on', () => {
     const { fixture, component } = setup();
 
     expect(fixture.nativeElement.textContent).toContain('Additional Trusted Networks');
+    expect(fixture.nativeElement.textContent).toContain('Trust Forwarded Headers');
 
     component.genForm.authDisableLocalAuth().value.set(false);
+    component.genForm.authTrustForwardedHeaders().value.set(false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).not.toContain('Additional Trusted Networks');
-    expect(fixture.nativeElement.textContent).not.toContain('Trust Forwarded Headers');
+    expect(fixture.nativeElement.textContent).toContain('Trust Forwarded Headers');
+
+    component.genForm.authTrustForwardedHeaders().value.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Additional Trusted Networks');
   });
 
   it('purges strikes only after the confirmation is accepted', async () => {
