@@ -242,4 +242,23 @@ test.describe('Core: events page', () => {
     await expect(rowA).toHaveCount(1);
     await expect(rowB).toHaveCount(0);
   });
+
+  test('Refresh reloads the activity chart', async ({ authenticatedPage }) => {
+    const initialTimeline = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/events/timeline';
+    });
+    await authenticatedPage.goto('/events');
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Events', exact: true }),
+    ).toBeVisible();
+    expect((await initialTimeline).status()).toBe(200);
+
+    const refreshedTimeline = authenticatedPage.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/events/timeline';
+    });
+    await authenticatedPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+    expect((await refreshedTimeline).status()).toBe(200);
+  });
 });
