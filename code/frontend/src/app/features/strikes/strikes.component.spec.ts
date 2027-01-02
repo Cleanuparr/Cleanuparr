@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { StrikesApi } from '@core/api/strikes.api';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
@@ -67,6 +68,7 @@ interface Harness {
   deleted: string[];
   toastError: ReturnType<typeof vi.fn>;
   strikeTypesCalls: () => number;
+  hub: { requestRecentStrikes: ReturnType<typeof vi.fn> };
 }
 
 describe('StrikesComponent', () => {
@@ -96,11 +98,16 @@ describe('StrikesComponent', () => {
     const filters: StrikeFilter[] = [];
     const deleted: string[] = [];
     const toastErrorSpy = vi.fn();
+    const hub = { requestRecentStrikes: vi.fn() };
     let listCalls = 0;
     let strikeTypesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AppHubService,
+          useValue: hub,
+        },
         {
           provide: StrikesApi,
           useValue: {
@@ -156,6 +163,7 @@ describe('StrikesComponent', () => {
       deleted,
       toastError: toastErrorSpy,
       strikeTypesCalls: () => strikeTypesCalls,
+      hub,
     };
   }
 
@@ -618,6 +626,24 @@ describe('StrikesComponent', () => {
 
     expect(deleted).toEqual(['item-1']);
     expect(filters.length).toBe(before + 1);
+  });
+
+  it('asks the hub for recent strikes after deleting an item\'s strikes', async () => {
+    const { fixture, hub } = setup({ confirmed: true });
+
+    await fixture.componentInstance.deleteItemStrikes(ITEMS[0]);
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('asks the hub for no recent strikes when the delete fails (control)', async () => {
+    const { fixture, hub } = setup({ deleteStrikesFails: true });
+
+    await fixture.componentInstance.deleteItemStrikes(ITEMS[0]);
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).not.toHaveBeenCalled();
   });
 
   it('deletes nothing when the confirmation is dismissed', async () => {

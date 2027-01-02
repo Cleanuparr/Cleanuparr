@@ -12,6 +12,7 @@ import { StrikesApi } from '@core/api/strikes.api';
 import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
 import { RowToggleDirective } from '@core/directives/row-toggle.directive';
@@ -49,6 +50,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
   private readonly strikesApi = inject(StrikesApi);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly hub = inject(AppHubService);
   private readonly pagination = inject(PaginationService);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -156,6 +158,7 @@ export class StrikesComponent implements OnInit, OnDestroy {
     this.strikesApi.deleteStrikesForItem(item.downloadItemId).subscribe({
       next: () => {
         this.toast.success(`Strikes deleted for "${item.title}"`);
+        this.hub.requestRecentStrikes();
         this.strikesResource.reload();
       },
       error: (err: ApiError) => this.toast.error(err.message),
