@@ -111,7 +111,8 @@ test.describe('Seeker UI', () => {
         })),
       });
       expect(seeded.ok).toBe(true);
-      await api.arr.deleteInstance('radarr', enabledId);
+      const deleted = await api.arr.deleteInstance('radarr', enabledId);
+      expect(deleted.status).toBeLessThan(300);
       created.splice(0, 1);
 
       await loginAndGotoSettings(page, 'seeker');

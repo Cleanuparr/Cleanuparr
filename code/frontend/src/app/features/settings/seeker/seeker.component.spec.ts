@@ -1271,7 +1271,7 @@ describe('SeekerComponent', () => {
     expect(saveButton(fixture).disabled).toBe(true);
   });
 
-  it('saves the last saved instance enabled state when search is off', () => {
+  it('saves a switched off instance as edited when search is off', () => {
     const { fixture, component, updateConfig } = setup();
 
     component.toggleInstance(0);
@@ -1286,16 +1286,16 @@ describe('SeekerComponent', () => {
     fixture.detectChanges();
 
     const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
-    expect(sent.instances[0].enabled).toBe(true);
+    expect(sent.instances[0].enabled).toBe(false);
     expect(sent.instances[1].enabled).toBe(false);
-    expect(component.instances()[0].enabled).toBe(true);
+    expect(component.instances()[0].enabled).toBe(false);
     expect(component.dirty()).toBe(false);
   });
 
   it.each([
     { name: 'no instance is enabled', instances: [{ ...CONFIG.instances[0], enabled: false }] },
     { name: 'there are no instances', instances: [] },
-  ])('saves proactive search as off when search is off and $name', ({ instances }) => {
+  ])('saves proactive search as edited when search is off and $name', ({ instances }) => {
     const { fixture, component, updateConfig } = setup({
       config: { ...CONFIG, proactiveSearchEnabled: false, instances },
     });
@@ -1310,8 +1310,8 @@ describe('SeekerComponent', () => {
 
     const sent = updateConfig.mock.calls[0][0] as UpdateSeekerConfig;
     expect(sent.searchEnabled).toBe(false);
-    expect(sent.proactiveSearchEnabled).toBe(false);
-    expect(component.seekerForm.proactiveSearchEnabled().value()).toBe(false);
+    expect(sent.proactiveSearchEnabled).toBe(true);
+    expect(component.seekerForm.proactiveSearchEnabled().value()).toBe(true);
     expect(component.dirty()).toBe(false);
   });
 
