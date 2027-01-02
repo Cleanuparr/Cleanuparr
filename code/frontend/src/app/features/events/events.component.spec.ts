@@ -874,6 +874,75 @@ describe('EventsComponent', () => {
     expect(fixture.componentInstance.expandedId()).toBeNull();
   });
 
+  it('prevents Space scrolling and repeated toggles on an expandable row', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const main = fixture.nativeElement.querySelector('.event-row__main--expandable') as HTMLElement;
+    const press = (key: string, repeat = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      main.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const repeatEnter = press('Enter', true);
+    expect(repeatEnter.defaultPrevented).toBe(false);
+    expect(component.expandedId()).toBeNull();
+
+    const opened = press(' ');
+    expect(opened.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('event-1');
+
+    const held = press(' ', true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('event-1');
+
+    press('Enter', true);
+    expect(component.expandedId()).toBe('event-1');
+
+    press(' ');
+    expect(component.expandedId()).toBeNull();
+  });
+
+  it('control: leaves a row that cannot expand with the browser default', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const main = fixture.nativeElement.querySelectorAll('.event-row__main')[1] as HTMLElement;
+
+    for (const key of [' ', 'Enter']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      main.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(component.expandedId()).toBeNull();
+  });
+
+  it('control: keeps the copy button working and outside the row toggle', async () => {
+    const { fixture, toastSuccess } = setup();
+    const component = fixture.componentInstance;
+    const writeText = vi.fn(() => Promise.resolve());
+    stubClipboard(writeText);
+    const main = fixture.nativeElement.querySelector('.event-row__main--expandable') as HTMLElement;
+    const button = main.querySelector('.event-row__copy') as HTMLButtonElement;
+
+    for (const key of [' ', 'Enter']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(component.expandedId()).toBeNull();
+
+    button.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith('Event copied');
+    expect(component.expandedId()).toBeNull();
+  });
+
   it('shows the dry run badge and tracking id only for events that have them', () => {
     const { fixture } = setup({
       events: [

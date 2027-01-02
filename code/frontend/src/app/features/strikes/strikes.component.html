@@ -55,9 +55,9 @@
             class="strike-row__main"
             role="button"
             tabindex="0"
+            appRowToggle
             (click)="toggleExpand(item.downloadItemId)"
-            (keydown.enter)="toggleExpand(item.downloadItemId)"
-            (keydown.space)="toggleExpand(item.downloadItemId)"
+            (rowToggle)="toggleExpand(item.downloadItemId)"
           >
             <ng-icon name="tablerBolt" class="strike-row__icon" />
             <span class="strike-row__title">{{ item.title }}</span>

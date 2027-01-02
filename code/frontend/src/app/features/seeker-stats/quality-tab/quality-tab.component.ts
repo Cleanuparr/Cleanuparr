@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, ElementRef, inject, signal, computed, effect, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, OnDestroy, inject, signal, computed, effect, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
@@ -19,6 +20,7 @@ import { AppHubService } from '@core/realtime/app-hub.service';
 import { ToastService } from '@core/services/toast.service';
 import { PaginationService, PAGE_SIZE_STORAGE_KEYS } from '@core/services/pagination.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
+import { RowToggleDirective } from '@core/directives/row-toggle.directive';
 import { instanceTypeHighlight } from '@shared/utils/instance-display.util';
 import { createFilterDrawer, optionLabel } from '@shared/utils/filter-drawer.util';
 import { createDebouncedSearch, createLoadErrorToast, keepPageInRange } from '@shared/utils/paged-list.util';
@@ -58,17 +60,19 @@ const EMPTY_FILTERS: AdvancedFilters = {
     DrawerComponent,
     FilterChipsComponent,
     StickyAwareDirective,
+    RowToggleDirective,
   ],
   templateUrl: './quality-tab.component.html',
   styleUrl: './quality-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class QualityTabComponent {
+export class QualityTabComponent implements OnDestroy {
   private readonly api = inject(CfScoreApi);
   private readonly hub = inject(AppHubService);
   private readonly toast = inject(ToastService);
   private readonly pagination = inject(PaginationService);
   private initialLoad = true;
+  private historySubscription?: Subscription;
 
   readonly currentPage = signal(1);
   readonly pageSize = signal(
@@ -349,10 +353,14 @@ export class QualityTabComponent {
   }
 
   toggleExpand(item: CfScoreEntry): void {
+    this.historySubscription?.unsubscribe();
+    this.historySubscription = undefined;
+
     const id = item.id;
     if (this.expandedId() === id) {
       this.expandedId.set(null);
       this.historyEntries.set([]);
+      this.historyLoading.set(false);
       return;
     }
 
@@ -360,7 +368,7 @@ export class QualityTabComponent {
     this.historyLoading.set(true);
     this.historyEntries.set([]);
 
-    this.api.getItemHistory(item.arrInstanceId, item.externalItemId, item.episodeId).subscribe({
+    this.historySubscription = this.api.getItemHistory(item.arrInstanceId, item.externalItemId, item.episodeId).subscribe({
       next: (res) => {
         this.historyEntries.set(res.entries);
         this.historyLoading.set(false);
@@ -370,6 +378,10 @@ export class QualityTabComponent {
         this.toast.error('Failed to load score history');
       },
     });
+  }
+
+  ngOnDestroy(): void {
+    this.historySubscription?.unsubscribe();
   }
 
   statusSeverity(isBelowCutoff: boolean): 'warning' | 'success' {

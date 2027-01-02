@@ -561,6 +561,54 @@ describe('StrikesComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.strike-row--expanded')).toHaveLength(0);
   });
 
+  it('prevents Space scrolling and repeated toggles on the row', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const main = fixture.nativeElement.querySelector('.strike-row__main') as HTMLElement;
+    const press = (key: string, repeat = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      main.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const repeatEnter = press('Enter', true);
+    expect(repeatEnter.defaultPrevented).toBe(false);
+    expect(component.expandedId()).toBeNull();
+
+    const opened = press(' ');
+    expect(opened.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('item-1');
+
+    const held = press(' ', true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('item-1');
+
+    press('Enter', true);
+    expect(component.expandedId()).toBe('item-1');
+  });
+
+  it('control: keeps the delete button working and outside the row toggle', async () => {
+    const { fixture, deleted } = setup({ confirmed: true });
+    const component = fixture.componentInstance;
+    const button = fixture.nativeElement.querySelector('.strike-row__delete') as HTMLButtonElement;
+
+    for (const key of [' ', 'Enter']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(component.expandedId()).toBeNull();
+
+    button.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(deleted).toEqual(['item-1']);
+    expect(component.expandedId()).toBeNull();
+  });
+
   it('deletes the strikes of an item and reloads the list once confirmed', async () => {
     const { fixture, filters, deleted } = setup({ confirmed: true });
     const before = filters.length;

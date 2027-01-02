@@ -8,6 +8,7 @@ import { CardComponent, BadgeComponent, ButtonComponent, SelectComponent, InputC
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { ToastService } from '@core/services/toast.service';
 import { StickyAwareDirective } from '@core/directives/sticky-aware.directive';
+import { RowToggleDirective } from '@core/directives/row-toggle.directive';
 import { AnimatedCounterComponent } from '@ui/animated-counter/animated-counter.component';
 import { LogEntry } from '@core/models/signalr.models';
 import { LogEventLevel } from '@shared/models/enums';
@@ -41,6 +42,7 @@ const LOG_LEVELS: SelectOption[] = [
     EmptyStateComponent,
     AnimatedCounterComponent,
     StickyAwareDirective,
+    RowToggleDirective,
   ],
   templateUrl: './logs.component.html',
   styleUrl: './logs.component.scss',

@@ -66,7 +66,7 @@ function entry(partial: Partial<CfScoreEntry> = {}): CfScoreEntry {
 }
 
 const SCORES: CfScoreEntriesResponse = {
-  items: [entry(), entry({ id: 'entry-2', title: 'The Movie', itemType: 'Radarr', isBelowCutoff: false })],
+  items: [entry(), entry({ id: 'entry-2', externalItemId: 43, episodeId: 0, title: 'The Movie', itemType: 'Radarr', isBelowCutoff: false })],
   page: 1,
   pageSize: 50,
   totalCount: 2,
@@ -109,6 +109,7 @@ describe('QualityTabComponent', () => {
     failInstances?: () => boolean;
     getScoresResponse?: (call: number) => Observable<CfScoreEntriesResponse>;
     getInstancesResponse?: (call: number) => Observable<{ instances: CfScoreInstance[] }>;
+    getHistoryResponse?: (call: number) => Observable<CfScoreHistoryResponse>;
   } = {}): Harness {
     vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
     const queries: CfScoresQuery[] = [];
@@ -154,6 +155,9 @@ describe('QualityTabComponent', () => {
             },
             getItemHistory: (instanceId: string, itemId: number, episodeId: number) => {
               historyCalls.push([instanceId, itemId, episodeId]);
+              if (options.getHistoryResponse) {
+                return options.getHistoryResponse(historyCalls.length);
+              }
               if (options.historyFails) {
                 return throwError(() => new Error('boom'));
               }
@@ -642,6 +646,34 @@ describe('QualityTabComponent', () => {
     expect(historyCalls).toHaveLength(1);
   });
 
+  it('prevents Space scrolling and repeated toggles on both row regions', () => {
+    const { fixture, component } = setup();
+    const main = fixture.nativeElement.querySelector('.score-row__main') as HTMLElement;
+    const title = fixture.nativeElement.querySelector('.score-row__title') as HTMLElement;
+    const press = (target: HTMLElement, key: string, repeat = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const opened = press(main, ' ');
+    expect(opened.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('entry-1');
+
+    const held = press(main, ' ', true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBe('entry-1');
+
+    const repeatEnter = press(main, 'Enter', true);
+    expect(component.expandedId()).toBe('entry-1');
+    expect(repeatEnter.defaultPrevented).toBe(false);
+
+    const collapsed = press(title, ' ');
+    expect(collapsed.defaultPrevented).toBe(true);
+    expect(component.expandedId()).toBeNull();
+  });
+
   it('stops the history spinner when the history request fails', () => {
     const { fixture, component } = setup({ historyFails: true });
 
@@ -650,6 +682,109 @@ describe('QualityTabComponent', () => {
 
     expect(component.historyLoading()).toBe(false);
     expect(component.historyEntries()).toEqual([]);
+  });
+
+  it('shows the history of the last opened row when answers arrive in reverse order', () => {
+    const first = new Subject<CfScoreHistoryResponse>();
+    const second = new Subject<CfScoreHistoryResponse>();
+    const firstHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 10, cutoffScore: 200, recordedAt: '2026-07-02T10:00:00Z' }],
+    };
+    const secondHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 20, cutoffScore: 200, recordedAt: '2026-07-03T10:00:00Z' }],
+    };
+    const { fixture, component, historyCalls } = setup({ getHistoryResponse: (call) => (call === 1 ? first : second) });
+
+    const rows = fixture.nativeElement.querySelectorAll('.score-row__main') as NodeListOf<HTMLElement>;
+    rows[0].click();
+    rows[1].click();
+    fixture.detectChanges();
+    expect(historyCalls).toEqual([['sonarr-1', 42, 7], ['sonarr-1', 43, 0]]);
+
+    const expectHistoryUnderSecondRow = (): void => {
+      const items = fixture.nativeElement.querySelectorAll('.score-row') as NodeListOf<HTMLElement>;
+      const scores = Array.from(items[1].querySelectorAll('.history-table__score')).map((el) => el.textContent);
+      expect(items[0].querySelector('.score-row__details')).toBeNull();
+      expect(scores).toEqual(['20']);
+    };
+
+    second.next(secondHistory);
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual(secondHistory.entries);
+    expect(component.historyLoading()).toBe(false);
+    expectHistoryUnderSecondRow();
+
+    first.next(firstHistory);
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual(secondHistory.entries);
+    expect(component.historyLoading()).toBe(false);
+    expectHistoryUnderSecondRow();
+  });
+
+  it('ignores the error of a row that is no longer open', () => {
+    const first = new Subject<CfScoreHistoryResponse>();
+    const second = new Subject<CfScoreHistoryResponse>();
+    const secondHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 20, cutoffScore: 200, recordedAt: '2026-07-03T10:00:00Z' }],
+    };
+    const { fixture, component, toastError } = setup({ getHistoryResponse: (call) => (call === 1 ? first : second) });
+
+    component.toggleExpand(SCORES.items[0]);
+    component.toggleExpand(SCORES.items[1]);
+    fixture.detectChanges();
+
+    first.error(new Error('stale'));
+    fixture.detectChanges();
+    expect(component.historyLoading()).toBe(true);
+    expect(component.historyEntries()).toEqual([]);
+    expect(toastError).not.toHaveBeenCalled();
+
+    second.next(secondHistory);
+    fixture.detectChanges();
+    expect(component.historyLoading()).toBe(false);
+    expect(component.historyEntries()).toEqual(secondHistory.entries);
+  });
+
+  it('shows one correct history list after closing and reopening the same row', () => {
+    const first = new Subject<CfScoreHistoryResponse>();
+    const second = new Subject<CfScoreHistoryResponse>();
+    const oldHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 10, cutoffScore: 200, recordedAt: '2026-07-02T10:00:00Z' }],
+    };
+    const newHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 30, cutoffScore: 200, recordedAt: '2026-07-04T10:00:00Z' }],
+    };
+    const { fixture, component, historyCalls } = setup({ getHistoryResponse: (call) => (call === 1 ? first : second) });
+
+    component.toggleExpand(SCORES.items[0]);
+    component.toggleExpand(SCORES.items[0]);
+    component.toggleExpand(SCORES.items[0]);
+    fixture.detectChanges();
+    expect(historyCalls).toHaveLength(2);
+
+    first.next(oldHistory);
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual([]);
+    expect(component.historyLoading()).toBe(true);
+
+    second.next(newHistory);
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual(newHistory.entries);
+    expect(component.historyLoading()).toBe(false);
+  });
+
+  it('ignores a late history answer after the component is destroyed', () => {
+    const pending = new Subject<CfScoreHistoryResponse>();
+    const { fixture, component, toastError } = setup({ getHistoryResponse: () => pending });
+
+    component.toggleExpand(SCORES.items[0]);
+    fixture.destroy();
+
+    pending.next(HISTORY);
+    pending.error(new Error('late'));
+    expect(component.historyEntries()).toEqual([]);
+    expect(component.historyLoading()).toBe(true);
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('renders a row per score with its status and monitored labels', () => {
