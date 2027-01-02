@@ -45,7 +45,7 @@ curl http://localhost:11011/health/ready
 Detailed health status for monitoring and debugging. Returns a JSON body with the status of all components. Requires authentication. The body lists every check with its duration and status.
 
 ```bash
-curl http://localhost:11011/health/detailed
+curl -H "X-Api-Key: YOUR_API_KEY" http://localhost:11011/health/detailed
 ```
 
 </ConfigSection>

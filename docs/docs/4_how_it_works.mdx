@@ -11,16 +11,16 @@ import { ConfigSection } from '@site/src/components/documentation';
   title="1. Malware Blocker"
 >
 
-- Run every 5 minutes (or configured cron).
+- Run every 5 seconds (or configured cron).
 - Process all items in the *arr queue.
 - Find the corresponding item from the download client for each queue item.
 - Mark the files that were found in the queue as **unwanted/skipped** if:
   - They **are listed in the blacklist**, or
   - They **are not included in the whitelist**.
-- If **all files** of a download **are unwanted**:
+- If **all files** of a download **are unwanted** (or **any file**, when **Delete if any file is blocked** is enabled):
   - It is removed from the *arr queue and blocked.
-  - It is deleted from the download client.
-  - Cleanuparr triggers a new search for the *arr item.
+  - It is deleted from the download client, unless the settings keep private torrents.
+  - A new search starts when **Search Enabled** is on in the Seeker settings.
 
 </ConfigSection>
 
@@ -39,8 +39,8 @@ import { ConfigSection } from '@site/src/components/documentation';
 - If the item **does not** match the above criteria, it is skipped.
 - If the item **does** match the criteria or has received the **maximum number of strikes**:
   - It is removed from the *arr queue and blocked.
-  - It is deleted from the download client.
-  - Cleanuparr triggers a new search for the *arr item.
+  - It is deleted from the download client, unless the settings keep private torrents or change the category instead.
+  - A new search starts when **Search Enabled** is on in the Seeker settings.
 
 </ConfigSection>
 

@@ -17,7 +17,7 @@
         hint="Minimum speed threshold for slow downloads"
         helpKey="queue-cleaner:slowRule.minSpeed" />
       <app-number-input label="Maximum Time (Hours)" [formField]="form.maxTimeHours" [allowDecimals]="true"
-        hint="Maximum time allowed for slow downloads (0 means disabled)"
+        hint="Maximum estimated time left for slow downloads (0 means disabled)"
         helpKey="queue-cleaner:slowRule.maxTimeHours" />
       <app-select label="Privacy Type" [options]="privacyTypeOptions" [formField]="form.privacyType"
         hint="Which torrent types this rule applies to"
@@ -34,10 +34,10 @@
         helpKey="queue-cleaner:slowRule.completionRange" />
       <app-size-input label="Ignore Above Size" [units]="sizeUnitsLarge" [formField]="form.ignoreAboveSize"
         placeholder="e.g. 25"
-        hint="Downloads will be ignored if size exceeds this threshold"
+        hint="Downloads of this size or larger will be ignored"
         helpKey="queue-cleaner:slowRule.ignoreAboveSize" />
       <app-toggle class="full-width" label="Reset Strikes on Progress" [formField]="form.resetOnProgress"
-        hint="Reset strike count when torrent shows progress"
+        hint="Reset speed strikes once the speed recovers, and time strikes once the estimated time left is short enough"
         helpKey="queue-cleaner:slowRule.resetStrikesOnProgress" />
       <app-toggle class="full-width" label="Ignore While Alternate Speed Active" featureId="ignore-alt-speed" [formField]="form.ignoreWhileAltSpeedActive"
         hint="Skip this rule while the client's alternate speed limits are active. Only supported for qBittorrent and Transmission."

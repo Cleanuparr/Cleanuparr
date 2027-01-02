@@ -36,7 +36,7 @@ Choose how to configure the Download Cleaner schedule:
   title="Cron Expression"
 >
 
-Enter a valid Quartz.NET cron expression to control when the Download Cleaner runs. The example above runs every hour.
+Enter a valid Quartz.NET cron expression to control when the Download Cleaner runs. The default runs every hour.
 
 Cron examples:
 - `0 0/5 * ? * * *` - Every 5 minutes
@@ -154,9 +154,9 @@ Supported by **qBittorrent** tags and **Transmission** labels.
 >
 
 Which torrent types this rule applies to:
-- **Public**: Applies only to public torrents.
+- **Public**: Applies only to public torrents (default).
 - **Private**: Applies only to private torrents.
-- **Both**: Applies to all torrents (default).
+- **Both**: Applies to all torrents.
 
 You can create multiple rules for the same category with different privacy types to apply different cleanup settings to public and private torrents.
 
@@ -328,7 +328,7 @@ Examples:
 ```
 
 <Important>
-Scan directories must not overlap (be equal to, a parent of, or a subdirectory of) the scan directories or orphaned directory of any other download client. Cleanuparr enforces this at save time to prevent cross-client false positives.
+Scan directories and orphaned directories must not overlap (be equal to, a parent of, or a subdirectory of) the scan directories, orphaned directories or download directory targets of any other download client. Cleanuparr checks this when you save the orphaned files settings, to prevent cross-client false positives.
 </Important>
 
 <Important>
@@ -341,7 +341,7 @@ For SABnzbd, set the scan directory to the **Completed Download Folder** configu
   title="Orphaned Directory"
 >
 
-The directory where orphaned files and directories are moved for this download client. Required when the orphaned files cleanup is enabled.
+The directory where orphaned files and directories are moved for this download client. Required when the orphaned files cleanup is enabled. It must not be equal to or a parent of the client's own scan directories.
 
 Example:
 ```

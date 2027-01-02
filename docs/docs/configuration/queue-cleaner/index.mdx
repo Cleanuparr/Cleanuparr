@@ -56,7 +56,9 @@ The Queue Cleaner ignores downloads matching these patterns. Patterns can match:
 - Deluge label
 - Transmission category (last directory from the save location)
 - uTorrent label
-- rTorrent label
+- rTorrent label, or a single Flood tag when [Flood Tags](../download-client#flood-tags) is enabled
+- aMule category
+- SABnzbd category
 - torrent tracker domain
 - download client name as configured in your *arrs
 
@@ -101,7 +103,7 @@ On each strike below the limit, Cleanuparr asks the download client to resume th
 This covers cases such as an unavailable network path or a failed disk write.
 
 <Important>
-Supported for qBittorrent, Deluge, Transmission and uTorrent.
+Supported for qBittorrent, Deluge, Transmission, uTorrent and aMule.
 </Important>
 
 </ConfigSection>
@@ -169,6 +171,8 @@ This setting needs a download client of the matching protocol to be configured.
 >
 
 Asks the *arr to change the download's category to the post-import category instead of deleting it from the download client.
+
+Usenet jobs are always deleted from the download client.
 
 </ConfigSection>
 
@@ -391,7 +395,6 @@ This feature is supported only for:
 - Sonarr
 - Radarr
 - Whisparr
-- Sportarr
 </Important>
 
 [Max Strikes](#failed-import-max-strikes) does not gate this, so you can rescue imports with striking switched off.
@@ -541,7 +544,7 @@ Number of strikes before a download stuck in "Downloading Metadata" state is rem
 <SectionTitle>Slow Download Rules</SectionTitle>
 
 <p className={styles.sectionDescription}>
-  Slow downloads stay below a speed you set or take longer than a time you set. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
+  Slow downloads stay below a speed you set, or need more time than you set. Downloads with a speed of zero are not checked. Create multiple rules to handle different scenarios based on speed, time limits, file size, completion percentage and torrent privacy.
 </p>
 
 <Important>
@@ -584,7 +587,7 @@ Downloads that stay below this speed accumulate strikes (for example, `100KB/s`)
   title="Maximum Time (Hours)"
 >
 
-Hours a download may take before it accumulates strikes, regardless of speed. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
+A strike is given when the estimated time left is above this many hours. Set to 0 to disable time-based checking. Either minimum speed or maximum time must be specified.
 
 </ConfigSection>
 
@@ -634,7 +637,7 @@ Create different rules for different stages of a download. For example, you migh
   title="Ignore Above Size"
 >
 
-Ignores downloads larger than this size (for example, `25 GB`). Large files often download slower and need more time, so you might exclude them from aggressive slow rules.
+Ignores downloads of this size or larger (for example, `25 GB`). Large files often download slower and need more time, so you might exclude them from aggressive slow rules.
 
 </ConfigSection>
 
@@ -642,7 +645,7 @@ Ignores downloads larger than this size (for example, `25 GB`). Large files ofte
   title="Reset Strikes on Progress"
 >
 
-Resets the strike count to zero when the download speed rises above the minimum threshold. This prevents removal of downloads that slow down temporarily and recover.
+Resets speed strikes to zero when the download speed is back at or above the minimum, and time strikes when the estimated time left is back at or below the maximum. This prevents removal of downloads that slow down temporarily and recover.
 
 </ConfigSection>
 

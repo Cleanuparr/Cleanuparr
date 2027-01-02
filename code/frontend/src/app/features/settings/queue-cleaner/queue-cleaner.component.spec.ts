@@ -1251,4 +1251,17 @@ describe('QueueCleanerComponent', () => {
     expect(sent.downloadingMetadataMaxStrikes).toBe(1);
     expect(component.qcForm.metadataMaxStrikes().value()).toBe(1);
   });
+
+  it('says that failed usenet imports are deleted instead of getting a category', () => {
+    const { fixture, component } = setup();
+    component.failedExpanded.set(true);
+    fixture.detectChanges();
+
+    const toggle = Array.from(fixture.nativeElement.querySelectorAll('app-toggle') as NodeListOf<HTMLElement>)
+      .find((el) => el.textContent!.includes('Change category instead of delete'))!;
+
+    expect(toggle.querySelector('.toggle__hint')!.textContent!.trim()).toBe(
+      'Changes the category to the post-import category set in your arr. Usenet jobs are always deleted',
+    );
+  });
 });
