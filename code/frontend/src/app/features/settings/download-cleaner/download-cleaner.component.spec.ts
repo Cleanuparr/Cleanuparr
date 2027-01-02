@@ -1056,7 +1056,82 @@ describe('DownloadCleanerComponent', () => {
     expect(cronInput.value).toBe('0 0/10 * ? * * *');
   });
 
-  it('control: keeps a cron expression typed while the save is running as unsaved', async () => {
+  it('shows the chosen basic schedule after switching to advanced without saving', async () => {
+    const { fixture, component } = await setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.dcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.dcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
+  it('shows the newest basic schedule when it changed while the save was running', async () => {
+    const { fixture, component, api } = await setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.dcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
+    component.dcForm.scheduleEvery().value.set(15);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.dcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+  });
+
+  it('keeps a saved advanced interval that the basic options do not offer', async () => {
+    const { fixture, component } = await setup({
+      ...CONFIG,
+      cronExpression: '0 0 0/8 ? * * *',
+      useAdvancedScheduling: true,
+    });
+    expect(component.dcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.dcForm.useAdvancedScheduling().value.set(false);
+    fixture.detectChanges();
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.dcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps a typed cron expression when advanced scheduling is switched off and on', async () => {
+    const { fixture, component } = await setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: true,
+    });
+
+    component.dcForm.cronExpression().value.set('0 0 9 ? * * *');
+    fixture.detectChanges();
+    component.dcForm.useAdvancedScheduling().value.set(false);
+    fixture.detectChanges();
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.dcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+  });
+
+  it('keeps a cron expression typed while the save is running as unsaved', async () => {
     const { fixture, component, api } = await setup({
       ...CONFIG,
       cronExpression: '0 0/5 * ? * * *',

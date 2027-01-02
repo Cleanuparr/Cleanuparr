@@ -5,6 +5,13 @@ export interface JobSchedule {
   type: ScheduleUnit;
 }
 
+export interface ScheduleFields {
+  useAdvancedScheduling: boolean;
+  cronExpression: string;
+  scheduleEvery: number;
+  scheduleUnit: ScheduleUnit;
+}
+
 export const ScheduleOptions: Record<ScheduleUnit, number[]> = {
   [ScheduleUnit.Seconds]: [30],
   [ScheduleUnit.Minutes]: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
@@ -76,4 +83,15 @@ export function parseCronToJobSchedule(cronExpression: string): JobSchedule | un
   }
 
   return undefined;
+}
+
+/** Cron expression to show when a form leaves basic scheduling: a typed one stays, an outdated one follows the basic fields. */
+export function cronForAdvancedMode(current: ScheduleFields, saved: ScheduleFields): string {
+  const shown: JobSchedule | undefined = current.cronExpression === saved.cronExpression
+    ? { every: saved.scheduleEvery, type: saved.scheduleUnit }
+    : parseCronToJobSchedule(current.cronExpression);
+  if (!shown || (shown.every === current.scheduleEvery && shown.type === current.scheduleUnit)) {
+    return current.cronExpression;
+  }
+  return generateCronExpression({ every: current.scheduleEvery, type: current.scheduleUnit });
 }

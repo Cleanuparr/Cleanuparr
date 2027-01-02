@@ -225,7 +225,82 @@ describe('QueueCleanerComponent', () => {
     expect(cronInput.value).toBe('0 0/10 * ? * * *');
   });
 
-  it('control: keeps a cron expression typed while the save is running as unsaved', () => {
+  it('shows the chosen basic schedule after switching to advanced without saving', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
+  it('shows the newest basic schedule when it changed while the save was running', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    expect(api.updateConfig).toHaveBeenCalledTimes(1);
+    component.qcForm.scheduleEvery().value.set(15);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+  });
+
+  it('keeps a saved advanced interval that the basic options do not offer', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0 0/8 ? * * *',
+      useAdvancedScheduling: true,
+    });
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 0/8 ? * * *');
+    expect(component.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps a typed cron expression when advanced scheduling is switched off and on', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: true,
+    });
+
+    component.qcForm.cronExpression().value.set('0 0 9 ? * * *');
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0 9 ? * * *');
+  });
+
+  it('keeps a cron expression typed while the save is running as unsaved', () => {
     const { fixture, component, api } = setup({
       ...CONFIG,
       cronExpression: '0 0/5 * ? * * *',

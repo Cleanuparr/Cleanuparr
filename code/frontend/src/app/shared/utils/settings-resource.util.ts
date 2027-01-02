@@ -6,6 +6,7 @@ import { ApiError } from '@core/interceptors/error.interceptor';
 import { isPasswordPromptCancelled } from '@core/interceptors/password-required.interceptor';
 import { DirtyTracker, mergeSaved, SAVED_FLASH_MS } from '@shared/utils/dirty-tracker.util';
 import { DeferredLoader } from '@shared/utils/loading.util';
+import { cronForAdvancedMode, ScheduleFields } from '@shared/utils/schedule.util';
 
 export interface SettingsResourceOptions<T, P> {
   /** Reactive params for the load call; re-runs the load whenever they change. */
@@ -63,6 +64,22 @@ export function createSettingsResource<T, P = void>(
     loadError,
     retry: () => resource.reload(),
   };
+}
+
+/** Keeps the cron field in step with the basic schedule each time advanced scheduling is switched on. */
+export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: WritableSignal<T>, tracker: DirtyTracker<T>): void {
+  const advanced = computed(() => model().useAdvancedScheduling);
+  effect(() => {
+    if (!advanced()) {
+      return;
+    }
+    untracked(() => {
+      const saved = tracker.lastSaved();
+      if (saved) {
+        model.update((m) => ({ ...m, cronExpression: cronForAdvancedMode(m, saved) }));
+      }
+    });
+  });
 }
 
 /** Applies a successful save to the form, keeping edits made while the request was in flight. */

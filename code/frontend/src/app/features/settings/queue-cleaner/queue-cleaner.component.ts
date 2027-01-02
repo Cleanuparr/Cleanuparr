@@ -19,7 +19,7 @@ import { SlowRuleModalComponent } from './slow-rule-modal.component';
 import { StallRuleModalComponent } from './stall-rule-modal.component';
 import { ScheduleUnit, PatternMode } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
-import { applySavedModel, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
+import { applySavedModel, syncCronOnAdvancedSwitch, createSettingsResource, saveSettings } from '@shared/utils/settings-resource.util';
 import { createDirtyTracker } from '@shared/utils/dirty-tracker.util';
 import { HiddenFieldRule, isNumberInRange, restoreHiddenFields } from '@shared/utils/hidden-field-restore.util';
 import { generateCronExpression, resolveSchedule } from '@shared/utils/schedule.util';
@@ -296,6 +296,8 @@ export class QueueCleanerComponent implements HasPendingChanges {
   ];
 
   constructor() {
+    syncCronOnAdvancedSwitch(this.model, this.dirtyTracker);
+
     effect(() => {
       const unit = this.model().scheduleUnit;
       const options = ScheduleOptions[unit] ?? [];
