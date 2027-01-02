@@ -69,7 +69,7 @@ export function createSettingsResource<T, P = void>(
 /** Shows the basic schedule in the cron field when advanced scheduling is switched on and that schedule has changed. */
 export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: WritableSignal<T>, tracker: DirtyTracker<T>): void {
   const advanced = computed(() => model().useAdvancedScheduling);
-  let followed: JobSchedule | undefined;
+  let followed: { schedule: JobSchedule; saved: T } | undefined;
   effect(() => {
     if (!advanced()) {
       return;
@@ -80,8 +80,8 @@ export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: Writab
         return;
       }
       const basic = basicSchedule(model());
-      const previous = followed ?? basicSchedule(saved);
-      followed = basic;
+      const previous = followed?.saved === saved ? followed.schedule : basicSchedule(saved);
+      followed = { schedule: basic, saved };
       if (basic.every !== previous.every || basic.type !== previous.type) {
         model.update((m) => ({ ...m, cronExpression: generateCronExpression(basic) }));
       }

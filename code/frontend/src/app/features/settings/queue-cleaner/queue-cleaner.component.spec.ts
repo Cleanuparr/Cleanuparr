@@ -325,6 +325,50 @@ describe('QueueCleanerComponent', () => {
     expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
   });
 
+  it('shows the changed basic schedule in the cron field after a save between two switches to advanced', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(false);
+
+    component.qcForm.scheduleEvery().value.set(5);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
+  });
+
+  it('replaces a typed cron expression when the basic schedule is changed afterwards', () => {
+    const { fixture, component } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    component.qcForm.cronExpression().value.set('0 30 4 ? * * *');
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
   it('keeps a cron expression typed while the save is running as unsaved', () => {
     const { fixture, component, api } = setup({
       ...CONFIG,
