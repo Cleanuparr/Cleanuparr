@@ -249,6 +249,12 @@ export class QualityTabComponent implements OnDestroy {
       this.statsResource.reload();
       this.reloadHistory(false);
     });
+    effect(() => {
+      const id = this.expandedId();
+      if (id && this.loaded() && !this.items().some((item) => item.id === id)) {
+        this.collapseRow();
+      }
+    });
   }
 
   applySearch(): void {
@@ -356,21 +362,23 @@ export class QualityTabComponent implements OnDestroy {
   }
 
   toggleExpand(item: CfScoreEntry): void {
-    this.historySubscription?.unsubscribe();
-    this.historySubscription = undefined;
-
     const id = item.id;
     if (this.expandedId() === id) {
-      this.expandedId.set(null);
-      this.expandedItem = null;
-      this.historyEntries.set([]);
-      this.historyLoading.set(false);
+      this.collapseRow();
       return;
     }
 
     this.expandedId.set(id);
     this.expandedItem = item;
     this.loadHistory(item, false, true);
+  }
+
+  private collapseRow(): void {
+    this.historySubscription?.unsubscribe();
+    this.expandedId.set(null);
+    this.expandedItem = null;
+    this.historyEntries.set([]);
+    this.historyLoading.set(false);
   }
 
   private reloadHistory(reportError: boolean): void {

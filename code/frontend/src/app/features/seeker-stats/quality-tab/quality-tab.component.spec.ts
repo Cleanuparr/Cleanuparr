@@ -740,6 +740,63 @@ describe('QualityTabComponent', () => {
     expect(toastError).toHaveBeenCalledWith('Failed to load score history');
   });
 
+  it('closes the open row and stops loading its history when the row leaves the list', () => {
+    const { fixture, component, historyCalls, hubVersion } = setup({
+      getScoresResponse: (call) => of(call === 1 ? SCORES : { ...SCORES, items: [SCORES.items[1]] }),
+    });
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(historyCalls).toHaveLength(1);
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    hubVersion.set(1);
+    fixture.detectChanges();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(component.expandedId()).toBeNull();
+    expect(component.historyEntries()).toEqual([]);
+    expect(historyCalls).toHaveLength(1);
+  });
+
+  it('shows no error when a history request fails after its row left the list', () => {
+    const history = new Subject<CfScoreHistoryResponse>();
+    const { fixture, component, toastError } = setup({
+      getScoresResponse: (call) => of(call === 1 ? SCORES : { ...SCORES, items: [SCORES.items[1]] }),
+      getHistoryResponse: () => history,
+    });
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    history.error(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(component.historyLoading()).toBe(false);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row open when the list fails to load and comes back with it', () => {
+    let fail = false;
+    const { fixture, component } = setup({ failLoad: () => fail });
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    fail = true;
+    component.refresh();
+    fixture.detectChanges();
+    expect(component.loadError()).toBe(true);
+
+    fail = false;
+    component.retry();
+    fixture.detectChanges();
+
+    expect(component.expandedId()).toBe('entry-1');
+    expect(fixture.nativeElement.querySelectorAll('.history-table__score')).toHaveLength(2);
+  });
+
   it('requests no history on a version bump when no row is open (control)', () => {
     const { fixture, historyCalls, hubVersion } = setup();
 
