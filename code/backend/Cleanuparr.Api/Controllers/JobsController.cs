@@ -69,7 +69,7 @@ public class JobsController : ControllerBase
             return this.ProblemResult(StatusCodes.Status400BadRequest, "The Seeker job cannot be manually triggered");
         }
 
-        var result = await _jobManagementService.TriggerJobOnce(jobType);
+        var result = await _jobManagementService.TriggerJobOnce(jobType, isManualRun: true);
 
         if (!result)
         {

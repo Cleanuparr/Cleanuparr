@@ -1,5 +1,6 @@
 using Cleanuparr.Domain.Enums;
 using Cleanuparr.Infrastructure.Features.BlacklistSync;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Helpers;
@@ -80,18 +81,68 @@ public class BlacklistSynchronizerTests : IDisposable
     #region ExecuteAsync - Disabled Tests
 
     [Fact]
-    public async Task ExecuteAsync_WhenDisabled_ReturnsEarlyWithoutProcessing()
+    public async Task ExecuteAsync_WhenDisabledAndNotManual_ReturnsEarlyWithoutProcessing_Control()
     {
-        // Arrange
-        await SetupBlacklistSyncConfig(enabled: false);
+        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: "https://example.com/blocklist.txt");
 
-        // Act
         await _synchronizer.ExecuteAsync();
 
-        // Assert
         _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
 
         _logger.HasLogContaining(LogLevel.Debug, "disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenDisabledAndManualWithPath_Syncs()
+    {
+        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: "https://example.com/blacklist.txt");
+        SetupHttpResponse("pattern1\npattern2");
+        SetupQBitService(out IQBittorrentClientWrapper clientWrapper);
+        List<Preferences> sentPreferences = [];
+        clientWrapper.SetPreferencesAsync(Arg.Do<Preferences>(preferences => sentPreferences.Add(preferences)))
+            .Returns(Task.CompletedTask);
+
+        ContextProvider.SetManualRun(true);
+        try
+        {
+            await _synchronizer.ExecuteAsync();
+        }
+        finally
+        {
+            ContextProvider.SetManualRun(false);
+        }
+
+        Preferences preferences = sentPreferences.ShouldHaveSingleItem();
+        preferences.AdditionalData["excluded_file_names"]!.ToString().ShouldBe("pattern1\npattern2");
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenDisabledAndManualInDryRun_SendsNothing()
+    {
+        await SetupBlacklistSyncConfig(enabled: false, blacklistPath: "https://example.com/blacklist.txt");
+        SetupHttpResponse("pattern1\npattern2");
+        SetupQBitService(out IQBittorrentClientWrapper clientWrapper);
+        List<Preferences> sentPreferences = [];
+        clientWrapper.SetPreferencesAsync(Arg.Do<Preferences>(preferences => sentPreferences.Add(preferences)))
+            .Returns(Task.CompletedTask);
+        _dryRunInterceptor.InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>())
+            .ReturnsForAnyArgs(_ => Task.CompletedTask);
+
+        ContextProvider.SetManualRun(true);
+        try
+        {
+            await _synchronizer.ExecuteAsync();
+        }
+        finally
+        {
+            ContextProvider.SetManualRun(false);
+        }
+
+        await _dryRunInterceptor.Received(2).InterceptAsync(Arg.Any<Func<Task>>(), Arg.Any<string?>());
+        _downloadServiceFactory.DidNotReceive().GetDownloadService(Arg.Any<DownloadClientConfig>());
+        sentPreferences.ShouldBeEmpty();
+        (await _dataContext.BlacklistSyncHistory.CountAsync()).ShouldBe(0);
     }
 
     #endregion

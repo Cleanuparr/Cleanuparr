@@ -60,6 +60,21 @@ public static class ContextProvider
     /// </summary>
     public static void SetDryRun(bool isDryRun) => Set(DryRunKey, isDryRun);
 
+    /// <summary>
+    /// Context key marking a run started from the Run Now action.
+    /// </summary>
+    public const string ManualRunKey = "ManualRun";
+
+    /// <summary>
+    /// True when the run started from Run Now rather than a schedule.
+    /// </summary>
+    public static bool IsManualRun() => Get(ManualRunKey) as bool? ?? false;
+
+    /// <summary>
+    /// Marks the current run as started from Run Now.
+    /// </summary>
+    public static void SetManualRun(bool isManualRun) => Set(ManualRunKey, isManualRun);
+
     public static void SetDownloadClient(DownloadClientConfig config)
     {
         Set(Keys.DownloadClientUrl, config.ExternalOrInternalUrl);

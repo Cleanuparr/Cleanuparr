@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Cleanuparr.Domain.Enums;
+using Cleanuparr.Infrastructure.Features.Context;
 using Cleanuparr.Infrastructure.Features.DownloadClient;
 using Cleanuparr.Infrastructure.Features.DownloadClient.QBittorrent;
 using Cleanuparr.Infrastructure.Features.Jobs;
@@ -47,7 +48,7 @@ public sealed class BlacklistSynchronizer : IHandler
             .AsNoTracking()
             .FirstAsync(cancellationToken);
         
-        if (!config.Enabled)
+        if (!config.Enabled && !ContextProvider.IsManualRun())
         {
             _logger.LogDebug("Blacklist sync is disabled");
             return;

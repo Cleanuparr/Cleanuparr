@@ -205,6 +205,27 @@ public sealed class GenericJobTests : IDisposable
     }
 
     [Fact]
+    public async Task Execute_ManualRunTrigger_MarksTheRunAsManual()
+    {
+        IJobExecutionContext context = Substitute.For<IJobExecutionContext>();
+        ITrigger trigger = Substitute.For<ITrigger>();
+        trigger.JobDataMap.Returns(new JobDataMap { [ContextProvider.ManualRunKey] = true });
+        context.Trigger.Returns(trigger);
+
+        await BuildJob().Execute(context);
+
+        _handler.ObservedManualRun.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Execute_ScheduledTrigger_LeavesTheRunNonManual()
+    {
+        await BuildJob().Execute(Substitute.For<IJobExecutionContext>());
+
+        _handler.ObservedManualRun.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Execute_DoesNotStickWhenTheRunStartedLive()
     {
         GeneralConfig config = await _dataContext.GeneralConfigs.SingleAsync();
@@ -284,11 +305,14 @@ public sealed class GenericJobTests : IDisposable
 
         public bool ObservedDryRun { get; private set; }
 
+        public bool ObservedManualRun { get; private set; }
+
         public Func<Task>? OnExecute { get; set; }
 
         public async Task ExecuteAsync(CancellationToken cancellationToken = default)
         {
             ObservedDryRun = ContextProvider.IsDryRunSticky();
+            ObservedManualRun = ContextProvider.IsManualRun();
             if (OnExecute is not null)
             {
                 await OnExecute();

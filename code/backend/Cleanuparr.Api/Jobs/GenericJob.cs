@@ -61,6 +61,8 @@ public sealed class GenericJob<T> : IJob
             await eventsContext.SaveChangesAsync();
 
             ContextProvider.SetJobRunId(jobRunId);
+            bool isManualRun = context.Trigger?.JobDataMap?.ContainsKey(ContextProvider.ManualRunKey) == true;
+            ContextProvider.SetManualRun(isManualRun);
             bool isDryRun = await dryRunInterceptor.IsDryRunEnabled();
             ContextProvider.SetDryRun(isDryRun);
 
