@@ -53,7 +53,7 @@ jobs:
               '/e2e': {
                 target: 'e2e',
                 label: 'E2E tests',
-                artifacts: '`e2e-test-results-core` and `e2e-test-results-clients`'
+                artifacts: '`e2e-test-results-<leg>`'
               },
               '/build-docker': {
                 target: 'docker',
