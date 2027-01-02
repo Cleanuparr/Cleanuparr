@@ -701,15 +701,24 @@ describe('QualityTabComponent', () => {
     fixture.detectChanges();
     expect(historyCalls).toEqual([['sonarr-1', 42, 7], ['sonarr-1', 43, 0]]);
 
+    const expectHistoryUnderSecondRow = (): void => {
+      const items = fixture.nativeElement.querySelectorAll('.score-row') as NodeListOf<HTMLElement>;
+      const scores = Array.from(items[1].querySelectorAll('.history-table__score')).map((el) => el.textContent);
+      expect(items[0].querySelector('.score-row__details')).toBeNull();
+      expect(scores).toEqual(['20']);
+    };
+
     second.next(secondHistory);
     fixture.detectChanges();
     expect(component.historyEntries()).toEqual(secondHistory.entries);
     expect(component.historyLoading()).toBe(false);
+    expectHistoryUnderSecondRow();
 
     first.next(firstHistory);
     fixture.detectChanges();
     expect(component.historyEntries()).toEqual(secondHistory.entries);
     expect(component.historyLoading()).toBe(false);
+    expectHistoryUnderSecondRow();
   });
 
   it('ignores the error of a row that is no longer open', () => {
