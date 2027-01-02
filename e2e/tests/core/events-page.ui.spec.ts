@@ -80,7 +80,7 @@ test.describe('Core: events page', () => {
       message: 'Stalled, "quoted" release',
       severity: 'Warning',
       isDryRun: false,
-      itemTitle: 'Some "quoted", release',
+      itemTitle: '=Some "quoted", release',
       itemHash: 'hash-1',
       trackingId: 'track-1',
       jobRunId: 'run-csv',
@@ -130,7 +130,7 @@ test.describe('Core: events page', () => {
       '"Timestamp","Severity","EventType","Message","Item","Hash","TrackingId","JobRunId","InstanceType","InstanceUrl","DownloadClientType","DownloadClientName"',
     );
     expect(lines[1]).toBe(
-      '"2026-07-30T12:00:00Z","Warning","StalledStrike","Stalled, ""quoted"" release","Some ""quoted"", release","hash-1","track-1","run-csv","Sonarr","http://sonarr.local:8989/, ""main""","qBittorrent","Seed, ""box"""',
+      '"2026-07-30T12:00:00Z","Warning","StalledStrike","Stalled, ""quoted"" release","\'=Some ""quoted"", release","hash-1","track-1","run-csv","Sonarr","http://sonarr.local:8989/, ""main""","qBittorrent","Seed, ""box"""',
     );
   });
 });

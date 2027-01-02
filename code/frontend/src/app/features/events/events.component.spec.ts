@@ -764,6 +764,32 @@ describe('EventsComponent', () => {
     }
   });
 
+  it('prefixes a formula-like item title with a quote so spreadsheets treat it as text', async () => {
+    const formula = '=HYPERLINK("http://example.com","x")';
+    const event = appEvent({ id: 'event-formula', itemTitle: formula });
+    const { fixture } = setup({ events: [event] });
+    const blobs: Blob[] = [];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = (obj: Blob | MediaSource): string => {
+      blobs.push(obj as Blob);
+      return 'blob:stub';
+    };
+    URL.revokeObjectURL = (): void => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    try {
+      fixture.componentInstance.exportEvents('csv');
+      fixture.detectChanges();
+
+      const rows = parseCsv(await blobs[0].text());
+      expect(rows[1][4]).toBe(`'${formula}`);
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+  });
+
   it('polls the list while alive and stops polling once destroyed', () => {
     vi.useFakeTimers();
     const { fixture, filters } = setup();

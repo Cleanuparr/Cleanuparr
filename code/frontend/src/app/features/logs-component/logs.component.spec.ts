@@ -683,6 +683,27 @@ describe('LogsComponent', () => {
     ]);
   });
 
+  it('prefixes a formula-like message with a quote so spreadsheets treat it as text', async () => {
+    const formula = '=HYPERLINK("http://example.com","x")';
+    const log = entry('2026-07-30T10:00:00Z', { message: formula });
+    const { fixture } = setup([log]);
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:logs';
+      }),
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    fixture.componentInstance.exportLogs('csv');
+    fixture.detectChanges();
+
+    const rows = parseCsv(await blobs[0].text());
+    expect(rows[1][3]).toBe(`'${formula}`);
+  });
+
   it('collapses an expanded log when it is toggled again', () => {
     const { fixture } = setup();
     const component = fixture.componentInstance;
