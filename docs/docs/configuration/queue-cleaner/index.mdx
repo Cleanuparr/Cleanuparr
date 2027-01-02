@@ -56,7 +56,9 @@ The Queue Cleaner ignores downloads matching these patterns. Patterns can match:
 - Deluge label
 - Transmission category (last directory from the save location)
 - uTorrent label
-- rTorrent label
+- rTorrent label, or a single Flood tag when [Flood Tags](../download-client#flood-tags) is enabled
+- aMule category
+- SABnzbd category
 - torrent tracker domain
 - download client name as configured in your *arrs
 
@@ -101,7 +103,7 @@ On each strike below the limit, Cleanuparr asks the download client to resume th
 This covers cases such as an unavailable network path or a failed disk write.
 
 <Important>
-Supported for qBittorrent, Deluge, Transmission and uTorrent.
+Supported for qBittorrent, Deluge, Transmission, uTorrent and aMule.
 </Important>
 
 </ConfigSection>
@@ -391,7 +393,6 @@ This feature is supported only for:
 - Sonarr
 - Radarr
 - Whisparr
-- Sportarr
 </Important>
 
 [Max Strikes](#failed-import-max-strikes) does not gate this, so you can rescue imports with striking switched off.
@@ -642,7 +643,7 @@ Ignores downloads larger than this size (for example, `25 GB`). Large files ofte
   title="Reset Strikes on Progress"
 >
 
-Resets the strike count to zero when the download speed rises above the minimum threshold. This prevents removal of downloads that slow down temporarily and recover.
+Resets the strike count to zero when the download speed is back at or above the minimum, and when the estimated time left is back at or below the maximum. This prevents removal of downloads that slow down temporarily and recover.
 
 </ConfigSection>
 
