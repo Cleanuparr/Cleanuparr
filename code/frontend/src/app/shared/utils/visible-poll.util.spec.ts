@@ -2,7 +2,11 @@ import { DestroyRef } from '@angular/core';
 import { startVisiblePoll } from './visible-poll.util';
 
 describe('startVisiblePoll', () => {
+  let destroyCallbacks: (() => void)[] = [];
+
   afterEach(() => {
+    destroyCallbacks.forEach((callback) => callback());
+    destroyCallbacks = [];
     Reflect.deleteProperty(document, 'hidden');
     vi.useRealTimers();
   });
@@ -16,17 +20,11 @@ describe('startVisiblePoll', () => {
     const destroyRef = {
       onDestroy: (callback: () => void): (() => void) => {
         callbacks.push(callback);
+        destroyCallbacks.push(callback);
         return () => undefined;
       },
     } as unknown as DestroyRef;
-    return {
-      destroyRef,
-      destroy: () => {
-        for (const callback of callbacks) {
-          callback();
-        }
-      },
-    };
+    return { destroyRef, destroy: () => callbacks.forEach((callback) => callback()) };
   }
 
   it('reloads on every interval while the tab is visible', () => {
