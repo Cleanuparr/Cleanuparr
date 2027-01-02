@@ -530,7 +530,10 @@ export class DownloadCleanerComponent implements HasPendingChanges {
 
   async onClientChange(newClientId: unknown): Promise<void> {
     this.clientSelectValue.set(newClientId);
-    if (this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty()) {
+    const hasWaitingText = this.hasUnlinkedUncommittedInputs()
+      || this.hasDeadTorrentUncommittedInputs()
+      || this.hasOrphanedFilesUncommittedInputs();
+    if (this.unlinkedDirty() || this.deadTorrentDirty() || this.orphanedFilesDirty() || hasWaitingText) {
       const confirmed = await this.confirm.confirm({
         title: 'Unsaved Changes',
         message: 'You have unsaved changes for this client. Discard them?',
@@ -545,6 +548,9 @@ export class DownloadCleanerComponent implements HasPendingChanges {
     // Changing the selection resets the per-client linkedSignal models to the newly
     // selected client's saved snapshot, discarding any edits on the previous client.
     this.selectedClientId.set(newClientId as string | null);
+    for (const chip of [...this.unlinkedChipInputs(), ...this.deadTorrentChipInputs(), ...this.orphanedFilesChipInputs()]) {
+      chip.inputValue.set('');
+    }
   }
 
   // --- Unlinked config ---

@@ -293,6 +293,53 @@ describe('DownloadCleanerComponent', () => {
     }
   });
 
+  it('keeps waiting section text when a section is collapsed', async () => {
+    const { fixture, component } = await setup();
+    component.deadTorrentExpanded.set(true);
+    fixture.detectChanges();
+    type(fixture, chipInput(fixture, 'Categories'), 'pending-category');
+
+    component.deadTorrentExpanded.set(false);
+    fixture.detectChanges();
+    expect(component.hasPendingChanges()).toBe(true);
+
+    component.deadTorrentExpanded.set(true);
+    fixture.detectChanges();
+    expect(chipInput(fixture, 'Categories').value).toBe('pending-category');
+  });
+
+  it.each([
+    { section: 'unlinked', label: 'Unlinked Categories' },
+    { section: 'dead torrents', label: 'Categories' },
+    { section: 'orphaned files', label: 'Scan Directories' },
+  ])('asks before a client switch drops waiting $section text', async ({ section, label }) => {
+    const { fixture, component, confirm } = await setup();
+    component.unlinkedExpanded.set(section === 'unlinked');
+    component.deadTorrentExpanded.set(section === 'dead torrents');
+    component.orphanedFilesExpanded.set(section === 'orphaned files');
+    fixture.detectChanges();
+    type(fixture, chipInput(fixture, label), 'pending-value');
+    const ask = vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
+
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(component.selectedClientId()).toBe('client-qb');
+    expect(chipInput(fixture, label).value).toBe('pending-value');
+
+    ask.mockResolvedValue(true);
+    await component.onClientChange('client-rt');
+    fixture.detectChanges();
+    expect(component.selectedClientId()).toBe('client-rt');
+    expect(component.hasPendingChanges()).toBe(false);
+
+    await component.onClientChange('client-qb');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(chipInput(fixture, label).value).toBe('');
+  });
+
   it('stays clean when the stored interval is not one of the offered options', async () => {
     const { component } = await setup({ ...CONFIG, cronExpression: '0 0/7 * ? * * *' });
 
