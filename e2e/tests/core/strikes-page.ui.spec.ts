@@ -387,7 +387,7 @@ test.describe('Core: strikes page', () => {
       });
       await row.locator('.strike-row__delete').click();
       await authenticatedPage.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-      expect((await deleted).status()).toBe(200);
+      expect((await deleted).status()).toBe(204);
 
       await authenticatedPage.getByRole('link', { name: 'Dashboard', exact: true }).click();
       await expect(authenticatedPage).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
