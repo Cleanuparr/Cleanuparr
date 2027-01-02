@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, computed, effect, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
@@ -75,9 +75,29 @@ export class DashboardComponent {
 
   private static readonly MANUAL_PAGE_SIZE = 20;
   private static readonly MANUAL_REFILL_THRESHOLD = 3;
+  // Endpoint maximum, so a reload includes events loaded from later slices.
+  private static readonly MANUAL_RELOAD_PAGE_SIZE = 500;
 
   constructor() {
     this.loadManualEvents(true);
+    let connectedBefore = false;
+    let connectionLost = false;
+    effect(() => {
+      if (!this.hub.isConnected()) {
+        if (connectedBefore) {
+          connectionLost = true;
+        }
+        return;
+      }
+      untracked(() => {
+        const shouldReload = connectionLost || (!connectedBefore && this.backlogUnavailable());
+        connectionLost = false;
+        connectedBefore = true;
+        if (shouldReload) {
+          this.reloadManualEvents();
+        }
+      });
+    });
   }
 
   readonly connected = this.hub.isConnected;
@@ -120,13 +140,43 @@ export class DashboardComponent {
   readonly loadingMoreManualEvents = signal(false);
   private readonly backlogUnavailable = signal(false);
   private readonly backlogLoaded = signal(false);
+  private backlogGeneration = 0;
+  private reloadingManualEvents = false;
+  private readonly dismissedManualEventIds = new Set<string>();
 
   // Merge live-pushed hub events with the keyset-paged backlog, newest first
   readonly unresolvedManualEvents = computed(() =>
     mergeUnresolvedManualEvents(this.hub.manualEvents(), this.loadedManualEvents())
   );
 
-  readonly manualEventIndex = signal(0);
+  private readonly shownManualEventId = linkedSignal<ManualEvent[], string | null>({
+    source: () => this.unresolvedManualEvents(),
+    computation: (events, previous) => {
+      if (events.length === 0) {
+        return null;
+      }
+      const previousId = previous?.value ?? null;
+      if (previousId !== null && events.some((event) => event.id === previousId)) {
+        return previousId;
+      }
+      if (!previous || previous.source.length === 0) {
+        return events[0].id;
+      }
+      const previousIndex = previous.source.findIndex((event) => event.id === previousId);
+      const targetIndex = Math.min(Math.max(previousIndex, 0), events.length - 1);
+      return events[targetIndex].id;
+    },
+  });
+
+  readonly manualEventIndex = computed(() => {
+    const events = this.unresolvedManualEvents();
+    const shownId = this.shownManualEventId();
+    if (shownId === null) {
+      return 0;
+    }
+    const index = events.findIndex((event) => event.id === shownId);
+    return index < 0 ? 0 : index;
+  });
 
   // True unresolved count; live pushes may exceed the last known server total
   readonly manualEventCount = computed(() =>
@@ -179,9 +229,11 @@ export class DashboardComponent {
   });
 
   readonly currentManualEvent = computed(() => {
-    const events = this.unresolvedManualEvents();
-    const idx = this.manualEventIndex();
-    return events[idx] ?? null;
+    const shownId = this.shownManualEventId();
+    if (shownId === null) {
+      return null;
+    }
+    return this.unresolvedManualEvents().find((event) => event.id === shownId) ?? null;
   });
 
   readonly canNavigatePrev = computed(() => this.manualEventIndex() > 0);
@@ -191,8 +243,12 @@ export class DashboardComponent {
 
   // Manual event navigation
   prevManualEvent(): void {
-    if (this.canNavigatePrev()) {
-      this.manualEventIndex.update((i) => i - 1);
+    if (!this.canNavigatePrev()) {
+      return;
+    }
+    const target = this.unresolvedManualEvents()[this.manualEventIndex() - 1];
+    if (target) {
+      this.shownManualEventId.set(target.id);
     }
   }
 
@@ -200,16 +256,22 @@ export class DashboardComponent {
     if (!this.canNavigateNext()) {
       return;
     }
+    const events = this.unresolvedManualEvents();
     const nextIdx = this.manualEventIndex() + 1;
-    if (nextIdx >= this.unresolvedManualEvents().length) {
+    if (nextIdx >= events.length) {
       // Reached the end of what's loaded — fetch the next keyset slice first
       this.loadManualEvents(false, () => {
-        const maxIdx = this.unresolvedManualEvents().length - 1;
-        this.manualEventIndex.set(Math.min(nextIdx, maxIdx));
+        const loaded = this.unresolvedManualEvents();
+        const currentIdx = loaded.findIndex((event) => event.id === this.shownManualEventId());
+        const targetIdx = Math.min(currentIdx < 0 ? nextIdx : currentIdx + 1, loaded.length - 1);
+        const target = loaded[targetIdx];
+        if (target) {
+          this.shownManualEventId.set(target.id);
+        }
       });
       return;
     }
-    this.manualEventIndex.set(nextIdx);
+    this.shownManualEventId.set(events[nextIdx].id);
   }
 
   // Keyset pagination: cursor on the oldest loaded event's timestamp (via the endpoint's
@@ -218,6 +280,7 @@ export class DashboardComponent {
     if (this.loadingMoreManualEvents()) {
       return;
     }
+    const generation = this.backlogGeneration;
     this.loadingMoreManualEvents.set(true);
     const cursor = initial ? undefined : this.loadedManualEvents().at(-1)?.timestamp;
     this.eventsApi
@@ -228,23 +291,26 @@ export class DashboardComponent {
       })
       .subscribe({
         next: (res) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
           const seen = new Set(this.loadedManualEvents().map((e) => e.id));
-          const newItems = res.items.filter((e) => !seen.has(e.id));
+          const newItems = res.items.filter((e) => !seen.has(e.id) && !this.dismissedManualEventIds.has(e.id));
           this.loadedManualEvents.update((cur) => [...cur, ...newItems]);
           if (initial) {
-            this.totalUnresolvedManualEvents.set(res.totalCount);
+            const dismissedCount = res.items.length - newItems.length;
+            this.totalUnresolvedManualEvents.set(res.totalCount - dismissedCount);
             this.backlogUnavailable.set(false);
             this.backlogLoaded.set(true);
           }
           this.hasMoreBacklog.set(res.items.length === DashboardComponent.MANUAL_PAGE_SIZE && newItems.length > 0);
-          const maxIdx = this.unresolvedManualEvents().length - 1;
-          if (this.manualEventIndex() > maxIdx) {
-            this.manualEventIndex.set(Math.max(0, maxIdx));
-          }
           this.loadingMoreManualEvents.set(false);
           after?.();
         },
         error: (err: ApiError) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
           this.loadingMoreManualEvents.set(false);
           if (initial) {
             this.backlogUnavailable.set(true);
@@ -255,23 +321,105 @@ export class DashboardComponent {
       });
   }
 
+  private reloadManualEvents(): void {
+    this.backlogGeneration += 1;
+    const generation = this.backlogGeneration;
+    this.reloadingManualEvents = true;
+    this.loadingMoreManualEvents.set(true);
+    const hubIdsBefore = new Set(this.hub.manualEvents().map((event) => event.id));
+    const pageSize = DashboardComponent.MANUAL_RELOAD_PAGE_SIZE;
+    this.eventsApi
+      .getManualEvents({
+        pageSize,
+        isResolved: false,
+        toDate: undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
+          this.reloadingManualEvents = false;
+          const responseIds = new Set(res.items.map((event) => event.id));
+          for (const id of hubIdsBefore) {
+            if (!responseIds.has(id)) {
+              this.hub.removeManualEvent(id);
+            }
+          }
+          this.loadedManualEvents.set(res.items);
+          this.totalUnresolvedManualEvents.set(res.totalCount);
+          this.hasMoreBacklog.set(res.items.length === pageSize);
+          this.backlogUnavailable.set(false);
+          this.backlogLoaded.set(true);
+          this.loadingMoreManualEvents.set(false);
+        },
+        error: (err: ApiError) => {
+          if (generation !== this.backlogGeneration) {
+            return;
+          }
+          this.reloadingManualEvents = false;
+          this.loadingMoreManualEvents.set(false);
+          this.backlogUnavailable.set(true);
+          this.backlogLoaded.set(true);
+          this.toast.error(`Failed to load more events: ${err.message}`);
+        },
+      });
+  }
+
+  // The answer of a running reload may still hold events dismissed since it started.
+  private restartRunningReload(): void {
+    if (this.reloadingManualEvents) {
+      this.reloadManualEvents();
+    }
+  }
+
+  private discardRunningSlice(): void {
+    this.backlogGeneration += 1;
+    this.loadingMoreManualEvents.set(false);
+    this.backlogLoaded.set(true);
+  }
+
+  private readonly dismissingManualEventIds = signal<ReadonlySet<string>>(new Set());
+
+  isDismissingManualEvent(eventId: string): boolean {
+    return this.dismissingManualEventIds().has(eventId);
+  }
+
+  private setDismissingManualEvent(eventId: string, dismissing: boolean): void {
+    this.dismissingManualEventIds.update((ids) => {
+      const next = new Set(ids);
+      if (dismissing) {
+        next.add(eventId);
+      } else {
+        next.delete(eventId);
+      }
+      return next;
+    });
+  }
+
   dismissManualEvent(event: ManualEvent): void {
+    if (this.isDismissingManualEvent(event.id)) {
+      return;
+    }
+    this.setDismissingManualEvent(event.id, true);
     this.eventsApi.resolveManualEvent(event.id).subscribe({
       next: () => {
+        this.setDismissingManualEvent(event.id, false);
+        this.dismissedManualEventIds.add(event.id);
         this.hub.removeManualEvent(event.id);
         this.loadedManualEvents.update((cur) => cur.filter((e) => e.id !== event.id));
         this.totalUnresolvedManualEvents.update((t) => Math.max(0, t - 1));
-        const maxIdx = this.unresolvedManualEvents().length - 1;
-        if (this.manualEventIndex() > maxIdx) {
-          this.manualEventIndex.set(Math.max(0, maxIdx));
-        }
+        this.restartRunningReload();
         // Top up from the next keyset slice before the buffer runs dry
         if (this.unresolvedManualEvents().length <= DashboardComponent.MANUAL_REFILL_THRESHOLD && this.hasMoreBacklog()) {
           this.loadManualEvents(false);
         }
         this.toast.success('Event dismissed');
       },
-      error: (err: ApiError) => this.toast.error(err.message),
+      error: (err: ApiError) => {
+        this.setDismissingManualEvent(event.id, false);
+        this.toast.error(err.message);
+      },
     });
   }
 
@@ -289,8 +437,11 @@ export class DashboardComponent {
         this.hub.clearManualEvents();
         this.loadedManualEvents.set([]);
         this.totalUnresolvedManualEvents.set(0);
-        this.manualEventIndex.set(0);
         this.hasMoreBacklog.set(false);
+        if (!this.reloadingManualEvents) {
+          this.discardRunningSlice();
+        }
+        this.restartRunningReload();
         this.toast.success(`Dismissed ${res.resolvedCount} events`);
       },
       error: (err: ApiError) => this.toast.error(err.message),

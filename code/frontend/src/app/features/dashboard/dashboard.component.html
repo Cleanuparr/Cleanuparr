@@ -65,7 +65,7 @@
           Dismiss all
         </app-button>
       }
-      <app-button variant="primary" size="sm" (clicked)="dismissManualEvent(event)">
+      <app-button variant="primary" size="sm" [disabled]="isDismissingManualEvent(event.id)" (clicked)="dismissManualEvent(event)">
         Dismiss
       </app-button>
     </div>

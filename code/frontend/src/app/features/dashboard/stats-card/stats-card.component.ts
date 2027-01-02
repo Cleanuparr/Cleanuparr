@@ -86,6 +86,7 @@ export class StatsCardComponent {
 
   readonly isLoading = computed(() => this.statsResource.isLoading());
   readonly hasError = computed(() => !!this.statsResource.error());
+  readonly hasTimelineError = computed(() => !!this.timelineResource.error());
 
   readonly tiles = computed<StatTile[]>(() => {
     const s = this.statsResource.hasValue() ? this.statsResource.value() : EMPTY_STATS;
@@ -177,6 +178,10 @@ export class StatsCardComponent {
 
   retry(): void {
     this.statsResource.reload();
+    this.timelineResource.reload();
+  }
+
+  retryTimeline(): void {
     this.timelineResource.reload();
   }
 }
