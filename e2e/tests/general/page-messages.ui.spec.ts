@@ -179,6 +179,50 @@ test.describe('Page messages', () => {
     await expect(authenticatedPage.locator('.score-row__title').filter({ hasText: 'PW Score Item' })).toBeVisible();
   });
 
+  test('quality scores stops loading the history of a row that a search hides', async ({ authenticatedPage }) => {
+    let historyRequests = 0;
+    let listRequests = 0;
+    await authenticatedPage.route(/\/api\/seeker\/cf-scores\?/, (route) => {
+      listRequests++;
+      const hidden = new URL(route.request().url()).searchParams.has('search');
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(hidden ? { ...QUALITY_PAGE, items: [], totalCount: 0, totalPages: 0 } : QUALITY_PAGE),
+      });
+    });
+    await authenticatedPage.route('**/api/seeker/cf-scores/stats', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(EMPTY_SUMMARY) }),
+    );
+    await authenticatedPage.route('**/api/seeker/cf-scores/instances', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ instances: [] }) }),
+    );
+    await authenticatedPage.route('**/api/seeker/cf-scores/*/*/history?*', (route) => {
+      historyRequests++;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [] }) });
+    });
+
+    await authenticatedPage.goto('/seeker-stats?tab=quality');
+    const row = authenticatedPage.locator('.score-row').filter({ hasText: 'PW Score Item' });
+    await row.locator('.score-row__title').click();
+    await expect.poll(() => historyRequests).toBe(1);
+
+    const search = authenticatedPage.getByRole('searchbox');
+    await search.fill('nothing');
+    await search.press('Enter');
+    await expect(row).toHaveCount(0);
+
+    const listRequestsBefore = listRequests;
+    await authenticatedPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect.poll(() => listRequests).toBe(listRequestsBefore + 1);
+
+    await search.fill('');
+    await search.press('Enter');
+    await expect(row).toBeVisible();
+    await expect(row).not.toHaveClass(/score-row--expanded/);
+    expect(historyRequests).toBe(1);
+  });
+
   test('Telegram modal shows errors only after blur and starts clean on reopen', async ({ authenticatedPage }) => {
     await authenticatedPage.route('**/api/configuration/notification_providers', (route) => {
       if (route.request().method() !== 'GET') {
