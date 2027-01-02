@@ -78,6 +78,8 @@ export class DashboardComponent {
   // Endpoint maximum, so a reload includes events loaded from later slices.
   private static readonly MANUAL_RELOAD_PAGE_SIZE = 500;
 
+  private initialCfScoresLoad = true;
+
   constructor() {
     this.loadManualEvents(true);
     let connectedBefore = false;
@@ -97,6 +99,15 @@ export class DashboardComponent {
           this.reloadManualEvents();
         }
       });
+    });
+    effect(() => {
+      this.hub.cfScoresVersion();
+      if (this.initialCfScoresLoad) {
+        this.initialCfScoresLoad = false;
+        return;
+      }
+      this.cfScoreStatsResource.reload();
+      this.cfScoreUpgradesResource.reload();
     });
   }
 
@@ -118,8 +129,17 @@ export class DashboardComponent {
   readonly showSupportSection = computed(() =>
     this.generalConfigResource.hasValue() ? this.generalConfigResource.value().displaySupportBanner : false,
   );
-  readonly cfScoreStats = computed(() => this.cfScoreStatsResource.hasValue() ? this.cfScoreStatsResource.value() : null);
-  readonly cfScoreUpgrades = computed(() => this.cfScoreUpgradesResource.hasValue() ? this.cfScoreUpgradesResource.value().items : []);
+  // Keep the last loaded values so the card survives a pending or failed reload.
+  private readonly cfScoreStatsState = linkedSignal<CfScoreStats | null, CfScoreStats | null>({
+    source: () => this.cfScoreStatsResource.hasValue() ? this.cfScoreStatsResource.value() : null,
+    computation: (loaded, previous) => loaded ?? previous?.value ?? null,
+  });
+  private readonly cfScoreUpgradesState = linkedSignal<CfScoreUpgradesResponse | null, CfScoreUpgradesResponse | null>({
+    source: () => this.cfScoreUpgradesResource.hasValue() ? this.cfScoreUpgradesResource.value() : null,
+    computation: (loaded, previous) => loaded ?? previous?.value ?? null,
+  });
+  readonly cfScoreStats = computed(() => this.cfScoreStatsState());
+  readonly cfScoreUpgrades = computed(() => this.cfScoreUpgradesState()?.items ?? []);
 
   readonly rowOrder = signal<DashboardRowId[]>(this.loadOrder());
   readonly visibleRowOrder = computed(() => {

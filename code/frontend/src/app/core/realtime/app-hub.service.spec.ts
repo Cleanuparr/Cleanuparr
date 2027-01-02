@@ -847,5 +847,60 @@ describe('AppHubService', () => {
 
       expect(service.searchStatsVersion()).toBe(1);
     });
+
+    it('leaves both versions unchanged on the first connection (control)', async () => {
+      const { service } = await connected();
+
+      expect(service.cfScoresVersion()).toBe(0);
+      expect(service.searchStatsVersion()).toBe(0);
+    });
+
+    it('bumps both versions when the connection comes back after a reconnect', async () => {
+      const { service } = await connected();
+
+      fire('reconnecting');
+      fire('reconnected');
+
+      expect(service.cfScoresVersion()).toBe(1);
+      expect(service.searchStatsVersion()).toBe(1);
+    });
+
+    it('bumps both versions when the first connection succeeds after a failed attempt', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.useFakeTimers();
+      hub.failNextStarts(new Error('boom'));
+      const { service } = setup({ signedIn: () => true });
+      await service.start();
+      expect(service.cfScoresVersion()).toBe(0);
+
+      hub.failNextStarts(null);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(service.isConnected()).toBe(true);
+      expect(service.cfScoresVersion()).toBe(1);
+      expect(service.searchStatsVersion()).toBe(1);
+    });
+
+    it('leaves both versions unchanged when a service stopped after a close starts again', async () => {
+      const { service } = await connected();
+      fire('close');
+
+      await service.stop();
+      await service.start();
+
+      expect(service.isConnected()).toBe(true);
+      expect(service.cfScoresVersion()).toBe(0);
+      expect(service.searchStatsVersion()).toBe(0);
+    });
+
+    it('bumps both versions when a new connection starts after a close', async () => {
+      const { service } = await connected();
+
+      fire('close');
+      await service.start();
+
+      expect(service.cfScoresVersion()).toBe(1);
+      expect(service.searchStatsVersion()).toBe(1);
+    });
   });
 });

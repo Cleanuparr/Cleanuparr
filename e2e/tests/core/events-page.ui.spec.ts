@@ -242,4 +242,24 @@ test.describe('Core: events page', () => {
     await expect(rowA).toHaveCount(1);
     await expect(rowB).toHaveCount(0);
   });
+
+  test('Refresh reloads the activity chart', async ({ authenticatedPage }) => {
+    let requests = 0;
+    await authenticatedPage.route('**/api/events/timeline**', async (route) => {
+      requests++;
+      const type = requests === 1 ? 'StalledStrike' : 'DownloadCleaned';
+      const buckets = ['10', '11'].map((hour) => ({ date: `2026-07-30T${hour}:00:00Z`, counts: { [type]: 1 } }));
+      await inlineJson(route, { types: [type], buckets });
+    });
+    await authenticatedPage.goto('/events');
+    const legend = authenticatedPage.locator('.stats__legend');
+    // Refresh does nothing while the first load is still running.
+    await expect(legend).toContainText('Stalled Strike');
+    await expect(authenticatedPage.locator('.stats__chart--loading')).toHaveCount(0);
+
+    await authenticatedPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+    await expect(legend).toContainText('Download Cleaned');
+    expect(requests).toBe(2);
+  });
 });

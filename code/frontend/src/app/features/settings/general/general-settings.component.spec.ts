@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { GeneralConfigApi } from '@core/api/general-config.api';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { SystemStatusService } from '@core/services/system-status.service';
 import { ToastService } from '@core/services/toast.service';
@@ -65,6 +66,7 @@ interface Setup {
   api: ReturnType<typeof createApi>;
   confirm: ConfirmService;
   toast: ToastService;
+  hub: { requestRecentStrikes: ReturnType<typeof vi.fn> };
 }
 
 describe('GeneralSettingsComponent', () => {
@@ -80,12 +82,14 @@ describe('GeneralSettingsComponent', () => {
     if (!api) {
       api = createApi(config);
     }
+    const hub = { requestRecentStrikes: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         { provide: GeneralConfigApi, useValue: api },
         { provide: SystemStatusService, useValue: systemStatus },
+        { provide: AppHubService, useValue: hub },
       ],
     });
 
@@ -98,6 +102,7 @@ describe('GeneralSettingsComponent', () => {
       api,
       confirm: TestBed.inject(ConfirmService),
       toast: TestBed.inject(ToastService),
+      hub,
     };
   }
 
@@ -375,6 +380,32 @@ describe('GeneralSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ httpTimeout: 25 }));
+  });
+
+  it('asks the hub for recent strikes after purging them', async () => {
+    const { fixture, confirm, hub } = setup();
+
+    (fixture.nativeElement.querySelector('.purge-section button') as HTMLButtonElement).click();
+    confirm.accept();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('asks the hub for no recent strikes when the purge fails (control)', async () => {
+    const api = createApi(CONFIG);
+    api.purgeStrikes.mockReturnValue(throwError(() => new ApiError('purge failed')));
+    const { fixture, confirm, hub } = setup(CONFIG, api);
+
+    (fixture.nativeElement.querySelector('.purge-section button') as HTMLButtonElement).click();
+    confirm.accept();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).not.toHaveBeenCalled();
   });
 
   it('reports a failed save without clearing the pending changes', () => {

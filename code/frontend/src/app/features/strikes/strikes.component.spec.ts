@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { StrikesApi } from '@core/api/strikes.api';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { DownloadItemStrikes, StrikeFilter } from '@core/models/strike.models';
@@ -67,10 +68,12 @@ interface Harness {
   deleted: string[];
   toastError: ReturnType<typeof vi.fn>;
   strikeTypesCalls: () => number;
+  hub: { requestRecentStrikes: ReturnType<typeof vi.fn> };
 }
 
 describe('StrikesComponent', () => {
   afterEach(() => {
+    Reflect.deleteProperty(document, 'hidden');
     vi.unstubAllGlobals();
     vi.useRealTimers();
     localStorage.clear();
@@ -96,11 +99,16 @@ describe('StrikesComponent', () => {
     const filters: StrikeFilter[] = [];
     const deleted: string[] = [];
     const toastErrorSpy = vi.fn();
+    const hub = { requestRecentStrikes: vi.fn() };
     let listCalls = 0;
     let strikeTypesCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AppHubService,
+          useValue: hub,
+        },
         {
           provide: StrikesApi,
           useValue: {
@@ -156,6 +164,7 @@ describe('StrikesComponent', () => {
       deleted,
       toastError: toastErrorSpy,
       strikeTypesCalls: () => strikeTypesCalls,
+      hub,
     };
   }
 
@@ -620,6 +629,24 @@ describe('StrikesComponent', () => {
     expect(filters.length).toBe(before + 1);
   });
 
+  it('asks the hub for recent strikes after deleting an item\'s strikes', async () => {
+    const { fixture, hub } = setup({ confirmed: true });
+
+    await fixture.componentInstance.deleteItemStrikes(ITEMS[0]);
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('asks the hub for no recent strikes when the delete fails (control)', async () => {
+    const { fixture, hub } = setup({ deleteStrikesFails: true });
+
+    await fixture.componentInstance.deleteItemStrikes(ITEMS[0]);
+    fixture.detectChanges();
+
+    expect(hub.requestRecentStrikes).not.toHaveBeenCalled();
+  });
+
   it('deletes nothing when the confirmation is dismissed', async () => {
     const { fixture, filters, deleted } = setup({ confirmed: false });
     const before = filters.length;
@@ -644,6 +671,44 @@ describe('StrikesComponent', () => {
     vi.advanceTimersByTime(30_000);
 
     expect(filters.length).toBe(afterInit + 1);
+  });
+
+  it('sends no poll request while the document is hidden', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
+  });
+
+  it('reloads once when the tab becomes visible again', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      const { fixture, filters } = setup();
+      const before = filters.length;
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(filters.length).toBe(before);
+
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+
+      expect(filters.length).toBe(before + 1);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+      vi.useRealTimers();
+    }
   });
 
   it('toasts the backend message when deleting strikes fails', async () => {

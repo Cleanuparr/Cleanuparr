@@ -13,6 +13,7 @@ import { ApiError } from '@core/interceptors/error.interceptor';
 import { ToastService } from '@core/services/toast.service';
 import { SystemStatusService } from '@core/services/system-status.service';
 import { ConfirmService } from '@core/services/confirm.service';
+import { AppHubService } from '@core/realtime/app-hub.service';
 import { GeneralConfig } from '@shared/models/general-config.model';
 import { CertificateValidationType, LogEventLevel } from '@shared/models/enums';
 import { HasPendingChanges } from '@core/guards/pending-changes.guard';
@@ -77,6 +78,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
   private readonly toast = inject(ToastService);
   private readonly systemStatus = inject(SystemStatusService);
   private readonly confirmService = inject(ConfirmService);
+  private readonly hub = inject(AppHubService);
   private readonly chipInputs = viewChildren(ChipInputComponent);
 
   private readonly savedDryRun = signal<boolean | null>(null);
@@ -327,6 +329,7 @@ export class GeneralSettingsComponent implements HasPendingChanges {
     this.api.purgeStrikes().subscribe({
       next: (result) => {
         this.toast.success(`Purged ${result.deletedStrikes} strikes`);
+        this.hub.requestRecentStrikes();
         this.purgingStrikes.set(false);
       },
       error: (err: ApiError) => {

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ElementRef, OnDestroy, inject, signal, computed, effect, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, OnDestroy, inject, signal, computed, effect, viewChild, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -73,6 +73,7 @@ export class QualityTabComponent implements OnDestroy {
   private readonly pagination = inject(PaginationService);
   private initialLoad = true;
   private historySubscription?: Subscription;
+  private expandedItem: CfScoreEntry | null = null;
 
   readonly currentPage = signal(1);
   readonly pageSize = signal(
@@ -246,6 +247,14 @@ export class QualityTabComponent implements OnDestroy {
       }
       this.scoresResource.reload();
       this.statsResource.reload();
+      this.reloadHistory(false);
+    });
+    effect(() => {
+      const id = this.expandedId();
+      // Reloading after a failed load reads as an empty list until the answer arrives.
+      if (id && this.scoresResource.status() === 'resolved' && !this.items().some((item) => item.id === id)) {
+        this.collapseRow();
+      }
     });
   }
 
@@ -335,6 +344,7 @@ export class QualityTabComponent implements OnDestroy {
     this.scoresResource.reload();
     this.statsResource.reload();
     this.instancesResource.reload();
+    this.reloadHistory(true);
   }
 
   retry(): void {
@@ -353,21 +363,38 @@ export class QualityTabComponent implements OnDestroy {
   }
 
   toggleExpand(item: CfScoreEntry): void {
-    this.historySubscription?.unsubscribe();
-    this.historySubscription = undefined;
-
     const id = item.id;
     if (this.expandedId() === id) {
-      this.expandedId.set(null);
-      this.historyEntries.set([]);
-      this.historyLoading.set(false);
+      this.collapseRow();
       return;
     }
 
     this.expandedId.set(id);
-    this.historyLoading.set(true);
-    this.historyEntries.set([]);
+    this.expandedItem = item;
+    this.loadHistory(item, false, true);
+  }
 
+  private collapseRow(): void {
+    this.historySubscription?.unsubscribe();
+    this.expandedId.set(null);
+    this.expandedItem = null;
+    this.historyEntries.set([]);
+    this.historyLoading.set(false);
+  }
+
+  private reloadHistory(reportError: boolean): void {
+    if (this.expandedItem) {
+      const pending = untracked(this.historyLoading);
+      this.loadHistory(this.expandedItem, !pending, reportError || pending);
+    }
+  }
+
+  private loadHistory(item: CfScoreEntry, keepEntries: boolean, reportError: boolean): void {
+    this.historySubscription?.unsubscribe();
+    if (!keepEntries) {
+      this.historyLoading.set(true);
+      this.historyEntries.set([]);
+    }
     this.historySubscription = this.api.getItemHistory(item.arrInstanceId, item.externalItemId, item.episodeId).subscribe({
       next: (res) => {
         this.historyEntries.set(res.entries);
@@ -375,7 +402,9 @@ export class QualityTabComponent implements OnDestroy {
       },
       error: () => {
         this.historyLoading.set(false);
-        this.toast.error('Failed to load score history');
+        if (reportError) {
+          this.toast.error('Failed to load score history');
+        }
       },
     });
   }

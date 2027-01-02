@@ -45,24 +45,27 @@ test.describe('Core: layout on load', () => {
     { name: 'tablet', width: 900, place: { contentLeft: 64, menuRight: 64 }, toggled: { contentLeft: 260, menuRight: 260 } },
     { name: 'desktop', width: 1400, place: { contentLeft: 260, menuRight: 260 }, toggled: { contentLeft: 64, menuRight: 64 } },
   ]) {
-    test(`${name}: the page opens in its final place and the menu still slides`, async ({ authenticatedPage: page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await recordLayout(page);
-      await page.goto('/events');
-      await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(60);
+    test.describe(name, () => {
+      test.use({ viewport: { width, height: 844 } });
 
-      expect(await distinctFrames(page)).toEqual([place]);
+      test('the page opens in its final place and the menu still slides', async ({ authenticatedPage: page }) => {
+        await recordLayout(page);
+        await page.goto('/events');
+        await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(60);
 
-      const before = await frameCount(page);
-      await page.locator('.toolbar__menu-btn').click();
-      await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(before + 60);
+        expect(await distinctFrames(page)).toEqual([place]);
 
-      const frames = await distinctFrames(page, before);
-      expect(frames.at(-1)).toEqual(toggled);
-      expect(new Set(frames.map((frame) => frame.menuRight)).size).toBeGreaterThan(2);
-      if (toggled.contentLeft !== place.contentLeft) {
-        expect(new Set(frames.map((frame) => frame.contentLeft)).size).toBeGreaterThan(2);
-      }
+        const before = await frameCount(page);
+        await page.locator('.toolbar__menu-btn').click();
+        await expect.poll(() => frameCount(page), { timeout: 20_000 }).toBeGreaterThan(before + 60);
+
+        const frames = await distinctFrames(page, before);
+        expect(frames.at(-1)).toEqual(toggled);
+        expect(new Set(frames.map((frame) => frame.menuRight)).size).toBeGreaterThan(2);
+        if (toggled.contentLeft !== place.contentLeft) {
+          expect(new Set(frames.map((frame) => frame.contentLeft)).size).toBeGreaterThan(2);
+        }
+      });
     });
   }
 });

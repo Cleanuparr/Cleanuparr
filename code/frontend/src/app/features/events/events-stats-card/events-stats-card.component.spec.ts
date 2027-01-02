@@ -36,14 +36,20 @@ describe('EventsStatsCardComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(options: { timeline?: EventTypeTimelineResponse; timelineError?: boolean } = {}): ComponentFixture<EventsStatsCardComponent> {
+  function setup(options: { timeline?: EventTypeTimelineResponse; timelineError?: boolean } = {}): { fixture: ComponentFixture<EventsStatsCardComponent>; timelineCalls: () => number } {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    let timelineCalls = 0;
 
     TestBed.configureTestingModule({
       providers: [
         {
           provide: EventsApi,
-          useValue: { getEventTypeTimeline: () => (options.timelineError ? throwError(() => new ApiError('timeline error')) : of(options.timeline ?? TIMELINE)) },
+          useValue: {
+            getEventTypeTimeline: () => {
+              timelineCalls++;
+              return options.timelineError ? throwError(() => new ApiError('timeline error')) : of(options.timeline ?? TIMELINE);
+            },
+          },
         },
       ],
     });
@@ -52,23 +58,23 @@ describe('EventsStatsCardComponent', () => {
 
     const fixture = TestBed.createComponent(EventsStatsCardComponent);
     fixture.detectChanges();
-    return fixture;
+    return { fixture, timelineCalls: () => timelineCalls };
   }
 
   it('selects the type with the highest total across every bucket', () => {
-    const fixture = setup();
+    const { fixture } = setup();
 
     expect(fixture.componentInstance.current()).toBe('QueueItemDeleted');
   });
 
   it('resolves a tie to the first type in the declared order', () => {
-    const fixture = setup({ timeline: TIED_TIMELINE });
+    const { fixture } = setup({ timeline: TIED_TIMELINE });
 
     expect(fixture.componentInstance.current()).toBe('StalledStrike');
   });
 
   it('honours a valid selection and falls back to the busiest type when the selection is stale', () => {
-    const fixture = setup();
+    const { fixture } = setup();
     const component = fixture.componentInstance;
 
     component.selected.set('SearchTriggered');
@@ -85,7 +91,7 @@ describe('EventsStatsCardComponent', () => {
   });
 
   it('reads zero rather than undefined for a bucket that has no entry for the current type', () => {
-    const fixture = setup();
+    const { fixture } = setup();
     const component = fixture.componentInstance;
 
     component.selected.set('SearchTriggered');
@@ -97,16 +103,27 @@ describe('EventsStatsCardComponent', () => {
   });
 
   it('uses a unit y domain for an all-zero series instead of a degenerate one', () => {
-    const fixture = setup({ timeline: ZEROED_TIMELINE });
+    const { fixture } = setup({ timeline: ZEROED_TIMELINE });
 
     expect(fixture.componentInstance.yDomain()).toEqual([0, 1]);
     expect(fixture.componentInstance.yBaseline()).toBe(0);
   });
 
   it('renders without throwing when timeline load fails and exposes empty arrays', () => {
-    const fixture = setup({ timelineError: true });
+    const { fixture } = setup({ timelineError: true });
 
     expect(fixture.componentInstance.data()).toEqual([]);
     expect(fixture.componentInstance.allTypes()).toEqual([]);
+  });
+
+  it('reloads the timeline when retry is called', () => {
+    const { fixture, timelineCalls } = setup();
+
+    expect(timelineCalls()).toBe(1);
+
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+
+    expect(timelineCalls()).toBe(2);
   });
 });

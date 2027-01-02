@@ -304,4 +304,110 @@ test.describe('Core: strikes page', () => {
     await expect(authenticatedPage.locator('.strike-row__title').filter({ hasText: 'Strike Item 51' })).toHaveCount(0);
     expect(pagesAfterDelete.slice(0, 2)).toEqual([2, 1]);
   });
+
+  test('deletes a dashboard strike on the strikes page and removes it from the dashboard', async ({ api, mocks, authenticatedPage }, testInfo) => {
+    test.setTimeout(90_000);
+
+    const token = await loginAndGetToken();
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const marker = `strike-dashboard-${suffix}`;
+    const title = `Dashboard Strike ${marker}`;
+    const hash = `STRIKE-DASH-${suffix}`;
+    const originalConfig = await api.queueCleaner.getJsonConfig();
+    let instanceId: string | undefined;
+
+    const listStrikes = async (query: Record<string, unknown>): Promise<StrikeItem[]> => {
+      const res = await api.strikes.list({ pageSize: 200, ...query });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      return (body.items ?? []) as StrikeItem[];
+    };
+
+    try {
+      await configureQuietQueueCleaner(api, {
+        failedImport: {
+          ...(originalConfig.failedImport as Record<string, unknown>),
+          maxStrikes: 3,
+          skipIfNotFoundInClient: false,
+          patternMode: 'Include',
+          patterns: ['Unable to import automatically'],
+        },
+      });
+
+      const created = await api.arr.createInstance('sonarr', {
+        name: `strike-dash-${suffix}`,
+        url: TEST_CONFIG.mocks.arrUrl,
+        apiKey: `strike-dash-key-${suffix}`,
+        version: 3,
+        enabled: true,
+      });
+      expect(created.status).toBeLessThan(300);
+      instanceId = (await created.json()).id;
+
+      const queueBody = JSON.stringify({
+        page: 1,
+        pageSize: 1,
+        totalRecords: 1,
+        records: [
+          {
+            id: 6601,
+            title,
+            downloadId: hash,
+            seriesId: 730,
+            episodeId: 731,
+            status: 'warning',
+            trackedDownloadStatus: 'warning',
+            trackedDownloadState: 'importFailed',
+            protocol: 'torrent',
+            size: 1024,
+            sizeleft: 0,
+            statusMessages: [{ title, messages: ['Unable to import automatically'] }],
+          },
+        ],
+      });
+      await mocks.arr.resetMappings();
+      await mocks.arr.stub({ ...ArrStubs.arrRawQueueStub(queueBody), priority: 1 });
+
+      await runJob(token, 'QueueCleaner');
+      await expect.poll(async () => (await listStrikes({ search: marker })).length, { timeout: 20_000 }).toBe(1);
+
+      await authenticatedPage.goto('/dashboard');
+      await expect(authenticatedPage.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+      const dashboardStrikes = authenticatedPage.locator('.dashboard-row').filter({ hasText: 'Recent Strikes' });
+      await expect(dashboardStrikes.locator('.timeline__message').filter({ hasText: title })).toBeVisible();
+
+      await authenticatedPage.getByRole('link', { name: 'Strikes', exact: true }).click();
+      await expect(authenticatedPage.getByRole('heading', { name: 'Strikes', exact: true })).toBeVisible();
+
+      const row = authenticatedPage.locator('.strike-row').filter({ hasText: title });
+      await expect(row).toHaveCount(1);
+      const deleted = authenticatedPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return response.request().method() === 'DELETE' && url.pathname.startsWith('/api/strikes/');
+      });
+      await row.locator('.strike-row__delete').click();
+      await authenticatedPage.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+      expect((await deleted).status()).toBe(204);
+
+      await authenticatedPage.getByRole('link', { name: 'Dashboard', exact: true }).click();
+      await expect(authenticatedPage).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
+      await expect(authenticatedPage.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+      const dashboardStrikesAfter = authenticatedPage.locator('.dashboard-row').filter({ hasText: 'Recent Strikes' });
+      await expect(dashboardStrikesAfter.locator('.timeline__message').filter({ hasText: title })).toHaveCount(0);
+    } finally {
+      await runCleanup(testInfo, [
+        () => requireOk(api.queueCleaner.updateConfig(originalConfig), 'restore Queue Cleaner'),
+        async () => {
+          if (instanceId) {
+            await requireOk(api.arr.deleteInstance('sonarr', instanceId), 'delete Sonarr instance', true);
+          }
+        },
+        async () => {
+          for (const item of await listStrikes({ search: marker })) {
+            await requireOk(api.strikes.delete(item.downloadItemId), 'delete strike', true);
+          }
+        },
+      ]);
+    }
+  });
 });

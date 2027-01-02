@@ -21,6 +21,7 @@ export class AppHubService implements OnDestroy {
   private connection: signalR.HubConnection | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private updatesMissed = false;
 
   private readonly connected = signal(false);
   readonly isConnected = this.connected.asReadonly();
@@ -90,6 +91,7 @@ export class AppHubService implements OnDestroy {
         return;
       }
       this.connected.set(true);
+      this.bumpRefreshVersions();
       this.requestInitialData();
     });
     connection.onclose(() => {
@@ -98,6 +100,7 @@ export class AppHubService implements OnDestroy {
       }
       this.connection = null;
       this.connected.set(false);
+      this.updatesMissed = true;
       this.scheduleReconnect();
     });
 
@@ -109,11 +112,16 @@ export class AppHubService implements OnDestroy {
         return;
       }
       this.connected.set(true);
+      if (this.updatesMissed) {
+        this.updatesMissed = false;
+        this.bumpRefreshVersions();
+      }
       this.requestInitialData();
     } catch (err) {
       console.warn('[SignalR] Connection failed:', err);
       if (this.connection === connection) {
         this.connection = null;
+        this.updatesMissed = true;
         this.scheduleReconnect();
       }
     }
@@ -121,6 +129,7 @@ export class AppHubService implements OnDestroy {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.updatesMissed = false;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -274,6 +283,11 @@ export class AppHubService implements OnDestroy {
     connection.on('SearchStatsUpdated', () => {
       this._searchStatsVersion.update(v => v + 1);
     });
+  }
+
+  private bumpRefreshVersions(): void {
+    this._cfScoresVersion.update((v) => v + 1);
+    this._searchStatsVersion.update((v) => v + 1);
   }
 
   private requestInitialData(): void {
