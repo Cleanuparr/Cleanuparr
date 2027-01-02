@@ -32,20 +32,20 @@
           helpKey="download-cleaner:tagsAll" #ruleChipInput />
       }
       <div class="form-grid full-width">
-        <app-number-input label="Max Ratio" [formField]="form.maxRatio" [step]="0.1" [offValue]="-1"
+        <app-number-input label="Max Ratio" [formField]="form.maxRatio" [step]="0.1" [offValue]="-1" [allowDecimals]="true"
           hint="Maximum ratio to seed before removing (-1 means disabled)"
           helpKey="download-cleaner:maxRatio" />
         @if (isMaxRatioEnabled()) {
-          <app-number-input label="Min Seed Time" [formField]="form.minSeedTime" suffix="hours"
+          <app-number-input label="Min Seed Time" [formField]="form.minSeedTime" suffix="hours" [allowDecimals]="true"
             hint="Minimum time to seed before removing a download that has reached the max ratio (0 means disabled)"
             helpKey="download-cleaner:minSeedTime" />
         }
       </div>
-      <app-number-input label="Max Seed Time" [formField]="form.maxSeedTime" suffix="hours"
+      <app-number-input label="Max Seed Time" [formField]="form.maxSeedTime" suffix="hours" [allowDecimals]="true"
         hint="Maximum time to seed before removing (-1 means disabled)"
         helpKey="download-cleaner:maxSeedTime" />
       @if (isInactivityFilterableClient()) {
-        <app-number-input label="Max Inactive Days" [formField]="form.maxInactiveDays" [step]="1" suffix="days" featureId="max-inactive-days"
+        <app-number-input label="Max Inactive Days" [formField]="form.maxInactiveDays" [step]="1" suffix="days" featureId="max-inactive-days" [allowDecimals]="true"
           hint="Only remove a download once it has also been inactive (no transfer) for at least this many days (-1 means disabled)"
           helpKey="download-cleaner:maxInactiveDays" />
       }

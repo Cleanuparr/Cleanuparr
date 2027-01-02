@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { QueueCleanerApi } from '@core/api/queue-cleaner.api';
 import { QueueRuleContentType, TorrentPrivacyType } from '@shared/models/enums';
 import { SlowRule } from '@shared/models/queue-rule.model';
@@ -19,16 +20,18 @@ interface Setup {
   fixture: ComponentFixture<HostComponent>;
   host: HostComponent;
   modal: SlowRuleModalComponent;
+  api: { createSlowRule: ReturnType<typeof vi.fn>; updateSlowRule: ReturnType<typeof vi.fn> };
 }
 
 describe('SlowRuleModalComponent', () => {
   function setup(): Setup {
+    const api = { createSlowRule: vi.fn(() => of(undefined)), updateSlowRule: vi.fn(() => of(undefined)) };
     TestBed.configureTestingModule({
-      providers: [{ provide: QueueCleanerApi, useValue: { createSlowRule: vi.fn(), updateSlowRule: vi.fn() } }],
+      providers: [{ provide: QueueCleanerApi, useValue: api }],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
-    return { fixture, host: fixture.componentInstance, modal: fixture.debugElement.children[0].componentInstance };
+    return { fixture, host: fixture.componentInstance, modal: fixture.debugElement.children[0].componentInstance, api };
   }
 
   function numberField(fixture: ComponentFixture<HostComponent>, label: string): HTMLInputElement {
@@ -73,6 +76,21 @@ describe('SlowRuleModalComponent', () => {
 
     expect(host.savedCount).toBe(0);
     expect(modal.form.name().touched()).toBe(true);
+  });
+
+  it('control: saves a fractional Maximum Time (Hours)', () => {
+    const { fixture, modal, api } = setup();
+    open(fixture, 'rule-1');
+    const field = numberField(fixture, 'Maximum Time (Hours)');
+    field.value = '2.5';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    modal.save();
+    fixture.detectChanges();
+
+    expect(api.updateSlowRule).toHaveBeenCalledWith('rule-1', expect.objectContaining({ maxTimeHours: 2.5 }));
   });
 
   it('shows the completion range error when only the minimum changes', () => {

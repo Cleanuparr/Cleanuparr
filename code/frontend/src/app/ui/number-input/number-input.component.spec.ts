@@ -12,6 +12,7 @@ import { NumberInputComponent } from './number-input.component';
     [max]="max()"
     [step]="step()"
     [offValue]="offValue()"
+    [allowDecimals]="allowDecimals()"
     (valueChange)="onChange($event)"
   />`,
 })
@@ -21,6 +22,7 @@ class HostComponent {
   readonly max = signal<number | undefined>(undefined);
   readonly step = signal(1);
   readonly offValue = signal<number | undefined>(undefined);
+  readonly allowDecimals = signal(false);
   readonly emissions: (number | null)[] = [];
 
   onChange(value: number | null): void {
@@ -73,6 +75,71 @@ describe('NumberInputComponent', () => {
 
     expect(host.value()).toBe(50);
     expect(host.emissions).toEqual([5, 50]);
+  });
+
+  it('rounds a fractional value to a whole number on blur', () => {
+    const fixture = setup();
+    const host = fixture.componentInstance;
+    host.value.set(24.5);
+    fixture.detectChanges();
+
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(25);
+    expect(host.emissions).toEqual([25]);
+
+    host.value.set(24.4);
+    fixture.detectChanges();
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(24);
+    expect(host.emissions).toEqual([25, 24]);
+  });
+
+  it('rounds before applying the min and max limits', () => {
+    const fixture = setup();
+    const host = fixture.componentInstance;
+    host.min.set(2);
+    host.max.set(10);
+    host.value.set(2.6);
+    fixture.detectChanges();
+
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(3);
+
+    host.value.set(9.6);
+    fixture.detectChanges();
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(10);
+
+    host.value.set(10.6);
+    fixture.detectChanges();
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(10);
+    expect(host.emissions).toEqual([3, 10, 10]);
+  });
+
+  it('control: keeps a fractional value on blur when the field allows decimals', () => {
+    const fixture = setup();
+    const host = fixture.componentInstance;
+    host.allowDecimals.set(true);
+    host.step.set(0.1);
+    host.value.set(24.5);
+    fixture.detectChanges();
+
+    field(fixture).dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(host.value()).toBe(24.5);
+    expect(host.emissions).toEqual([]);
   });
 
   it('does not emit when blurring a value that is already within range', () => {

@@ -348,6 +348,28 @@ describe('GeneralSettingsComponent', () => {
     expect(component.purgingStrikes()).toBe(false);
   });
 
+  it('rounds a fractional HTTP timeout on blur and saves the whole number', () => {
+    const { fixture, component, api } = setup();
+    const wrapper = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-number-input')).find(
+      (el) => el.textContent!.includes('Timeout'),
+    )!;
+    const input = wrapper.querySelector('.number-field') as HTMLInputElement;
+
+    input.value = '24.5';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(input.value).toBe('25');
+    expect(component.genForm.httpTimeout().value()).toBe(25);
+    expect(component.hasErrors()).toBe(false);
+
+    saveButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ httpTimeout: 25 }));
+  });
+
   it('reports a failed save without clearing the pending changes', () => {
     const { fixture, component, api, toast } = setup();
 

@@ -203,6 +203,34 @@ describe('SeedingRuleModalComponent', () => {
     expect(modal.disabledError()).toBe('Both max ratio and max seed time cannot be disabled at the same time');
   });
 
+  const DECIMAL_FIELDS: { label: string; key: string; value: string; expected: number; inactivity?: boolean }[] = [
+    { label: 'Max Ratio', key: 'maxRatio', value: '1.5', expected: 1.5 },
+    { label: 'Min Seed Time', key: 'minSeedTime', value: '12.5', expected: 12.5 },
+    { label: 'Max Seed Time', key: 'maxSeedTime', value: '12.5', expected: 12.5 },
+    { label: 'Max Inactive Days', key: 'maxInactiveDays', value: '3.5', expected: 3.5, inactivity: true },
+  ];
+
+  it.each(DECIMAL_FIELDS)('control: saves a fractional $label', ({ label, key, value, expected, inactivity }) => {
+    const { fixture, host, modal, api } = setup(RULE);
+    if (inactivity) {
+      host.isInactivityFilterableClient.set(true);
+      fixture.detectChanges();
+    }
+    const field = numberField(fixture, label);
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    modal.save();
+    fixture.detectChanges();
+
+    expect(api.updateSeedingRule).toHaveBeenCalledWith(
+      'rule-a',
+      expect.objectContaining({ [key]: expected }),
+    );
+  });
+
   it('hides Delete Source Files unless the action deletes', () => {
     const { fixture, modal } = setup(RULE);
 
