@@ -119,6 +119,24 @@ describe('ShellComponent', () => {
     expect(component.sidebarCollapsed()).toBe(false);
   });
 
+  it('applies the phone layout before it switches layout animations on', () => {
+    const appliedClasses: string[] = [];
+    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      appliedClasses.push(this.querySelector('.shell')?.className ?? '');
+      return new DOMRect();
+    });
+
+    try {
+      const { fixture } = setup(600);
+      const shell = fixture.nativeElement.querySelector('.shell') as HTMLElement;
+
+      expect(appliedClasses).toEqual(['shell shell--mobile']);
+      expect(shell.classList).toContain('shell--animated');
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
   it('keeps a manual collapse when the window is resized back to desktop', () => {
     const { fixture } = setup();
     const component = fixture.componentInstance;

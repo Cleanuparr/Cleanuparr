@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   z-index: var(--z-fixed);
-  transition: width var(--duration-normal) var(--ease-default);
+  transition: width var(--layout-duration) var(--ease-default);
   overflow-x: hidden;
   overflow-y: auto;
 
@@ -45,14 +45,14 @@
     white-space: nowrap;
     overflow: hidden;
     transition: opacity var(--duration-fast) var(--ease-default),
-                width var(--duration-normal) var(--ease-default);
+                width var(--layout-duration) var(--ease-default);
   }
 
   &__item-label {
     white-space: nowrap;
     overflow: hidden;
     transition: opacity var(--duration-fast) var(--ease-default),
-                width var(--duration-normal) var(--ease-default);
+                width var(--layout-duration) var(--ease-default);
   }
 
   &__nav {
@@ -300,7 +300,7 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   transform: translateX(-100%);
-  transition: transform var(--duration-normal) var(--ease-default);
+  transition: transform var(--layout-duration) var(--ease-default);
   z-index: var(--z-fixed);
   box-shadow: none;
 
