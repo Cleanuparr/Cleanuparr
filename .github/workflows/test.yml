@@ -215,7 +215,8 @@ jobs:
         if: inputs.ref == ''
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
-          files: ./coverage/**/coverage.cobertura.xml
+          # Git Bash on Windows expands a files pattern into arguments the uploader refuses
+          directory: ./coverage
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
           flags: backend
