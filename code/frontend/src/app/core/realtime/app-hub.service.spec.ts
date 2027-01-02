@@ -881,8 +881,9 @@ describe('AppHubService', () => {
       expect(service.searchStatsVersion()).toBe(1);
     });
 
-    it('leaves both versions unchanged when a stopped service starts again', async () => {
+    it('leaves both versions unchanged when a service stopped after a close starts again', async () => {
       const { service } = await connected();
+      fire('close');
 
       await service.stop();
       await service.start();
