@@ -349,6 +349,35 @@ describe('QueueCleanerComponent', () => {
     expect(component.qcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
   });
 
+  it('shows the basic schedule in the cron field after a switch to advanced during a save', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    component.qcForm.scheduleEvery().value.set(15);
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+
+    component.qcForm.useAdvancedScheduling().value.set(false);
+    component.qcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.qcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.qcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
   it('replaces a typed cron expression when the basic schedule is changed afterwards', () => {
     const { fixture, component } = setup({
       ...CONFIG,

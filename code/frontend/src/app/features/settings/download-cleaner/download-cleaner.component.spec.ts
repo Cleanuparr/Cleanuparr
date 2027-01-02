@@ -1180,6 +1180,35 @@ describe('DownloadCleanerComponent', () => {
     expect(component.dcForm.cronExpression().value()).toBe('0 0/5 * ? * * *');
   });
 
+  it('shows the basic schedule in the cron field after a switch to advanced during a save', async () => {
+    const { fixture, component, api } = await setup({
+      ...CONFIG,
+      cronExpression: '0 0/5 * ? * * *',
+      useAdvancedScheduling: false,
+    });
+    const save$ = new Subject<undefined>();
+    api.updateConfig.mockReturnValue(save$);
+
+    component.dcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.save();
+    component.dcForm.scheduleEvery().value.set(15);
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+    save$.next(undefined);
+    save$.complete();
+    fixture.detectChanges();
+    expect(component.dcForm.cronExpression().value()).toBe('0 0/15 * ? * * *');
+
+    component.dcForm.useAdvancedScheduling().value.set(false);
+    component.dcForm.scheduleEvery().value.set(10);
+    fixture.detectChanges();
+    component.dcForm.useAdvancedScheduling().value.set(true);
+    fixture.detectChanges();
+
+    expect(component.dcForm.cronExpression().value()).toBe('0 0/10 * ? * * *');
+  });
+
   it('replaces a typed cron expression when the basic schedule is changed afterwards', async () => {
     const { fixture, component } = await setup({
       ...CONFIG,

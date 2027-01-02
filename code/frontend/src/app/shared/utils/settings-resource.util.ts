@@ -69,22 +69,29 @@ export function createSettingsResource<T, P = void>(
 /** Shows the basic schedule in the cron field when advanced scheduling is switched on and that schedule has changed. */
 export function syncCronOnAdvancedSwitch<T extends ScheduleFields>(model: WritableSignal<T>, tracker: DirtyTracker<T>): void {
   const advanced = computed(() => model().useAdvancedScheduling);
-  let followed: { schedule: JobSchedule; saved: T } | undefined;
+  let shown: JobSchedule | undefined;
+  let seenSave: T | undefined;
+  let wasAdvanced = false;
   effect(() => {
-    if (!advanced()) {
+    const isAdvanced = advanced();
+    const saved = tracker.lastSaved();
+    if (!saved) {
       return;
     }
     untracked(() => {
-      const saved = tracker.lastSaved();
-      if (!saved) {
-        return;
-      }
       const basic = basicSchedule(model());
-      const previous = followed?.saved === saved ? followed.schedule : basicSchedule(saved);
-      followed = { schedule: basic, saved };
-      if (basic.every !== previous.every || basic.type !== previous.type) {
-        model.update((m) => ({ ...m, cronExpression: generateCronExpression(basic) }));
+      // A save in basic mode also replaces the hidden cron field.
+      if (!shown || (!wasAdvanced && saved !== seenSave)) {
+        shown = basicSchedule(saved);
       }
+      if (isAdvanced) {
+        if (!wasAdvanced && (basic.every !== shown.every || basic.type !== shown.type)) {
+          model.update((m) => ({ ...m, cronExpression: generateCronExpression(basic) }));
+        }
+        shown = basic;
+      }
+      seenSave = saved;
+      wasAdvanced = isAdvanced;
     });
   });
 }
