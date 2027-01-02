@@ -46,6 +46,25 @@ test.describe('General Settings UI', () => {
     await expect(fieldEl.getByText(/168/)).toHaveCount(0);
   });
 
+  test('a fractional HTTP timeout rounds to a whole number on blur and saves', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.general.getJsonConfig();
+    try {
+      await loginAndGotoSettings(page, 'general');
+      const timeout = numberInput(page, 'Timeout');
+      await timeout.fill('24.5');
+      await timeout.press('Tab');
+      await expect(timeout).toHaveValue('25');
+
+      await saveSettings(page, 'general');
+      const saved = await api.general.getJsonConfig();
+      expect(saved.httpTimeout).toBe(25);
+    } finally {
+      const restored = await api.general.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
   test('unsaved-changes guard fires when dirty and clears after revert', async ({ page }) => {
     await loginAndGotoSettings(page, 'general');
 
