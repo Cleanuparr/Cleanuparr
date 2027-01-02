@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ElementRef, OnDestroy, inject, signal, computed, effect, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, OnDestroy, inject, signal, computed, effect, viewChild, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -247,9 +247,7 @@ export class QualityTabComponent implements OnDestroy {
       }
       this.scoresResource.reload();
       this.statsResource.reload();
-      if (this.expandedItem) {
-        this.loadHistory(this.expandedItem, true);
-      }
+      this.reloadHistory();
     });
   }
 
@@ -339,6 +337,7 @@ export class QualityTabComponent implements OnDestroy {
     this.scoresResource.reload();
     this.statsResource.reload();
     this.instancesResource.reload();
+    this.reloadHistory();
   }
 
   retry(): void {
@@ -372,6 +371,12 @@ export class QualityTabComponent implements OnDestroy {
     this.expandedId.set(id);
     this.expandedItem = item;
     this.loadHistory(item, false);
+  }
+
+  private reloadHistory(): void {
+    if (this.expandedItem) {
+      this.loadHistory(this.expandedItem, !untracked(this.historyLoading));
+    }
   }
 
   private loadHistory(item: CfScoreEntry, background: boolean): void {

@@ -690,6 +690,35 @@ describe('QualityTabComponent', () => {
     ]);
   });
 
+  it('reloads the open row history when Refresh is clicked', () => {
+    const { fixture, historyCalls } = setup();
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    const refresh = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find(
+      (el) => el.textContent!.trim() === 'Refresh',
+    )!;
+    refresh.click();
+    fixture.detectChanges();
+
+    expect(historyCalls).toHaveLength(2);
+  });
+
+  it('shows the error when a reload replaces a pending history request and fails', () => {
+    const { fixture, toastError, hubVersion, historyCalls } = setup({
+      getHistoryResponse: (call) =>
+        (call === 1 ? new Subject<CfScoreHistoryResponse>() : throwError(() => new Error('boom'))),
+    });
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+
+    expect(historyCalls).toHaveLength(2);
+    expect(toastError).toHaveBeenCalledWith('Failed to load score history');
+  });
+
   it('requests no history on a version bump when no row is open (control)', () => {
     const { fixture, historyCalls, hubVersion } = setup();
 
