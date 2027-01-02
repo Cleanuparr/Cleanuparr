@@ -81,10 +81,10 @@
       <app-toggle label="Disable Authentication for Local Addresses" [formField]="genForm.authDisableLocalAuth"
         hint="When enabled, requests from local network addresses (localhost, 192.168.x.x, 10.x.x.x, 172.16-31.x.x) will bypass authentication"
         helpKey="general:auth.disableLocalAuth" />
+      <app-toggle label="Trust Forwarded Headers" [formField]="genForm.authTrustForwardedHeaders"
+        hint="When behind a reverse proxy, trust X-Forwarded-For and X-Real-IP headers to determine the client's real IP address. Only enable this if you are using a reverse proxy."
+        helpKey="general:auth.trustForwardedHeaders" />
       @if (genForm.authDisableLocalAuth().value()) {
-        <app-toggle label="Trust Forwarded Headers" [formField]="genForm.authTrustForwardedHeaders"
-          hint="When behind a reverse proxy, trust X-Forwarded-For and X-Real-IP headers to determine the client's real IP address. Only enable this if you are using a reverse proxy."
-          helpKey="general:auth.trustForwardedHeaders" />
         <app-chip-input
           label="Additional Trusted Networks"
           placeholder="e.g. 192.168.1.0/24"

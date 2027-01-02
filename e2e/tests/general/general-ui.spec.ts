@@ -13,6 +13,7 @@ import {
 } from '../helpers/ui';
 import { loginAndGetToken } from '../helpers/app-api';
 import { CleanuparrApi } from '../helpers/api';
+import { TEST_CONFIG } from '../helpers/test-config';
 
 // Behavior-parity spec for the General settings form (Signal Forms migration).
 test.describe('General Settings UI', () => {
@@ -20,19 +21,49 @@ test.describe('General Settings UI', () => {
     page.locator('app-chip-input').filter({ hasText: 'Ignored Downloads' }).locator('.chip').filter({ hasText: value });
 
 
-  test('local-auth-bypass toggle reveals and hides nested fields', async ({ page }) => {
+  test('local-auth-bypass toggle reveals and hides the trusted networks', async ({ page }) => {
     await loginAndGotoSettings(page, 'general');
+    const networks = page.locator('app-chip-input').filter({ hasText: 'Additional Trusted Networks' });
 
-    // Nested fields hidden until the master toggle is on.
-    await expect(toggle(page, 'Trust Forwarded Headers')).toHaveCount(0);
-    await expect(page.locator('app-chip-input').filter({ hasText: 'Additional Trusted Networks' })).toHaveCount(0);
+    await expect(toggle(page, 'Trust Forwarded Headers')).toBeVisible();
+    await expect(networks).toHaveCount(0);
 
     await toggle(page, 'Disable Authentication for Local Addresses').click();
     await expect(toggle(page, 'Trust Forwarded Headers')).toBeVisible();
-    await expect(page.locator('app-chip-input').filter({ hasText: 'Additional Trusted Networks' })).toBeVisible();
+    await expect(networks).toBeVisible();
 
     await toggle(page, 'Disable Authentication for Local Addresses').click();
-    await expect(toggle(page, 'Trust Forwarded Headers')).toHaveCount(0);
+    await expect(toggle(page, 'Trust Forwarded Headers')).toBeVisible();
+    await expect(networks).toHaveCount(0);
+  });
+
+  test('saves Trust Forwarded Headers while the login stays on for local addresses', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    try {
+      await loginAndGotoSettings(page, 'general');
+      expect(await isToggleOn(toggle(page, 'Disable Authentication for Local Addresses'))).toBe(false);
+      await ensureToggle(toggle(page, 'Trust Forwarded Headers'), true);
+
+      await page.getByRole('button', { name: 'Save Settings' }).click();
+      const prompt = page.getByRole('dialog').filter({ hasText: 'Password' });
+      await prompt.getByLabel('Password', { exact: true }).fill(TEST_CONFIG.adminPassword);
+      const saved = page.waitForResponse(
+        (r) => r.url().endsWith('/api/configuration/general') && r.request().method() === 'PUT',
+      );
+      await prompt.getByRole('button', { name: 'Continue' }).click();
+      expect((await saved).status()).toBe(200);
+
+      await page.reload();
+      await expect(toggle(page, 'Trust Forwarded Headers')).toBeVisible();
+      expect(await isToggleOn(toggle(page, 'Trust Forwarded Headers'))).toBe(true);
+      expect(await isToggleOn(toggle(page, 'Disable Authentication for Local Addresses'))).toBe(false);
+    } finally {
+      await api.general.setAuthBypass({
+        disableAuthForLocalAddresses: false,
+        trustForwardedHeaders: false,
+        trustedNetworks: [],
+      });
+    }
   });
 
   test('strike inactivity window enforces its max bound', async ({ page }) => {
