@@ -86,6 +86,47 @@ test.describe('Queue Cleaner UI', () => {
     }
   });
 
+  test('an unsaved basic schedule shows in the cron field after switching to advanced', async ({ page }) => {
+    await loginAndGotoSettings(page, 'queue-cleaner');
+    await ensureToggle(toggle(page, 'Enabled'), true);
+    await ensureToggle(toggle(page, 'Advanced Scheduling'), false);
+    await selectOption(page, 'Schedule Unit', 'Hours');
+    await selectOption(page, 'Every', '6');
+
+    await ensureToggle(toggle(page, 'Advanced Scheduling'), true);
+    const cronInput = page.locator('app-input').filter({ hasText: 'Cron Expression' }).locator('input');
+    await expect(cronInput).toHaveValue('0 0 0/6 ? * * *');
+  });
+
+  test('saving with Force Import off keeps the stored Max Tries after the field was cleared', async ({ page }) => {
+    const api = new CleanuparrApi({ token: await loginAndGetToken() });
+    const original = await api.queueCleaner.getJsonConfig();
+    try {
+      const seeded = await api.queueCleaner.updateConfig({
+        ...original,
+        enabled: true,
+        failedImport: { ...(original.failedImport as object), forceImport: true, forceImportMaxTries: 7 },
+      });
+      expect(seeded.ok).toBe(true);
+      await loginAndGotoSettings(page, 'queue-cleaner');
+      await ensureAccordionExpanded(page, 'Failed Import', toggle(page, 'Force Import'));
+      const input = page.locator('app-number-input').filter({ hasText: 'Force Import Max Tries' }).locator('input');
+      await expect(input).toHaveValue('7');
+
+      await input.fill('');
+      await ensureToggle(toggle(page, 'Force Import'), false);
+      await saveSettings(page, 'queue_cleaner');
+
+      await ensureToggle(toggle(page, 'Force Import'), true);
+      await expect(input).toHaveValue('7');
+      const stored = await api.queueCleaner.getJsonConfig();
+      expect(stored.failedImport).toMatchObject({ forceImport: false, forceImportMaxTries: 7 });
+    } finally {
+      const restored = await api.queueCleaner.updateConfig(original);
+      expect(restored.ok).toBe(true);
+    }
+  });
+
   test('clearing Force Import Max Tries shows the required error only while Force Import is on', async ({ page }) => {
     await loginAndGotoSettings(page, 'queue-cleaner');
     await ensureToggle(toggle(page, 'Enabled'), true);

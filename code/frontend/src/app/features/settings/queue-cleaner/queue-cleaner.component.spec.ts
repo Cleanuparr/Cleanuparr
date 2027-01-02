@@ -729,6 +729,26 @@ describe('QueueCleanerComponent', () => {
 
   it('shows the load error and recovers on retry', () => {
     const api = {
+  it('shows the saved try limit again when force import comes back after saving with a cleared limit', () => {
+    const { fixture, component, api } = setup({
+      ...CONFIG,
+      failedImport: { ...CONFIG.failedImport, forceImport: true, forceImportMaxTries: 7 },
+    });
+
+    component.qcForm.failedForceImportMaxTries().value.set(null);
+    component.qcForm.failedForceImport().value.set(false);
+    fixture.detectChanges();
+    saveButton(fixture).click();
+    fixture.detectChanges();
+    component.qcForm.failedForceImport().value.set(true);
+    fixture.detectChanges();
+
+    const sent = api.updateConfig.mock.calls[0][0] as QueueCleanerConfig;
+    expect(sent.failedImport.forceImportMaxTries).toBe(7);
+    expect(component.qcForm.failedForceImportMaxTries().value()).toBe(7);
+    expect(component.hasErrors()).toBe(false);
+  });
+
       state: { stall: STALL_RULES, slow: SLOW_RULES },
       getConfig: vi.fn()
         .mockReturnValueOnce(throwError(() => new Error('offline')))

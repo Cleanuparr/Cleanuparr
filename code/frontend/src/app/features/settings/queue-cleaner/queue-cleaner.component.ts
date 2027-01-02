@@ -274,7 +274,7 @@ export class QueueCleanerComponent implements HasPendingChanges {
       restore: (m, saved) => ({ ...m, failedMaxStrikes: saved.failedMaxStrikes }),
     },
     {
-      isVisible: () => this.jobDetailsVisible(),
+      isVisible: () => this.jobDetailsVisible() && this.model().failedForceImport,
       isValid: (m) => isNumberInRange(m.failedForceImportMaxTries, 1, 5000),
       restore: (m, saved) => ({ ...m, failedForceImportMaxTries: saved.failedForceImportMaxTries }),
     },
