@@ -66,6 +66,12 @@ test.describe('Notifications UI', () => {
       await save.click();
       await expect(modal).toBeHidden({ timeout: 10_000 });
       await expect(page.getByText('Provider added')).toBeVisible({ timeout: 5_000 });
+
+      const api = new CleanuparrApi({ token: await loginAndGetToken() });
+      const list = (await (await api.notifications.list()).json()) as {
+        providers: { name: string; configuration: { channelId: string } }[];
+      };
+      expect(list.providers.find((provider) => provider.name === name)?.configuration.channelId).toBe('123456789012345678');
     } finally {
       const api = new CleanuparrApi({ token: await loginAndGetToken() });
       const list = (await (await api.notifications.list()).json()) as {
