@@ -85,6 +85,11 @@ jobs:
       - name: Build solution
         run: dotnet build code/backend/cleanuparr.sln --configuration Release --no-restore
 
+      - name: Pull the test images
+        run: |
+          grep -rhoE --include='*.cs' '"(lscr\.io/[^"]+|ekho/[^"]+|debian|postgres):[^"]+"' code/backend/*.Tests | tr -d '"' | sort -u \
+            | xargs -P 4 -n 1 bash e2e/scripts/retry.sh docker pull --quiet
+
       - name: Run tests
         id: run-tests
         run: dotnet test code/backend/cleanuparr.sln --configuration Release --no-build --verbosity normal --logger trx --collect:"XPlat Code Coverage" --settings code/backend/coverage.runsettings --results-directory ./coverage
