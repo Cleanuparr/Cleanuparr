@@ -73,6 +73,7 @@ export class QualityTabComponent implements OnDestroy {
   private readonly pagination = inject(PaginationService);
   private initialLoad = true;
   private historySubscription?: Subscription;
+  private expandedItem: CfScoreEntry | null = null;
 
   readonly currentPage = signal(1);
   readonly pageSize = signal(
@@ -246,6 +247,9 @@ export class QualityTabComponent implements OnDestroy {
       }
       this.scoresResource.reload();
       this.statsResource.reload();
+      if (this.expandedItem) {
+        this.loadHistory(this.expandedItem, true);
+      }
     });
   }
 
@@ -359,15 +363,23 @@ export class QualityTabComponent implements OnDestroy {
     const id = item.id;
     if (this.expandedId() === id) {
       this.expandedId.set(null);
+      this.expandedItem = null;
       this.historyEntries.set([]);
       this.historyLoading.set(false);
       return;
     }
 
     this.expandedId.set(id);
-    this.historyLoading.set(true);
-    this.historyEntries.set([]);
+    this.expandedItem = item;
+    this.loadHistory(item, false);
+  }
 
+  private loadHistory(item: CfScoreEntry, background: boolean): void {
+    this.historySubscription?.unsubscribe();
+    if (!background) {
+      this.historyLoading.set(true);
+      this.historyEntries.set([]);
+    }
     this.historySubscription = this.api.getItemHistory(item.arrInstanceId, item.externalItemId, item.episodeId).subscribe({
       next: (res) => {
         this.historyEntries.set(res.entries);
@@ -375,7 +387,9 @@ export class QualityTabComponent implements OnDestroy {
       },
       error: () => {
         this.historyLoading.set(false);
-        this.toast.error('Failed to load score history');
+        if (!background) {
+          this.toast.error('Failed to load score history');
+        }
       },
     });
   }

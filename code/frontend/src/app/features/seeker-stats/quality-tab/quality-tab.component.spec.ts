@@ -674,6 +674,108 @@ describe('QualityTabComponent', () => {
     expect(component.expandedId()).toBeNull();
   });
 
+  it('reloads the open row history when cfScoresVersion goes up', () => {
+    const { fixture, historyCalls, hubVersion } = setup();
+
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(historyCalls).toEqual([['sonarr-1', 42, 7]]);
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+
+    expect(historyCalls).toEqual([
+      ['sonarr-1', 42, 7],
+      ['sonarr-1', 42, 7],
+    ]);
+  });
+
+  it('requests no history on a version bump when no row is open (control)', () => {
+    const { fixture, historyCalls, hubVersion } = setup();
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+
+    expect(historyCalls).toEqual([]);
+  });
+
+  it('keeps the open row history visible while a background reload is pending', () => {
+    const reloaded = new Subject<CfScoreHistoryResponse>();
+    const { fixture, component, hubVersion, historyCalls } = setup({
+      getHistoryResponse: (call) => (call === 1 ? of(HISTORY) : reloaded),
+    });
+
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+
+    expect(historyCalls).toHaveLength(2);
+    expect(component.historyLoading()).toBe(false);
+    expect(component.historyEntries()).toEqual(HISTORY.entries);
+    expect(fixture.nativeElement.textContent).not.toContain('Loading...');
+    expect(fixture.nativeElement.querySelectorAll('.history-table__score')).toHaveLength(2);
+
+    const updated: CfScoreHistoryResponse = {
+      entries: [{ score: 90, cutoffScore: 200, recordedAt: '2026-07-30T10:00:00Z' }],
+    };
+    reloaded.next(updated);
+    fixture.detectChanges();
+
+    expect(component.historyEntries()).toEqual(updated.entries);
+    expect(component.historyLoading()).toBe(false);
+  });
+
+  it('keeps the open row history and shows no toast when a background reload fails', () => {
+    const { fixture, component, toastError, hubVersion, historyCalls } = setup({
+      getHistoryResponse: (call) => (call === 1 ? of(HISTORY) : throwError(() => new Error('boom'))),
+    });
+
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+
+    hubVersion.set(1);
+    fixture.detectChanges();
+
+    expect(historyCalls).toHaveLength(2);
+    expect(component.historyEntries()).toEqual(HISTORY.entries);
+    expect(component.historyLoading()).toBe(false);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late background history answer after another row opens', () => {
+    const background = new Subject<CfScoreHistoryResponse>();
+    const second = new Subject<CfScoreHistoryResponse>();
+    const secondHistory: CfScoreHistoryResponse = {
+      entries: [{ score: 20, cutoffScore: 200, recordedAt: '2026-07-03T10:00:00Z' }],
+    };
+    const { fixture, component, historyCalls, hubVersion } = setup({
+      getHistoryResponse: (call) => (call === 1 ? of(HISTORY) : call === 2 ? background : second),
+    });
+
+    (fixture.nativeElement.querySelector('.score-row__title') as HTMLElement).click();
+    fixture.detectChanges();
+    hubVersion.set(1);
+    fixture.detectChanges();
+    expect(historyCalls).toHaveLength(2);
+
+    const secondRow = fixture.nativeElement.querySelectorAll('.score-row__title')[1] as HTMLElement;
+    secondRow.click();
+    fixture.detectChanges();
+    expect(historyCalls).toHaveLength(3);
+
+    background.next({ entries: [{ score: 5, cutoffScore: 200, recordedAt: '2026-07-01T10:00:00Z' }] });
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual([]);
+    expect(component.historyLoading()).toBe(true);
+
+    second.next(secondHistory);
+    fixture.detectChanges();
+    expect(component.historyEntries()).toEqual(secondHistory.entries);
+    expect(component.historyLoading()).toBe(false);
+  });
+
   it('stops the history spinner when the history request fails', () => {
     const { fixture, component } = setup({ historyFails: true });
 
