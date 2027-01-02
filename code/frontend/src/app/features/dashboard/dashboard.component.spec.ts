@@ -3,12 +3,12 @@ vi.mock('@unovis/angular', async () => (await import('../../../testing/unovis.st
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { AppHubService } from '@core/realtime/app-hub.service';
 import { EventsApi } from '@core/api/events.api';
 import { JobsApi } from '@core/api/jobs.api';
 import { GeneralConfigApi } from '@core/api/general-config.api';
-import { CfScoreApi, CfScoreStats } from '@core/api/cf-score.api';
+import { CfScoreApi, CfScoreStats, CfScoreUpgradesResponse } from '@core/api/cf-score.api';
 import { StatsApi } from '@core/api/stats.api';
 import { ToastService } from '@core/services/toast.service';
 import { ConfirmService } from '@core/services/confirm.service';
@@ -44,6 +44,24 @@ const CF_STATS: CfScoreStats = {
   perInstanceStats: [],
 };
 
+const CF_UPGRADES: CfScoreUpgradesResponse = {
+  items: [{
+    arrInstanceId: 'sonarr-1',
+    externalItemId: 42,
+    episodeId: 7,
+    itemType: 'Sonarr',
+    title: 'The Show',
+    previousScore: 100,
+    newScore: 200,
+    cutoffScore: 200,
+    upgradedAt: '2026-07-30T12:00:00Z',
+  }],
+  page: 1,
+  pageSize: 5,
+  totalCount: 1,
+  totalPages: 1,
+};
+
 function manualEvent(id: string, minutesAgo: number, overrides: Partial<ManualEvent> = {}): ManualEvent {
   return {
     id,
@@ -71,11 +89,14 @@ interface Harness {
   hubLogs: WritableSignal<LogEntry[]>;
   hubEvents: WritableSignal<AppEvent[]>;
   hubConnected: WritableSignal<boolean>;
+  hubCfScoresVersion: WritableSignal<number>;
   requests: ManualEventFilter[];
   resolved: string[];
   resolveAllCalls: () => number;
   confirmState: { answer: boolean; asked: number };
   toastError: ReturnType<typeof vi.fn>;
+  cfStatsCalls: () => number;
+  cfUpgradesCalls: () => number;
 }
 
 describe('DashboardComponent', () => {
@@ -98,6 +119,8 @@ describe('DashboardComponent', () => {
     triggerJobError?: ApiError;
     cfScoreStatsError?: ApiError;
     cfScoreUpgradesError?: ApiError;
+    getStatsResponse?: (call: number) => Observable<CfScoreStats | null>;
+    getUpgradesResponse?: (call: number) => Observable<CfScoreUpgradesResponse>;
     dryRun?: boolean;
     configError?: ApiError;
     jobs?: { jobType: string; status: string; lastRunStatus?: 'Completed' | 'Failed' | null; lastRunError?: string | null }[];
@@ -117,12 +140,15 @@ describe('DashboardComponent', () => {
     const hubLogs = signal<LogEntry[]>([]);
     const hubEvents = signal<AppEvent[]>([]);
     const hubConnected = signal(options.connected ?? true);
+    const hubCfScoresVersion = signal(0);
     const requests: ManualEventFilter[] = [];
     const resolved: string[] = [];
     const pages = [...(options.pages ?? [{ items: [], totalCount: 0 }])];
     const confirmState = { answer: true, asked: 0 };
     let resolveAll = 0;
     let getManualEventsCallCount = 0;
+    let cfStatsCalls = 0;
+    let cfUpgradesCalls = 0;
     const toastErrorSpy = vi.fn();
 
     TestBed.configureTestingModule({
@@ -137,6 +163,7 @@ describe('DashboardComponent', () => {
             logs: hubLogs,
             events: hubEvents,
             strikes: signal([]),
+            cfScoresVersion: hubCfScoresVersion,
             manualEvents: hubManualEvents,
             removeManualEvent: (id: string) => {
               hubManualEvents.update((events) => events.filter((e) => e.id !== id));
@@ -225,8 +252,20 @@ describe('DashboardComponent', () => {
         {
           provide: CfScoreApi,
           useValue: {
-            getStats: () => (options.cfScoreStatsError ? throwError(() => options.cfScoreStatsError) : of(options.cfStats ?? null)),
-            getRecentUpgrades: () => (options.cfScoreUpgradesError ? throwError(() => options.cfScoreUpgradesError) : of({ items: [], page: 1, pageSize: 5, totalCount: 0, totalPages: 0 })),
+            getStats: () => {
+              cfStatsCalls++;
+              if (options.getStatsResponse) {
+                return options.getStatsResponse(cfStatsCalls);
+              }
+              return options.cfScoreStatsError ? throwError(() => options.cfScoreStatsError) : of(options.cfStats ?? null);
+            },
+            getRecentUpgrades: () => {
+              cfUpgradesCalls++;
+              if (options.getUpgradesResponse) {
+                return options.getUpgradesResponse(cfUpgradesCalls);
+              }
+              return options.cfScoreUpgradesError ? throwError(() => options.cfScoreUpgradesError) : of({ items: [], page: 1, pageSize: 5, totalCount: 0, totalPages: 0 });
+            },
           },
         },
         {
@@ -251,7 +290,21 @@ describe('DashboardComponent', () => {
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
-    return { fixture, hubManualEvents, hubLogs, hubEvents, hubConnected, requests, resolved, resolveAllCalls: () => resolveAll, confirmState, toastError: toastErrorSpy };
+    return {
+      fixture,
+      hubManualEvents,
+      hubLogs,
+      hubEvents,
+      hubConnected,
+      hubCfScoresVersion,
+      requests,
+      resolved,
+      resolveAllCalls: () => resolveAll,
+      confirmState,
+      toastError: toastErrorSpy,
+      cfStatsCalls: () => cfStatsCalls,
+      cfUpgradesCalls: () => cfUpgradesCalls,
+    };
   }
 
   function eventIds(fixture: ComponentFixture<DashboardComponent>): string[] {
@@ -809,6 +862,61 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith('job already running');
+  });
+
+  it('reloads the custom format score card when cfScoresVersion goes up', () => {
+    const { fixture, hubCfScoresVersion, cfStatsCalls, cfUpgradesCalls } = setup({ cfStats: CF_STATS });
+
+    expect(cfStatsCalls()).toBe(1);
+    expect(cfUpgradesCalls()).toBe(1);
+
+    hubCfScoresVersion.set(1);
+    fixture.detectChanges();
+
+    expect(cfStatsCalls()).toBe(2);
+    expect(cfUpgradesCalls()).toBe(2);
+  });
+
+  it('keeps the score card and its values visible while it reloads', async () => {
+    const statsReload = new Subject<CfScoreStats | null>();
+    const upgradesReload = new Subject<CfScoreUpgradesResponse>();
+    const { fixture, hubCfScoresVersion, cfStatsCalls } = setup({
+      getStatsResponse: (call) => (call === 1 ? of(CF_STATS) : statsReload),
+      getUpgradesResponse: (call) => (call === 1 ? of(CF_UPGRADES) : upgradesReload),
+    });
+
+    hubCfScoresVersion.set(1);
+    fixture.detectChanges();
+
+    expect(cfStatsCalls()).toBe(2);
+    expect(fixture.componentInstance.cfScoreStats()).toEqual(CF_STATS);
+    expect(fixture.componentInstance.cfScoreUpgrades()).toEqual(CF_UPGRADES.items);
+    expect(fixture.nativeElement.querySelector('.cf-scores')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.cf-scores__upgrade-title')?.textContent).toContain('The Show');
+
+    statsReload.next({ ...CF_STATS, totalTracked: 9 });
+    upgradesReload.next(CF_UPGRADES);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.cf-scores')?.textContent).toContain('9');
+  });
+
+  it('keeps the score card values when the reload fails', () => {
+    const { fixture, hubCfScoresVersion, cfStatsCalls, cfUpgradesCalls } = setup({
+      getStatsResponse: (call) => (call === 1 ? of(CF_STATS) : throwError(() => new ApiError('cf score error'))),
+      getUpgradesResponse: (call) => (call === 1 ? of(CF_UPGRADES) : throwError(() => new ApiError('upgrades error'))),
+    });
+
+    hubCfScoresVersion.set(1);
+    fixture.detectChanges();
+
+    expect(cfStatsCalls()).toBe(2);
+    expect(cfUpgradesCalls()).toBe(2);
+    expect(fixture.componentInstance.cfScoreStats()).toEqual(CF_STATS);
+    expect(fixture.componentInstance.cfScoreUpgrades()).toEqual(CF_UPGRADES.items);
+    expect(fixture.nativeElement.querySelector('.cf-scores')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.cf-scores__upgrade-title')?.textContent).toContain('The Show');
   });
 
   it('renders without throwing when cf score stats load fails and exposes null', () => {
